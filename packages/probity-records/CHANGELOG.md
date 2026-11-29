@@ -17,7 +17,9 @@
   answers inside a grant: admitted, refused, or undecided (a URL `url_parts` does not read, an address literal under
   `denyPrivate`, a value the address grammar does not read). Undecided passes through `not`, `all` and `any` and is
   refused at the top, so `not url_safe` no longer admits `https://127.1/` or `https://8.8.8.8/`, and `not cidr` no
-  longer admits `fe80::1%eth0`. Every change refuses what was accepted; nothing that was refused is now accepted. Pinned by `tests/test_addresses.py`,
+  longer admits `fe80::1%eth0`. Every change refuses what was accepted, with one correction in the twin:
+  its narrowing read an IPv6 network written without a prefix as a /32, so it refused `2001:db8::7` under
+  `2001:db8::/64`; it now reads a /128, as the Python reader always did. Pinned by `tests/test_addresses.py`,
   `tests/test_postmerge_verify_attacks.py` and `test/addresses.test.ts`.
 
 - **The witness keeps the checks 0.13.0 added to the note readers.** Base64 is read by the package's one rule

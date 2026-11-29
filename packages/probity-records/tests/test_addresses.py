@@ -207,3 +207,13 @@ def test_a_decided_value_keeps_its_negation() -> None:
 def test_every_address_literal_is_refused_by_not_url_safe_too() -> None:
     wrong = [t for t in literals() if constraints.check({"type": "not", "of": {"type": "url_safe"}}, f"https://{_host(t)}/")]
     assert not wrong, wrong[:20]
+
+
+@pytest.mark.parametrize(
+    "c",
+    [{"type": "not", "of": {"type": "range", "min": "a"}}, {"type": "not", "of": {"type": "cidr", "network": "10.0.0.0/255.0.0.0"}},
+     {"type": "any", "of": [{"type": "wildcard"}, {"type": "cidr", "network": "fe80::%1/64"}]}],
+)  # fmt: skip
+def test_a_nested_constraint_is_validated_before_it_is_judged(c: dict[str, Any]) -> None:
+    with pytest.raises(ValueError):
+        constraints.check(c, "10.0.0.1")

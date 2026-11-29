@@ -79,3 +79,9 @@ test("a value a constraint cannot decide is refused under every negation", () =>
   assert.equal(check(not({ type: "url_safe" }), "https://example.com/"), false);
   assert.equal(check(not({ type: "cidr", network: "10.0.0.0/8" }), "11.0.0.1"), true);
 });
+
+test("a nested constraint is validated before it is judged", () => {
+  for (const c of [{ type: "not", of: { type: "range", min: "a" } }, { type: "not", of: { type: "cidr", network: "10.0.0.0/255.0.0.0" } },
+    { type: "any", of: [{ type: "wildcard" }, { type: "cidr", network: "fe80::%1/64" }] }])
+    assert.throws(() => check(c, "10.0.0.1"), JSON.stringify(c));
+});
