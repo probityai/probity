@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.13.0 (2026-11-29)
 
 - **A grant's URL constraints read the URL by one grammar, in both languages.** `url_pattern` and `url_safe` read
   the URL by `grammar/constraint-url.json` (Python `constraints.url_parts`, TypeScript `urlParts`) instead of
