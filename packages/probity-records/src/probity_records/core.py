@@ -264,11 +264,17 @@ def _b64(data: bytes) -> str:
     return base64.b64encode(data).decode("ascii")
 
 
+class NoncanonicalBase64(ValueError):
+    """Base64 text in the standard alphabet that decodes, but not in its one canonical spelling (stray low bits in the
+    last digit). ``unb64`` raises it so a reader that names the way base64 failed asks the one rule, never a second
+    decoder: every other ``ValueError`` from ``unb64`` is text that is not base64 at all."""
+
+
 def unb64(text: Any) -> bytes:
     """The bytes of padded standard base64 text, read only in its canonical spelling: ``ValueError`` for anything
-    else (a value that is not a string, a missing or extra ``=``, a byte outside the alphabet, stray low bits in the
-    last digit). Every reader of received base64 goes through this one rule, as the TypeScript twin's ``unb64`` does,
-    so a text one reader decodes the other never refuses."""
+    else (a value that is not a string, a missing or extra ``=``, a byte outside the alphabet), and its subclass
+    ``NoncanonicalBase64`` for stray low bits in the last digit. Every reader of received base64 goes through this one
+    rule, as the TypeScript twin's ``unb64`` does, so a text one reader decodes the other never refuses."""
     if not isinstance(text, str):
         raise ValueError("expected base64 text")
     try:
@@ -276,7 +282,7 @@ def unb64(text: Any) -> bytes:
     except binascii.Error as exc:
         raise ValueError("expected canonical base64") from exc
     if _b64(data) != text:
-        raise ValueError("expected canonical base64")
+        raise NoncanonicalBase64("expected canonical base64")
     return data
 
 

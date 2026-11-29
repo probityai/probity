@@ -4,7 +4,8 @@
 
 - **The witness keeps the checks 0.13.0 added to the note readers.** Base64 is read by the package's one rule
   (`core.unb64`, as the TypeScript twin reads it); `note_base64_invalid` and `note_base64_noncanonical` still say
-  which way it failed. A note, a checkpoint or a name that is not UTF-8 text is refused with `note_malformed`,
+  which way it failed, read from `core.NoncanonicalBase64`, the `ValueError` subclass `unb64` now raises for a
+  non-canonical spelling. A note, a checkpoint or a name that is not UTF-8 text is refused with `note_malformed`,
   `checkpoint_malformed` or a false name check, a policy string holding a code point that is no octet with
   `policy_control_character`, and `verify_inclusion` refuses an index or size that is not an `int`. There is one
   `inclusion_proof`; it refuses an index outside the tree (`proof_inclusion_invalid`) instead of returning `[]`. Every witness
@@ -34,8 +35,12 @@
     (`VerifierKey.rfc6962`, `rfc6962_signature`, `rfc6962_timestamp`); such a checkpoint carries no extension lines;
   - one constructor per type, `VerifierKey.ed25519`, `.cosignature_v1`, `.mldsa44`, `.ecdsa`, `.rfc6962`, and
     `VerifierKey.public_key()`; `parse_vkey` refuses a non-canonical DER key;
-  - checkpoint extension lines (`Checkpoint.extensions`), kept by `parse_checkpoint`; `verify_note` refuses a
-    checkpoint whose extension lines no verified 0x01 or 0x02 log line signs (`checkpoint_extensions_unsigned`);
+  - checkpoint extension lines (`Checkpoint.extensions`), kept by `parse_checkpoint`, under one rule,
+    `require_extensions_signed`: a checkpoint is accepted only when a verified line beside its extension lines signs
+    them (0x01, 0x02 or 0x04; a 0x05 or 0x06 line signs only origin, size and root). `verify_note` and `open_note`
+    refuse otherwise (`checkpoint_extensions_unsigned`), and the witness answers `add-checkpoint` and `sign-subtree`
+    with 403 `witness_extensions_unsigned`, so it never cosigns or serves to monitors text the log did not
+    authenticate;
   - `log_signature(text, name, signer)`, `sign_checkpoint(cp, signer, *, name=None, pq=None, timestamp=0)` taking an
     Ed25519 private key or any `SigningKey`, and `is_empty_root`;
   - ML-DSA-44 subtree cosignatures (`subtree_message(cosigner, timestamp, origin, start, end, hash)`, `cosign_subtree`,
@@ -48,10 +53,12 @@
   - `Witness` holds ML-DSA-44 and Ed25519 keys (`key`, `more_keys`) and cosigns with each, answers `sign-subtree`, and
     keeps the latest cosigned checkpoint for the monitor endpoint `GET <hex SHA-256 of origin>/checkpoint`;
     `serve_witness` serves all three; clients `sign_subtree` and `fetch_checkpoint`;
-  - `NoteError.code` and `WitnessRefused.code` return a code from `refusal_codes.json` (61 new codes); the text after
+  - `NoteError.code` and `WitnessRefused.code` return a code from `refusal_codes.json` (62 new codes); the text after
     the first `:` is detail. The refusal lint now covers the witness module.
   Minor, not patch: `subtree_message` takes the subtree start, `sign_checkpoint` takes keyword arguments after the
-  signer, the 0.13 message texts are replaced by codes, and `Witness.add_checkpoint` returns one line per key.
+  signer, `verify_inclusion`'s keyword `tree_root` is renamed `root_hash` (with no alias: a call that names
+  `tree_root=` raises `TypeError`; positional calls are unchanged), the 0.13 message texts are replaced by codes, and
+  `Witness.add_checkpoint` returns one line per key.
 
 ## 0.13.0 (2026-11-29)
 

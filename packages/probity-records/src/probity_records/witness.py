@@ -32,7 +32,6 @@ holds both directions of a cross-check against filippo.io/torchwood on Go's cryp
 from __future__ import annotations
 
 import base64
-import binascii
 import fcntl
 import hashlib
 import http.client
@@ -65,7 +64,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from .clock import NS_PER_S, Clock
-from .core import is_utf8_text, unb64
+from .core import NoncanonicalBase64, is_utf8_text, unb64
 
 SIG_ED25519 = 0x01
 SIG_ECDSA = 0x02
@@ -80,8 +79,9 @@ KNOWN_TYPES = (SIG_ED25519, SIG_ECDSA, SIG_COSIGNATURE_V1, SIG_RFC6962, SIG_MLDS
 LOG_TYPES = (SIG_ED25519, SIG_ECDSA, SIG_RFC6962, SIG_MLDSA44)
 #: Types a witness cosigns with (c2sp.org/tlog-cosignature).
 WITNESS_TYPES = (SIG_COSIGNATURE_V1, SIG_MLDSA44)
-#: Log signature types that sign the whole note text, extension lines included.
-COVERS_EXTENSIONS = (SIG_ED25519, SIG_ECDSA)
+#: Signature types whose line signs the whole note text, extension lines included. A 0x05 line signs a tree head and
+#: a 0x06 line signs origin, size and root only, so the extension lines beside them are text nobody authenticated.
+COVERS_EXTENSIONS = (SIG_ED25519, SIG_ECDSA, SIG_COSIGNATURE_V1)
 ECDSA_CURVES = ("secp256r1", "secp384r1", "secp521r1")
 MLDSA44_SIG_LEN = 2420
 SUBTREE_LABEL = b"subtree/v1\n\x00"  # 12 bytes (c2sp.org/tlog-cosignature, CosignedSubtree)
@@ -100,7 +100,8 @@ class NoteError(ValueError):
 
     @property
     def code(self) -> str:
-        return str(self.args[0]).split(":", 1)[0] if self.args else ""
+        message = self.args[0] if self.args else ""
+        return message.split(":", 1)[0] if isinstance(message, str) else ""
 
 
 # ---- RFC 9162 tree --------------------------------------------------------------------------------
@@ -284,23 +285,34 @@ def verify_subtree_consistency(proof: Sequence[bytes], size: int, root_hash: byt
 
 # ---- signed notes ---------------------------------------------------------------------------------
 def b64decode_canonical(text: str) -> bytes:
+    """The bytes of canonical padded base64, read by the package's one rule (``core.unb64``, as the TypeScript twin
+    reads it). The code says which way it failed: text that decodes only in a non-canonical spelling is
+    ``note_base64_noncanonical``, anything else (a value that is not a ``str``, a byte outside the alphabet, wrong
+    padding) is ``note_base64_invalid``."""
     try:
         return unb64(text)
-    except ValueError as exc:
-        # One base64 rule for the package and its TypeScript twin (core.unb64); the code says which way it failed.
-        try:
-            if not isinstance(text, str):
-                raise TypeError("base64 text is a str")
-            base64.b64decode(text, validate=True)
-        except (binascii.Error, ValueError, TypeError):
-            raise NoteError(f"note_base64_invalid:{text!r}") from exc
+    except NoncanonicalBase64 as exc:
         raise NoteError(f"note_base64_noncanonical:{text!r}") from exc
+    except ValueError as exc:
+        raise NoteError(f"note_base64_invalid:{text!r}") from exc
 
 
 def parse_decimal(text: str, what: str) -> int:
-    if len(text) > 19 or not _DECIMAL.match(text) or int(text) > MAX_TIMESTAMP:
+    """An ASCII decimal with no leading zeros, at most ``MAX_TIMESTAMP``: the one reader of a size, index, time or
+    threshold in this module."""
+    if not isinstance(text, str) or len(text) > 19 or not _DECIMAL.match(text):
         raise NoteError(f"note_decimal_invalid:{what} must be an ASCII decimal with no leading zeros")
-    return int(text)
+    value = int(text)
+    if value > MAX_TIMESTAMP:
+        raise NoteError(f"note_decimal_invalid:{what} must be an ASCII decimal with no leading zeros")
+    return value
+
+
+def _size_line(text: str, what: str) -> int:
+    """A ``text/x.tlog.size`` body (c2sp.org/tlog-witness): a tree size in decimal, then one newline."""
+    if not isinstance(text, str) or not text.endswith("\n"):
+        raise NoteError(f"note_decimal_invalid:{what} is a decimal and a newline")
+    return parse_decimal(text[:-1], what)
 
 
 def valid_name(name: str) -> bool:
@@ -536,18 +548,23 @@ class OpenedNote:
 
 def open_note(note: str, keys: Iterable[VerifierKey]) -> OpenedNote:
     """c2sp.org/signed-note verification: lines from unknown (name, key id) pairs are ignored, a known key whose
-    line fails rejects the note, and a note with no verified line from a known key is rejected."""
+    line fails rejects the note, and a note with no verified line from a known key is rejected. The text it returns
+    is text a verified line signed: when every verified line signs only a checkpoint's origin, size and root (0x05,
+    0x06), a checkpoint that carries extension lines is refused (``checkpoint_extensions_unsigned``)."""
     parsed = parse_note(note)
     known = {(k.name, k.id): k for k in keys}
-    verified, unknown = [], []
+    verified, unknown, types = [], [], set()
     for line in parsed.sigs:
         key = known.get((line.name, line.key_id))
         if key is None:
             unknown.append(line)
             continue
         verified.append((line, verify_line(key, parsed.text, line)))
+        types.add(key.sig_type)
     if not verified:
         raise NoteError("note_unverified:no signature from a known key")
+    if not types & set(COVERS_EXTENSIONS):  # every verified line is 0x05 or 0x06, so the text is a checkpoint
+        require_extensions_signed(parse_checkpoint(parsed.text), types)
     return OpenedNote(parsed.text, tuple(verified), tuple(unknown))
 
 
@@ -561,8 +578,19 @@ class Checkpoint:
     extensions: tuple[str, ...] = ()
 
     def text(self) -> str:
-        lines = [self.origin, str(self.size), base64.b64encode(self.root).decode(), *self.extensions]
+        if not _ints(self.size):  # ":d" would write True as 1: a bool is no tree size
+            raise NoteError("checkpoint_malformed:the tree size is an int")
+        lines = [self.origin, f"{self.size:d}", base64.b64encode(self.root).decode(), *self.extensions]
         return "\n".join(lines) + "\n"
+
+
+def require_extensions_signed(cp: Checkpoint, types: Iterable[int]) -> None:
+    """The one rule for extension lines, applied wherever a checkpoint is accepted (``verify_note``, ``open_note``,
+    the witness's ``add-checkpoint`` and ``sign-subtree``): extension lines are accepted only beside a verified line
+    whose type signs them (``COVERS_EXTENSIONS``). Without one, they are text no key authenticated, and a witness that
+    took them would cosign them and serve them to monitors as checked."""
+    if cp.extensions and not set(types) & set(COVERS_EXTENSIONS):
+        raise NoteError("checkpoint_extensions_unsigned:no verified signature covers the extension lines")
 
 
 def parse_checkpoint(text: str) -> Checkpoint:
@@ -982,8 +1010,7 @@ def verify_note(note: str, policy: Policy, now: int | None = None, max_age: int 
             cosigned[wname] = ts
     if not log_types:
         raise NoteError("checkpoint_log_signature_missing")
-    if cp.extensions and not log_types & set(COVERS_EXTENSIONS):
-        raise NoteError("checkpoint_extensions_unsigned:no verified log signature covers the extension lines")
+    require_extensions_signed(cp, log_types)
     if not policy.satisfied(set(cosigned)):
         raise NoteError(f"witness_quorum_not_met:{policy.quorum}:cosigned_by_{sorted(cosigned) or 'none'}")
     return VerifiedCheckpoint(cp, cosigned, frozenset(log_types))
@@ -1181,6 +1208,10 @@ class Witness:
             signed.append(line)
         if not signed:
             raise WitnessRefused(403, "witness_log_signature_missing")
+        try:
+            require_extensions_signed(cp, (trusted[(s.name, s.key_id)].sig_type for s in signed))
+        except NoteError as exc:  # the witness cosigns and serves only text the log authenticated
+            raise WitnessRefused(403, f"witness_extensions_unsigned:{exc}") from exc
         return parsed, cp, tuple(signed)
 
     def add_checkpoint(self, body: str) -> str:
@@ -1226,6 +1257,10 @@ class Witness:
             verify_line(own_key, parsed.text, line)
         except NoteError as exc:
             raise WitnessRefused(403, f"witness_checkpoint_not_cosigned:{exc}") from exc
+        try:
+            require_extensions_signed(cp, (own_key.sig_type,))  # a 0x06 line never signed the extension lines
+        except NoteError as exc:
+            raise WitnessRefused(403, f"witness_extensions_unsigned:{exc}") from exc
         if end > cp.size:
             raise WitnessRefused(400, f"witness_subtree_invalid:[{start}, {end}) beyond size {cp.size}")
         if not verify_subtree_consistency(proof, cp.size, cp.root, start, end, sub_hash):
@@ -1285,15 +1320,16 @@ def serve_witness(witness: Witness, host: str = "127.0.0.1", port: int = 0) -> T
             if handle is None:
                 self._refuse(404, "witness_not_found")
                 return
-            declared = self.headers.get("Content-Length", "0").strip()
+            declared = self.headers.get("Content-Length", "0").strip(" \t")  # RFC 9110 OWS, and nothing else
             if not _DECIMAL.match(declared) or len(declared) > 19:
                 self._refuse(400, "witness_request_malformed:Content-Length is not an ASCII decimal")
                 return
-            if int(declared) > _MAX_REQUEST:
+            length = int(declared)
+            if length > _MAX_REQUEST:
                 self._refuse(400, "witness_request_too_large")
                 return
             try:
-                out = handle(self.rfile.read(int(declared)).decode())
+                out = handle(self.rfile.read(length).decode())
             except WitnessRefused as exc:
                 self._reply(exc.status, exc.body or exc.message + "\n",
                             "text/x.tlog.size" if exc.status == 409 else "text/plain")
@@ -1313,7 +1349,7 @@ def serve_witness(witness: Witness, host: str = "127.0.0.1", port: int = 0) -> T
             data = body.encode()
             self.send_response(status)
             self.send_header("Content-Type", ctype)
-            self.send_header("Content-Length", str(len(data)))
+            self.send_header("Content-Length", f"{len(data):d}")
             self.end_headers()
             self.wfile.write(data)
 
@@ -1328,9 +1364,10 @@ def _request(req: urllib.request.Request, timeout: float, opener: Callable[..., 
             data = resp.read()
     except urllib.error.HTTPError as exc:
         body = exc.read().decode(errors="replace")
-        raise WitnessRefused(exc.code, f"witness_remote_refused:{body.strip() or exc.reason}", body) from exc
+        detail = body.rstrip("\n") or exc.reason
+        raise WitnessRefused(exc.code, f"witness_remote_refused:{detail}", body) from exc
     try:
-        return str(data.decode())
+        return data.decode()
     except UnicodeDecodeError as exc:
         raise WitnessRefused(502, "witness_response_malformed:the witness answered with bytes that are not UTF-8") from exc
 
@@ -1461,7 +1498,7 @@ class Feed:
 
     def _cosign(self, url: str, wkey: VerifierKey, note: str, leaves: list[bytes]) -> str:
         state = self._state(wkey)
-        old = int(state.read_text()) if state.exists() else 0
+        old = _size_line(state.read_text(), "witness size") if state.exists() else 0
         for _ in range(2):
             if old > len(leaves):
                 raise WitnessRefused(409, f"witness_beyond_journal:{wkey.name} holds size {old}, past this journal's {len(leaves)}")
@@ -1471,7 +1508,7 @@ class Feed:
             except WitnessRefused as exc:
                 if exc.status != 409:
                     raise
-                old = parse_decimal(exc.body.strip(), "witness size")  # its own latest size: prove from there
+                old = _size_line(exc.body, "witness size")  # its own latest size: prove from there
                 continue
             _write_whole(state, f"{len(leaves)}\n")
             return response

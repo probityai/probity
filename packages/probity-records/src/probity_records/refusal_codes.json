@@ -4155,6 +4155,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/witness_empty_root_required"
   },
   {
+   "code": "witness_extensions_unsigned",
+   "check": "witness.protocol",
+   "meaning": "the checkpoint carries extension lines that no verified signature beside them signs, so the witness neither cosigns nor serves them",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/witness_extensions_unsigned"
+  },
+  {
    "code": "witness_lag_exceeded",
    "check": "witness.protocol",
    "meaning": "the journal has run further past its last witnessed size than the lag gate allows",

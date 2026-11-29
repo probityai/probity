@@ -7,11 +7,13 @@ is never a tree size, index or timestamp; base64 is read by ``core.unb64``, the 
 
 from __future__ import annotations
 
+import base64
+
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from probity_records import witness as w
-from probity_records.core import unb64
+from probity_records.core import NoncanonicalBase64, unb64
 
 LONE = "\ud800"
 
@@ -83,3 +85,57 @@ def test_base64_is_read_by_the_package_rule_and_the_code_says_why(text: str) -> 
     assert _code(lambda: w.b64decode_canonical(b"AAAA")) == "note_base64_invalid"  # type: ignore[arg-type]
     assert _code(lambda: w.b64decode_canonical("AB==")) == "note_base64_noncanonical"
     assert _code(lambda: w.b64decode_canonical("!!!!")) == "note_base64_invalid"
+
+
+@pytest.mark.parametrize("text", ["AB==", "AAB=", "AAAB", "AQ==", "AR=="])
+def test_core_names_a_noncanonical_spelling_and_the_witness_reads_that_name(text: str) -> None:
+    """``core.unb64`` raises ``NoncanonicalBase64`` exactly when the text decodes but is not the one spelling of its
+    bytes, so the witness tells the two refusals apart without a second decoder."""
+    canonical = base64.b64encode(base64.b64decode(text)).decode() == text
+    if canonical:
+        assert unb64(text) == base64.b64decode(text)
+        return
+    with pytest.raises(NoncanonicalBase64):
+        unb64(text)
+    assert _code(lambda: w.b64decode_canonical(text)) == "note_base64_noncanonical"
+
+
+@pytest.mark.parametrize("text", [None, b"AAAA", "!!!!", "AAA", "A===", " AAAA", "AAAA\n"])
+def test_text_that_is_not_base64_is_no_noncanonical_spelling(text: object) -> None:
+    with pytest.raises(ValueError) as exc:
+        unb64(text)
+    assert not isinstance(exc.value, NoncanonicalBase64)
+
+
+@pytest.mark.parametrize("body,size", [("7\n", 7), ("0\n", 0)])
+def test_a_witness_size_body_is_a_decimal_and_one_newline(body: str, size: int) -> None:
+    assert w._size_line(body, "witness size") == size
+
+
+@pytest.mark.parametrize("body", ["7", " 7\n", "7 \n", "7\n\n", "07\n", "²\n", "", None])
+def test_a_witness_size_body_outside_its_grammar_is_refused(body: object) -> None:
+    assert _code(lambda: w._size_line(body, "witness size")) == "note_decimal_invalid"  # type: ignore[arg-type]
+
+
+def test_a_checkpoint_writes_only_an_int_size() -> None:
+    assert w.Checkpoint("log", 3, bytes(32)).text().split("\n")[1] == "3"
+    for size in (True, "3", 3.0):
+        assert _code(lambda size=size: w.Checkpoint("log", size, bytes(32)).text()) == "checkpoint_malformed"
+
+
+def test_a_refusal_whose_argument_is_no_text_has_no_code() -> None:
+    assert w.NoteError().code == "" and w.NoteError(7).code == "" and w.NoteError("a:b").code == "a"
+
+
+def test_a_policy_reads_high_bit_octets_as_opaque_names() -> None:
+    """c2sp.org/tlog-policy, Character set: octets with the high bit set are opaque, and a name is an octet string, so
+    a label that is not UTF-8 is a name like any other. The vkey inside a line keeps its UTF-8 name check, so no such
+    octet reaches a key id or a signed message."""
+    vk = w.VerifierKey.cosignature_v1("wit.example", Ed25519PrivateKey.generate().public_key()).encode()
+    raw = b"witness \xe9 " + vk.encode() + b"\ngroup g\xff any \xe9\nquorum g\xff\n"
+    from_bytes = w.parse_policy(raw)
+    from_text = w.parse_policy(raw.decode("utf-8", "surrogateescape"))
+    assert from_bytes == from_text and from_bytes.quorum == "g\udcff" and list(from_bytes.witnesses) == ["\udce9"]
+    assert from_bytes.satisfied({"\udce9"}) and not from_bytes.satisfied(set())
+    assert _code(lambda: w.parse_policy("witness \udce9 " + vk[:3] + "\udce9" + vk[3:] + "\nquorum \udce9\n")) \
+        == "vkey_malformed"
