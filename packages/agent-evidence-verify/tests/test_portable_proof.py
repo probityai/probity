@@ -8,12 +8,15 @@ from pathlib import Path
 
 import portable_proof_builder as pb
 import pytest
-from agent_evidence_verify import evmsig, portable_proof as pp
+from agent_evidence_verify import evmsig
+from agent_evidence_verify import portable_proof as pp
 
 SUITE = Path(__file__).parent / "data" / "authority-dispatch" / "proofable-2026-11-23"
 PUBLISHED = json.loads((SUITE / "portable-proofs.json").read_text(encoding="utf-8"))
 PUBLISHER = "0xa41494e1e5f9e5eaf786961e6ef84cd1a3071eec"
 PIN = frozenset({pb.address(pb.KEY)})
+CHAIN_ERROR = ("qHash cannot be recomputed: the EIP-191 profile needs a positive integer chainId "
+               "and no chain member")
 
 
 def _signed() -> dict:
@@ -81,10 +84,8 @@ def test_the_high_s_twin_of_a_valid_signature_is_refused():
      "the did's address is not walletAddress"),
     (lambda e: e.update(signature="0x1234"), "signature is not 65 hex bytes"),
     (lambda e: e.update(signature="0x" + "00" * 64 + "1b"), "no public key recovers from the signature"),
-    (lambda e: e.update(chain="eip155:8453"), "qHash cannot be recomputed: the EIP-191 profile needs "
-     "a positive integer chainId and no chain member"),
-    (lambda e: e.update(chainId=True), "qHash cannot be recomputed: the EIP-191 profile needs a "
-     "positive integer chainId and no chain member"),
+    (lambda e: e.update(chain="eip155:8453"), CHAIN_ERROR),
+    (lambda e: e.update(chainId=True), CHAIN_ERROR),
     (lambda e: e.pop("verifierIds"), "qHash cannot be recomputed: the envelope has no verifierIds member"),
     (lambda e: e.update(verifierIds="ownership-basic"),
      "the signer message cannot be rebuilt: verifierIds is not a list of strings"),

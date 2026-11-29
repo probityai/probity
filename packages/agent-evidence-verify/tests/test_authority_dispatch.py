@@ -15,7 +15,8 @@ from pathlib import Path
 
 import portable_proof_builder as pb
 import pytest
-from agent_evidence_verify import authority_dispatch as ad, corpus
+from agent_evidence_verify import authority_dispatch as ad
+from agent_evidence_verify import corpus
 
 DATA = Path(__file__).parent / "data" / "authority-dispatch"
 VECTORS = DATA / "vectors"
@@ -157,6 +158,13 @@ def test_the_contract_field_name_for_the_limit_is_read(tmp_path):
     _edit(path, lambda r: r["authorityEvidence"].update(
         freshnessLimitSeconds=r["authorityEvidence"].pop("maxAgeSeconds")))
     assert ad.judge(path) == ("deny", "authority_evidence_stale")
+
+
+def test_evidence_observed_after_the_decision_is_inconsistent(tmp_path):
+    path = _case(tmp_path)
+    _edit(path, lambda r: r["authorityEvidence"].update(observedAt="2026-10-03T12:00:30Z",
+                                                        evidenceAgeSeconds=-30))
+    assert ad.judge(path) == ("deny", "evidence_age_inconsistent")
 
 
 def test_two_different_limits_are_refused(tmp_path):

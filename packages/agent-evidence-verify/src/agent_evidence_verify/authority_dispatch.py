@@ -48,7 +48,7 @@ import math
 import re
 from collections.abc import Callable
 from dataclasses import dataclass
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -80,7 +80,7 @@ MAX_RECORD_BYTES = 1 << 20
 MAX_PAYLOAD_BYTES = 16 << 20
 MAX_SUITE_FILE_BYTES = 16 << 20
 _TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$")
-_EPOCH = datetime(1970, 1, 1, tzinfo=timezone.utc)
+_EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
 class RecordError(ValueError):
@@ -171,7 +171,7 @@ def _time(value: object, where: str) -> datetime:
     if not isinstance(value, str) or not _TIME.match(value):
         raise RecordError(f"{where} is not an RFC 3339 time with a zone")
     try:
-        return datetime.fromisoformat(value.replace("Z", "+00:00"))
+        return datetime.fromisoformat(value)
     except ValueError as exc:
         raise RecordError(f"{where} is not a valid time ({exc})") from exc
 
@@ -294,6 +294,9 @@ def decide(data: Any, payload: bytes, selected_limit: float | None = None) -> di
     def age_mismatch() -> str | None:
         s = shape()
         derived = (s["decided"] - s["observed"]).total_seconds()
+        if derived < 0:
+            # Evidence observed after the decision was not available to it.
+            return f"observedAt is {-derived} s after decisionTime"
         if s["age"] != derived:
             return (f"evidenceAgeSeconds is {s['age']}, decisionTime minus observedAt is "
                     f"{derived}")

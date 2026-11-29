@@ -54,7 +54,7 @@ reason `authorized`.
 | --- | --- | --- |
 | 1 | `contract_id_missing` | it carries no `contractId` |
 | 2 | `contract_id_unknown` | `contractId` is not `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1` |
-| 3 | `evidence_age_inconsistent` | `evidenceAgeSeconds` is not `decisionTime` minus `observedAt` |
+| 3 | `evidence_age_inconsistent` | `evidenceAgeSeconds` is not `decisionTime` minus `observedAt`, or `observedAt` is after `decisionTime` |
 | 4 | `freshness_limit_not_selected` | you selected a limit with `--freshness-limit`, and the record states another one |
 | 5 | `authority_evidence_stale` | the evidence is older than the limit (evidence exactly as old as the limit is fresh) |
 | 6 | `grant_revoked` | a grant in the chain was revoked at or before `decisionTime` |
@@ -132,6 +132,14 @@ contract's checks give the same answer from them. It does not show that the gran
 read was complete, that a revocation reached every enforcement point in time, or that the side effect
 committed. Those need the status source and the target-side observation that the contract's record
 fields name.
+
+An agreeing row says nothing about the members no signature covers. Changing the approved and
+dispatched tool or target together, or the revocations, does not break the tie by itself.
+Changing the revocations does change the decision, and so breaks agreement with the signed outcome.
+The reader checks scope narrowing between hops, but not that each hop's grantee is the next hop's
+grantor; in a chain longer than one hop, only the first and last hops are bound. `SHA256SUMS` and
+`manifest.json` catch a file changed by accident, but whoever publishes the suite can rewrite them.
+The anchors are the commit you pin and the signer you pin.
 
 ## Source
 
