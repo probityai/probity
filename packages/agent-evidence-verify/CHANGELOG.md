@@ -7,7 +7,8 @@
   names the deciding check and says why, in the contract's order. With one record it follows the external-verifier
   contract of the `vectors-authority-at-dispatch` corpus (exit 0 allow, 1 deny) and gives the corpus's answer on all
   fourteen cases. `--freshness-limit` selects the deployed limit, and a record stating another one is denied
-  `freshness_limit_not_selected`. A record that cannot be judged (a repeated member, a mistyped member, a time with no
+  `freshness_limit_not_selected`. Evidence observed after `decisionTime` is denied `evidence_age_inconsistent`;
+  the corpus's reference reader accepts a matching negative age. A record that cannot be judged (a repeated member, a mistyped member, a time with no
   zone, a payload path outside its directory) exits 2 naming the member, never allow or deny. Corpus mode answers
   `authority-at-dispatch/v1` with the same checks.
 - With `--envelopes` or `--suite` and a pinned `--signer`, each record's signed outcome (a CAIP-380 portable proof

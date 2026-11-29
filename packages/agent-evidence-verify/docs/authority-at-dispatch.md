@@ -63,7 +63,10 @@ reason `authorized`.
 | 9 | `dispatch_not_approved` | the dispatched tool, target or bytes are not the approved ones, or the tool is outside the last hop's scope |
 
 Without `--freshness-limit`, check 4 does not run. The order and codes are then the corpus's
-eight, and the reader gives the corpus's answer on every case. The contract names the deployed limit
+eight, and the reader gives the corpus's answer on every case. It is stricter than the corpus's
+reference reader in one place: evidence observed after `decisionTime` is denied
+`evidence_age_inconsistent`, where the reference reader accepts a matching negative age.
+The contract names the deployed limit
 `freshnessLimitSeconds`; the corpus records name it `maxAgeSeconds`. A record may carry either. If
 it carries both, they must agree, or the record cannot be judged. The contract has the reader refuse
 a limit other than the one the consumer selected, and `--freshness-limit` is how you select it.
