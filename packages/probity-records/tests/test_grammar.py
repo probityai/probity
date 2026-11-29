@@ -24,7 +24,8 @@ from probity_records import (
 )
 
 GRAMMAR = Path(__file__).resolve().parents[1] / "grammar"
-FILES = ("compact-jws", "constraint-url", "integer", "stamp", "target-uri", "timestamp", "trust-bundle", "x509")
+FILES = ("compact-jws", "constraint-url", "integer", "ip-address", "special-addresses", "stamp", "target-uri", "timestamp",
+         "trust-bundle", "x509")
 
 
 def rules(name: str) -> dict[str, Any]:

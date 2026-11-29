@@ -83,7 +83,7 @@ URL = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*)://([^/?#]*)([^?#]*)(?:[?#].*)?")
 AUTHORITY = re.compile(r"(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.\-]+)(?::([1-9][0-9]{0,4}))?")
 HOST_LABEL = re.compile(r"[A-Za-z0-9\-]{1,63}")
 NUMERIC_LABEL = re.compile(r"[0-9]+|0[xX][0-9A-Fa-f]*")
-IPV4 = re.compile(r"(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}")
+IPV4 = addresses.IPV4  # the dotted quad of grammar/ip-address.json, the same text in both grammar files
 PATH = re.compile(r"(?:/(?!\.\.?(?:/|$))[^/]+)*/?")
 #: Percent escapes that decode to a dot, a path separator or another escape: a server that decodes them before it
 #: resolves dot segments reads a different path than the one the constraint checked.

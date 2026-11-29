@@ -23,11 +23,12 @@ SRC = PACKAGE / "src" / "probity_records"
 TS_SRC = PACKAGE.parents[1] / "node" / "probity-records-verify" / "src"
 
 #: The Python request readers: no finding of any kind.
-PY_STRICT = ("certificate", "possession", "stamp", "trust_bundle", "verified_identities")
-#: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of codes.
+PY_STRICT = ("addresses", "certificate", "constraints", "possession", "stamp", "trust_bundle", "verified_identities")
+#: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of
+#: codes, the generated special-address table.
 PY_NOT_READERS = ("__init__", "__main__", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
                   "delegation_vectors", "digests_vectors", "erasure_vectors", "grant_body_vectors", "identity_vectors",
-                  "refusal_codes", "refusal_lint", "verified_identities_vectors")  # fmt: skip
+                  "refusal_codes", "refusal_lint", "special_addresses", "verified_identities_vectors")  # fmt: skip
 #: Every other Python file, with the findings it has today. The count is exact: a file that loses a call lowers its pin in the same change. ``core`` keeps one
 #: ``int``: ``decimal``, the one function that turns grammar-matched digits into a number. The older record readers
 #: (journal, quorum, authority, governance, oidc_approval, otel, exports) still turn received members into text; they
@@ -38,7 +39,6 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'canonical_identity': {'int()': 1},
     'celexpr': {'int()': 2, 'str()': 1},
     'clock': {},
-    'constraints': {},
     'core': {'int()': 1, 'str()': 2},
     'digests': {'int()': 1, 'str()': 1},
     'erasure': {'int()': 2, 'lower()': 2},
@@ -61,7 +61,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'witness': {'int()': 6, 'isdigit()': 2, 'str()': 1, 'strip()': 3},
 }
 #: The TypeScript request readers: no finding of any kind.
-TS_STRICT = ("verified.ts", "x509.ts")
+TS_STRICT = ("addresses.ts", "special-addresses.ts", "verified.ts", "x509.ts")
 #: Every other TypeScript file, with the findings it has today. ``sf.ts`` reads a number from digits its own pattern
 #: matched and writes one back; ``verify.ts`` holds the older record readers.
 TS_PINNED: dict[str, dict[str, int]] = {
@@ -72,15 +72,23 @@ TS_PINNED: dict[str, dict[str, int]] = {
     'identity.ts': {'parseInt()': 1, 'toLowerCase()': 1},
     'revocation.ts': {'Date': 1},
     'sf.ts': {'Number()': 1, 'String()': 1},
-    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 36, 'trim()': 1},
-    'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'parseInt()': 1, 'toLowerCase()': 11, 'trim()': 1},
+    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 35, 'trim()': 1},
+    'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'net address parser': 1, 'parseInt()': 1,
+                      'toLowerCase()': 11, 'trim()': 1},
 }
 
 STRIP = frozenset({"strip", "lstrip", "rstrip"})
 CASE = frozenset({"lower", "upper", "casefold", "title", "swapcase", "capitalize"})
 CLASSIFY = frozenset({"isdigit", "isdecimal", "isnumeric", "isalnum", "isalpha", "isspace"})
 PARSERS = frozenset({"fromisoformat", "strptime", "urlsplit", "urlparse", "load_der_x509_certificate",
-                     "load_pem_x509_certificate", "timestamp", "parsedate_to_datetime"})  # fmt: skip
+                     "load_pem_x509_certificate", "timestamp", "parsedate_to_datetime", "ip_address", "ip_network",
+                     "ip_interface", "IPv4Address", "IPv6Address", "IPv4Network", "IPv6Network", "IPv4Interface",
+                     "IPv6Interface"})  # fmt: skip
+#: ``ipaddress`` reads address text by its own release's rules, and its ``is_global``-style answers come from a table
+#: that changes between releases: a reader imports none of it and asks none of them (grammar/ip-address.json and
+#: grammar/special-addresses.json instead).
+ADDRESS_CLASSES = frozenset({"is_global", "is_private", "is_reserved", "is_loopback", "is_link_local",
+                             "is_multicast", "is_unspecified", "is_site_local", "ipv4_mapped", "sixtofour", "teredo"})  # fmt: skip
 REGEX_CALLS = frozenset({"compile", "match", "fullmatch", "search", "sub", "findall", "split", "finditer"})
 REGEX_CLASS = re.compile(r"\\[dDwWsSb]")
 
@@ -91,6 +99,11 @@ def py_findings(source: str) -> Counter[str]:
     caught = {h.name for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler) and h.name}
     found: Counter[str] = Counter()
     for node in ast.walk(tree):
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            names = [node.module or ""] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]
+            found["platform parser"] += sum(name.split(".")[0] == "ipaddress" for name in names)
+        if isinstance(node, ast.Attribute) and node.attr in ADDRESS_CLASSES:
+            found["platform parser"] += 1
         if not isinstance(node, ast.Call):
             continue
         f = node.func
@@ -128,6 +141,7 @@ TS_RULES = {
     "X509Certificate": re.compile(r"\bX509Certificate\b"),
     "toLowerCase()": re.compile(r"\.to(?:Locale)?(?:Lower|Upper)Case\(\)"),
     r"\d in a pattern": re.compile(r"\\[dDwWsS]"),
+    "net address parser": re.compile(r"\bisIP(?:v4|v6)?\(|\bBlockList\b|\bSocketAddress\b"),
 }
 
 
@@ -147,14 +161,17 @@ def test_the_scans_find_what_they_look_for() -> None:
     """A scan that finds nothing in code that has it is a broken scan."""
     sample = ("import re\ntry:\n    pass\nexcept ValueError as exc:\n    a = str(exc)\n"
               "b = str(x)\nc = list(map(str, y))\nd = int(z)\ne = t.strip()\nf = t.strip(' ')\ng = t.lower()\n"
-              "h = t.isdigit()\ni = re.compile(r'\\d+')\nj = when.timestamp()\nk = urlsplit(u)\n")  # fmt: skip
+              "h = t.isdigit()\ni = re.compile(r'\\d+')\nj = when.timestamp()\nk = urlsplit(u)\n"
+              "import ipaddress\nfrom ipaddress import ip_address\nm = ip_address(h).is_global\nn = a.is_private\n")  # fmt: skip
     assert py_findings(sample) == {"str()": 2, "int()": 1, "strip()": 1, "lower()": 1, "isdigit()": 1,
-                                   r"\d in a pattern": 1, "platform parser": 2}  # fmt: skip
+                                   r"\d in a pattern": 1, "platform parser": 7}  # fmt: skip
     twin = ('const a = String(x); // String(y)\n// String(z)\nconst b = s.trim(), c = parseInt(s, 10), d = Number(s);\n'
             'const e = Date.parse(s), f = new Date(0), g = new X509Certificate(der), h = s.toLowerCase();\n'
-            'const i = /^\\d+$/, j = String.fromCharCode(65), k = n.toString(10);\n')  # fmt: skip
+            'const i = /^\\d+$/, j = String.fromCharCode(65), k = n.toString(10);\n'
+            'const l = isIP(h), m = net.isIPv6(h), o = new BlockList();\n')  # fmt: skip
     assert ts_findings(twin) == {"String()": 1, "trim()": 1, "parseInt()": 1, "Number()": 1, "Date": 2,
-                                 "X509Certificate": 1, "toLowerCase()": 1, r"\d in a pattern": 1}  # fmt: skip
+                                 "X509Certificate": 1, "toLowerCase()": 1, r"\d in a pattern": 1,
+                                 "net address parser": 3}  # fmt: skip
 
 
 def test_every_python_file_is_a_request_reader_pinned_or_not_a_reader() -> None:

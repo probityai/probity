@@ -2,9 +2,10 @@
 
 Every value is one a grant's ``url_pattern`` or ``url_safe`` constraint may be asked about. The families: each
 production's accepted and refused texts from the grammar file; every combination of a small set of schemes,
-separators, userinfo, hosts, ports, paths and query or fragment texts that each production treats differently; each
-code point of a troublesome set inserted at every position of a few accepted URLs; and values of other JSON types.
-The set is fixed by its seed, so a failing value is reproduced by its index.
+separators, userinfo, hosts, ports, paths and query or fragment texts that each production treats differently; every
+case of ``grammar/special-addresses.json`` as a host; each code point of a troublesome set inserted at every position
+of a few accepted URLs; and values of other JSON types. The set is fixed by its seed, so a failing value is reproduced
+by its index.
 """
 
 from __future__ import annotations
@@ -16,6 +17,8 @@ from pathlib import Path
 from typing import Any
 
 GRAMMAR = Path(__file__).resolve().parents[1] / "grammar" / "constraint-url.json"
+#: Every case of the special-address table: each registry row's first and last address and one either side.
+SPECIAL = Path(__file__).resolve().parents[1] / "grammar" / "special-addresses.json"
 
 SCHEMES = ("https", "http", "HTTPS", "Https", "ftp", "h", "", "1http", "ht+tp", "ht-tp.x")
 SEPARATORS = ("://", ":/", ":", ":///", "\\\\", ":\\\\", "//", ":/\\")
@@ -95,6 +98,9 @@ def _string_values() -> list[str]:
     for _ in range(GOOD_COMBINATIONS):
         out.append("".join((rng.choice(GOOD_SCHEMES), "://", rng.choice(GOOD_HOSTS), rng.choice(GOOD_PORTS),
                             rng.choice(GOOD_PATHS), rng.choice(GOOD_RESTS))))  # fmt: skip
+    for text, _ in json.loads(SPECIAL.read_text())["cases"]:
+        host = f"[{text}]" if ":" in text else text
+        out += [f"https://{host}/", f"http://{host}:8443/v1/x"]
     for url in ("https://api.example.com/v1/x?q=1", "http://[::1]:8443/", "https://a.example.com:443/v1/", base[0] + base[1]):
         for position in range(len(url) + 1):
             for ch in ODD:
