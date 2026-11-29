@@ -65,6 +65,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from .clock import NS_PER_S, Clock
+from .core import is_utf8_text, unb64
 
 SIG_ED25519 = 0x01
 SIG_ECDSA = 0x02
@@ -142,8 +143,8 @@ def inclusion_proof(index: int, leaves: Sequence[bytes]) -> list[bytes]:
 
 
 def verify_inclusion(index: int, size: int, leaf: bytes, proof: Sequence[bytes], root_hash: bytes) -> bool:
-    """RFC 9162 section 2.1.3.2."""
-    if not 0 <= index < size:
+    """RFC 9162 section 2.1.3.2: ``leaf`` (a leaf HASH) is at ``index`` of the tree of ``size`` with ``root_hash``."""
+    if type(index) is not int or type(size) is not int or not 0 <= index < size:
         return False
     fn, sn, r = index, size - 1, leaf
     for p in proof:
@@ -284,12 +285,14 @@ def verify_subtree_consistency(proof: Sequence[bytes], size: int, root_hash: byt
 # ---- signed notes ---------------------------------------------------------------------------------
 def b64decode_canonical(text: str) -> bytes:
     try:
-        raw = base64.b64decode(text, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise NoteError(f"note_base64_invalid:{text!r}") from exc
-    if base64.b64encode(raw).decode() != text:
-        raise NoteError(f"note_base64_noncanonical:{text!r}")
-    return raw
+        return unb64(text)
+    except ValueError as exc:
+        # One base64 rule for the package and its TypeScript twin (core.unb64); the code says which way it failed.
+        try:
+            base64.b64decode(text, validate=True)
+        except (binascii.Error, ValueError, TypeError):
+            raise NoteError(f"note_base64_invalid:{text!r}") from exc
+        raise NoteError(f"note_base64_noncanonical:{text!r}") from exc
 
 
 def parse_decimal(text: str, what: str) -> int:
@@ -300,16 +303,13 @@ def parse_decimal(text: str, what: str) -> int:
 
 def valid_name(name: str) -> bool:
     """A key, cosigner or origin name: 1 to 255 bytes, no Unicode space, no '+', no control character."""
-    try:
-        size = len(name.encode())
-    except UnicodeEncodeError:
-        return False
-    return bool(name) and size <= 255 and "+" not in name and not any(ch.isspace() or ord(ch) < 0x20 for ch in name)
+    return (is_utf8_text(name) and bool(name) and len(name.encode()) <= 255 and "+" not in name
+            and not any(ch.isspace() or ord(ch) < 0x20 for ch in name))
 
 
 def valid_key_name(name: str) -> bool:
     """A signed-note key name: non-empty, no Unicode space, no '+'. The 255-byte limit is a cosigner name's."""
-    return bool(name) and "+" not in name and not any(ch.isspace() for ch in name)
+    return is_utf8_text(name) and bool(name) and "+" not in name and not any(ch.isspace() for ch in name)
 
 
 def note_key_id(name: str, sig_type: int, public: bytes) -> bytes:
@@ -484,12 +484,10 @@ class Note:
 
 
 def parse_note(note: str) -> Note:
+    if not is_utf8_text(note):
+        raise NoteError("note_malformed:not UTF-8")
     if any(ord(ch) < 0x20 and ch != "\n" for ch in note):
         raise NoteError("note_control_character")
-    try:
-        note.encode()
-    except UnicodeEncodeError as exc:
-        raise NoteError("note_malformed:not UTF-8") from exc
     split = note.rfind("\n\n")
     if split < 0 or not note.endswith("\n"):
         raise NoteError("note_malformed:a signed note is text, a blank line, then signature lines")
@@ -553,6 +551,8 @@ class Checkpoint:
 
 
 def parse_checkpoint(text: str) -> Checkpoint:
+    if not is_utf8_text(text):
+        raise NoteError("checkpoint_malformed:not UTF-8")
     if not text.endswith("\n"):
         raise NoteError("checkpoint_malformed:checkpoint text ends in a newline")
     lines = text[:-1].split("\n")
@@ -902,7 +902,10 @@ class _PolicyReader:
 
 def parse_policy(text: str | bytes) -> Policy:
     """Read a policy from text or octets; names are opaque octets, so non-UTF-8 bytes survive as surrogates."""
-    raw = text if isinstance(text, bytes) else text.encode("utf-8", "surrogateescape")
+    try:
+        raw = text if isinstance(text, bytes) else text.encode("utf-8", "surrogateescape")
+    except UnicodeEncodeError as exc:  # a lone surrogate outside the escape range stands for no octet
+        raise NoteError("policy_control_character:a code point that is no octet") from exc
     if not _POLICY_BYTES.match(raw):
         raise NoteError("policy_control_character")
     reader = _PolicyReader()
