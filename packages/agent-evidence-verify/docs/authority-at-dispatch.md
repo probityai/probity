@@ -41,9 +41,23 @@ agent-evidence-vectors --corpus vectors-authority-at-dispatch \
 
 A record that cannot be judged exits 2 with a message that names the member, and prints no
 decision. That covers input that is not a JSON object, a repeated member, a member of the wrong
-type (a scope written as one string, a boolean age), a time without a zone, and a `payloadFile`
-that is absolute, climbs out of the record's directory or names no regular file. Such a record is
-never read as `allow`, and never as `deny`.
+type (a scope written as one string, a boolean age), a time without a zone, a `payloadFile` that
+is absolute, climbs out of the record's directory (directly or through a symbolic link), loops or
+names no regular file, and a file that cannot be read. Such a record is never read as `allow`, and
+never as `deny`.
+
+The reader refuses some records the corpus's reference reader decides. From check 3 on, it checks
+the shape of every member a later check reads before it runs any of them, so a record with no
+`approvedAction` is refused even when its age is inconsistent and the reference reader would deny
+it `evidence_age_inconsistent`. It refuses a revocation with a malformed `revokedAt` even for a
+grant outside the chain, which the reference reader passes over. And it reads a time only in the
+RFC 3339 form with a `T` and a zone (`Z` or `+hh:mm`), where the reference reader also takes times
+with no zone (when none of the record's times has one) or with a space for the `T`.
+
+Several records, or one record with `--summary` or `--expect`, are judged the same way, one table
+row each. With no signed outcome to agree with, a row passes only when its record is allowed. The
+run exits 0 when every record is allowed, 2 when any record cannot be judged, and 1 otherwise (a
+deny, or a count other than `--expect`).
 
 ## The checks, in order
 
@@ -99,34 +113,51 @@ It then binds the record to the signed `agent-job-authority-decision` statement:
 | the last hop's `grantId` | `delegationQHash` |
 | the first hop's grantor | `principal` |
 | the last hop's grantee | `agentWallet` |
-| the last hop's `grantId`, grantor, grantee, scope and `expiresAt` | the decision's `grant`, when it carries one |
+| the last hop's `grantId`, grantor, grantee and `expiresAt` | the decision's `grant` (`qHash`, `controllerWallet`, `agentWallet`, `expiresAt`), when it carries one |
+| the last hop's scope | the grant's `allowedActions` less its `deniedActions` |
 | `signedDecision.outcome` and `reason` | `outcome` and `reason` |
 
 Each row of the report lists the members it bound and the members no signature covers. A refused
-dispatch's signed decision carries no grant, so the scope and expiry of that record's last hop
-stay unsigned. The revocations, `notBefore`, the tools and targets, and `evidenceAgeSeconds` are
-never signed in this profile. The age is still checked, against the signed times.
+dispatch's signed decision carries no grant, so the scope and expiry of that record's last hop stay
+unsigned, and in a chain of two or more hops so does its grantor. In such a chain the signed
+decision binds only the first hop's grantor and the last hop's members: the first hop's grant id,
+grantee, scope and expiry, and every member of a hop between, are listed as unsigned. The
+revocations, `notBefore` and `evidenceAgeSeconds` are never signed in this profile; the age is
+still checked, against the signed times. The decision does sign `action` and `agentId` (for
+example `job.dispatch` and `proofable-authority-review`), but in the deploying service's own words:
+the contract maps neither to a record's tool or target, so the reader binds neither, and lists the
+tools and targets as unsigned.
 
 A record agrees when it is judged, tied, named by no other record, and its decision equals the
 signed outcome. An outcome other than `ALLOW` or `DENY` (`STEP_UP`, a list, null) agrees with no
 decision. An envelope published twice, and an envelope two records both name, fail every record
-that names it.
+that names it. Sameness is judged by the message the signature covers, not by the qHash: the
+qHash also covers the `did`, which the signer message does not, and the did's address is read
+without regard to letter case, so one signature can stand behind several qHashes. Two envelopes
+over one signed message count as one envelope published twice.
 
 With `--suite`, the reader also requires the following, and reports each failure against the file
 it is about:
 
-- every file it reads to be listed in `SHA256SUMS` with its digest;
-- the number of records to equal the `case_coverage.expected` value in `manifest.json` (and
-  `--expect`);
-- the number of envelopes to equal `portable_proofs.count`;
+- every file it reads to be listed in `SHA256SUMS` with its digest (a listed file it does not
+  read, such as the suite's README, is not checked);
+- at least one record, and a number of records equal to `--expect` (required with `--suite`) and to
+  the integer `case_coverage.expected` in `manifest.json`;
+- the number of envelopes to equal the integer `portable_proofs.count`;
 - `trace.jsonl` to list each record under exactly one case, along with that record's envelope qHash
-  and its delegation.
+  (in a list `authority_decision_qHashes`, or `authority_decision_qHash`) and its delegation
+  (`delegation_qHash`, a string);
+- each case directory and record to lie inside the suite directory once symbolic links are
+  followed.
 
-In comparison mode every record is read, whatever another record does. The output is one table row
-per record, then one `FAIL` line per problem, each naming its record or file. `--json` prints the
-whole report; `--summary FILE` appends the table and failures to a Markdown file, such as a CI step
-summary. Exit 0 when every record agrees and no suite problem was found, 1 otherwise, and 2 only
-when the envelope file itself cannot be read.
+In comparison mode every record is read, whatever another record does; a record that cannot be
+read or judged is a failure on its own row. The output is one table row per record, then one
+`FAIL` line per problem, each naming its record or file. `--json` prints the whole report;
+`--summary FILE` appends the table and failures to a Markdown file, such as a CI step summary.
+Exit 0 when every record agrees and no suite problem was found, and 1 otherwise, including when a
+suite file such as `portable-proofs.json` cannot be read. Exit 2 means the run was not made: a
+usage error, an `--envelopes` file that cannot be read, or a `--suite` path that is not a
+directory.
 
 ## What a pass does not establish
 
@@ -140,7 +171,8 @@ An agreeing row says nothing about the members no signature covers. Changing the
 dispatched tool or target together, or the revocations, does not break the tie by itself.
 Changing the revocations does change the decision, and so breaks agreement with the signed outcome.
 The reader checks scope narrowing between hops, but not that each hop's grantee is the next hop's
-grantor; in a chain longer than one hop, only the first and last hops are bound. `SHA256SUMS` and
+grantor; in a chain longer than one hop, only the first hop's grantor and the last hop's members
+are bound. `SHA256SUMS` and
 `manifest.json` catch a file changed by accident, but whoever publishes the suite can rewrite them.
 The anchors are the commit you pin and the signer you pin.
 

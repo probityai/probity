@@ -33,9 +33,9 @@ from . import evmsig
 
 SIGNER_HEADER = "Portable Proof Verification Request"
 SIGNATURE_METHOD = "eip191"
-_ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
-_QHASH = re.compile(r"^0x[0-9a-f]{64}$")
-_SIGNATURE = re.compile(r"^0x[0-9a-fA-F]{130}$")
+_ADDRESS = re.compile(r"0x[0-9a-fA-F]{40}")
+_QHASH = re.compile(r"0x[0-9a-f]{64}")
+_SIGNATURE = re.compile(r"0x[0-9a-fA-F]{130}")
 
 
 class EnvelopeError(ValueError):
@@ -108,7 +108,7 @@ def message(envelope: dict[str, Any]) -> str:
     if not isinstance(verifiers, list) or not all(isinstance(v, str) for v in verifiers):
         raise EnvelopeError("verifierIds is not a list of strings")
     wallet = envelope.get("walletAddress")
-    if not isinstance(wallet, str) or not _ADDRESS.match(wallet):
+    if not isinstance(wallet, str) or not _ADDRESS.fullmatch(wallet):
         raise EnvelopeError("walletAddress is not a 20-byte hex address")
     if type(subset["signedTimestamp"]) is not int:
         raise EnvelopeError("signedTimestamp is not an integer")
@@ -135,14 +135,14 @@ def did_address(did: Any) -> tuple[int, str] | None:
     if not (reference.isascii() and reference.isdecimal() and 1 <= len(reference) <= 32
             and str(int(reference)) == reference and int(reference) > 0):
         return None
-    if not _ADDRESS.match(address):
+    if not _ADDRESS.fullmatch(address):
         return None
     return int(reference), address.lower()
 
 
 def normal_address(value: Any) -> str | None:
     """A 0x address or a did:pkh:eip155 identifier as a lower-case address, else None."""
-    if isinstance(value, str) and _ADDRESS.match(value):
+    if isinstance(value, str) and _ADDRESS.fullmatch(value):
         return value.lower()
     parts = did_address(value)
     return parts[1] if parts else None
@@ -158,7 +158,7 @@ def verify(envelope: Any, signers: frozenset[str]) -> dict[str, Any]:
     if not isinstance(envelope, dict):
         return {"valid": False, "signer": None, "errors": ["the envelope is not a JSON object"]}
     stated = envelope.get("qHash")
-    if not isinstance(stated, str) or not _QHASH.match(stated):
+    if not isinstance(stated, str) or not _QHASH.fullmatch(stated):
         errors.append("qHash is not a 32-byte lower-case hex value")
     try:
         if qhash(envelope) != stated:
@@ -178,7 +178,7 @@ def verify(envelope: Any, signers: frozenset[str]) -> dict[str, Any]:
             errors.append("the did's address is not walletAddress")
     signer = None
     raw = envelope.get("signature")
-    if not isinstance(raw, str) or not _SIGNATURE.match(raw):
+    if not isinstance(raw, str) or not _SIGNATURE.fullmatch(raw):
         errors.append("signature is not 65 hex bytes")
     else:
         signature = bytes.fromhex(raw[2:])

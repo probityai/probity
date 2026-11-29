@@ -8,8 +8,8 @@ check that fails:
 
 1. the record carries ``contractId`` (``contract_id_missing``);
 2. ``contractId`` is the authority-at-dispatch contract (``contract_id_unknown``);
-3. ``evidenceAgeSeconds`` equals ``decisionTime`` minus ``observedAt``
-   (``evidence_age_inconsistent``);
+3. ``observedAt`` is not after ``decisionTime``, and ``evidenceAgeSeconds`` equals
+   ``decisionTime`` minus ``observedAt`` (``evidence_age_inconsistent``);
 4. when the consumer selects a freshness limit, the record's limit is that one
    (``freshness_limit_not_selected``; the check runs only with a selected limit);
 5. the age does not exceed the limit (``authority_evidence_stale``);
@@ -25,8 +25,10 @@ the order and the codes are those of the agent-evidence-vectors corpus
 corpus ``maxAgeSeconds``; a record may carry either, and one carrying both must give one value.
 
 A record that cannot be judged (not a JSON object, a repeated member, a member of the wrong type,
-a time without a zone, a payload path outside the record's directory) raises
-:class:`RecordError` naming the member. It is never read as allow or deny.
+a time without a zone, a payload path outside the record's directory, a file that cannot be read)
+raises :class:`RecordError` naming the member. It is never read as allow or deny. From check 3 on,
+every member any later check reads is shape-checked first, so a record with a malformed member is
+refused even where an earlier check would already deny it.
 
 When the record carries the outcome an implementation signed (``proofable.signedDecision``: the
 qHash of a portable proof envelope and its outcome), :func:`tie` checks that envelope's signature
@@ -34,11 +36,11 @@ under the consumer's pinned signers (:mod:`.portable_proof`) and binds the recor
 statement field by field: the signed time, the request time, the payload digest (against the
 record and against the dispatched bytes), the status read time, the status age limit, the
 delegation the decision names, the principal, the agent wallet and, when the decision carries the
-grant, its identifier, controller, actions and expiry. The result lists which record members are
-bound to signed values and which are not. :func:`compare` runs many records against one envelope
-set, refuses an envelope published twice or named by two records, and reports every record on its
-own row; :func:`read_suite` adds the checks of a published suite directory (``SHA256SUMS``,
-``manifest.json``, ``trace.jsonl``).
+grant, its identifier, controller, agent, actions (less the denied ones) and expiry. The result
+lists which record members are bound to signed values and which are not. :func:`compare` runs many
+records against one envelope set, refuses a signed message published twice (under one qHash or
+several) or named by two records, and reports every record on its own row; :func:`read_suite` adds
+the checks of a published suite directory (``SHA256SUMS``, ``manifest.json``, ``trace.jsonl``).
 """
 
 from __future__ import annotations
@@ -47,7 +49,7 @@ import hashlib
 import math
 import re
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
@@ -79,7 +81,7 @@ SIGNED_OUTCOMES = {"ALLOW": ALLOW, "DENY": DENY}
 MAX_RECORD_BYTES = 1 << 20
 MAX_PAYLOAD_BYTES = 16 << 20
 MAX_SUITE_FILE_BYTES = 16 << 20
-_TIME = re.compile(r"^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})$")
+_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})")
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 
@@ -111,14 +113,25 @@ def _json(raw: bytes, what: str) -> Any:
 
 
 def _read_file(path: Path, limit: int, what: str) -> bytes:
-    if not path.is_file():
-        raise RecordError(f"{what} is not a regular file")
-    if path.stat().st_size > limit:
-        raise RecordError(f"{what} is larger than {limit} bytes")
+    """At most ``limit`` bytes of a regular file; any failure to read it is a :class:`RecordError`."""
     try:
-        return path.read_bytes()
+        if not path.is_file():
+            raise RecordError(f"{what} is not a regular file")
+        with path.open("rb") as handle:
+            raw = handle.read(limit + 1)
     except OSError as exc:
         raise RecordError(f"{what} cannot be read ({type(exc).__name__})") from exc
+    if len(raw) > limit:
+        raise RecordError(f"{what} is larger than {limit} bytes")
+    return raw
+
+
+def _resolve(path: Path, what: str) -> Path:
+    """``path`` with every link followed; a loop or an unreadable link is a :class:`RecordError`."""
+    try:
+        return path.resolve()
+    except (OSError, RuntimeError) as exc:  # RuntimeError: a symlink loop on Python 3.11 and 3.12
+        raise RecordError(f"{what} cannot be resolved ({type(exc).__name__})") from exc
 
 
 def _payload_path(record_path: Path, name: object) -> Path:
@@ -126,15 +139,23 @@ def _payload_path(record_path: Path, name: object) -> Path:
         raise RecordError("dispatch.payloadFile is not a non-empty string")
     if Path(name).is_absolute() or "\\" in name or "\x00" in name:
         raise RecordError(f"dispatch.payloadFile {name!r} is not a path relative to the record")
-    case = record_path.parent.resolve()
-    target = (record_path.parent / name).resolve()
+    case = _resolve(record_path.parent, "the record's directory")
+    target = _resolve(record_path.parent / name, f"dispatch.payloadFile {name!r}")
     if target == case or not target.is_relative_to(case):
         raise RecordError(f"dispatch.payloadFile {name!r} is outside the record's directory")
     return target
 
 
-def load(record_path: Path) -> Record:
-    """Read ``record.json`` and its dispatched bytes; raise :class:`RecordError` if either fails."""
+def load(record_path: Path, root: Path | None = None) -> Record:
+    """Read ``record.json`` and its dispatched bytes; raise :class:`RecordError` if either fails.
+
+    With ``root`` (a resolved directory), a record or record directory that resolves outside it,
+    through a symbolic link, is refused.
+    """
+    if root is not None:
+        for path, what in ((record_path.parent, "the record's directory"), (record_path, "record.json")):
+            if not _resolve(path, what).is_relative_to(root):
+                raise RecordError(f"{what} resolves outside the suite directory")
     data = _json(_read_file(record_path, MAX_RECORD_BYTES, "record.json"), "record.json")
     if not isinstance(data, dict):
         raise RecordError(f"record.json holds a JSON {type(data).__name__}, not an object")
@@ -168,7 +189,7 @@ def _number(value: object, where: str) -> float:
 
 
 def _time(value: object, where: str) -> datetime:
-    if not isinstance(value, str) or not _TIME.match(value):
+    if not isinstance(value, str) or not _TIME.fullmatch(value):
         raise RecordError(f"{where} is not an RFC 3339 time with a zone")
     try:
         return datetime.fromisoformat(value)
@@ -355,15 +376,38 @@ class Envelopes:
     repeated: set[str]
     count: int
     problems: list[str]
+    signed: dict[str, str] = field(default_factory=dict)
 
     @property
     def decisions(self) -> int:
         return sum(isinstance(c, dict) and c.get("kind") == DECISION_KIND
                    for c in self.contents.values())
 
+    def message_of(self, qhash: str) -> str:
+        """What the signature of envelope ``qhash`` covers, as a key two envelopes share only
+        when one signature serves both."""
+        return self.signed.get(qhash, f"qHash:{qhash}")
+
+
+def _signed_message(envelope: dict[str, Any], stated: str) -> str:
+    """The EIP-191 digest the envelope's signature covers, or its stated qHash when there is none.
+
+    The qHash also covers ``did``, which the signer message does not, and the did's address is
+    compared without regard to letter case. So one signature can stand behind several qHashes, and
+    sameness of a signed decision is decided by this digest, never by the qHash string.
+    """
+    try:
+        return "0x" + portable_proof.personal_sign_digest(portable_proof.message(envelope)).hex()
+    except portable_proof.EnvelopeError:
+        return f"qHash:{stated}"
+
 
 def read_envelopes(raw: bytes, signers: frozenset[str], name: str = "envelopes") -> Envelopes:
-    """Parse and check every envelope; :class:`SuiteError` when the set itself cannot be read."""
+    """Parse and check every envelope; :class:`SuiteError` when the set itself cannot be read.
+
+    An envelope whose qHash, or whose signed message, another envelope of the set also carries is
+    marked repeated, and so is that other envelope.
+    """
     try:
         value = parse_json(raw, max_bytes=MAX_SUITE_FILE_BYTES, max_depth=32, max_nodes=1 << 20)
     except CaseError as exc:
@@ -371,6 +415,7 @@ def read_envelopes(raw: bytes, signers: frozenset[str], name: str = "envelopes")
     if not isinstance(value, list):
         raise SuiteError(f"{name} holds a JSON {type(value).__name__}, not a list of envelopes")
     out = Envelopes({}, {}, {}, set(), len(value), [])
+    holders: dict[str, list[str]] = {}
     for index, envelope in enumerate(value):
         stated = envelope.get("qHash") if isinstance(envelope, dict) else None
         if not isinstance(stated, str):
@@ -380,6 +425,8 @@ def read_envelopes(raw: bytes, signers: frozenset[str], name: str = "envelopes")
             out.repeated.add(stated)
             continue
         out.by_qhash[stated] = envelope
+        out.signed[stated] = signed = _signed_message(envelope, stated)
+        holders.setdefault(signed, []).append(stated)
         out.verdicts[stated] = portable_proof.verify(envelope, signers)
         try:
             data = envelope["data"]
@@ -390,6 +437,11 @@ def read_envelopes(raw: bytes, signers: frozenset[str], name: str = "envelopes")
                 f"data.content is not a JSON statement ({type(exc).__name__})")
             out.verdicts[stated]["valid"] = False
     out.problems += [f"{name}: envelope {q} is published more than once" for q in sorted(out.repeated)]
+    for qhashes in holders.values():
+        if len(qhashes) > 1:
+            out.repeated.update(qhashes)
+            out.problems.append(f"{name}: envelopes {', '.join(sorted(qhashes))} carry one signed "
+                                "message under different qHashes")
     return out
 
 
@@ -424,7 +476,8 @@ def tie(record: Record, envelopes: Envelopes) -> dict[str, Any]:
         problems.append(f"proofable.signedDecision.outcome is a JSON {type(claimed).__name__}, "
                         "not a string")
     if qhash in envelopes.repeated:
-        problems.append(f"envelope {qhash} is published more than once")
+        problems.append(f"envelope {qhash} is published more than once, under its own qHash or "
+                        "under another qHash over the same signed message")
         return result
     if qhash not in envelopes.by_qhash:
         problems.append(f"no envelope {qhash} is published")
@@ -476,59 +529,96 @@ def _bindings(record: Record, envelope: dict[str, Any], content: dict[str, Any],
         ("delegation[-1].grantee", portable_proof.normal_address(last.get("grantee")),
          "agentWallet", portable_proof.normal_address(content.get("agentWallet"))),
     ]
-    unsigned = ["contractId", "authorityEvidence.evidenceAgeSeconds",
-                "authorityEvidence.revokedGrants", "delegation[*].notBefore",
-                "approvedAction.tool", "approvedAction.target", "dispatch.tool", "dispatch.target"]
     grant = content.get("grant")
     if isinstance(grant, dict):
-        actions = grant.get("allowedActions")
         pairs += [
             ("delegation[-1].grantId", last["grantId"], "grant.qHash", grant.get("qHash")),
             ("delegation[-1].grantor", portable_proof.normal_address(last.get("grantor")),
              "grant.controllerWallet", portable_proof.normal_address(grant.get("controllerWallet"))),
             ("delegation[-1].grantee", portable_proof.normal_address(last.get("grantee")),
              "grant.agentWallet", portable_proof.normal_address(grant.get("agentWallet"))),
-            ("delegation[-1].scope", sorted(shape["chain"][-1]["scope"]), "grant.allowedActions",
-             sorted(actions) if isinstance(actions, list) and all(
-                 isinstance(a, str) for a in actions) else actions),
+            ("delegation[-1].scope", sorted(shape["chain"][-1]["scope"]),
+             "grant.allowedActions less grant.deniedActions", _granted(grant)),
             ("delegation[-1].expiresAt", _ms(shape["chain"][-1]["expiresAt"]), "grant.expiresAt",
              grant.get("expiresAt")),
         ]
-    else:
-        unsigned += ["delegation[-1].scope", "delegation[-1].expiresAt"]
-    if len(hops) > 1:
-        unsigned.append("delegation[1:-1]")
     problems = []
     for ours, value, theirs, expected in pairs:
         if value is None or value != expected or isinstance(expected, bool):
             problems.append(f"{ours} gives {value!r}, the signed {theirs} is {expected!r}")
         else:
             result["bound"].append(f"{ours} = {theirs}")
-    result["unsigned"] = unsigned
+    result["unsigned"] = unsigned_members(len(hops), isinstance(grant, dict))
     return problems
+
+
+def _granted(grant: dict[str, Any]) -> object:
+    """The actions a signed grant leaves the agent: ``allowedActions`` less ``deniedActions``.
+
+    A member that is not a list of strings is returned as it is, so it equals no scope.
+    """
+    allowed, denied = grant.get("allowedActions"), grant.get("deniedActions", [])
+    if not all(isinstance(v, list) and all(isinstance(a, str) for a in v) for v in (allowed, denied)):
+        return {"allowedActions": allowed, "deniedActions": denied}
+    return sorted(set(allowed) - set(denied))
+
+
+def unsigned_members(hops: int, granted: bool) -> list[str]:
+    """The record members no signed value covers, for a chain of ``hops`` hops.
+
+    The signed decision binds the first hop's grantor (``principal``), the last hop's grantee
+    (``agentWallet``) and grant id (``delegationQHash``), and, when it carries the grant, the last
+    hop's grantor, scope and expiry. Every other hop member is listed here. The decision also signs
+    ``action`` and ``agentId`` in the deploying service's own words; the contract maps neither to
+    a tool or a target, so the tools and targets are listed too.
+    """
+    unsigned = ["contractId", "authorityEvidence.evidenceAgeSeconds",
+                "authorityEvidence.revokedGrants", "delegation[*].notBefore",
+                "approvedAction.tool", "approvedAction.target", "dispatch.tool", "dispatch.target"]
+    if hops > 1:
+        unsigned += ["delegation[0].grantId", "delegation[0].grantee", "delegation[0].scope",
+                     "delegation[0].expiresAt"]
+    if hops > 2:
+        unsigned.append("delegation[1:-1] (every member)")
+    if not granted:
+        unsigned += ["delegation[-1].scope", "delegation[-1].expiresAt"]
+        if hops > 1:
+            unsigned.append("delegation[-1].grantor")
+    return unsigned
 
 
 # --- many records --------------------------------------------------------------------------------
 
-def _row(path: Path, selected_limit: float | None) -> tuple[dict[str, Any], Record | None]:
-    row: dict[str, Any] = {"record": str(path), "decision": None, "reason": None,
+UNREADABLE = "record_unreadable"
+
+
+def _row(path: Path, label: str, selected_limit: float | None, root: Path | None
+         ) -> tuple[dict[str, Any], Record | None]:
+    row: dict[str, Any] = {"record": label, "decision": None, "reason": None,
                            "decidingCheck": None, "detail": None, "envelope": None,
                            "agrees": False, "problems": []}
     try:
-        record = load(path)
+        record = load(path, root)
         row.update(decide(record.data, record.payload or b"", selected_limit))
     except RecordError as exc:
         row["problems"].append(f"not judged: {exc}")
-        row["reason"] = "record_unreadable"
+        row["reason"] = UNREADABLE
         return row, None
     return row, record
 
 
-def _compare(paths: list[Path], envelopes: Envelopes | None, selected_limit: float | None
+def _compare(paths: list[Path], envelopes: Envelopes | None, selected_limit: float | None,
+             root: Path | None = None, labels: list[str] | None = None
              ) -> list[tuple[dict[str, Any], Record | None]]:
-    pairs = [_row(path, selected_limit) for path in paths]
+    """The rows of :func:`compare`; ``labels`` name the records (default: their paths)."""
+    names = labels if labels is not None else [str(path) for path in paths]
+    pairs = [_row(path, name, selected_limit, root)
+             for path, name in zip(paths, names, strict=True)]
     if envelopes is None:
         for row, _ in pairs:
+            if not row["problems"] and row["decision"] != ALLOW:
+                # With no signed outcome to agree with, a deny is the failing answer.
+                row["problems"].append(f"denied {row['reason']}: {row['detail']}")
             row["agrees"] = not row["problems"]
         return pairs
     named: dict[str, list[str]] = {}
@@ -538,14 +628,16 @@ def _compare(paths: list[Path], envelopes: Envelopes | None, selected_limit: flo
         row["envelope"] = tie(record, envelopes)
         qhash = row["envelope"]["qHash"]
         if qhash is not None:
-            named.setdefault(qhash, []).append(row["record"])
+            named.setdefault(envelopes.message_of(qhash), []).append(row["record"])
     for row, _ in pairs:
         envelope = row["envelope"]
         if envelope is None:
             continue
-        others = [o for o in named.get(envelope["qHash"], []) if o != row["record"]]
+        others = [o for o in named.get(envelopes.message_of(envelope["qHash"]), [])
+                  if o != row["record"]]
         if others:
-            envelope["problems"].append(f"envelope {envelope['qHash']} is also named by {others}")
+            envelope["problems"].append(f"the signed message of envelope {envelope['qHash']} is also "
+                                         f"named by {others}")
             envelope["status"] = "not_tied"
         row["problems"] += envelope["problems"]
         signed = envelope["signedOutcome"]
@@ -565,8 +657,9 @@ def compare(paths: list[Path], envelopes: Envelopes | None,
     """One row per record, every record read whatever another one does.
 
     With ``envelopes`` a row ``agrees`` only when the record is judged, tied to its envelope, the
-    envelope is named by no other record, and the decision equals the signed outcome. Without
-    them a row agrees when the record is judged.
+    signed message of that envelope is named by no other record, and the decision equals the
+    signed outcome. Without them a row passes (``agrees``) only when the record is judged and
+    allowed: a deny has no signed outcome to agree with.
     """
     return [row for row, _ in _compare(paths, envelopes, selected_limit)]
 
@@ -620,21 +713,39 @@ def _trace(suite: Path, problems: list[str]) -> dict[str, tuple[str, set[str], o
         try:
             entry = _json(line.encode("utf-8"), f"line {number}")
             case_id = entry["case_id"]
-            paths = entry.get("v1_records") or []
-            hashes = list(entry.get("authority_decision_qHashes") or [])
+            paths = _listed(entry, "v1_records")
+            hashes = _listed(entry, "authority_decision_qHashes")
             hashes += [entry[k] for k in ("authority_decision_qHash", "next_authority_decision_qHash")
                        if entry.get(k) is not None]
-            if not isinstance(paths, list) or not all(
-                    isinstance(x, str) for x in [case_id, *paths, *hashes]):
+            if not all(isinstance(x, str) for x in [case_id, *paths, *hashes]):
                 raise TypeError
         except (RecordError, KeyError, TypeError, AttributeError):
             problems.append(f"trace.jsonl: line {number} is not a case entry")
             continue
+        delegation = entry.get("delegation_qHash")
+        if paths and not isinstance(delegation, str):
+            problems.append(f"trace.jsonl: line {number} lists records but its delegation_qHash is "
+                            f"{delegation!r}, not a string")
         for path in paths:
             if path in cases:
                 problems.append(f"trace.jsonl: {path} is listed by more than one case")
-            cases[path] = (case_id, set(hashes), entry.get("delegation_qHash"))
+            cases[path] = (case_id, set(hashes), delegation)
     return cases
+
+
+def _listed(entry: dict[str, Any], key: str) -> list[Any]:
+    """The list a trace member holds: absent or null is empty, anything but a list is refused."""
+    value = entry.get(key)
+    if value is None:
+        return []
+    if not isinstance(value, list):
+        raise TypeError(key)
+    return list(value)
+
+
+def _count(value: object) -> int | None:
+    """A declared count: an integer that is not a boolean, else None."""
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
 
 
 def read_suite(suite: Path, signers: frozenset[str], expect: int | None = None,
@@ -642,15 +753,28 @@ def read_suite(suite: Path, signers: frozenset[str], expect: int | None = None,
     """Read every record of a published suite against its envelopes, digests and trace.
 
     Returns ``rows`` (one per ``cases/*/record.json``), ``problems`` (each naming the file it is
-    about) and ``counts``. Suite-level problems never stop the records from being read.
+    about) and ``counts``. Suite-level problems never stop the records from being read. A record
+    that cannot be read, or that resolves outside the suite through a link, is a problem on its own
+    row. Raises :class:`SuiteError` only when ``suite`` is not a directory that can be resolved.
     """
     problems: list[str] = []
+    try:
+        root = _resolve(suite, f"suite {suite}")
+    except RecordError as exc:
+        raise SuiteError(str(exc)) from exc
+    if not root.is_dir():
+        raise SuiteError(f"suite {suite} is not a directory")
     paths = sorted((suite / "cases").glob("*/record.json"))
     manifest = _suite_json(suite / "manifest.json", dict, problems) or {}
     coverage = manifest.get("case_coverage")
-    declared = coverage.get("expected") if isinstance(coverage, dict) else None
-    if len(paths) != declared or (expect is not None and len(paths) != expect):
-        problems.append(f"suite: {len(paths)} records, manifest.json declares {declared!r}"
+    stated = coverage.get("expected") if isinstance(coverage, dict) else None
+    declared = _count(stated)
+    if declared is None:
+        problems.append(f"manifest.json: case_coverage.expected is {stated!r}, not an integer")
+    if not paths:
+        problems.append("suite: holds no cases/*/record.json")
+    elif len(paths) != declared or (expect is not None and len(paths) != expect):
+        problems.append(f"suite: {len(paths)} records, manifest.json declares {stated!r}"
                         + (f", expected {expect}" if expect is not None else ""))
     listed = _sums(suite, problems)
     envelopes = None
@@ -663,21 +787,22 @@ def read_suite(suite: Path, signers: frozenset[str], expect: int | None = None,
         problems.append(f"portable-proofs.json: {exc}")
     proofs = manifest.get("portable_proofs")
     published = proofs.get("count") if isinstance(proofs, dict) else None
-    if envelopes is not None and envelopes.count != published:
+    if envelopes is not None and envelopes.count != _count(published):
         problems.append(f"portable-proofs.json: {envelopes.count} envelopes, manifest.json "
                         f"declares {published!r}")
-    pairs = _compare(paths, envelopes or Envelopes({}, {}, {}, set(), 0, []), selected_limit)
+    names = [p.relative_to(suite).as_posix() for p in paths]
+    pairs = _compare(paths, envelopes or Envelopes({}, {}, {}, set(), 0, []), selected_limit, root,
+                     names)
     rows = [row for row, _ in pairs]
     cases = _trace(suite, problems)
-    held = {p.relative_to(suite).as_posix() for p in paths}
+    held = set(names)
     for path in sorted(set(cases) - held):
         problems.append(f"trace.jsonl: lists {path}, which the suite does not hold")
     read = ["manifest.json", "portable-proofs.json", "trace.jsonl", *sorted(held)]
-    for (row, record), path in zip(pairs, paths, strict=True):
-        name = path.relative_to(suite).as_posix()
-        row["record"] = name
+    for (row, record), name in zip(pairs, names, strict=True):
         if record is not None and record.payload_path is not None:
-            read.append(record.payload_path.relative_to(suite.resolve()).as_posix())
+            # load() refused a record outside the suite, so its payload lies inside it.
+            read.append(record.payload_path.relative_to(root).as_posix())
         case_id, hashes, delegation = cases.get(name, (None, set(), None))
         row["case"] = case_id
         if case_id is None:
@@ -690,7 +815,7 @@ def read_suite(suite: Path, signers: frozenset[str], expect: int | None = None,
             hops = record.data.get("delegation") if record is not None else None
             last = hops[-1].get("grantId") if isinstance(hops, list) and hops and isinstance(
                 hops[-1], dict) else None
-            if delegation is not None and delegation != last:
+            if delegation != last:
                 row["problems"].append(f"trace.jsonl names delegation {delegation} for case "
                                        f"{case_id}, the record's last grant is {last}")
         if row["problems"]:
@@ -698,9 +823,13 @@ def read_suite(suite: Path, signers: frozenset[str], expect: int | None = None,
     for name in read:
         if name not in listed:
             problems.append(f"{name}: not listed in SHA256SUMS")
-        elif not (suite / name).is_file():
-            problems.append(f"{name}: listed in SHA256SUMS but missing")
-        elif hashlib.sha256((suite / name).read_bytes()).hexdigest() != listed[name]:
+            continue
+        try:
+            raw = _read_file(suite / name, max(MAX_PAYLOAD_BYTES, MAX_SUITE_FILE_BYTES), name)
+        except RecordError as exc:
+            problems.append(f"{name}: listed in SHA256SUMS, but {exc}")
+            continue
+        if hashlib.sha256(raw).hexdigest() != listed[name]:
             problems.append(f"{name}: does not match its SHA256SUMS digest")
     counts = {"records": len(rows), "agreeing": sum(r["agrees"] for r in rows),
               "envelopes": envelopes.count if envelopes else 0,
@@ -714,10 +843,10 @@ def _cell(value: object) -> str:
     return str("-" if value is None else value).replace("|", "\\|").replace("\n", " ")
 
 
-def table(rows: list[dict[str, Any]]) -> str:
-    """The rows as a Markdown table."""
-    lines = ["| record | case | decision | deciding check | signed outcome | tied | agrees |",
-             "| --- | --- | --- | --- | --- | --- | --- |"]
+def table(rows: list[dict[str, Any]], verdict: str = "agrees") -> str:
+    """The rows as a Markdown table; ``verdict`` heads the last column."""
+    lines = ["| record | case | decision | deciding check | signed outcome | tied | "
+             f"{verdict} |", "| --- | --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         envelope = row.get("envelope") or {}
         lines.append("| " + " | ".join(_cell(v) for v in (
@@ -760,7 +889,8 @@ def main(argv: list[str] | None = None) -> int:
                              "portable-proofs.json, cases/*/record.json)")
     parser.add_argument("--signer", action="append", default=[], type=_signer,
                         help="an envelope signer address the consumer trusts; repeat for several")
-    parser.add_argument("--expect", type=int, help="the number of records the run must read")
+    parser.add_argument("--expect", type=int,
+                        help="the number of records the run must read; required with --suite")
     parser.add_argument("--freshness-limit", type=_limit_arg, metavar="SECONDS",
                         help="the freshness limit the consumer selected; a record with another "
                              "limit is denied freshness_limit_not_selected")
@@ -773,6 +903,8 @@ def main(argv: list[str] | None = None) -> int:
     comparing = args.suite is not None or args.envelopes is not None
     if comparing and not args.signer:
         parser.error("tying records to signed outcomes needs at least one --signer")
+    if args.suite is not None and args.expect is None:
+        parser.error("--suite needs --expect, the number of records the run must read")
     if not comparing and len(args.records) == 1 and args.expect is None and not args.summary:
         # The agent-evidence-vectors external-verifier contract: one record, exit 0 allow, 1 deny.
         try:
@@ -789,7 +921,11 @@ def main(argv: list[str] | None = None) -> int:
 
     signers = frozenset(args.signer)
     if args.suite is not None:
-        report = read_suite(args.suite, signers, args.expect, args.freshness_limit)
+        try:
+            report = read_suite(args.suite, signers, args.expect, args.freshness_limit)
+        except SuiteError as exc:
+            print(f"{prog}: NOT RUN: {exc}", file=sys.stderr)
+            return 2
     else:
         envelopes = None
         if args.envelopes is not None:
@@ -807,16 +943,19 @@ def main(argv: list[str] | None = None) -> int:
                   "counts": {"records": len(rows), "agreeing": sum(r["agrees"] for r in rows),
                              "envelopes": envelopes.count if envelopes else 0,
                              "decisionEnvelopes": envelopes.decisions if envelopes else 0}}
-    report["ok"] = not report["problems"] and all(row["agrees"] for row in report["rows"])
+    report["ok"] = (bool(report["rows"]) and not report["problems"]
+                    and all(row["agrees"] for row in report["rows"]))
     counts = report["counts"]
-    headline = (f"{counts['agreeing']} of {counts['records']} records agree"
+    verdict = "agrees" if comparing else "allowed"
+    headline = (f"{counts['agreeing']} of {counts['records']} records "
+                f"{'agree' if comparing else 'allowed'}"
                 + (f"; {counts['envelopes']} envelopes, {counts['decisionEnvelopes']} of them "
                    "authority decisions, signatures checked against the pinned signers"
                    if comparing else ""))
     if args.json:
         print(json.dumps(report, sort_keys=True, indent=1))
     else:
-        print(f"{headline}\n\n{table(report['rows'])}\n")
+        print(f"{headline}\n\n{table(report['rows'], verdict)}\n")
         for row in report["rows"]:
             for problem in row["problems"]:
                 print(f"FAIL {row['record']}: {problem}")
@@ -824,8 +963,13 @@ def main(argv: list[str] | None = None) -> int:
             print(f"FAIL {problem}")
     if args.summary:
         with args.summary.open("a", encoding="utf-8") as out:
-            out.write(f"{headline}\n\n{table(report['rows'])}\n\n")
+            out.write(f"{headline}\n\n{table(report['rows'], verdict)}\n\n")
             out.writelines(f"- FAIL {row['record']}: {p}\n" for row in report["rows"]
                            for p in row["problems"])
             out.writelines(f"- FAIL {p}\n" for p in report["problems"])
-    return 0 if report["ok"] else 1
+    if report["ok"]:
+        return 0
+    if not comparing and any(row["reason"] == UNREADABLE for row in report["rows"]):
+        # Records judged alone keep the corpus contract: a record not judged is exit 2.
+        return 2
+    return 1
