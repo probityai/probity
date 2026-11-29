@@ -15,6 +15,13 @@ past side the entry's ``maxAge``, the late anchor bound ``anchorWithin`` plus th
 OpenTimestamps time the 7200 second allowance on both the ``receivedAt`` and the late bound. Every
 integer is read inside the I-JSON range before any arithmetic, so 2^53 and above is refused.
 
+The assessment may name the ``revision`` of the draft it judges under: the published revision
+``draft-gilda-audit-agent-audit-record-04`` (the default) or
+``draft-gilda-audit-agent-audit-record-05-proposed``, the rules proposed for revision 05 and not
+yet published. The two disagree on some records (an input exactly maxAge old, a hold at its
+deadline), so the decision always names the revision it applied, and a proposed decision names
+the proposed texts by digest. The record never chooses its revision.
+
 The assessment names the ``shape`` the consumer holds (``envelope``, ``retained`` or ``set``), and
 the record never chooses it: a reader that took the shape off the bytes would let a presenter strip
 a retention entry whose dating fails and be judged as a bare envelope that passes. The trust
@@ -99,16 +106,27 @@ def _record(report: reader.Report, envelope: bytes) -> dict[str, Any]:
     return out
 
 
+def _revision(value: Any) -> str:
+    """The text the consumer judges under; absent is the published revision."""
+    if value is None:
+        return reader.TEXT_PUBLISHED
+    if not isinstance(value, str) or value not in reader.TEXTS:
+        raise CaseError(f"assessment.revision: expected one of {', '.join(reader.TEXTS)}")
+    return value
+
+
 def judge(raw: bytes, trust: dict[str, Any], heads: reader.AnchorTrust, shape: str,
-          predicate_type: str | None = None) -> dict[str, Any]:
+          predicate_type: str | None = None,
+          revision: str = reader.TEXT_PUBLISHED) -> dict[str, Any]:
     """The reader's result for one record, retained record or set, as one check. ``shape`` is
     what the consumer says it holds; a retained record or set whose bytes cannot be read is
     then refused as that shape, never re-read as a bare envelope."""
     if shape not in SHAPES:
         raise CaseError(f"assessment.shape: expected one of {', '.join(SHAPES)}")
     configured = {"predicateType": predicate_type} if predicate_type else None
-    policy = reader.policy_for(trust, configured)
-    check: dict[str, Any] = {"id": "agent_audit_record_rules", "shape": shape}
+    policy = reader.policy_for(trust, configured, _revision(revision))
+    check: dict[str, Any] = {"id": "agent_audit_record_rules", "shape": shape,
+                             "revision": policy.text}
     if shape == "retained":
         report, dated = reader.verify_retained(raw, policy, heads)
         check.update(_record(report, _retained_envelope(raw)))
@@ -140,23 +158,27 @@ def judge(raw: bytes, trust: dict[str, Any], heads: reader.AnchorTrust, shape: s
 def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     """Judge one bound agent audit record under the consumer's pinned trust document."""
     case_id, artifacts, assessment = assessment_for(
-        case, policy, CLAIM_TYPE, {"record", "trust", "shape"}, {"predicate_type"})
+        case, policy, CLAIM_TYPE, {"record", "trust", "shape"}, {"predicate_type", "revision"})
     raw, binding = bound(artifacts, artifact_root, assessment["record"], "assessment.record")
     trust_raw, trust_binding = bound(artifacts, artifact_root, assessment["trust"],
                                      "assessment.trust")
     predicate_type = assessment.get("predicate_type")
     if predicate_type is not None and not isinstance(predicate_type, str):
         raise CaseError("assessment.predicate_type: expected a string")
+    revision = _revision(assessment.get("revision"))
     shape = assessment["shape"]
     if shape not in SHAPES:
         raise CaseError(f"assessment.shape: expected one of {', '.join(SHAPES)}")
-    scope = {"record": binding, "trust": trust_binding, "limit": LIMIT}
+    scope: dict[str, Any] = {"record": binding, "trust": trust_binding, "limit": LIMIT,
+                             "revision": revision}
+    if revision == reader.TEXT_PROPOSED_05:
+        scope["proposed_texts"] = dict(reader.PROPOSED_05_TEXTS)
     if raw is None:
         return decision(case_id, CLAIM_TYPE, scope, "not_established", "record_unavailable")
     trust, heads = _trust(trust_raw)
     scope["predicate_type"] = predicate_type or trust.get("predicateType", "")
     scope["shape"] = shape
-    check = judge(raw, trust, heads, shape, predicate_type)
+    check = judge(raw, trust, heads, shape, predicate_type, revision)
     if check["status"] == "pass":
         return decision(case_id, CLAIM_TYPE, scope, "supported", "record_conforms", [check])
     return decision(case_id, CLAIM_TYPE, scope, "contradicted", check["first_code"], [check])
