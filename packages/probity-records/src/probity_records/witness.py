@@ -22,7 +22,6 @@ filippo.io/torchwood, an independent implementation on Go's crypto/mldsa.
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import os
 import re
@@ -47,6 +46,7 @@ from cryptography.hazmat.primitives.asymmetric.mldsa import (
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
 from .clock import NS_PER_S, Clock
+from .core import is_utf8_text, unb64
 
 SIG_ED25519 = 0x01
 SIG_COSIGNATURE_V1 = 0x04
@@ -145,15 +145,43 @@ def verify_consistency(old: int, new: int, old_root: bytes, new_root: bytes, pro
     return fr == old_root and sr == new_root and sn == 0
 
 
+def inclusion_proof(index: int, leaves: Sequence[bytes]) -> list[bytes]:
+    """RFC 9162 section 2.1.3.1 PATH(index, leaves) over leaf HASHES; ``[]`` for an index outside the tree."""
+    n = len(leaves)
+    if not 0 <= index < n or n == 1:
+        return []
+    k = _split(n)
+    if index < k:
+        return inclusion_proof(index, leaves[:k]) + [root(leaves[k:])]
+    return inclusion_proof(index - k, leaves[k:]) + [root(leaves[:k])]
+
+
+def verify_inclusion(index: int, size: int, leaf: bytes, proof: Sequence[bytes], tree_root: bytes) -> bool:
+    """RFC 9162 section 2.1.3.2: ``leaf`` (a leaf HASH) is at ``index`` of the tree of ``size`` with ``tree_root``."""
+    if type(index) is not int or type(size) is not int or not 0 <= index < size:
+        return False
+    fn, sn, r = index, size - 1, leaf
+    for p in proof:
+        if sn == 0:
+            return False
+        if fn & 1 or fn == sn:
+            r = node_hash(p, r)
+            while not fn & 1 and fn != 0:
+                fn >>= 1
+                sn >>= 1
+        else:
+            r = node_hash(r, p)
+        fn >>= 1
+        sn >>= 1
+    return sn == 0 and r == tree_root
+
+
 # ---- signed notes ---------------------------------------------------------------------------------
 def b64decode_canonical(text: str) -> bytes:
     try:
-        raw = base64.b64decode(text, validate=True)
-    except (binascii.Error, ValueError) as exc:
-        raise NoteError(f"not base64: {text!r}") from exc
-    if base64.b64encode(raw).decode() != text:
-        raise NoteError(f"non-canonical base64: {text!r}")
-    return raw
+        return unb64(text)
+    except ValueError as exc:
+        raise NoteError(f"not canonical base64: {text!r}") from exc
 
 
 def parse_decimal(text: str, what: str) -> int:
@@ -163,7 +191,7 @@ def parse_decimal(text: str, what: str) -> int:
 
 
 def valid_name(name: str) -> bool:
-    return (bool(name) and len(name.encode()) <= 255 and "+" not in name
+    return (is_utf8_text(name) and bool(name) and len(name.encode()) <= 255 and "+" not in name
             and not any(ch.isspace() or ord(ch) < 0x20 for ch in name))
 
 
@@ -249,6 +277,8 @@ class Note:
 
 
 def parse_note(note: str) -> Note:
+    if not is_utf8_text(note):
+        raise NoteError("a signed note is UTF-8 text")
     if any(ord(ch) < 0x20 and ch != "\n" for ch in note):
         raise NoteError("a signed note holds no control character but newline")
     split = note.rfind("\n\n")
@@ -283,6 +313,8 @@ class Checkpoint:
 
 
 def parse_checkpoint(text: str) -> Checkpoint:
+    if not is_utf8_text(text):
+        raise NoteError("a checkpoint is UTF-8 text")
     if not text.endswith("\n"):
         raise NoteError("checkpoint text ends in a newline")
     lines = text[:-1].split("\n")
@@ -295,6 +327,8 @@ def parse_checkpoint(text: str) -> Checkpoint:
 
 
 def cosignature_message(timestamp: int, text: str) -> bytes:
+    if not 0 <= timestamp <= MAX_TIMESTAMP:
+        raise NoteError("cosignature timestamp out of range")
     return f"cosignature/v1\ntime {timestamp}\n{text}".encode()
 
 
@@ -341,7 +375,9 @@ def cosign_mldsa(text: str, name: str, key: MLDSA44PrivateKey, timestamp: int) -
                    timestamp.to_bytes(8, "big") + sig)
 
 
-def _verify_line(key: VerifierKey, text: str, line: SigLine) -> int | None:
+def verify_line(key: VerifierKey, text: str, line: SigLine) -> int | None:
+    """One signature line from a known key: None for a valid Ed25519 log signature, the timestamp for a valid
+    cosignature (either type, a log's own ML-DSA-44 line included); ``NoteError`` when it does not verify."""
     if key.sig_type == SIG_MLDSA44:
         if len(line.sig) != 8 + MLDSA44_SIG_LEN:
             raise NoteError(f"ML-DSA-44 cosignature from {key.name} has the wrong length")
@@ -383,7 +419,12 @@ class Policy:
         return sum(self.satisfied(cosigned, m) for m in members) >= k
 
 
+_POLICY_BYTES = re.compile(rb"[\t\n\x20-\x7e\x80-\xff]*\Z")
+
+
 def parse_policy(text: str) -> Policy:
+    if not is_utf8_text(text) or not _POLICY_BYTES.match(text.encode()):
+        raise NoteError("a policy holds no control character but tab and newline")
     policy, keys = Policy(), set()
 
     def key(t: str, sig_types: tuple[int, ...]) -> VerifierKey:
@@ -444,7 +485,8 @@ def verify_note(note: str, policy: Policy, now: int | None = None, max_age: int 
     """Accept a checkpoint only when a policy log signed it and the witness quorum cosigned it.
 
     Offline (``now`` None) every valid cosignature counts; with ``now`` and ``max_age`` only fresh
-    ones do. A known key whose signature fails rejects the note; unknown keys are ignored. A log's own
+    ones do, and one dated more than ``max_skew`` seconds after ``now`` is not counted: a witness whose
+    clock runs ahead can neither veto a quorum the other witnesses meet nor complete one. A known key whose signature fails rejects the note; unknown keys are ignored. A log's own
     ML-DSA-44 line (a policy log key of type 0x06) authenticates the log like its Ed25519 line, is
     reported in ``log_types``, and never counts as a witness.
     """
@@ -463,13 +505,13 @@ def verify_note(note: str, policy: Policy, now: int | None = None, max_age: int 
         if entry is None:
             continue
         wname, k = entry
-        ts = _verify_line(k, parsed.text, line)
+        ts = verify_line(k, parsed.text, line)
         if not wname:
             log_types.add(k.sig_type)
         elif ts is None:  # unreachable: a policy witness key is a cosignature type
             raise NoteError(f"witness {wname} key is not a cosignature key")
         elif now is not None and ts > now + max_skew:
-            raise NoteError(f"cosignature from {wname} is dated in the future")
+            continue  # dated ahead of our clock: not counted, so it neither vetoes nor completes the quorum
         elif now is None or max_age is None or now - ts <= max_age:
             cosigned[wname] = ts
     if not log_types:
@@ -530,7 +572,7 @@ class Witness:
             for f in self.state_dir.glob("*.state"):
                 size, root_b64 = f.read_text().split()
                 origin = bytes.fromhex(f.stem).decode()
-                self._latest[origin] = (int(size), base64.b64decode(root_b64))
+                self._latest[origin] = (int(size), unb64(root_b64))
 
     @property
     def vkey(self) -> VerifierKey:
@@ -559,7 +601,7 @@ class Witness:
             if k is None:
                 continue
             try:
-                _verify_line(k, parsed.text, line)
+                verify_line(k, parsed.text, line)
             except NoteError as exc:
                 raise WitnessRefused(403, str(exc)) from exc
             signed = True
