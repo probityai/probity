@@ -150,7 +150,7 @@ NOT_A_JWK = {
     "renewal.check_certificate_body": "base64 raw Ed25519 session key of a renewal certificate",
     "signing._raw_public": "raw Ed25519 bytes of a signer's public key",
     "stamp.verify_stamp": "raw key bytes the trust bundle reader already read through identity.public_jwk",
-    "witness.VerifierKey.verify": "a C2SP note verifier key",
+    "witness._public_of": "raw Ed25519 or ML-DSA-44 bytes of a C2SP note vkey (c2sp.org/signed-note), never a JWK",
 }
 #: Functions that read only keys this package made from its own key objects, never received ones.
 OWN_KEYS = {

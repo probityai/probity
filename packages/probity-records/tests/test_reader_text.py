@@ -58,7 +58,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'revocation': {'platform parser': 1, 'str()': 4},
     'signing': {'int()': 1, 'str()': 3},
     'walk': {},
-    'witness': {'int()': 6, 'isdigit()': 2, 'str()': 1, 'strip()': 3},
+    'witness': {'int()': 2, 'isdigit()': 2, 'strip()': 1},
 }
 #: The TypeScript request readers: no finding of any kind.
 TS_STRICT = ("verified.ts", "x509.ts")
