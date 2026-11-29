@@ -1,6 +1,6 @@
 # Release the root Python package
 
-The root distribution is `agent-evidence-observer` 0.2.0. It installs the
+The root distribution is `agent-evidence-observer` 0.3.0. It installs the
 `probity_observer` modules and six declared console commands. Separate
 `interop/` distributions keep their own names, dependencies, source pins and
 qualification. Publishing the root wheel does not publish those profiles.
@@ -52,7 +52,7 @@ attestation is separate from a PyPI Publish attestation and registry publication
 
 ## Publish with a bound source tag
 
-Only a non-prerelease GitHub release can reach the publish job. Its `agent-evidence-observer-v0.2.0`
+Only a non-prerelease GitHub release can reach the publish job. Its `agent-evidence-observer-v0.3.0`
 tag must match the root metadata and point to a commit on main. The publish job
 downloads the checked files from the build job. It receives `contents: read`
 and `id-token: write`. When trusted publishing fails, it uploads the same files with the `PYPI_API_TOKEN` secret of the `pypi` environment and reads every digest back.

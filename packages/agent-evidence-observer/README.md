@@ -34,7 +34,7 @@ See [Installation and profile selection](https://github.com/probityai/probity/bl
 
 ## Status
 
-The root distribution is version 0.2.0. Every record says `witnessScope: PEER`: the witness key runs on the same
+The root distribution is version 0.3.0. Every record says `witnessScope: PEER`: the witness key runs on the same
 host under the same operator, so the records show what this broker saw, not what an independent
 observer saw. The operator's runtime produces the signed records; this package verifies them offline.
 `agent-evidence-witness` runs a separately operated witness: a record it co-signs verifies as `EXTERNAL`
