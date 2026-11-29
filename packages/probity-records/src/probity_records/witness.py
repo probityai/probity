@@ -1119,6 +1119,9 @@ class Witness:
         if not valid_name(self.name):
             raise NoteError(f"note_name_invalid:{self.name!r}")
         for origin, keys in self.logs.items():
+            for k in keys:  # a log authenticates with a log type; a cosigner key pinned as the log's is no log key
+                if k.sig_type not in LOG_TYPES:
+                    raise NoteError(f"policy_key_type:{origin!r} pins a type {k.sig_type:#04x} key as its log key")
             if len(keys) + len(self.keys) > MAX_SIGNATURES:  # the monitor copy holds the log lines and our own
                 raise NoteError(f"note_signature_count:{origin!r} would carry {len(keys) + len(self.keys)} lines")
         if self.state_dir is None:

@@ -136,3 +136,10 @@ def test_verify_note_keeps_the_rule_for_log_lines() -> None:
     with pytest.raises(w.NoteError) as exc:
         w.verify_note(w.Note(_cp().text(), (line,)).encode(), policy)
     assert exc.value.code == "checkpoint_extensions_unsigned"
+
+
+def test_a_witness_pins_only_log_types_as_log_keys(tmp_path: Path) -> None:
+    cosigner = w.VerifierKey.cosignature_v1(ORIGIN, Ed25519PrivateKey.generate().public_key())
+    with pytest.raises(w.NoteError) as exc:
+        _witness(tmp_path, [cosigner])
+    assert exc.value.code == "policy_key_type"
