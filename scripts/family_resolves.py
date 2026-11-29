@@ -70,6 +70,7 @@ FAMILY = {
     "agent-evidence-observer": ("agent-evidence-observer[done,witness]", "probity_observer"),
     "agent-evidence-mcp": ("agent-evidence-mcp", "agent_evidence_mcp"),
     "agent-evidence-verify": ("agent-evidence-verify", "agent_evidence_verify"),
+    "agent-evidence-a2a": ("agent-evidence-a2a", "agent_evidence_a2a"),
     "probity-ratchet": ("probity-ratchet", "ratchet"),
     "probity-ratchet-cases": ("probity-ratchet-cases", "ratchet_cases"),
     "jcs-admit": ("jcs-admit", "jcs_admit"),
