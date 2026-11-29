@@ -11,7 +11,7 @@ from probity_records import Journal, Signer, verify_journal
 from probity_records.clock import FixedClock
 from probity_records.journal import GAP_TYPE, JOURNAL_FILE, TORN_TAIL_TYPE
 
-STEP = "https://probityai.github.io/agent-evidence-vectors/predicate/v1/test-step"
+STEP = "https://example.invalid/predicate/v1/test-step"
 
 
 def _journal(tmp_path: Path, signer: Signer, run: str | None = "run-7") -> Journal:

@@ -1,0 +1,20 @@
+# Identifiers under our hosts that only tests in this tree name, read by tests/test_test_identifiers.py.
+#
+# A line is either a type agent-evidence-vectors registers (spec/predicates/REGISTRY.md, a corpus manifest
+# contractId) that no shipped file here names, or a negative vector it lists in spec/identifiers-unresolved.txt. The
+# vectors identifier gate reads this file too, so a line that is neither fails that gate. A type a fixture invents
+# goes under https://example.invalid/ and never here.
+
+# Registered in agent-evidence-vectors; named here only by verifier and twin test data.
+https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v1
+https://probityai.github.io/agent-evidence-vectors/predicate/v1/actor-marker-survival
+https://probityai.github.io/agent-evidence-vectors/predicate/v1/joint-authority
+https://probityai.github.io/agent-evidence-vectors/predicate/v1/revocation-boundary
+https://probityai.github.io/agent-evidence-vectors/predicate/v2/agent-audit-record
+https://probityai.github.io/agent-evidence-vectors/predicate/v2/launch-chain
+
+# Negative vectors: named so that a verifier refuses them as unknown; they must never resolve.
+https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v0
+https://probityai.github.io/agent-evidence-vectors/contract/v0/uncertain-effect
+https://probityai.github.io/agent-evidence-vectors/predicate/v1/actor-marker-survivax
+https://probityai.github.io/agent-evidence-vectors/predicate/v1/other
