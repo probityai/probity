@@ -187,7 +187,26 @@ def _final(address: int, bits: int, v4: list[tuple[int, str]], v6: list[tuple[in
 
 
 def _text(address: int, bits: int) -> str:
-    return str(ipaddress.IPv4Address(address) if bits == 32 else ipaddress.IPv6Address(address))
+    """The RFC 5952 text of an address, written here: ``str(ipaddress.IPv6Address)`` prints an IPv4-mapped address in
+    hex on CPython 3.12 and as a dotted quad from 3.13, so the generated files would depend on the interpreter."""
+    if bits == 32:
+        return ".".join(str(address >> shift & 0xFF) for shift in (24, 16, 8, 0))
+    if address >> 32 == 0xFFFF:  # RFC 5952 section 5: an IPv4-mapped address keeps its dotted quad
+        return "::ffff:" + _text(address & 0xFFFFFFFF, 32)
+    words = [address >> (112 - 16 * i) & 0xFFFF for i in range(8)]
+    best, start = (0, 0), None  # (length, first index) of the longest run of two or more zero words, leftmost on a tie
+    for i, word in enumerate([*words, 1]):
+        if word == 0 and start is None:
+            start = i
+        elif word != 0 and start is not None:
+            if i - start > best[0] and i - start >= 2:
+                best = (i - start, start)
+            start = None
+    hexes = [f"{w:x}" for w in words]
+    if not best[0]:
+        return ":".join(hexes)
+    length, first = best
+    return ":".join(hexes[:first]) + "::" + ":".join(hexes[first + length:])
 
 
 def build() -> dict[str, str]:
