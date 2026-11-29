@@ -308,6 +308,12 @@ def parse_decimal(text: str, what: str) -> int:
     return value
 
 
+def _read_raw(path: Path) -> str:
+    """A state or checkpoint file as written: no universal-newline translation, so a CR or CRLF on disk stays one."""
+    with path.open(encoding="utf-8", newline="") as fh:
+        return fh.read()
+
+
 def _size_line(text: str, what: str) -> int:
     """A ``text/x.tlog.size`` body (c2sp.org/tlog-witness): a tree size in decimal, then one newline."""
     if not isinstance(text, str) or not text.endswith("\n"):
@@ -586,7 +592,7 @@ class Checkpoint:
 
 def require_extensions_signed(cp: Checkpoint, types: Iterable[int]) -> None:
     """The one rule for extension lines, applied wherever a checkpoint is accepted (``verify_note``, ``open_note``,
-    the witness's ``add-checkpoint`` and ``sign-subtree``): extension lines are accepted only beside a verified line
+    and the witness's ``add-checkpoint``): extension lines are accepted only beside a verified line
     whose type signs them (``COVERS_EXTENSIONS``). Without one, they are text no key authenticated, and a witness that
     took them would cosign them and serve them to monitors as checked."""
     if cp.extensions and not set(types) & set(COVERS_EXTENSIONS):
@@ -1144,12 +1150,12 @@ class Witness:
         directory = Path(self.state_dir)
         try:
             for f in directory.glob("*.state"):
-                size, root_b64 = f.read_text().split()
+                size, root_b64 = _read_raw(f).split()
                 origin = bytes.fromhex(f.stem).decode()
                 if not (directory / (_origin_hash(origin) + ".checkpoint")).exists():
                     self._latest[origin] = (parse_decimal(size, "tree size"), b64decode_canonical(root_b64))
             for f in directory.glob("*.checkpoint"):
-                note = f.read_text()
+                note = _read_raw(f)
                 cp = parse_checkpoint(parse_note(note).text)
                 if _origin_hash(cp.origin) != f.stem:
                     raise NoteError(f"checkpoint_malformed:{f.name} holds the checkpoint of {cp.origin!r}")
@@ -1260,10 +1266,6 @@ class Witness:
             verify_line(own_key, parsed.text, line)
         except NoteError as exc:
             raise WitnessRefused(403, f"witness_checkpoint_not_cosigned:{exc}") from exc
-        try:
-            require_extensions_signed(cp, (own_key.sig_type,))  # a 0x06 line never signed the extension lines
-        except NoteError as exc:
-            raise WitnessRefused(403, f"witness_extensions_unsigned:{exc}") from exc
         if end > cp.size:
             raise WitnessRefused(400, f"witness_subtree_invalid:[{start}, {end}) beyond size {cp.size}")
         if not verify_subtree_consistency(proof, cp.size, cp.root, start, end, sub_hash):
@@ -1276,7 +1278,7 @@ class Witness:
         if self.state_dir is not None and re.fullmatch(r"[0-9a-f]{64}", origin_hash):
             path = Path(self.state_dir) / (origin_hash + ".checkpoint")
             try:
-                return path.read_text() if path.exists() else None
+                return _read_raw(path) if path.exists() else None
             except OSError:
                 return None
         return self._notes.get(origin_hash)
@@ -1501,7 +1503,7 @@ class Feed:
 
     def _cosign(self, url: str, wkey: VerifierKey, note: str, leaves: list[bytes]) -> str:
         state = self._state(wkey)
-        old = _size_line(state.read_text(), "witness size") if state.exists() else 0
+        old = _size_line(_read_raw(state), "witness size") if state.exists() else 0
         for _ in range(2):
             if old > len(leaves):
                 raise WitnessRefused(409, f"witness_beyond_journal:{wkey.name} holds size {old}, past this journal's {len(leaves)}")
@@ -1554,7 +1556,7 @@ class Feed:
 
     def latest(self) -> str | None:
         path = self._dir / "checkpoint"
-        return path.read_text() if path.exists() else None
+        return _read_raw(path) if path.exists() else None
 
     def witnessed_size(self) -> int:
         note = self.latest()

@@ -38,9 +38,10 @@
   - checkpoint extension lines (`Checkpoint.extensions`), kept by `parse_checkpoint`, under one rule,
     `require_extensions_signed`: a checkpoint is accepted only when a verified line beside its extension lines signs
     them (0x01, 0x02 or 0x04; a 0x05 or 0x06 line signs only origin, size and root). `verify_note` and `open_note`
-    refuse otherwise (`checkpoint_extensions_unsigned`), and the witness answers `add-checkpoint` and `sign-subtree`
+    refuse otherwise (`checkpoint_extensions_unsigned`), and the witness answers `add-checkpoint`
     with 403 `witness_extensions_unsigned`, so it never cosigns or serves to monitors text the log did not
-    authenticate;
+    authenticate (`sign-subtree` signs only the subtree statement and stores and serves nothing, so it does not apply
+    the rule);
   - `log_signature(text, name, signer)`, `sign_checkpoint(cp, signer, *, name=None, pq=None, timestamp=0)` taking an
     Ed25519 private key or any `SigningKey`, and `is_empty_root`;
   - ML-DSA-44 subtree cosignatures (`subtree_message(cosigner, timestamp, origin, start, end, hash)`, `cosign_subtree`,

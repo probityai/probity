@@ -10,7 +10,6 @@ control, the same checkpoint with the covering line, which passes.
 
 from __future__ import annotations
 
-import base64
 import hashlib
 from pathlib import Path
 
@@ -97,21 +96,6 @@ def test_an_untrusted_ed25519_line_does_not_cover_extensions_for_an_mldsa_log(tm
     with pytest.raises(w.WitnessRefused) as exc:
         svc.add_checkpoint(w.encode_add_checkpoint(0, [], w.Note(text, lines).encode()))
     assert exc.value.code == "witness_extensions_unsigned" and _served(svc) is None
-
-
-def test_sign_subtree_refuses_a_reference_whose_extensions_its_mldsa_line_never_signed(tmp_path: Path) -> None:
-    log = Ed25519PrivateKey.generate()
-    svc, wml = _witness(tmp_path, [w.VerifierKey.ed25519(ORIGIN, log.public_key())])
-    response = svc.add_checkpoint(w.encode_add_checkpoint(0, [], w.sign_checkpoint(_cp(), log)))
-    cosig = next(s for s in w.parse_note("x\n\n" + response).sigs if len(s.sig) > 72)
-    sub = w.subtree_hash(LEAVES, 8, 13)
-    proof = w.subtree_consistency_proof(8, 13, LEAVES)
-    with pytest.raises(w.WitnessRefused) as exc:
-        svc.sign_subtree(w.encode_sign_subtree(8, 13, sub, proof, w.Note(_cp().text(), (cosig,)).encode()))
-    assert (exc.value.status, exc.value.code) == (403, "witness_extensions_unsigned")
-    sig = base64.b64decode(svc.sign_subtree(w.encode_sign_subtree(8, 13, sub, proof,
-                                                                   w.Note(_cp(()).text(), (cosig,)).encode())))
-    assert w.verify_subtree_cosignature(w.VerifierKey.mldsa44(svc.name, wml.public_key()), ORIGIN, 8, 13, sub, sig)
 
 
 def test_open_note_refuses_extensions_only_an_mldsa_line_stands_beside() -> None:
