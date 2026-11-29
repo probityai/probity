@@ -9,14 +9,13 @@ False, so a delegation that might widen authority is refused rather than trusted
 from __future__ import annotations
 
 import fnmatch
-import ipaddress
 import posixpath
 import re
 import shlex
 from collections.abc import Callable
 from typing import Any
 
-from . import celexpr
+from . import addresses, celexpr
 from .core import ascii_lower, decimal, value_key
 
 TYPES = ("wildcard", "exact", "one_of", "not_one_of", "range", "pattern", "regex", "cidr", "url_pattern",
@@ -115,9 +114,8 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
             return None
     if host.startswith("["):
         host = host[1:-1]
-        try:
-            ipaddress.IPv6Address(host)
-        except ValueError:
+        literal = addresses.parse_address(host)
+        if literal is None or literal[0] != 128:
             return None
     else:
         labels = host.split(".")
@@ -129,17 +127,14 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
 
 
 def _private_host(host: str) -> bool:
-    """True for loopback, link-local, private and reserved hosts. ``host`` is one ``url_parts`` gave, so an address is
-    written in its one spelling (a dotted quad or an IPv6 literal); the other numeric notations a resolver reads are
-    refused before this is asked. A DNS name that resolves to a private address is not visible here: the egress layer re-checks
-    the address it actually connects to."""
+    """True for a localhost name (RFC 6761) and for an address ``grammar/special-addresses.json`` does not call global.
+    ``host`` is one ``url_parts`` gave, so an address is written in its one spelling (a dotted quad or an IPv6
+    literal); the other numeric notations a resolver reads are refused before this is asked. A DNS name that resolves
+    to a private address is not visible here: the egress layer re-checks the address it actually connects to."""
     if host in ("localhost", "localhost.localdomain") or host.endswith(".localhost"):
         return True
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return not ip.is_global
+    address = addresses.parse_address(host)
+    return address is not None and not addresses.globally_reachable(address)
 
 
 def _check_range(c: dict[str, Any], v: Any) -> bool:
@@ -149,10 +144,8 @@ def _check_range(c: dict[str, Any], v: Any) -> bool:
 
 
 def _check_cidr(c: dict[str, Any], v: Any) -> bool:
-    try:
-        return isinstance(v, str) and ipaddress.ip_address(v) in ipaddress.ip_network(c["network"])
-    except ValueError:
-        return False
+    address, network = addresses.parse_address(v), addresses.parse_network(c["network"])
+    return address is not None and network is not None and addresses.in_network(address, network)
 
 
 def _check_url_pattern(c: dict[str, Any], v: Any) -> bool:
@@ -283,11 +276,8 @@ def problem(c: Any) -> str | None:
             re.compile(c["regex"])
         except Exception:  # noqa: BLE001 - re.error is not a ValueError; any refusal to compile is the one defect
             return "constraint_regex_invalid"
-    if kind == "cidr":
-        try:
-            ipaddress.ip_network(c["network"])
-        except ValueError:
-            return "constraint_cidr_invalid"
+    if kind == "cidr" and addresses.parse_network(c["network"]) is None:
+        return "constraint_cidr_invalid"
     if kind == "cel":
         return celexpr.syntax_problem(c["expr"])
     return None
@@ -324,8 +314,8 @@ def _same_type_narrows(child: dict[str, Any], parent: dict[str, Any]) -> bool:
         return child["pattern"] == p or (p.endswith("*") and "[" not in p and "?" not in p[:-1]
                                          and "*" not in p[:-1] and child["pattern"].startswith(p[:-1]))
     if kind == "cidr":
-        c_net, p_net = ipaddress.ip_network(child["network"]), ipaddress.ip_network(parent["network"])
-        return c_net.version == p_net.version and c_net.subnet_of(p_net)  # type: ignore[arg-type]
+        c_net, p_net = addresses.parse_network(child["network"]), addresses.parse_network(parent["network"])
+        return c_net is not None and p_net is not None and addresses.network_within(c_net, p_net)
     if kind == "subpath":
         return _check_subpath(parent, child["root"])
     if kind == "url_pattern":
