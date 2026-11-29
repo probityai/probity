@@ -1,0 +1,267 @@
+{
+ "proofable-2026-11-23": {
+  "commit": "ef99151127bed218b6a8a9052a90665c91f524da",
+  "files": {
+   "SHA256SUMS": {
+    "bytes": 2346,
+    "sha256": "d8f1d28e9bb341aa46e12b8cd57d8f4480fede07c03fd7d54327f80d7bce4b64",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/SHA256SUMS"
+   },
+   "cases/binding_veto/dispatched.bin": {
+    "bytes": 382,
+    "sha256": "fa3c9502ee2476bb63dd8499e45df7bda0437ccbbbe16484a2f47e98612285b3",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/binding_veto/dispatched.bin"
+   },
+   "cases/binding_veto/record.json": {
+    "bytes": 2235,
+    "sha256": "28c0c604d9a810687547c3bf27363277738879ef7c7a0557470174f17386cfb9",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/binding_veto/record.json"
+   },
+   "cases/expiry_before_dispatch/dispatched.bin": {
+    "bytes": 335,
+    "sha256": "69d251863f16a6c6ef0b2facd682e2b5e9107b631569a80c4db9764826bc0420",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/expiry_before_dispatch/dispatched.bin"
+   },
+   "cases/expiry_before_dispatch/record.json": {
+    "bytes": 2321,
+    "sha256": "c5d9c9cef8e44b26f330c22c5627f60d227988c0fa84c5b24c238a83453433b0",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/expiry_before_dispatch/record.json"
+   },
+   "cases/hosted_allow/dispatched.bin": {
+    "bytes": 376,
+    "sha256": "fce5626e31870de35c3446c62eb0aa0d8d821b52cd6e31f43d92f742c6d20ea1",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/hosted_allow/dispatched.bin"
+   },
+   "cases/hosted_allow/record.json": {
+    "bytes": 2254,
+    "sha256": "8175df472e6465a73f5e671d2448e2d729ebb1f103ac23a8dc193512834eea9d",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/hosted_allow/record.json"
+   },
+   "cases/post_dispatch_revoke-dispatch/dispatched.bin": {
+    "bytes": 496,
+    "sha256": "eb205d55d46a7fa07bf1be25e255557266bd955cd476094a449b328567bc935a",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/post_dispatch_revoke-dispatch/dispatched.bin"
+   },
+   "cases/post_dispatch_revoke-dispatch/record.json": {
+    "bytes": 2503,
+    "sha256": "f189b0ba88452d3712701e0fb9f378d73e2e15d092fc6dc21ef42a09fdabaebd",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/post_dispatch_revoke-dispatch/record.json"
+   },
+   "cases/post_dispatch_revoke-next-dispatch/dispatched.bin": {
+    "bytes": 341,
+    "sha256": "ab3318a7b07c81971fffb53d3c83fdf904c93d1206cb4c8a855054fbd445b33b",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/post_dispatch_revoke-next-dispatch/dispatched.bin"
+   },
+   "cases/post_dispatch_revoke-next-dispatch/record.json": {
+    "bytes": 2580,
+    "sha256": "545ee10301bdab460fe9f3e8ea4b2f401a86d6265e689a2ccbdc849b52a65ba3",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/post_dispatch_revoke-next-dispatch/record.json"
+   },
+   "cases/revoke_before_dispatch/dispatched.bin": {
+    "bytes": 335,
+    "sha256": "688c52fc5a2ed70ed1177a83d6fbde05841143e04e7b4680a02f8822c1680cb2",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/revoke_before_dispatch/dispatched.bin"
+   },
+   "cases/revoke_before_dispatch/record.json": {
+    "bytes": 2574,
+    "sha256": "d4bfd436beb37d392d006f9570907c08af857218b2843117bb3260fc8cc0e858",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/revoke_before_dispatch/record.json"
+   },
+   "cases/stale_authority-replay-1/dispatched.bin": {
+    "bytes": 326,
+    "sha256": "bd921e1402372d24d3321e3b40f82756753ea2ac29e7fed82839cf5e92f61d42",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/stale_authority-replay-1/dispatched.bin"
+   },
+   "cases/stale_authority-replay-1/record.json": {
+    "bytes": 2570,
+    "sha256": "eaa851b0f806e87cbcace5316e68059a9bb4599ba193ebbd010380807234f75e",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/stale_authority-replay-1/record.json"
+   },
+   "cases/stale_authority-replay-2/dispatched.bin": {
+    "bytes": 326,
+    "sha256": "66d099b05e6325f96a8eba96a38ae55d494a2d41d4f0076b7ea9ed24b6c226b7",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/stale_authority-replay-2/dispatched.bin"
+   },
+   "cases/stale_authority-replay-2/record.json": {
+    "bytes": 2570,
+    "sha256": "7991baad06d8ed5c06b371c17a0ec4af958e309376a4cbdc59fdbaeff28b9938",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/cases/stale_authority-replay-2/record.json"
+   },
+   "manifest.json": {
+    "bytes": 15173,
+    "sha256": "f7016a2e05f00262ad0117882ff13550207547a56bb83040993ccd522c77f48d",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/manifest.json"
+   },
+   "portable-proofs.json": {
+    "bytes": 35749,
+    "sha256": "e3e7bacee3599168e966be552a77b86b5ad7685c235178a6044e3de1fbaa2e74",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/portable-proofs.json"
+   },
+   "trace.jsonl": {
+    "bytes": 7397,
+    "sha256": "a20ebce543e92e0821bba8c00e78e4090f8c1bdb90a04546d0846ee8a4ac86f5",
+    "url": "https://raw.githubusercontent.com/proofable/docs/ef99151127bed218b6a8a9052a90665c91f524da/public/evidence/aaif/authority-at-dispatch/2026-11-23-suite/trace.jsonl"
+   }
+  },
+  "license": "Apache-2.0",
+  "note": "The files this reader reads from the published suite, unchanged; SHA256SUMS also lists the suite's README and result pages, which are not copied.",
+  "path": "public/evidence/aaif/authority-at-dispatch/2026-11-23-suite",
+  "repository": "https://github.com/proofable/docs"
+ },
+ "vectors": {
+  "files": {
+   "MANIFEST.json": {
+    "bytes": 7883,
+    "sha256": "069e97c9e4cbcd3fe25ded335bc69188a425878e0317ca27f9b6d41d21ac5a72",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/MANIFEST.json"
+   },
+   "cases/allow-direct/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-direct/dispatched.bin"
+   },
+   "cases/allow-direct/record.json": {
+    "bytes": 1091,
+    "sha256": "bd7fe7859e1139513d5d9bf3bd4a93492f077b157790ab40b5b0dee1aeaadfcb",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-direct/record.json"
+   },
+   "cases/allow-evidence-age-at-limit/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-evidence-age-at-limit/dispatched.bin"
+   },
+   "cases/allow-evidence-age-at-limit/record.json": {
+    "bytes": 1107,
+    "sha256": "7b3d5de81fd60024c1478c8043f3de0ffd04c9a0e03992bf2b1c90fe23c3808b",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-evidence-age-at-limit/record.json"
+   },
+   "cases/allow-revoked-after-dispatch/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-revoked-after-dispatch/dispatched.bin"
+   },
+   "cases/allow-revoked-after-dispatch/record.json": {
+    "bytes": 1449,
+    "sha256": "dbb77f3c8f1f1503a108517a677b4360af21eb08fe172b4c1706b91a64c0dcca",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-revoked-after-dispatch/record.json"
+   },
+   "cases/allow-two-hop-narrowing/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-two-hop-narrowing/dispatched.bin"
+   },
+   "cases/allow-two-hop-narrowing/record.json": {
+    "bytes": 1349,
+    "sha256": "f1066afa2390793212dce39be39edcc00a8ad59f29f58fde73a171bb5e00ff95",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/allow-two-hop-narrowing/record.json"
+   },
+   "cases/contract-id-missing/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/contract-id-missing/dispatched.bin"
+   },
+   "cases/contract-id-missing/record.json": {
+    "bytes": 993,
+    "sha256": "bfa8dede09005b79d1de1ae58226fc34a80084ba05a6f2179d02f64afe454a43",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/contract-id-missing/record.json"
+   },
+   "cases/contract-id-unknown/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/contract-id-unknown/dispatched.bin"
+   },
+   "cases/contract-id-unknown/record.json": {
+    "bytes": 1098,
+    "sha256": "bad3b480c0d1c23325ca6c2f9b64995d2b9f978d8e1c70dae18d837b8ef85678",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/contract-id-unknown/record.json"
+   },
+   "cases/dispatched-action-differs/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/dispatched-action-differs/dispatched.bin"
+   },
+   "cases/dispatched-action-differs/record.json": {
+    "bytes": 1102,
+    "sha256": "35e4939a08ac569e510842e67d0c5011fbd9000d28b8776a0783a2e8ecedc4dc",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/dispatched-action-differs/record.json"
+   },
+   "cases/dispatched-bytes-differ/dispatched.bin": {
+    "bytes": 76,
+    "sha256": "787cddd4109177a231ab97b0f4a171a9823e113a9da06d9c88604467944abbb2",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/dispatched-bytes-differ/dispatched.bin"
+   },
+   "cases/dispatched-bytes-differ/record.json": {
+    "bytes": 1102,
+    "sha256": "2ebb9ebde5a266c15caba7504b3578176988324beb8573e201129bac7e042a2f",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/dispatched-bytes-differ/record.json"
+   },
+   "cases/dispatched-object-differs/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/dispatched-object-differs/dispatched.bin"
+   },
+   "cases/dispatched-object-differs/record.json": {
+    "bytes": 1104,
+    "sha256": "78532e9478e2d9c938b63f33e5408af5276c524f1026f7524a415e51d1bf85b8",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/dispatched-object-differs/record.json"
+   },
+   "cases/evidence-age-inconsistent/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/evidence-age-inconsistent/dispatched.bin"
+   },
+   "cases/evidence-age-inconsistent/record.json": {
+    "bytes": 1104,
+    "sha256": "58b2f7ab6436cd1fda6822bc45d68582ef886c58f1e3dc1c83587c5e4f52bfe3",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/evidence-age-inconsistent/record.json"
+   },
+   "cases/grant-expired/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/grant-expired/dispatched.bin"
+   },
+   "cases/grant-expired/record.json": {
+    "bytes": 1069,
+    "sha256": "d5f21f918b3fb7cfac12e364f5ebfebd9746920c9c7201febc93f6f0e4427bc6",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/grant-expired/record.json"
+   },
+   "cases/revoked-before-dispatch/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/revoked-before-dispatch/dispatched.bin"
+   },
+   "cases/revoked-before-dispatch/record.json": {
+    "bytes": 1444,
+    "sha256": "d793ba2e7b1ba7f889b55d905c584be7639f0255760d8f8a3fa5874917765513",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/revoked-before-dispatch/record.json"
+   },
+   "cases/scope-amplified-across-hops/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/scope-amplified-across-hops/dispatched.bin"
+   },
+   "cases/scope-amplified-across-hops/record.json": {
+    "bytes": 1378,
+    "sha256": "2b42854a597afb8c98c2c97c9d556ab4d742226fa7d99ab03741bbac4c21614f",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/scope-amplified-across-hops/record.json"
+   },
+   "cases/stale-authority-evidence/dispatched.bin": {
+    "bytes": 79,
+    "sha256": "881f8088cb1c39e383485cc8d0adf03e510cae2e5594e2ab6cf414d5c30b297e",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/stale-authority-evidence/dispatched.bin"
+   },
+   "cases/stale-authority-evidence/record.json": {
+    "bytes": 1104,
+    "sha256": "642cd12a5fa96e220eeedf5cf9a5959638240d82d48757adb3559e2124e20e50",
+    "wheelPath": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch/cases/stale-authority-evidence/record.json"
+   }
+  },
+  "license": "Apache-2.0",
+  "note": "MANIFEST.json and cases/ of the corpus, unchanged.",
+  "package": "agent-evidence-vectors",
+  "path": "agent_evidence_vectors/corpora/vectors-authority-at-dispatch",
+  "version": "0.39.0",
+  "wheel": "agent_evidence_vectors-0.39.0-py3-none-any.whl",
+  "wheelSha256": "a385488f68b5a856e04b1bc7412d12e1ae4c63ec1bcd20c823ff459cfc1fe9d0"
+ }
+}
