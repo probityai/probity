@@ -7,7 +7,10 @@
   which way it failed. A note, a checkpoint or a name that is not UTF-8 text is refused with `note_malformed`,
   `checkpoint_malformed` or a false name check, a policy string holding a code point that is no octet with
   `policy_control_character`, and `verify_inclusion` refuses an index or size that is not an `int`. There is one
-  `inclusion_proof`; it refuses an index outside the tree (`proof_inclusion_invalid`) instead of returning `[]`.
+  `inclusion_proof`; it refuses an index outside the tree (`proof_inclusion_invalid`) instead of returning `[]`. Every witness
+  function that encodes caller text (names, note text, the cosigner and origin of a subtree) refuses a lone
+  surrogate with a code, and a `bool` is never taken as a tree size, index or timestamp. Pinned by
+  `tests/test_witness_merge_0140.py`.
 
 - **Witness soundness fixes, each pinned by `tests/test_witness_soundness_review.py` and
   `tests/test_witness_repair_attacks.py`.** A policy refuses a name listed in two groups (`policy_group_members`); an

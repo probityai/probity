@@ -181,7 +181,7 @@ def consistency_proof(old: int, leaves: Sequence[bytes]) -> list[bytes]:
 
 def verify_consistency(old: int, new: int, old_root: bytes, new_root: bytes, proof: Sequence[bytes]) -> bool:
     """RFC 9162 section 2.1.4.2."""
-    if old > new:
+    if not _ints(old, new) or old > new:
         return False
     if old == new:
         return not proof and old_root == new_root
@@ -221,7 +221,7 @@ def is_empty_root(root_hash: bytes) -> bool:
 # ---- subtrees (draft-ietf-plants-merkle-tree-certs-07 section 4) --------------------------------------
 def valid_subtree(start: int, end: int) -> bool:
     """``[start, end)`` is a subtree: empty, or ``start`` a multiple of the smallest power of two >= its width."""
-    if start < 0 or end < start or end - start > MAX_SUBTREE:
+    if not _ints(start, end) or start < 0 or end < start or end - start > MAX_SUBTREE:
         return False
     return start == end or start & ((1 << (end - start - 1).bit_length()) - 1) == 0
 
@@ -274,7 +274,7 @@ def _run_sub(p: list[bytes], lo: int, hi: int, start: int, end: int, own: bool,
 def verify_subtree_consistency(proof: Sequence[bytes], size: int, root_hash: bytes, start: int, end: int,
                                sub_hash: bytes) -> bool:
     """Whether ``proof`` shows the subtree ``[start, end)`` with hash ``sub_hash`` inside the tree of ``size``."""
-    if size < 0 or end > size or not valid_subtree(start, end):
+    if not _ints(size) or size < 0 or not valid_subtree(start, end) or end > size:
         return False
     if start == end:
         return not proof and sub_hash == EMPTY_ROOT
@@ -289,6 +289,8 @@ def b64decode_canonical(text: str) -> bytes:
     except ValueError as exc:
         # One base64 rule for the package and its TypeScript twin (core.unb64); the code says which way it failed.
         try:
+            if not isinstance(text, str):
+                raise TypeError("base64 text is a str")
             base64.b64decode(text, validate=True)
         except (binascii.Error, ValueError, TypeError):
             raise NoteError(f"note_base64_invalid:{text!r}") from exc
@@ -312,9 +314,22 @@ def valid_key_name(name: str) -> bool:
     return is_utf8_text(name) and bool(name) and "+" not in name and not any(ch.isspace() for ch in name)
 
 
+def _octets(text: str, code: str) -> bytes:
+    """The UTF-8 octets of caller text, or a coded refusal: a ``str`` with a lone surrogate encodes to nothing, and
+    ``str.encode`` would raise a bare ``UnicodeEncodeError`` past every caller that catches ``NoteError``."""
+    if not is_utf8_text(text):
+        raise NoteError(f"{code}:not UTF-8")
+    return text.encode()
+
+
+def _ints(*values: object) -> bool:
+    """Every value is an ``int`` and not a ``bool``: a tree size or index of ``True`` is no size."""
+    return all(type(v) is int for v in values)
+
+
 def note_key_id(name: str, sig_type: int, public: bytes) -> bytes:
     """``SHA-256(name || 0x0A || type || public)[:4]``; ``public`` is the 32-byte RFC 6962 LogID for type 0x05."""
-    return hashlib.sha256(name.encode() + b"\n" + bytes([sig_type]) + public).digest()[:4]
+    return hashlib.sha256(_octets(name, "note_name_invalid") + b"\n" + bytes([sig_type]) + public).digest()[:4]
 
 
 def _raw(public: Ed25519PublicKey) -> bytes:
@@ -583,13 +598,13 @@ def log_signature(text: str, name: str, signer: Any) -> SigLine:
     if not valid_name(name):
         raise NoteError(f"note_name_invalid:{name!r}")
     public = _ed25519_public(signer)
-    return SigLine(name, note_key_id(name, SIG_ED25519, _raw(public)), signer.sign(text.encode()))
+    return SigLine(name, note_key_id(name, SIG_ED25519, _raw(public)), signer.sign(_octets(text, "note_malformed")))
 
 
 def ecdsa_signature(text: str, name: str, key: ec.EllipticCurvePrivateKey) -> SigLine:
     """An ECDSA note signature (type 0x02): ASN.1 ECDSA over SHA-256 of the note text, as Rekor signs."""
     vk = VerifierKey.ecdsa(name, key.public_key())
-    return SigLine(name, vk.id, key.sign(text.encode(), ec.ECDSA(hashes.SHA256())))
+    return SigLine(name, vk.id, key.sign(_octets(text, "note_malformed"), ec.ECDSA(hashes.SHA256())))
 
 
 def _tree_head(timestamp_ms: int, size: int, root_hash: bytes) -> bytes:
@@ -623,9 +638,9 @@ def rfc6962_timestamp(line: SigLine) -> int:
 
 
 def cosignature_message(timestamp: int, text: str) -> bytes:
-    if not 0 <= timestamp <= MAX_TIMESTAMP:
+    if not _ints(timestamp) or not 0 <= timestamp <= MAX_TIMESTAMP:
         raise NoteError("cosignature_timestamp_range")
-    return f"cosignature/v1\ntime {timestamp}\n{text}".encode()
+    return b"cosignature/v1\ntime %d\n" % timestamp + _octets(text, "note_malformed")
 
 
 def _signable(text: str) -> Checkpoint:
@@ -647,7 +662,7 @@ def subtree_message(cosigner: str, timestamp: int, origin: str, start: int, end:
     """The CosignedSubtree an ML-DSA-44 cosignature signs, in TLS presentation: the 12-byte label, the cosigner name
     and the log origin each with a one-byte length, the timestamp, start and end as big-endian uint64, the 32-byte
     hash. A checkpoint cosignature has start 0 and end = tree size; a subtree with a non-zero start has timestamp 0."""
-    name, log = cosigner.encode(), origin.encode()
+    name, log = _octets(cosigner, "cosignature_input_range"), _octets(origin, "cosignature_input_range")
     if not (1 <= len(name) <= 255 and 1 <= len(log) <= 255):
         raise NoteError("cosignature_input_range:cosigner name and log origin are 1 to 255 bytes")
     if not (0 <= timestamp <= MAX_TIMESTAMP and 0 <= start <= end <= MAX_TIMESTAMP and len(root_hash) == 32):
@@ -758,7 +773,7 @@ def verify_line(key: VerifierKey, text: str, line: SigLine) -> int | None:
     if key.sig_type in (SIG_ED25519, SIG_ECDSA):
         if key.sig_type == SIG_ED25519 and len(line.sig) != 64:
             raise NoteError(f"note_signature_length:Ed25519 signature from {key.name}")
-        if not key.verify(line.sig, text.encode()):
+        if not key.verify(line.sig, _octets(text, "note_malformed")):
             raise NoteError(f"note_signature_invalid:signature from {key.name}")
         return None
     if len(line.sig) != 72:
