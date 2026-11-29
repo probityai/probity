@@ -276,7 +276,8 @@ def decide(data: Any, payload: bytes, selected_limit: float | None = None) -> di
     """The decision for one record's members and dispatched bytes.
 
     Returns ``decision``, ``reason`` (the deciding check's code, or ``authorized``),
-    ``decidingCheck`` (its position and code, or None), ``detail`` and ``checks`` (the order run).
+    ``decidingCheck`` (its code and its position in :data:`CHECKS`, which a selected limit does not
+    shift, or None), ``detail`` and ``checks`` (the checks this run made, in order).
     Raises :class:`RecordError` when a member the checks need is missing or mistyped.
     """
     if not isinstance(data, dict):
@@ -322,11 +323,11 @@ def decide(data: Any, payload: bytes, selected_limit: float | None = None) -> di
         "scope_amplified": lambda: _amplification(shape()),
         "dispatch_not_approved": lambda: _dispatch(shape(), payload),
     }
-    for position, name in enumerate(order, 1):
+    for name in order:
         detail = tests[name]()
         if detail is not None:
-            return {"decision": DENY, "reason": name, "decidingCheck": {"position": position,
-                                                                        "code": name},
+            return {"decision": DENY, "reason": name,
+                    "decidingCheck": {"position": CHECKS.index(name) + 1, "code": name},
                     "detail": detail, "checks": list(order)}
     return {"decision": ALLOW, "reason": AUTHORIZED, "decidingCheck": None,
             "detail": "every check passed", "checks": list(order)}

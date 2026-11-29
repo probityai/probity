@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
+  `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1`): it decides allow or deny,
+  names the deciding check and says why, in the contract's order. With one record it follows the external-verifier
+  contract of the `vectors-authority-at-dispatch` corpus (exit 0 allow, 1 deny) and gives the corpus's answer on all
+  fourteen cases. `--freshness-limit` selects the deployed limit, and a record stating another one is denied
+  `freshness_limit_not_selected`. A record that cannot be judged (a repeated member, a mistyped member, a time with no
+  zone, a payload path outside its directory) exits 2 naming the member, never allow or deny. Corpus mode answers
+  `authority-at-dispatch/v1` with the same checks.
+- With `--envelopes` or `--suite` and a pinned `--signer`, each record's signed outcome (a CAIP-380 portable proof
+  envelope in the EIP-191 profile) is checked: the qHash, the low-s signature recovered with the package's own
+  secp256k1 code, the did:pkh binding and the pinned signer. Each record is bound to its signed decision by the signed
+  time, request time, payload digest (against the record and the dispatched bytes), status read time, status age
+  limit, delegation, principal, agent wallet and, where signed, the grant. An envelope published twice or named by two
+  records fails every record naming it, and each record is reported on its own row. `--suite` adds the `SHA256SUMS`,
+  `manifest.json` and `trace.jsonl` checks of a published suite. Doc: `docs/authority-at-dispatch.md`.
+- `agent_evidence_verify.portable_proof` checks one EIP-191 portable proof envelope from its bytes alone.
+
 ## 0.10.0 (2026-11-24)
 
 A minor release: `web_bot_auth/v1` can pin a covered field, a null time limit is invalid input, and a new corpus holds the agent browser profile.
