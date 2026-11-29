@@ -2,6 +2,12 @@
 
 ## 0.14.0 (unreleased)
 
+- **The conformance registry's proof format** (`authority_registry`, [docs/authority-registry.md](docs/authority-registry.md)).
+  `verify` checks one bundle offline: inclusion of a listing under a cosigned C2SP checkpoint, an optional full log
+  replayed in order for withdrawal and supersession, and consistency from a checkpoint the reviewer pinned, for the
+  key and the interval of a control receipt. Keys come only from the reviewer's trust root. 33 vectors in
+  `vectors/shared/authority_registry.json`, 23 refusal codes under check `authority.registry`.
+
 - **The witness keeps the checks 0.13.0 added to the note readers.** Base64 is read by the package's one rule
   (`core.unb64`, as the TypeScript twin reads it); `note_base64_invalid` and `note_base64_noncanonical` still say
   which way it failed, read from `core.NoncanonicalBase64`, the `ValueError` subclass `unb64` now raises for a

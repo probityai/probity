@@ -31,7 +31,6 @@ Every refusal is an ``AuthorityRegistryError`` whose ``code`` is registered in `
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import re
 from collections.abc import Mapping, Sequence
@@ -43,7 +42,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from . import witness
-from .core import JsonRefused, admitted_loads, canonical
+from .core import JsonRefused, admitted_loads, canonical, unb64
 
 BUNDLE_TYPE: Final = "authority-registry-proof/0.1"
 STATEMENT_TYPE: Final = "authority-registry-statement/0.1"
@@ -156,14 +155,11 @@ class Verdict:
 
 
 def _b64(text: Any) -> bytes | None:
-    """The bytes of a base64 field in its one spelling: RFC 4648 standard alphabet, padded, re-encoding to itself."""
-    if not isinstance(text, str):
-        return None
+    """The bytes of a base64 field read by the package's one base64 rule (``core.unb64``), else None."""
     try:
-        raw = base64.b64decode(text, validate=True)
-    except (binascii.Error, ValueError):
+        return unb64(text)
+    except ValueError:
         return None
-    return raw if base64.b64encode(raw).decode() == text else None
 
 
 def parse_time(text: Any) -> datetime | None:
@@ -534,9 +530,9 @@ def verify(bundle_bytes: bytes | str, *, policy: str | bytes, trust_root: Mappin
     except witness.NoteError as exc:
         raise AuthorityRegistryError(exc.code, str(exc)) from exc
     cp = checked.checkpoint
-    rechecked = [f"checkpoint {cp.origin} size {cp.size}: log signature and witness quorum {pol.quorum!r} "
-                 f"(cosigned by {sorted(checked.cosigned_at)}); one view only if any two quorums share an honest "
-                 "witness", f"leaf {index} is included in that checkpoint"]
+    rechecked = [(f"checkpoint {cp.origin} size {cp.size}: log signature and witness quorum {pol.quorum!r} "
+                  f"(cosigned by {sorted(checked.cosigned_at)}); one view only if any two quorums share an honest "
+                  "witness"), f"leaf {index} is included in that checkpoint"]
     if pinned is not None:
         _check_consistency(bundle, cp, pinned)
         rechecked.append(f"consistent with the pinned checkpoint of size {pinned.size}")

@@ -52,7 +52,9 @@ from probity_records import (
     verify_journal,
 )
 from probity_records import canonical as jcs
-from probity_records.authority_registry_vectors import vectors as authority_registry_vectors
+from probity_records.authority_registry_vectors import (
+    vectors as authority_registry_vectors,
+)
 from probity_records.canonical_identity_vectors import (
     vectors as canonical_identity_vectors,
 )
