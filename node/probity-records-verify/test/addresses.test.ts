@@ -63,3 +63,19 @@ test("cidr: the grammar decides validity, membership and narrowing", () => {
   ];
   for (const [child, parent, want] of cases) assert.equal(narrows(cidr(child), cidr(parent)), want, `${child} under ${parent}`);
 });
+
+test("a value a constraint cannot decide is refused under every negation", () => {
+  const not = (of: J): J => ({ type: "not", of });
+  for (const v of ["https://8.8.8.8/", "https://[::1]/", "https://127.1/", "https://0x7f.1/", "https://127.0.0.1./", "not a url", 5, null]) {
+    assert.equal(check({ type: "url_safe" }, v), false, String(v));
+    assert.equal(check(not({ type: "url_safe" }), v), false, String(v));
+    assert.equal(check(not(not({ type: "url_safe" })), v), false, String(v));
+    assert.equal(check({ type: "any", of: [not({ type: "url_safe" }), { type: "exact", value: 0 }] }, v), false, String(v));
+    assert.equal(check({ type: "any", of: [{ type: "url_safe" }, { type: "wildcard" }] }, v), true, String(v));
+  }
+  for (const v of ["fe80::1%eth0", "010.1.2.3", "10.1.2", "167772161", 167772161, null])
+    for (const network of ["fe80::/10", "10.0.0.0/8"]) assert.equal(check(not({ type: "cidr", network }), v), false, `${network} ${v}`);
+  assert.equal(check(not({ type: "url_safe" }), "https://localhost/"), true);
+  assert.equal(check(not({ type: "url_safe" }), "https://example.com/"), false);
+  assert.equal(check(not({ type: "cidr", network: "10.0.0.0/8" }), "11.0.0.1"), true);
+});

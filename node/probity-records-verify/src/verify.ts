@@ -448,9 +448,10 @@ function deniedHost(h: string): boolean {
   return parseAddress(h) !== null;
 }
 /** constraints._check_cidr: an address the grammar accepts, inside a network the grammar accepts. */
-function cidrOk(net: J, v: J): boolean {
+/** constraints._check_cidr: inside, outside, or null (undecided) for a value the address grammar does not read. */
+function cidrOk(net: J, v: J): boolean | null {
   const address = parseAddress(v), network = parseNetwork(net);
-  return address !== null && network !== null && inNetwork(address, network);
+  return address === null || network === null ? null : inNetwork(address, network);
 }
 function subpathOk(c: J, v: J): boolean {
   if (typeof v !== "string" || v.includes("\x00") || !v.startsWith("/")) return false;
@@ -473,7 +474,7 @@ function shlexSplit(text: string): string[] | null {
   return out;
 }
 
-const CHECKS: Record<string, (c: J, v: J, vf: boolean) => boolean> = {
+const CHECKS: Record<string, (c: J, v: J, vf: boolean) => boolean | null> = {
   wildcard: () => true,
   exact: (c, v, vf) => same(v, c.value) && typeof v === typeof c.value && vf === isFloat(c, "value", c.value),
   one_of: (c, v, vf) => c.values.some((x: J, i: number) => same(v, x) && typeof v === typeof x && vf === isFloat(c.values, i, x)),
@@ -483,14 +484,14 @@ const CHECKS: Record<string, (c: J, v: J, vf: boolean) => boolean> = {
   regex: (c, v) => typeof v === "string" && new RegExp("^(?:" + c.regex + ")$").test(v),
   cidr: (c, v) => cidrOk(c.network, v),
   url_pattern: (c, v) => {
-    const p = urlParts(v); if (!p) return false;
+    const p = urlParts(v); if (!p) return null;  // undecided, as constraints._check_url_pattern
     const prefix = (c.pathPrefix ?? "/").replace(/\/+$/, "");
     return c.schemes.includes(p[0]) && hostOk(p[1], c.hosts) && (!prefix || p[3] === prefix || p[3].startsWith(prefix + "/"));
   },
   url_safe: (c, v) => {
-    const p = urlParts(v); if (!p) return false;
+    const p = urlParts(v); if (!p) return null;
     if (!(c.schemes ?? ["https"]).includes(p[0])) return false;
-    if ((c.denyPrivate ?? true) && deniedHost(p[1])) return false;
+    if ((c.denyPrivate ?? true) && deniedHost(p[1])) return parseAddress(p[1]) !== null ? null : false;
     return !("hosts" in c) || hostOk(p[1], c.hosts);
   },
   subpath: subpathOk,
@@ -501,9 +502,9 @@ const CHECKS: Record<string, (c: J, v: J, vf: boolean) => boolean> = {
   },
   contains: (c, v) => Array.isArray(v) && c.values.every((x: J) => v.some((y: J) => same(x, y))),
   subset: (c, v) => Array.isArray(v) && v.every((x: J) => c.values.some((y: J) => same(x, y))),
-  all: (c, v, vf) => c.of.every((x: J) => check(x, v, vf)),
-  any: (c, v, vf) => c.of.some((x: J) => check(x, v, vf)),
-  not: (c, v, vf) => !check(c.of, v, vf),
+  all: (c, v, vf) => { let u = false; for (const x of c.of) { const r = judge(x, v, vf); if (r === false) return false; u ||= r === null; } return u ? null : true; },
+  any: (c, v, vf) => { let u = false; for (const x of c.of) { const r = judge(x, v, vf); if (r === true) return true; u ||= r === null; } return u ? null : false; },
+  not: (c, v, vf) => { const r = judge(c.of, v, vf); return r === null ? null : !r; },
   cel: (c, v, vf) => celHolds(c.expr, { value: v }, vf),
 };
 const REQUIRED: Record<string, string[]> = { exact: ["value"], one_of: ["values"], not_one_of: ["values"], pattern: ["pattern"],
@@ -549,7 +550,10 @@ export function constraintProblem(c: J): string | null {
   return null;
 }
 function validateC(c: J): void { const found = constraintProblem(c); if (found) throw new Error(found); }
-export function check(c: J, v: J, vf: boolean = typeof v === "number" && !Number.isInteger(v)): boolean { validateC(c); return CHECKS[c.type](c, v, vf); }
+/** constraints._judge: true, false, or null when the constraint cannot decide the value; null passes through not, all
+ *  and any, and check refuses it. */
+function judge(c: J, v: J, vf: boolean): boolean | null { return CHECKS[c.type](c, v, vf); }
+export function check(c: J, v: J, vf: boolean = typeof v === "number" && !Number.isInteger(v)): boolean { validateC(c); return judge(c, v, vf) === true; }
 
 function sameTypeNarrows(ch: J, p: J): boolean {
   switch (p.type) {

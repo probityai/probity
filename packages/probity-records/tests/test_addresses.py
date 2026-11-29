@@ -158,3 +158,52 @@ def test_a_zone_index_or_other_spelling_is_outside_every_network() -> None:
     assert constraints.check(c, "fe80::1") and not constraints.check(c, "fe80::1%eth0")
     assert not constraints.check({"type": "cidr", "network": "10.0.0.0/8"}, "010.1.2.3")
     assert not constraints.check({"type": "cidr", "network": "10.0.0.0/8"}, "::ffff:10.1.2.3")
+
+
+#: Values a constraint cannot decide: a URL its grammar does not read, an address literal under denyPrivate, and an
+#: address text the address grammar does not read. A consumer may still read each as an address.
+UNDECIDED_URLS = ["https://8.8.8.8/", "https://[::1]/", "https://127.1/", "https://0x7f.1/", "https://2130706433/",
+                  "https://127.0.0.1./", "https:\\\\127.0.0.1\\", "not a url", 5, None]  # fmt: skip
+UNDECIDED_ADDRESSES = ["fe80::1%eth0", "010.1.2.3", "10.1.2", "167772161", 167772161, "::ffff:10.1.2.3x", None]
+
+
+@pytest.mark.parametrize("value", UNDECIDED_URLS)
+def test_a_value_url_safe_cannot_decide_is_refused_under_every_negation(value: Any) -> None:
+    """A stricter primitive never makes its negation admit more: an undecided value is refused by the constraint, by
+    ``not`` of it, and by every ``all`` and ``any`` that does not decide without it."""
+    inners: list[dict[str, Any]] = [{"type": "url_safe"}]
+    if constraints.url_parts(value) is None:  # url_pattern decides a literal it reads; only an unread URL is undecided
+        inners.append({"type": "url_pattern", "schemes": ["https"], "hosts": ["*"]})
+    for inner in inners:
+        assert constraints.check(inner, value) is False
+        assert constraints.check({"type": "not", "of": inner}, value) is False, (inner, value)
+        assert constraints.check({"type": "not", "of": {"type": "not", "of": inner}}, value) is False
+        assert constraints.check({"type": "any", "of": [{"type": "not", "of": inner}, {"type": "exact", "value": 0}]},
+                                 value) is False  # fmt: skip
+        assert constraints.check({"type": "all", "of": [{"type": "not", "of": inner}, {"type": "wildcard"}]},
+                                 value) is False  # fmt: skip
+        # a sibling that decides alone still decides
+        assert constraints.check({"type": "any", "of": [inner, {"type": "wildcard"}]}, value) is True
+        assert constraints.check({"type": "all", "of": [inner, {"type": "exact", "value": "x"}]}, value) is False
+
+
+@pytest.mark.parametrize("value", UNDECIDED_ADDRESSES)
+def test_a_value_cidr_cannot_decide_is_refused_under_every_negation(value: Any) -> None:
+    for network in ("fe80::/10", "10.0.0.0/8", "::ffff:0:0/96"):
+        inner = {"type": "cidr", "network": network}
+        assert constraints.check(inner, value) is False
+        assert constraints.check({"type": "not", "of": inner}, value) is False, (network, value)
+
+
+def test_a_decided_value_keeps_its_negation() -> None:
+    assert constraints.check({"type": "not", "of": {"type": "url_safe"}}, "https://localhost/") is True
+    assert constraints.check({"type": "not", "of": {"type": "url_safe"}}, "http://example.com/") is True  # scheme
+    assert constraints.check({"type": "not", "of": {"type": "url_safe"}}, "https://example.com/") is False
+    assert constraints.check({"type": "not", "of": {"type": "url_safe", "denyPrivate": False}}, "https://8.8.8.8/") is False
+    assert constraints.check({"type": "not", "of": {"type": "cidr", "network": "10.0.0.0/8"}}, "11.0.0.1") is True
+    assert constraints.check({"type": "not", "of": {"type": "cidr", "network": "10.0.0.0/8"}}, "10.0.0.1") is False
+
+
+def test_every_address_literal_is_refused_by_not_url_safe_too() -> None:
+    wrong = [t for t in literals() if constraints.check({"type": "not", "of": {"type": "url_safe"}}, f"https://{_host(t)}/")]
+    assert not wrong, wrong[:20]

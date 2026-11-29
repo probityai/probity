@@ -13,8 +13,11 @@
   text is read by one grammar, `grammar/ip-address.json`, in both readers (`probity_records.addresses`,
   `src/addresses.ts`), never by `ipaddress` or Node's `net`: a `cidr` network in netmask or hostmask notation, with a
   zone index or with a leading zero in its prefix length is now `constraint_cidr_invalid`, and an argument with a zone
-  index, a leading zero in an octet or an IPv4-mapped spelling is outside an IPv4 network. Every change refuses what
-  was accepted; nothing that was refused is now accepted. Pinned by `tests/test_addresses.py`,
+  index, a leading zero in an octet or an IPv4-mapped spelling is outside an IPv4 network. A constraint now has three
+  answers inside a grant: admitted, refused, or undecided (a URL `url_parts` does not read, an address literal under
+  `denyPrivate`, a value the address grammar does not read). Undecided passes through `not`, `all` and `any` and is
+  refused at the top, so `not url_safe` no longer admits `https://127.1/` or `https://8.8.8.8/`, and `not cidr` no
+  longer admits `fe80::1%eth0`. Every change refuses what was accepted; nothing that was refused is now accepted. Pinned by `tests/test_addresses.py`,
   `tests/test_postmerge_verify_attacks.py` and `test/addresses.test.ts`.
 
 - **The witness keeps the checks 0.13.0 added to the note readers.** Base64 is read by the package's one rule

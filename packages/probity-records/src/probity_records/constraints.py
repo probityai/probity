@@ -147,30 +147,36 @@ def _check_range(c: dict[str, Any], v: Any) -> bool:
     return ("min" not in c or v >= c["min"]) and ("max" not in c or v <= c["max"])
 
 
-def _check_cidr(c: dict[str, Any], v: Any) -> bool:
+def _check_cidr(c: dict[str, Any], v: Any) -> bool | None:
+    """Inside the network, outside it, or undecided (None) for a value the address grammar does not read: a zone
+    index, a leading zero, an integer or a hostname may still be read as an address by whoever uses the value, so
+    ``not cidr`` must not admit it either."""
     address, network = addresses.parse_address(v), addresses.parse_network(c["network"])
-    return address is not None and network is not None and addresses.in_network(address, network)
+    if address is None or network is None:
+        return None
+    return addresses.in_network(address, network)
 
 
-def _check_url_pattern(c: dict[str, Any], v: Any) -> bool:
+def _check_url_pattern(c: dict[str, Any], v: Any) -> bool | None:
     parts = url_parts(v)
     if parts is None:
-        return False
+        return None  # a URL the grammar does not read is undecided: a client may still fetch it
     scheme, host, _, path = parts
     prefix = c.get("pathPrefix", "/").rstrip("/")
     return (scheme in c["schemes"] and _host_ok(host, c["hosts"])
             and (not prefix or path == prefix or path.startswith(prefix + "/")))
 
 
-def _check_url_safe(c: dict[str, Any], v: Any) -> bool:
+def _check_url_safe(c: dict[str, Any], v: Any) -> bool | None:
     parts = url_parts(v)
     if parts is None:
-        return False
+        return None
     scheme, host, _, _ = parts
     if scheme not in c.get("schemes", ["https"]):
         return False
     if c.get("denyPrivate", True) and _denied_host(host):
-        return False
+        # a localhost name is known not to be safe; an address literal's class is not known here, so it is undecided
+        return None if addresses.parse_address(host) is not None else False
     return "hosts" not in c or _host_ok(host, c["hosts"])
 
 
@@ -200,7 +206,7 @@ def _check_list(c: dict[str, Any], v: Any) -> bool:
     return all(_member(item, c["values"]) for item in v)
 
 
-_CHECKS: dict[str, Callable[[dict[str, Any], Any], bool]] = {
+_CHECKS: dict[str, Callable[[dict[str, Any], Any], bool | None]] = {
     "wildcard": lambda c, v: True,
     "exact": lambda c, v: same(v, c["value"]) and type(v) is type(c["value"]),
     "one_of": lambda c, v: any(same(v, x) and type(v) is type(x) for x in c["values"]),
@@ -215,11 +221,42 @@ _CHECKS: dict[str, Callable[[dict[str, Any], Any], bool]] = {
     "shlex": _check_shlex,
     "contains": _check_list,
     "subset": _check_list,
-    "all": lambda c, v: all(check(x, v) for x in c["of"]),
-    "any": lambda c, v: any(check(x, v) for x in c["of"]),
-    "not": lambda c, v: not check(c["of"], v),
+    "all": lambda c, v: _all(c["of"], v),
+    "any": lambda c, v: _any(c["of"], v),
+    "not": lambda c, v: _not(_judge(c["of"], v)),
     "cel": lambda c, v: celexpr.holds(c["expr"], {"value": v}),
 }
+
+def _judge(c: dict[str, Any], v: Any) -> bool | None:
+    """True, False, or None when the constraint cannot decide the value (a URL or address its grammar does not read,
+    an address literal under ``denyPrivate``). Undecided passes through ``not``, ``all`` and ``any`` as undecided and
+    ``check`` refuses it, so a primitive that refuses more never makes its negation admit more."""
+    return _CHECKS[c["type"]](c, v)
+
+
+def _not(r: bool | None) -> bool | None:
+    return None if r is None else not r
+
+
+def _all(of: list[dict[str, Any]], v: Any) -> bool | None:
+    undecided = False
+    for x in of:
+        r = _judge(x, v)
+        if r is False:
+            return False
+        undecided = undecided or r is None
+    return None if undecided else True
+
+
+def _any(of: list[dict[str, Any]], v: Any) -> bool | None:
+    undecided = False
+    for x in of:
+        r = _judge(x, v)
+        if r is True:
+            return True
+        undecided = undecided or r is None
+    return None if undecided else False
+
 
 _REQUIRED = {"exact": ("value",), "one_of": ("values",), "not_one_of": ("values",), "pattern": ("pattern",),
              "regex": ("regex",), "cidr": ("network",), "url_pattern": ("schemes", "hosts"), "subpath": ("root",),
@@ -296,9 +333,10 @@ def validate(c: Any) -> dict[str, Any]:
 
 
 def check(c: dict[str, Any], value: Any) -> bool:
-    """Whether ``value`` satisfies constraint ``c``."""
+    """Whether ``value`` satisfies constraint ``c``: True only when the constraint decides it does; a value it cannot
+    decide is refused (``_judge``)."""
     validate(c)
-    return _CHECKS[c["type"]](c, value)
+    return _judge(c, value) is True
 
 
 def _contained(inner: list[Any], outer: list[Any]) -> bool:
