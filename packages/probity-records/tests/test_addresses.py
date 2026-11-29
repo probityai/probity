@@ -14,6 +14,7 @@ import importlib.util
 import itertools
 import json
 import subprocess
+import sys
 from pathlib import Path
 from typing import Any
 
@@ -31,6 +32,7 @@ def _generator() -> Any:
     spec = importlib.util.spec_from_file_location("gen_special_addresses", PACKAGE / "scripts" / "gen_special_addresses.py")
     assert spec is not None and spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module  # a dataclass resolves its module through sys.modules while the class is built
     spec.loader.exec_module(module)
     return module
 
