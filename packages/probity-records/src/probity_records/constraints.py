@@ -9,14 +9,13 @@ False, so a delegation that might widen authority is refused rather than trusted
 from __future__ import annotations
 
 import fnmatch
-import ipaddress
 import posixpath
 import re
 import shlex
 from collections.abc import Callable
 from typing import Any
 
-from . import celexpr
+from . import addresses, celexpr
 from .core import ascii_lower, decimal, value_key
 
 TYPES = ("wildcard", "exact", "one_of", "not_one_of", "range", "pattern", "regex", "cidr", "url_pattern",
@@ -84,7 +83,7 @@ URL = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*)://([^/?#]*)([^?#]*)(?:[?#].*)?")
 AUTHORITY = re.compile(r"(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.\-]+)(?::([1-9][0-9]{0,4}))?")
 HOST_LABEL = re.compile(r"[A-Za-z0-9\-]{1,63}")
 NUMERIC_LABEL = re.compile(r"[0-9]+|0[xX][0-9A-Fa-f]*")
-IPV4 = re.compile(r"(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])(?:\.(?:25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])){3}")
+IPV4 = addresses.IPV4  # the dotted quad of grammar/ip-address.json, the same text in both grammar files
 PATH = re.compile(r"(?:/(?!\.\.?(?:/|$))[^/]+)*/?")
 #: Percent escapes that decode to a dot, a path separator or another escape: a server that decodes them before it
 #: resolves dot segments reads a different path than the one the constraint checked.
@@ -115,9 +114,8 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
             return None
     if host.startswith("["):
         host = host[1:-1]
-        try:
-            ipaddress.IPv6Address(host)
-        except ValueError:
+        literal = addresses.parse_address(host)
+        if literal is None or literal[0] != 128:
             return None
     else:
         labels = host.split(".")
@@ -128,18 +126,19 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
     return ascii_lower(url[1]), host, port, path
 
 
-def _private_host(host: str) -> bool:
-    """True for loopback, link-local, private and reserved hosts. ``host`` is one ``url_parts`` gave, so an address is
-    written in its one spelling (a dotted quad or an IPv6 literal); the other numeric notations a resolver reads are
-    refused before this is asked. A DNS name that resolves to a private address is not visible here: the egress layer re-checks
-    the address it actually connects to."""
+def _denied_host(host: str) -> bool:
+    """True for a host ``denyPrivate`` refuses: a localhost name (RFC 6761) and every address literal.
+
+    ``host`` is one ``url_parts`` gave, so an address is written in its one spelling (a dotted quad, or an IPv6 literal
+    without its brackets); the other numeric notations a resolver reads are refused before this is asked. Which
+    addresses are globally reachable is a registry that moves (IANA adds rows; CPython 3.12.2 and 3.12.4 disagree on
+    six networks; no release yet lists 5f00::/16), so no table of it is read here: a literal is refused whatever its
+    class, and the decision is the grammar's alone, which both readers share. A grant that must reach an address
+    literal names it in ``hosts`` with ``denyPrivate`` false, or uses ``url_pattern``. A DNS name that resolves to a
+    private address is not visible here: the egress layer re-checks the address it actually connects to."""
     if host in ("localhost", "localhost.localdomain") or host.endswith(".localhost"):
         return True
-    try:
-        ip = ipaddress.ip_address(host)
-    except ValueError:
-        return False
-    return not ip.is_global
+    return addresses.parse_address(host) is not None
 
 
 def _check_range(c: dict[str, Any], v: Any) -> bool:
@@ -149,10 +148,8 @@ def _check_range(c: dict[str, Any], v: Any) -> bool:
 
 
 def _check_cidr(c: dict[str, Any], v: Any) -> bool:
-    try:
-        return isinstance(v, str) and ipaddress.ip_address(v) in ipaddress.ip_network(c["network"])
-    except ValueError:
-        return False
+    address, network = addresses.parse_address(v), addresses.parse_network(c["network"])
+    return address is not None and network is not None and addresses.in_network(address, network)
 
 
 def _check_url_pattern(c: dict[str, Any], v: Any) -> bool:
@@ -172,7 +169,7 @@ def _check_url_safe(c: dict[str, Any], v: Any) -> bool:
     scheme, host, _, _ = parts
     if scheme not in c.get("schemes", ["https"]):
         return False
-    if c.get("denyPrivate", True) and _private_host(host):
+    if c.get("denyPrivate", True) and _denied_host(host):
         return False
     return "hosts" not in c or _host_ok(host, c["hosts"])
 
@@ -283,11 +280,8 @@ def problem(c: Any) -> str | None:
             re.compile(c["regex"])
         except Exception:  # noqa: BLE001 - re.error is not a ValueError; any refusal to compile is the one defect
             return "constraint_regex_invalid"
-    if kind == "cidr":
-        try:
-            ipaddress.ip_network(c["network"])
-        except ValueError:
-            return "constraint_cidr_invalid"
+    if kind == "cidr" and addresses.parse_network(c["network"]) is None:
+        return "constraint_cidr_invalid"
     if kind == "cel":
         return celexpr.syntax_problem(c["expr"])
     return None
@@ -324,8 +318,8 @@ def _same_type_narrows(child: dict[str, Any], parent: dict[str, Any]) -> bool:
         return child["pattern"] == p or (p.endswith("*") and "[" not in p and "?" not in p[:-1]
                                          and "*" not in p[:-1] and child["pattern"].startswith(p[:-1]))
     if kind == "cidr":
-        c_net, p_net = ipaddress.ip_network(child["network"]), ipaddress.ip_network(parent["network"])
-        return c_net.version == p_net.version and c_net.subnet_of(p_net)  # type: ignore[arg-type]
+        c_net, p_net = addresses.parse_network(child["network"]), addresses.parse_network(parent["network"])
+        return c_net is not None and p_net is not None and addresses.network_within(c_net, p_net)
     if kind == "subpath":
         return _check_subpath(parent, child["root"])
     if kind == "url_pattern":

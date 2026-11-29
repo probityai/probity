@@ -15,6 +15,7 @@
 import { createHash, createPublicKey, verify as edVerify, type KeyObject } from "node:crypto";
 import { celEnv, isCelError, parse as celParse, plan as celPlan } from "@bufbuild/cel";
 import { admit, JcsError } from "jcs-admit";
+import { inNetwork, networkWithin, parseAddress, parseNetwork } from "./addresses.ts";
 import { canonicalIdentifier, identifier, sameIdentifier } from "./identifiers.ts";
 import { applyRevocationList, newRevocationState, revoked, revokedAt, type RevocationState } from "./revocation.ts";
 
@@ -426,8 +427,8 @@ export function urlParts(v: J): [string, string, number | null, string] | null {
   }
   if (host.startsWith("[")) {
     host = host.slice(1, -1);
-    const ip = parseIp(host);
-    if (ip === null || ip.bits !== 128) return null;
+    const literal = parseAddress(host);
+    if (literal === null || literal.bits !== 128) return null;
   } else {
     const labels = host.split(".");
     if (host.length > URL_HOST_MAX || !labels.every((label) => HOST_LABEL_RE.test(label))) return null;
@@ -439,112 +440,17 @@ const hostOk = (h: string, ps: string[]): boolean => ps.some((p) => fnmatch(h, a
 const starOnly = (p: string): boolean => !p.includes("[") && !p.includes("?");
 const hostsNarrow = (c: string[], p: string[]): boolean =>
   c.every((h) => p.includes(h) || (starOnly(h) && hostOk(h, p.filter(starOnly))));
-// ---------- IP addresses, as Python's ipaddress module reads them ----------
-
-type Ip = { bits: 32 | 128; n: bigint };
-function parseV4(s: string): bigint | null {
-  const parts = s.split(".");
-  if (parts.length !== 4) return null;
-  let n = 0n;
-  for (const p of parts) {
-    if (!/^[0-9]{1,3}$/.test(p) || (p.length > 1 && p[0] === "0") || +p > 255) return null;
-    n = (n << 8n) | BigInt(p);
-  }
-  return n;
-}
-function parseV6(text: string): bigint | null {
-  let s = text;
-  const pct = s.indexOf("%");
-  if (pct >= 0) { if (pct === s.length - 1 || /[/%]/.test(s.slice(pct + 1))) return null; s = s.slice(0, pct); }
-  let tail: bigint[] = [];
-  const dot = s.lastIndexOf(".");
-  if (dot >= 0) {
-    const colon = s.lastIndexOf(":");
-    const v4 = parseV4(s.slice(colon + 1));
-    if (v4 === null) return null;
-    tail = [v4 >> 16n, v4 & 0xffffn];
-    s = s.slice(0, colon + 1) + "0:0";
-  }
-  const halves = s.split("::");
-  if (halves.length > 2) return null;
-  const group = (h: string): bigint[] | null => {
-    if (h === "") return [];
-    const out: bigint[] = [];
-    for (const g of h.split(":")) { if (!/^[0-9a-fA-F]{1,4}$/.test(g)) return null; out.push(BigInt("0x" + g)); }
-    return out;
-  };
-  const head = group(halves[0]), rest = halves.length === 2 ? group(halves[1]) : [];
-  if (head === null || rest === null) return null;
-  let groups: bigint[];
-  if (halves.length === 2) {
-    const fill = 8 - head.length - rest.length;
-    if (fill < 1) return null;
-    groups = [...head, ...Array<bigint>(fill).fill(0n), ...rest];
-  } else groups = head;
-  if (groups.length !== 8) return null;
-  if (tail.length) groups = [...groups.slice(0, 6), ...tail];
-  return groups.reduce((acc, g) => (acc << 16n) | g, 0n);
-}
-function parseIp(s: J): Ip | null {
-  if (typeof s !== "string") return null;
-  const v4 = parseV4(s);
-  if (v4 !== null) return { bits: 32, n: v4 };
-  const v6 = parseV6(s);
-  return v6 === null ? null : { bits: 128, n: v6 };
-}
-const ones = (len: number, bits: number): bigint => (((1n << BigInt(len)) - 1n) << BigInt(bits - len));
-/** ipaddress.ip_network(text), strict: null when Python raises ValueError. */
-function parseNetwork(text: string): { bits: 32 | 128; n: bigint; len: number } | null {
-  const slash = text.indexOf("/");
-  const addr = parseIp(slash < 0 ? text : text.slice(0, slash));
-  if (addr === null || (slash >= 0 && text.indexOf("/", slash + 1) >= 0)) return null;
-  let len: number = addr.bits;
-  if (slash >= 0) {
-    const m = text.slice(slash + 1);
-    if (/^[0-9]+$/.test(m) && m.length <= 3) len = +m;
-    else if (addr.bits === 32 && m.includes(".")) {
-      const mask = parseV4(m);
-      if (mask === null) return null;
-      const fits = (mask: bigint): number => { for (let l = 0; l <= 32; l++) if (ones(l, 32) === mask) return l; return -1; };
-      len = fits(mask);
-      if (len < 0) { len = fits(~mask & 0xffffffffn); if (len < 0) return null; }
-    } else return null;
-    if (len > addr.bits) return null;
-  }
-  const host = addr.n & ~ones(len, addr.bits) & ((1n << BigInt(addr.bits)) - 1n);
-  return host === 0n ? { bits: addr.bits, n: addr.n, len } : null;
-}
-function cidrOk(net: string, v: J): boolean {
-  const ip = parseIp(v), network = parseNetwork(net);
-  if (ip === null || network === null || ip.bits !== network.bits) return false;
-  const mask = ones(network.len, network.bits);
-  return (ip.n & mask) === (network.n & mask);
-}
-const inNet = (ip: Ip, net: string): boolean => cidrOk(net, ipText(ip));
-function ipText(ip: Ip): string {
-  if (ip.bits === 32) return [24n, 16n, 8n, 0n].map((sh) => String((ip.n >> sh) & 255n)).join(".");
-  return Array.from({ length: 8 }, (_, i) => ((ip.n >> BigInt(112 - 16 * i)) & 0xffffn).toString(16)).join(":");
-}
-// CPython 3.13 ipaddress: the networks `is_private` covers, and the global exceptions inside them.
-const PRIVATE_V4 = ["0.0.0.0/8", "10.0.0.0/8", "127.0.0.0/8", "169.254.0.0/16", "172.16.0.0/12", "192.0.0.0/29", "192.0.0.170/31",
-  "192.0.2.0/24", "192.168.0.0/16", "198.18.0.0/15", "198.51.100.0/24", "203.0.113.0/24", "240.0.0.0/4", "255.255.255.255/32"];
-const GLOBAL_V4_EXCEPT = ["192.0.0.9/32", "192.0.0.10/32"];
-const PRIVATE_V6 = ["::1/128", "::/128", "::ffff:0:0/96", "64:ff9b:1::/48", "100::/64", "2001::/23", "2001:db8::/32", "2002::/16",
-  "3fff::/20", "5f00::/16", "fc00::/7", "fe80::/10"];
-const GLOBAL_V6_EXCEPT = ["2001:1::1/128", "2001:1::2/128", "2001:3::/32", "2001:4:112::/48", "2001:20::/28", "2001:30::/28"];
-function isGlobalIp(ip: Ip): boolean {
-  if (ip.bits === 32) {
-    if (GLOBAL_V4_EXCEPT.some((n) => inNet(ip, n))) return true;
-    return !PRIVATE_V4.some((n) => inNet(ip, n)) && !inNet(ip, "100.64.0.0/10");
-  }
-  if ((ip.n >> 32n) === 0xffffn) return isGlobalIp({ bits: 32, n: ip.n & 0xffffffffn });
-  if (GLOBAL_V6_EXCEPT.some((n) => inNet(ip, n))) return true;
-  return !PRIVATE_V6.some((n) => inNet(ip, n));
-}
-function privateHost(h: string): boolean {
+/** constraints._denied_host: what denyPrivate refuses, a localhost name (RFC 6761) and every address literal. Which
+ *  addresses are globally reachable is a registry that moves, so neither reader holds a table of it; the grammar alone
+ *  decides, and both readers share it. */
+function deniedHost(h: string): boolean {
   if (h === "localhost" || h === "localhost.localdomain" || h.endsWith(".localhost")) return true;
-  const ip = parseIp(h);
-  return ip !== null && !isGlobalIp(ip);
+  return parseAddress(h) !== null;
+}
+/** constraints._check_cidr: an address the grammar accepts, inside a network the grammar accepts. */
+function cidrOk(net: J, v: J): boolean {
+  const address = parseAddress(v), network = parseNetwork(net);
+  return address !== null && network !== null && inNetwork(address, network);
 }
 function subpathOk(c: J, v: J): boolean {
   if (typeof v !== "string" || v.includes("\x00") || !v.startsWith("/")) return false;
@@ -584,7 +490,7 @@ const CHECKS: Record<string, (c: J, v: J, vf: boolean) => boolean> = {
   url_safe: (c, v) => {
     const p = urlParts(v); if (!p) return false;
     if (!(c.schemes ?? ["https"]).includes(p[0])) return false;
-    if ((c.denyPrivate ?? true) && privateHost(p[1])) return false;
+    if ((c.denyPrivate ?? true) && deniedHost(p[1])) return false;
     return !("hosts" in c) || hostOk(p[1], c.hosts);
   },
   subpath: subpathOk,
@@ -653,7 +559,10 @@ function sameTypeNarrows(ch: J, p: J): boolean {
       return ch.pattern === pp || (pp.endsWith("*") && !pp.includes("[") && !pp.slice(0, -1).includes("?")
         && !pp.slice(0, -1).includes("*") && ch.pattern.startsWith(pp.slice(0, -1)));
     }
-    case "cidr": { const [cb, cn] = ch.network.split("/"); const [, pn] = p.network.split("/"); return +(cn ?? 32) >= +(pn ?? 32) && cidrOk(p.network, cb); }
+    case "cidr": {
+      const cn = parseNetwork(ch.network), pn = parseNetwork(p.network);
+      return cn !== null && pn !== null && networkWithin(cn, pn);
+    }
     case "subpath": return subpathOk(p, ch.root);
     case "url_pattern": {
       const cp = (ch.pathPrefix ?? "/").replace(/\/+$/, ""), pp = (p.pathPrefix ?? "/").replace(/\/+$/, "");
