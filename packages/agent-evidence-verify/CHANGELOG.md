@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.11.0 (unreleased)
+
+A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for
+revision 05 can be checked before that revision is published. Under the default, the published revision 04,
+every decision is unchanged.
+
+- `agent_audit_record/v1` and `audit_principal/v1` take an optional `revision`:
+  `draft-gilda-audit-agent-audit-record-04` (the default) or `draft-gilda-audit-agent-audit-record-05-proposed`.
+  The proposed profile measures each input's age at `decision.evaluatedAt` when the record carries it, refuses an
+  `evaluatedAt` more than the skew tolerance after `reportedAt` and a `lastResult` more than the tolerance after
+  the reference time (`evaluation-result-after-decision`), treats an input exactly `maxAge` old as stale, accepts
+  the principal members `identityProvider` (checked against the provider the issuer names,
+  `principal-provider-mismatch`) and `pinnedThumbprint` (checked against `keyThumbprint`,
+  `principal-pin-mismatch`), and releases a held zero settlement only with a record dated after the deadline.
+  Some records reach different verdicts under the two texts, so every decision's scope and check name the
+  revision applied, and a proposed decision names the proposal texts by SHA-256. Any other value is invalid input.
+- `audit_principal/v1` runs the full reader's principal rule instead of a second copy, so the two claims reach one
+  verdict on every principal. Its `decision.reportedAt` is now read as an RFC 3339 date-time, as the full reader
+  reads it; before, it accepted any ISO 8601 form. A valid declared `identityProvider` is reported with its basis,
+  `derived` when the issuer names that provider and `declared` when the issuer is a custom domain.
+- The deadline reading of a held zero settlement is no longer a module-level switch.
+
 ## 0.10.0 (2026-11-24)
 
 A minor release: `web_bot_auth/v1` can pin a covered field, a null time limit is invalid input, and a new corpus holds the agent browser profile.
