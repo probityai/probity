@@ -58,8 +58,7 @@ check of the two audit claims. The principal claim's `scope.limit` also names on
    verdict.
 4. **The trust document is read before any record.** A tree-head time the reader cannot read is now invalid input
    for every record. 0.10.0 judged a record that checked no anchor against that head, and could return
-   `supported`; it raised only when an anchor was checked against the head. Also invalid input now: a
-   `predicate_type` of `null` or the empty string, which 0.10.0 read as the trust document's predicate type.
+   `supported`; it raised only when an anchor was checked against the head.
 5. **The gap list is bounded.** A set's `missing` lists the first 1000 sequence numbers issued and not held and,
    past that, `missingCount` counts them all. A set with at most 1000 gaps is reported as before. 0.10.0 built one
    entry per missing number, so one signed `seq` near 2^53 exhausted memory.
