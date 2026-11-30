@@ -10,7 +10,7 @@ token issuance to the same client, for the same subject, within the skew toleran
 in record order is the decision's reason; when nothing contradicts, the first finding that leaves
 the claim open is.
 
-Two exports are read, each in its published shape:
+Three exports are read, each in its published shape:
 
 * ``auth0``: tenant log events, as a JSON array, as newline-delimited JSON, or as log-stream
   webhook batches (each element ``{"log_id": ..., "data": {...}}``). An issuance is an event whose
@@ -21,6 +21,21 @@ Two exports are read, each in its published shape:
   ``app.oauth2.as.token.grant.access_token`` (or ``.id_token``) with ``outcome.result`` ``SUCCESS``;
   any other result is a refusal. The client and subject of an event are read from the ids and
   alternate ids of its ``actor`` and ``target`` entries.
+* ``entra``: Microsoft Graph ``signIn`` objects, as a JSON array or as one response object with
+  ``@odata.context`` and ``value``. A response that still carries ``@odata.nextLink`` is one page
+  of several and is refused. An issuance is an entry whose ``status.errorCode`` is the integer 0;
+  any other code, an interrupted sign-in's included, is a refusal. The client is ``appId`` and
+  nothing else. The subject of a user sign-in is ``userId``. The subject of a service principal or
+  managed identity sign-in is ``servicePrincipalId``, or ``appId``: there the application is
+  itself the principal. An entry whose ``resourceTenantId`` names another tenant than the pinned
+  issuer's is not evidence.
+
+Entra differs from the other two in what its log can say, so its assessment also takes
+``export_sign_in_types``, the ``signInEventTypes`` the consumer queried. The log never carries a
+token's ``sub`` claim, which for a user is a pairwise value per application, and the v1.0 list
+returns interactive sign-ins only. So, for Entra, a missing entry is a finding only when the
+export could have held it, and a record subject that is not an object id is never called a
+mismatch.
 
 Findings, in the order they are tested for each record:
 
@@ -36,6 +51,26 @@ Findings, in the order they are tested for each record:
 ``issuance-unlogged``
     the provider logged nothing for that client near that time.
 
+For ``entra``, an entry that backs the record ends the search. Without one:
+
+``sign-in-types-uncovered``
+    the consumer's export does not hold all four sign-in event types, so the backing entry may be
+    of a type it lacks (``not_established``);
+``issuance-outside-window``
+    the window does not reach 300 seconds on each side of the issuance, so the backing entry may
+    lie outside the export (``not_established``);
+``subject-not-comparable``
+    a successful sign-in by that client is near, and either the record's subject is not an object
+    id or that entry names no subject, so the log cannot say whose it was (``not_established``);
+``issuance-refused``
+    a refusal of that client and subject is near. Where the record's subject is not an object id,
+    no success is near here, and any refusal of that client counts;
+``issuance-principal-mismatch``
+    successful sign-ins by that client are near, each naming another subject than the record's
+    object id;
+``issuance-unlogged``
+    none of these: no successful sign-in by that client is near.
+
 Issuances to an agent principal inside the window that no record accounts for are reported in the
 ``unobserved_issuances`` check. They do not contradict the claim, which is about the records, but a
 consumer who holds a complete set of records reads them as tokens used outside the sandbox.
@@ -50,6 +85,7 @@ malformed export refuses with no verdict.
 from __future__ import annotations
 
 import datetime
+import re
 from pathlib import Path
 from typing import Any
 
@@ -71,7 +107,17 @@ LIMIT = ("Reconciles each record's principal with the issuance events in the pin
          "does not establish that the export is complete or unaltered: the consumer pins its "
          "bytes and declares the window it covers, and the provider's log is the provider's word.")
 
-PROVIDERS = frozenset({"auth0", "okta"})
+ENTRA_LIMIT = (
+    "A Microsoft Entra signIn entry records an authentication request. It carries no claim that "
+    "the record can be matched to one token by, so a backing entry shows a successful sign-in by "
+    "that client and subject near the issuance time, not that it issued this token. A record "
+    "subject in GUID form is read as an object id. createdDateTime is when the sign-in was "
+    "initiated. An entry without resourceTenantId, which the v1.0 signIn does not have, is not "
+    "tied to the tenant by its own bytes. export_sign_in_types is the consumer's word for the "
+    "query behind the export."
+)
+
+PROVIDERS = frozenset({"auth0", "entra", "okta"})
 SKEW = datetime.timedelta(seconds=300)
 
 #: Auth0 tenant log codes for a successful token issuance, from the "Token Exchange - Success"
@@ -88,6 +134,28 @@ AUTH0_REFUSED = frozenset({
 OKTA_GRANTS = frozenset({
     "app.oauth2.as.token.grant.access_token", "app.oauth2.as.token.grant.id_token",
 })
+#: The values of ``signInEventTypes`` the Graph signIn resource defines.
+ENTRA_SIGN_IN_TYPES = frozenset({
+    "interactiveUser", "nonInteractiveUser", "servicePrincipal", "managedIdentity",
+})
+ENTRA_USER_TYPES = frozenset({"interactiveUser", "nonInteractiveUser"})
+ENTRA_APP_TYPES = frozenset({"servicePrincipal", "managedIdentity"})
+#: ``agent.agentType`` and ``agent.agentSubjectType`` values that mark an agent. The last is what
+#: Graph returns for the two before it when the request did not ask for evolvable enum members.
+ENTRA_AGENT_TYPES = frozenset({
+    "agenticApp", "agenticAppInstance", "agentIdentityBlueprintPrincipal", "agentIDuser",
+    "unknownFutureValue",
+})
+_GUID = re.compile(r"[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}")
+_NIL_GUID = "00000000-0000-0000-0000-000000000000"
+#: The path of a v1.0 issuer (``/{tenant}/``) or of a v2.0 issuer (``/{tenant}/v2.0``).
+_ENTRA_ISSUER_PATH = re.compile(rf"/(?P<tenant>{_GUID.pattern})(?:/v2\.0)?/?")
+
+#: The findings that leave the claim open; every other finding contradicts it.
+OPEN_FINDINGS = frozenset({
+    "issuance-outside-window", "sign-in-types-uncovered", "subject-not-comparable",
+})
+
 #: Auth0 ``sub_profile`` and Okta actor types that mark an agent principal.
 AGENT_MARKERS = frozenset({"ai_agent", "AIAgent", "WorkloadPrincipal"})
 
@@ -95,10 +163,16 @@ AGENT_MARKERS = frozenset({"ai_agent", "AIAgent", "WorkloadPrincipal"})
 class _Event:
     """One normalized issuance or refusal from the provider's export."""
 
-    __slots__ = ("agent", "at", "clients", "event_id", "issued", "subjects")
+    __slots__ = ("agent", "at", "classified", "clients", "event_id", "issued", "subjects",
+                 "tenant")
 
     def __init__(self, event_id: str, at: datetime.datetime, clients: set[str],
-                 subjects: set[str], issued: bool, agent: bool) -> None:
+                 subjects: set[str], issued: bool, agent: bool, *,
+                 classified: bool = True, tenant: str | None = None) -> None:
+        #: Whether the entry says what kind of identity it is for. Only Entra can leave it out.
+        self.classified = classified
+        #: The tenant the entry itself names, where the provider's export carries one.
+        self.tenant = tenant
         self.event_id = event_id
         self.at = at
         self.clients = clients
@@ -203,6 +277,152 @@ def _okta_events(raw: bytes) -> list[_Event]:
     return events
 
 
+def _canonical_id(value: str) -> str:
+    """A GUID in lower case, since its case carries nothing; any other text unchanged."""
+    return value.lower() if _GUID.fullmatch(value) else value
+
+
+def _entra_id(value: Any, label: str) -> str | None:
+    """An optional id member. Graph writes an absent one as null, empty or the nil GUID."""
+    text = _optional(value, label)
+    if not text or text == _NIL_GUID:
+        return None
+    return _canonical_id(text)
+
+
+def _entra_items(raw: bytes) -> list[Any]:
+    """The signIn objects of a bare array, or of one response that is the whole result."""
+    try:
+        document = parse_ijson(raw)
+    except IJSONError as error:
+        raise CaseError(f"idp export: not JSON ({describe(error)})") from error
+    if isinstance(document, dict):
+        if "@odata.nextLink" in document:
+            raise CaseError("idp export: carries @odata.nextLink, so it is one page of a longer "
+                            "result; export every page into one array")
+        unknown = sorted(set(document) - {"@odata.context", "value"})
+        if unknown:
+            raise CaseError(f"idp export: unexpected response members {unknown}")
+        document = document.get("value")
+    if not isinstance(document, list):
+        raise CaseError("idp export: expected a JSON array of signIn objects, or one response "
+                        "object with a value array")
+    return document
+
+
+def _entra_types(value: Any, label: str) -> frozenset[str] | None:
+    """The entry's ``signInEventTypes``, or ``None`` where it has none."""
+    if value is None or value == []:
+        return None
+    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
+        raise CaseError(f"{label}: expected an array of strings")
+    return frozenset(value)
+
+
+def _entra_agent(value: Any, label: str) -> tuple[bool, bool]:
+    """Whether the entry marks an agent, and whether it says either way."""
+    if value is None:
+        return False, False
+    if not isinstance(value, dict):
+        raise CaseError(f"{label}: expected an object or null")
+    kinds = [_optional(value.get(name), f"{label}.{name}")
+             for name in ("agentType", "agentSubjectType")]
+    return any(k in ENTRA_AGENT_TYPES for k in kinds), kinds[0] is not None
+
+
+def _entra_event(item: Any, label: str) -> tuple[_Event, frozenset[str] | None]:
+    if not isinstance(item, dict):
+        raise CaseError(f"{label}: expected an object")
+    event_id = _canonical_id(_string(item.get("id"), f"{label}.id"))
+    client = _entra_id(_string(item.get("appId"), f"{label}.appId"), f"{label}.appId")
+    status = item.get("status")
+    code = status.get("errorCode") if isinstance(status, dict) else None
+    # bool is a subclass of int: ``false`` must not read as the success code 0.
+    if type(code) is not int:
+        raise CaseError(f"{label}.status.errorCode: expected an integer")
+    types = _entra_types(item.get("signInEventTypes"), f"{label}.signInEventTypes")
+    user = _entra_id(item.get("userId"), f"{label}.userId")
+    service = _entra_id(item.get("servicePrincipalId"), f"{label}.servicePrincipalId")
+    subjects: set[str] = set()
+    if types is not None and types <= ENTRA_APP_TYPES:
+        subjects = _ids(service, client)
+    elif types is None or types & ENTRA_USER_TYPES:
+        subjects = _ids(user)
+    agent, classified = _entra_agent(item.get("agent"), f"{label}.agent")
+    event = _Event(event_id, _instant(item.get("createdDateTime"), f"{label}.createdDateTime"),
+                   _ids(client), subjects, code == 0, agent, classified=classified,
+                   tenant=_entra_id(item.get("resourceTenantId"), f"{label}.resourceTenantId"))
+    return event, types
+
+
+def _entra_events(raw: bytes, declared: frozenset[str]) -> list[_Event]:
+    events: list[_Event] = []
+    seen: set[str] = set()
+    for index, item in enumerate(_entra_items(raw)):
+        label = f"idp export[{index}]"
+        event, types = _entra_event(item, label)
+        if event.event_id in seen:
+            raise CaseError(f"{label}.id: the export holds this sign-in twice")
+        seen.add(event.event_id)
+        # The v1.0 signIn has no signInEventTypes, and its list returns interactive sign-ins
+        # only. An entry without them cannot come from a query for any other type.
+        if types is None and declared - {"interactiveUser"}:
+            raise CaseError(f"{label}: has no signInEventTypes, so the export cannot be one that "
+                            "assessment.export_sign_in_types declares")
+        events.append(event)
+    return events
+
+
+def _declared_types(value: Any) -> frozenset[str]:
+    label = "assessment.export_sign_in_types"
+    if (not isinstance(value, list) or not value
+            or not all(isinstance(v, str) and v in ENTRA_SIGN_IN_TYPES for v in value)
+            or len(set(value)) != len(value)):
+        raise CaseError(f"{label}: expected distinct values of {sorted(ENTRA_SIGN_IN_TYPES)}")
+    return frozenset(value)
+
+
+def _entra_tenant(issuer: str) -> str:
+    """The tenant id the pinned Entra issuer names."""
+    try:
+        if reader.derived_identity_provider(issuer) == "entra":
+            path = _ENTRA_ISSUER_PATH.fullmatch(reader._issuer_parts(issuer)["path"])
+            if path:
+                return path["tenant"].lower()
+    except reader.Malformed:
+        pass
+    raise CaseError("assessment.issuer: expected a Microsoft Entra issuer that names a tenant id")
+
+
+def _entra_finding(principal: dict[str, Any], issued_at: datetime.datetime,
+                   events: list[_Event], covered: bool,
+                   window: tuple[datetime.datetime, datetime.datetime],
+                   ) -> tuple[str | None, set[str]]:
+    """As ``_finding``, but a finding drawn from a missing entry needs an export that could have
+    held it, and a subject the log cannot carry is never called another subject."""
+    client = _canonical_id(principal["clientId"])
+    subject = _canonical_id(principal["subject"])
+    near = [e for e in events if abs(e.at - issued_at) <= SKEW and client in e.clients]
+    successes = [e for e in near if e.issued]
+    backing = {e.event_id for e in successes if subject in e.subjects}
+    if backing:
+        return None, backing
+    if not covered:
+        return "sign-in-types-uncovered", set()
+    # Differences, so that no time near the ends of the calendar overflows.
+    if issued_at - window[0] < SKEW or window[1] - issued_at < SKEW:
+        return "issuance-outside-window", set()
+    comparable = bool(_GUID.fullmatch(subject))
+    # First, because a success that cannot be told apart from the record's own rules out both
+    # contradictions below.
+    if successes and (not comparable or any(not e.subjects for e in successes)):
+        return "subject-not-comparable", set()
+    # A subject the log cannot carry cannot narrow the refusals, and no success is near.
+    if any(not e.issued and (subject in e.subjects or not comparable) for e in near):
+        return "issuance-refused", set()
+    return ("issuance-principal-mismatch" if successes else "issuance-unlogged"), set()
+
+
 READERS = {"auth0": _auth0_events, "okta": _okta_events}
 
 
@@ -235,11 +455,19 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     """Reconcile every pinned record's principal with the provider's pinned log export."""
     case_id, artifacts, assessment = assessment_for(
         case, policy, CLAIM_TYPE,
-        {"envelopes", "observer_public_key", "idp_export", "provider", "issuer", "export_window"})
+        {"envelopes", "observer_public_key", "idp_export", "provider", "issuer", "export_window"},
+        {"export_sign_in_types"})
     provider = assessment["provider"]
-    if provider not in PROVIDERS:
+    if not isinstance(provider, str) or provider not in PROVIDERS:
         raise CaseError(f"assessment.provider: expected one of {sorted(PROVIDERS)}")
     issuer = _string(assessment["issuer"], "assessment.issuer")
+    entra = provider == "entra"
+    if entra != ("export_sign_in_types" in assessment):
+        raise CaseError("assessment.export_sign_in_types: required for entra, and read for no "
+                        "other provider")
+    tenant = _entra_tenant(issuer) if entra else None
+    declared = _declared_types(assessment["export_sign_in_types"]) if entra else frozenset()
+    covered = declared == ENTRA_SIGN_IN_TYPES
     key = _digest(assessment["observer_public_key"], "assessment.observer_public_key")
     start, end = _window(assessment["export_window"])
     names = assessment["envelopes"]
@@ -252,6 +480,9 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
                              "export_window": {"start": assessment["export_window"]["start"],
                                                "end": assessment["export_window"]["end"]},
                              "envelopes": [], "limit": LIMIT}
+    if entra:
+        scope.update(tenant=tenant, export_sign_in_types=sorted(declared),
+                     limit=f"{LIMIT} {ENTRA_LIMIT}")
     records = []
     for index, name in enumerate(names):
         raw, binding = bound(artifacts, artifact_root, name, f"assessment.envelopes[{index}]")
@@ -260,9 +491,11 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     if export_raw is None:
         return decision(case_id, CLAIM_TYPE, scope, "not_established", "export_unavailable")
     try:
-        events = READERS[provider](export_raw)
+        events = (_entra_events(export_raw, declared) if entra
+                  else READERS[provider](export_raw))
     except UnicodeDecodeError as error:
         raise CaseError("idp export: not UTF-8") from error
+    events = [e for e in events if e.tenant is None or e.tenant == tenant]
 
     checks: list[dict[str, Any]] = []
     found_by: dict[str, str] = {}
@@ -289,8 +522,14 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
         elif not start <= issued_at <= end:
             code, status, verdict, backing = "issuance-outside-window", "unknown", "not_established", set()
         else:
-            found, backing = _finding(principal, issued_at, events)
-            code, status, verdict = (found, "fail", "contradicted") if found else (None, "pass", None)
+            code, backing = (_entra_finding(principal, issued_at, events, covered, (start, end))
+                             if entra else _finding(principal, issued_at, events))
+            if code is None:
+                status, verdict = "pass", None
+            elif code in OPEN_FINDINGS:
+                status, verdict = "unknown", "not_established"
+            else:
+                status, verdict = "fail", "contradicted"
         accounted |= backing
         check: dict[str, Any] = {"id": f"record:{name}", "status": status,
                                  "client": principal["clientId"], "subject": principal["subject"],
@@ -302,8 +541,13 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
         checks.append(check)
     unobserved = sorted(e.event_id for e in events
                         if e.issued and e.agent and start <= e.at <= end and e.event_id not in accounted)
-    checks.append({"id": "unobserved_issuances", "status": "pass" if not unobserved else "unknown",
-                   "events": unobserved})
+    # An empty list reads as "none" only where the export could have shown one: for Entra, all
+    # four sign-in types, and every success in the window saying what kind of identity it is.
+    blind = entra and (not covered or any(
+        e.issued and not e.classified and start <= e.at <= end and e.event_id not in accounted
+        for e in events))
+    checks.append({"id": "unobserved_issuances",
+                   "status": "unknown" if unobserved or blind else "pass", "events": unobserved})
     for verdict in ("contradicted", "not_established"):
         if verdict in found_by:
             return decision(case_id, CLAIM_TYPE, scope, verdict, found_by[verdict], checks)

@@ -104,8 +104,8 @@ outside the corpus.
 
 `idp_log_witness/v1` reconciles the principal each signed agent audit record names with the
 identity provider's own account of the same token issuance. The policy pins the records, the
-observer key they are signed under, an export of the provider's log, the provider (`auth0` or
-`okta`), the issuer the records must name, and the window the export covers.
+observer key they are signed under, an export of the provider's log, the provider (`auth0`,
+`entra` or `okta`), the issuer the records must name, and the window the export covers.
 
 The export is read in its published shape. For Auth0 it is tenant log events as a JSON array,
 newline-delimited JSON or log-stream batches; token-exchange success codes count as issuances and
@@ -126,6 +126,69 @@ records never saw used.
 `supported` means the two accounts agree for every pinned record. It does not establish that the
 export is complete or unaltered; the consumer pins its bytes and declares its window. A malformed
 export exits 2 without a verdict.
+
+### Microsoft Entra
+
+For `entra` the export is Microsoft Graph
+[`signIn`](https://learn.microsoft.com/en-us/graph/api/resources/signin) objects: a JSON array, or
+one response object with `@odata.context` and `value`. Collect every page of the result into one
+array first. A response that still carries `@odata.nextLink` is refused, and so is an export that
+holds one sign-in id twice.
+
+The [list request](https://learn.microsoft.com/en-us/graph/api/signin-list) returns interactive
+sign-ins only unless it filters on `signInEventTypes`, and the v1.0 resource does not have that
+member. To witness every kind of issuance, query the beta endpoint for all four types over a
+bounded time, for example:
+
+```text
+GET https://graph.microsoft.com/beta/auditLogs/signIns?$filter=createdDateTime ge <start> and createdDateTime le <end> and signInEventTypes/any(t: t eq 'interactiveUser' or t eq 'nonInteractiveUser' or t eq 'servicePrincipal' or t eq 'managedIdentity')
+```
+
+State what you queried in the assessment's `export_sign_in_types`, which `entra` requires and no
+other provider reads. An export with a row that has no `signInEventTypes`, such as a v1.0 export,
+can declare `["interactiveUser"]` only; any wider declaration is refused. The `issuer` must be an
+Entra issuer that names a tenant id (`https://login.microsoftonline.com/<tenant>/v2.0` or
+`https://sts.windows.net/<tenant>/`), and a row whose `resourceTenantId` names another tenant is
+not evidence.
+
+A sign-in succeeded when `status.errorCode` is the integer 0. Every other code, an interrupted
+sign-in's included, is a refusal. A record's `principal.clientId` is matched with `appId`. Its
+`principal.subject` is matched with `userId` on a user sign-in, and with `servicePrincipalId` or
+`appId` on a service principal or managed identity sign-in, where the application is the
+principal.
+
+The sign-in log names identities by object id. It never carries a token's `sub` claim, which for a
+user is
+[a different value for each application](https://learn.microsoft.com/en-us/entra/identity-platform/access-token-claims-reference).
+A record therefore reconciles for a user only when the decision point writes the token's object id
+as the principal's subject. A record whose subject is not an object id is never an
+`issuance-principal-mismatch`: when a successful sign-in by its client is near, it is
+`subject-not-comparable` and the claim stays `not_established`. A subject in GUID form is read as
+an object id.
+
+A backing row ends the search for a record. Without one, nothing is concluded from the gap unless
+the export could have held the row:
+
+| Finding | Meaning | Decision |
+|---|---|---|
+| `sign-in-types-uncovered` | `export_sign_in_types` lacks one of the four types | `not_established` |
+| `issuance-outside-window` | the window does not reach 300 seconds on each side of the issuance | `not_established` |
+| `subject-not-comparable` | a successful sign-in by the client is near, and the record's subject is not an object id or the row names no subject | `not_established` |
+| `issuance-refused` | a refusal of the client and subject is near; for a subject that is not an object id, any refusal of the client | `contradicted` |
+| `issuance-principal-mismatch` | successful sign-ins by the client are near, each for another subject | `contradicted` |
+| `issuance-unlogged` | no successful sign-in by the client is near | `contradicted` |
+
+`unobserved_issuances` lists successful sign-ins that the row's `agent` member marks as an agent's.
+It reads `pass` only when all four types are declared and every unaccounted success in the window
+says what kind of identity it is.
+
+A backing row shows a successful sign-in by that client and subject near the issuance time. The
+record carries nothing that ties the row to one token. `createdDateTime` is when the sign-in was
+initiated. A row without `resourceTenantId`, which a v1.0 row does not have, is not tied to the
+tenant by its own bytes. The two exports in
+[tests/data/idp-log-witness-entra](../tests/data/idp-log-witness-entra) are authored from the
+published member names; no tenant produced them. Other Entra log formats, the Azure Monitor
+diagnostic export among them, are not read.
 
 ## Evaluation claims
 

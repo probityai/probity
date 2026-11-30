@@ -1,0 +1,542 @@
+"""idp_log_witness/v1 with provider ``entra``, over Microsoft Graph signIn exports.
+
+The two exports in tests/data/idp-log-witness-entra are authored. Their member names follow the
+Graph signIn resource (beta for the export with every sign-in type, v1.0 for the interactive one);
+every id in them is made up. No tenant produced them.
+
+The records are members PR1 (a user delegation) and PR2 (a system delegation) of the agent audit
+record corpus with the principal's issuer, client and subject replaced by Entra-shaped values, and
+signed again under the key of audit_record_hostile.
+
+Each tamper case changes one thing in an export that backs its record and states the one answer
+the change must give.
+"""
+
+from __future__ import annotations
+
+import copy
+import hashlib
+import json
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pytest
+from agent_evidence_verify import adjudicate
+from agent_evidence_verify.common import CaseError
+from audit_record_hostile import (
+    HOSTILE,
+    HOSTILE_BYTES,
+    LONG_URLS,
+    PUBLIC,
+    envelope_bytes,
+    statement_of,
+    variants,
+)
+
+TESTS = Path(__file__).resolve().parent
+FIXTURES = TESTS / "data" / "idp-log-witness-entra"
+CORPUS = TESTS / "data" / "audit-principal"
+FULL = json.loads((FIXTURES / "export-beta-all-types.json").read_text(encoding="utf-8"))
+V1 = json.loads((FIXTURES / "export-v1-interactive.json").read_text(encoding="utf-8"))
+
+TENANT = "5f0c9a52-7d1e-4b8a-9c33-1a2b3c4d5e6f"
+ISSUER = f"https://login.microsoftonline.com/{TENANT}/v2.0"
+USER_APP = "7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+USER = "b3c4d5e6-f708-4192-a3b4-c5d6e7f80912"
+SERVICE_APP = "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7"
+SERVICE = "c9d8e7f6-a5b4-4c3d-9e2f-1a0b9c8d7e6f"
+OTHER = "0a0b0c0d-1111-4222-8333-944455566677"
+#: The shape of the sub claim in Microsoft's UserInfo example: pairwise, and no object id.
+PAIRWISE = "OLu859SGc2Sr9ZsqbkG-QbeLgJlb41KcdiPoLYNpSFA"
+ALL_TYPES = ["interactiveUser", "nonInteractiveUser", "servicePrincipal", "managedIdentity"]
+WINDOW = {"start": "2026-09-19T10:00:00Z", "end": "2026-09-19T12:00:00Z"}
+#: Rows of the export with every sign-in type, newest first as Graph lists them.
+SERVICE_ROW, USER_ROW = 0, 1
+USER_ID = "66ea54eb-0000-4ee5-be62-000000000001"
+SERVICE_ID = "2d9b1f40-0000-4a11-9c00-000000000002"
+
+
+def record(kind: str = "user", subject: str | None = None, client: str | None = None,
+           issuer: str = ISSUER) -> bytes:
+    """A signed record whose principal is a user's (PR1) or a service principal's (PR2)."""
+    name, default_client, default_subject = (
+        ("PR1", USER_APP, USER) if kind == "user" else ("PR2", SERVICE_APP, SERVICE))
+    manifest = json.loads((CORPUS / "MANIFEST.json").read_text(encoding="utf-8"))
+    file = next(e["file"] for e in manifest["vectors"] if e["draftId"] == name)
+    statement = statement_of(json.loads((CORPUS / file).read_text(encoding="utf-8")))
+    principal = statement["predicate"]["principal"]
+    principal.update(issuer=issuer, clientId=client or default_client,
+                     subject=subject or default_subject)
+    if kind == "user":
+        statement["predicate"]["delegation"]["subject"] = principal["subject"]
+    return envelope_bytes(statement)
+
+
+def _case(tmp_path: Path, records: list[bytes], export: bytes,
+          assessment: dict[str, Any]) -> tuple[dict, dict]:
+    files = {f"r{i}.json": data for i, data in enumerate(records)} | {"export.json": export}
+    artifacts = {}
+    for name, data in files.items():
+        (tmp_path / name).write_bytes(data)
+        artifacts[name] = {"path": name, "length": len(data),
+                           "sha256": hashlib.sha256(data).hexdigest()}
+    base = {"claim_type": "idp_log_witness/v1",
+            "envelopes": [f"r{i}.json" for i in range(len(records))],
+            "observer_public_key": PUBLIC, "idp_export": "export.json", "provider": "entra",
+            "issuer": ISSUER, "export_window": WINDOW, "export_sign_in_types": ALL_TYPES}
+    base.update(assessment)
+    case = {"schema_version": "probity-case/v1", "case_id": "c1", "artifacts": artifacts}
+    policy = {"schema_version": "probity-policy/v1", "assessments": {
+        "c1": {k: v for k, v in base.items() if v is not None}}}
+    return case, policy
+
+
+def judge(tmp_path: Path, records: list[bytes], export: Any, raw: bytes | None = None,
+          **assessment: Any) -> dict:
+    data = raw if raw is not None else json.dumps(export).encode()
+    case, policy = _case(tmp_path, records, data, assessment)
+    return adjudicate(case, policy, tmp_path)
+
+
+def outcome(result: dict) -> tuple[str, str]:
+    return result["decision"], result["reason"]
+
+
+SUPPORTED = ("supported", "issuances_reconciled")
+
+
+def contradicted(code: str) -> tuple[str, str]:
+    return "contradicted", code
+
+
+def left_open(code: str) -> tuple[str, str]:
+    return "not_established", code
+
+
+def edited(index: int, **members: Any) -> dict:
+    """The full export with one row's members replaced; ``KeyError`` removes a member."""
+    export = copy.deepcopy(FULL)
+    for name, value in members.items():
+        if value is KeyError:
+            del export["value"][index][name]
+        else:
+            export["value"][index][name] = value
+    return export
+
+
+def failed(code: Any = 50126) -> dict:
+    return {"errorCode": code, "failureReason": "Invalid credentials", "additionalDetails": None}
+
+
+def second_row(index: int, **members: Any) -> dict:
+    """The full export plus a copy of one row under another id."""
+    export = copy.deepcopy(FULL)
+    row = copy.deepcopy(export["value"][index])
+    row.update(id=OTHER, **members)
+    export["value"].append(row)
+    return export
+
+
+# --------------------------------------------------------------------------
+# The known-good exports.
+# --------------------------------------------------------------------------
+
+def test_both_records_reconcile_against_the_export_with_every_type(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record("user"), record("service")], FULL)
+    assert outcome(result) == SUPPORTED
+    assert [c.get("backing_events") for c in result["checks"][:2]] == [[USER_ID], [SERVICE_ID]]
+    assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "pass", "events": []}
+    assert result["scope"]["tenant"] == TENANT
+    assert result["scope"]["export_sign_in_types"] == sorted(ALL_TYPES)
+    assert "records an authentication request" in result["scope"]["limit"]
+
+
+def test_a_bare_array_is_the_same_export(tmp_path: Path) -> None:
+    assert outcome(judge(tmp_path, [record()], FULL["value"])) == SUPPORTED
+
+
+def test_the_v1_interactive_export_backs_a_user_record(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record()], V1, export_sign_in_types=["interactiveUser"])
+    assert outcome(result) == SUPPORTED
+    # No empty list may read as "none unobserved": this export could not have shown one.
+    assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "unknown",
+                                    "events": []}
+
+
+def test_the_v1_export_cannot_say_a_service_sign_in_is_missing(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record("service")], V1, export_sign_in_types=["interactiveUser"])
+    assert outcome(result) == left_open("sign-in-types-uncovered")
+    assert result["checks"][0]["status"] == "unknown"
+
+
+@pytest.mark.parametrize("declared", [ALL_TYPES, ["nonInteractiveUser"],
+                                      ["interactiveUser", "servicePrincipal"]])
+def test_a_v1_export_cannot_be_declared_to_hold_other_types(tmp_path: Path,
+                                                            declared: list[str]) -> None:
+    with pytest.raises(CaseError, match="has no signInEventTypes"):
+        judge(tmp_path, [record()], V1, export_sign_in_types=declared)
+
+
+@pytest.mark.parametrize("issuer", [
+    f"https://sts.windows.net/{TENANT}/",
+    f"https://login.microsoftonline.us/{TENANT}/v2.0",
+    f"https://login.microsoftonline.com/{TENANT.upper()}/v2.0",
+])
+def test_each_entra_issuer_form_names_its_tenant(tmp_path: Path, issuer: str) -> None:
+    result = judge(tmp_path, [record(issuer=issuer)], FULL, issuer=issuer)
+    assert outcome(result) == SUPPORTED
+    assert result["scope"]["tenant"] == TENANT
+
+
+def test_the_case_of_a_guid_carries_nothing(tmp_path: Path) -> None:
+    export = edited(USER_ROW, appId=USER_APP.upper(), userId=USER.upper(),
+                    resourceTenantId=TENANT.upper())
+    assert outcome(judge(tmp_path, [record()], export)) == SUPPORTED
+
+
+def test_a_managed_identity_sign_in_backs_its_service_principal(tmp_path: Path) -> None:
+    export = edited(SERVICE_ROW, signInEventTypes=["managedIdentity"])
+    assert outcome(judge(tmp_path, [record("service")], export)) == SUPPORTED
+
+
+# --------------------------------------------------------------------------
+# Tamper cases: one change to the export that backed the record.
+# --------------------------------------------------------------------------
+
+def _without(index: int) -> dict:
+    export = copy.deepcopy(FULL)
+    del export["value"][index]
+    return export
+
+
+TAMPERED: list[tuple[str, str, Callable[[], dict], tuple[str, str]]] = [
+    ("row removed", "user", lambda: _without(USER_ROW), contradicted("issuance-unlogged")),
+    ("success turned into a failure", "user",
+     lambda: edited(USER_ROW, status=failed()), contradicted("issuance-refused")),
+    ("success turned into an interrupt", "user",
+     lambda: edited(USER_ROW, status=failed(50140)), contradicted("issuance-refused")),
+    ("another application", "user",
+     lambda: edited(USER_ROW, appId=OTHER), contradicted("issuance-unlogged")),
+    ("another user", "user",
+     lambda: edited(USER_ROW, userId=OTHER), contradicted("issuance-principal-mismatch")),
+    ("user id removed", "user",
+     lambda: edited(USER_ROW, userId=KeyError), left_open("subject-not-comparable")),
+    ("user id emptied to the nil id", "user",
+     lambda: edited(USER_ROW, userId="00000000-0000-0000-0000-000000000000"),
+     left_open("subject-not-comparable")),
+    ("user row relabelled as a service sign-in", "user",
+     lambda: edited(USER_ROW, signInEventTypes=["servicePrincipal"]),
+     contradicted("issuance-principal-mismatch")),
+    ("a type the resource does not define", "user",
+     lambda: edited(USER_ROW, signInEventTypes=["unknownFutureValue"]),
+     left_open("subject-not-comparable")),
+    ("another service principal", "service",
+     lambda: edited(SERVICE_ROW, servicePrincipalId=OTHER, appId=SERVICE_APP),
+     contradicted("issuance-principal-mismatch")),
+    ("service row relabelled as a user sign-in", "service",
+     lambda: edited(SERVICE_ROW, signInEventTypes=["nonInteractiveUser"], userId=OTHER),
+     contradicted("issuance-principal-mismatch")),
+    ("moved past the skew", "user",
+     lambda: edited(USER_ROW, createdDateTime="2026-09-19T11:05:01Z"),
+     contradicted("issuance-unlogged")),
+    ("moved before the skew", "user",
+     lambda: edited(USER_ROW, createdDateTime="2026-09-19T10:54:59Z"),
+     contradicted("issuance-unlogged")),
+    ("another tenant's sign-in", "user",
+     lambda: edited(USER_ROW, resourceTenantId=OTHER), contradicted("issuance-unlogged")),
+]
+
+
+@pytest.mark.parametrize(("kind", "export", "expected"),
+                         [t[1:] for t in TAMPERED], ids=[t[0] for t in TAMPERED])
+def test_a_tampered_export_does_not_back_the_record(
+        tmp_path: Path, kind: str, export: Callable[[], dict], expected: tuple[str, str]) -> None:
+    assert outcome(judge(tmp_path, [record(kind)], FULL)) == SUPPORTED
+    result = judge(tmp_path, [record(kind)], export())
+    assert outcome(result) == expected
+    assert result["checks"][0]["backing_events"] == []
+
+
+def test_a_sign_in_at_the_edge_of_the_skew_backs_the_record(tmp_path: Path) -> None:
+    export = edited(USER_ROW, createdDateTime="2026-09-19T11:05:00Z")
+    assert outcome(judge(tmp_path, [record()], export)) == SUPPORTED
+
+
+def _page(**members: Any) -> dict:
+    return copy.deepcopy(FULL) | members
+
+
+def _twice(**changed: Any) -> dict:
+    export = copy.deepcopy(FULL)
+    export["value"].append(copy.deepcopy(export["value"][USER_ROW]) | changed)
+    return export
+
+
+REFUSED: list[tuple[str, Callable[[], Any]]] = [
+    ("one page of several", lambda: _page(**{
+        "@odata.nextLink": "https://graph.microsoft.com/beta/auditLogs/signIns?$skiptoken=1"})),
+    ("an empty next link", lambda: _page(**{"@odata.nextLink": None})),
+    ("a next link under another name", lambda: _page(nextLink="https://graph.example/next")),
+    ("an array of pages", lambda: [copy.deepcopy(FULL)]),
+    ("no value", lambda: {"@odata.context": FULL["@odata.context"]}),
+    ("value not an array", lambda: _page(value={})),
+    ("a row that is not an object", lambda: ["row"]),
+    ("a sign-in twice", _twice),
+    ("one id for two sign-ins", lambda: _twice(userId=OTHER)),
+    ("one id in two cases", lambda: _twice(id=USER_ID.upper())),
+    ("errorCode false", lambda: edited(USER_ROW, status=failed(False))),
+    ("errorCode true", lambda: edited(USER_ROW, status=failed(True))),
+    ("errorCode as text", lambda: edited(USER_ROW, status=failed("0"))),
+    ("errorCode as a fraction", lambda: edited(USER_ROW, status=failed(0.0))),
+    ("errorCode null", lambda: edited(USER_ROW, status=failed(None))),
+    ("status without errorCode", lambda: edited(USER_ROW, status={"failureReason": None})),
+    ("no status", lambda: edited(USER_ROW, status=KeyError)),
+    ("no appId", lambda: edited(USER_ROW, appId=KeyError)),
+    ("no id", lambda: edited(USER_ROW, id=KeyError)),
+    ("no time", lambda: edited(USER_ROW, createdDateTime=KeyError)),
+    ("a time with no offset", lambda: edited(USER_ROW, createdDateTime="2026-09-19T11:00:01")),
+    ("userId a number", lambda: edited(USER_ROW, userId=5)),
+    ("types as one string", lambda: edited(USER_ROW, signInEventTypes="interactiveUser")),
+    ("a type that is not a string", lambda: edited(USER_ROW, signInEventTypes=[["x"]])),
+    ("a row with no types among rows with them",
+     lambda: edited(USER_ROW, signInEventTypes=KeyError)),
+    ("empty types", lambda: edited(USER_ROW, signInEventTypes=[])),
+    ("agent as text", lambda: edited(USER_ROW, agent="notAgentic")),
+    ("agentType as a list", lambda: edited(USER_ROW, agent={"agentType": []})),
+    # A row of no use to any record is still part of the export.
+    ("a malformed row for another application",
+     lambda: second_row(USER_ROW, appId=OTHER, status=failed("0"))),
+]
+
+
+@pytest.mark.parametrize("export", [t[1] for t in REFUSED], ids=[t[0] for t in REFUSED])
+def test_a_malformed_or_partial_export_refuses_without_a_verdict(
+        tmp_path: Path, export: Callable[[], Any]) -> None:
+    with pytest.raises(CaseError):
+        judge(tmp_path, [record()], export())
+
+
+@pytest.mark.parametrize("raw", HOSTILE_BYTES, ids=range(len(HOSTILE_BYTES)))
+def test_bytes_that_are_no_export_refuse(tmp_path: Path, raw: bytes) -> None:
+    with pytest.raises(CaseError):
+        judge(tmp_path, [record()], None, raw=raw)
+
+
+def test_export_bytes_changed_after_binding_refuse(tmp_path: Path) -> None:
+    case, policy = _case(tmp_path, [record()], json.dumps(FULL).encode(), {})
+    data = json.dumps(FULL).replace(USER, OTHER).encode()
+    (tmp_path / "export.json").write_bytes(data)
+    with pytest.raises(CaseError, match="binding_mismatch"):
+        adjudicate(case, policy, tmp_path)
+
+
+# --------------------------------------------------------------------------
+# The subject: the log carries object ids and never the pairwise sub.
+# --------------------------------------------------------------------------
+
+def test_a_pairwise_subject_is_never_called_another_subject(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record(subject=PAIRWISE)], FULL)
+    assert outcome(result) == left_open("subject-not-comparable")
+    assert result["checks"][0]["status"] == "unknown"
+
+
+def test_a_pairwise_subject_with_no_sign_in_by_its_client_is_unlogged(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record(subject=PAIRWISE)], _without(USER_ROW))
+    assert outcome(result) == contradicted("issuance-unlogged")
+
+
+def test_a_pairwise_subject_with_only_refusals_for_its_client_is_refused(tmp_path: Path) -> None:
+    export = edited(USER_ROW, status=failed())
+    result = judge(tmp_path, [record(subject=PAIRWISE)], export)
+    assert outcome(result) == contradicted("issuance-refused")
+
+
+def test_a_user_principal_name_is_not_a_subject(tmp_path: Path) -> None:
+    export = edited(USER_ROW, userPrincipalName="alice@example.org")
+    result = judge(tmp_path, [record(subject="alice@example.org")], export)
+    assert outcome(result) == left_open("subject-not-comparable")
+
+
+@pytest.mark.parametrize("types", [["interactiveUser"], ["nonInteractiveUser"]])
+def test_the_client_id_never_stands_in_for_a_user(tmp_path: Path, types: list[str]) -> None:
+    export = edited(USER_ROW, signInEventTypes=types)
+    result = judge(tmp_path, [record("service", subject=USER_APP, client=USER_APP)], export)
+    assert outcome(result) == contradicted("issuance-principal-mismatch")
+
+
+def test_a_user_row_that_also_names_a_service_principal_backs_only_the_user(
+        tmp_path: Path) -> None:
+    export = edited(USER_ROW, servicePrincipalId=OTHER)
+    result = judge(tmp_path, [record("service", subject=OTHER, client=USER_APP)], export)
+    assert outcome(result) == contradicted("issuance-principal-mismatch")
+
+
+def test_an_application_is_the_subject_of_its_own_app_only_sign_in(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record("service", subject=SERVICE_APP)], FULL)
+    assert outcome(result) == SUPPORTED
+
+
+def test_a_success_naming_no_subject_outranks_a_refusal_beside_it(tmp_path: Path) -> None:
+    """The unnamed success may be the record's own, so the refusal contradicts nothing."""
+    export = second_row(USER_ROW, status=failed())
+    del export["value"][USER_ROW]["userId"]
+    result = judge(tmp_path, [record()], export)
+    assert outcome(result) == left_open("subject-not-comparable")
+
+
+def test_a_refusal_of_the_subject_beside_another_users_success_is_refused(
+        tmp_path: Path) -> None:
+    export = second_row(USER_ROW, userId=OTHER)
+    export["value"][USER_ROW]["status"] = failed()
+    assert outcome(judge(tmp_path, [record()], export)) == contradicted("issuance-refused")
+
+
+# --------------------------------------------------------------------------
+# A missing entry is a finding only where the export could have held it.
+# --------------------------------------------------------------------------
+
+ABSENCES = [t for t in TAMPERED if t[1] == "user"]
+
+
+@pytest.mark.parametrize("missing", ALL_TYPES)
+@pytest.mark.parametrize("export", [t[2] for t in ABSENCES], ids=[t[0] for t in ABSENCES])
+def test_with_one_type_undeclared_no_missing_entry_is_a_finding(
+        tmp_path: Path, export: Callable[[], dict], missing: str) -> None:
+    declared = [t for t in ALL_TYPES if t != missing]
+    result = judge(tmp_path, [record()], export(), export_sign_in_types=declared)
+    assert outcome(result) == left_open("sign-in-types-uncovered")
+
+
+@pytest.mark.parametrize("window", [
+    {"start": "2026-09-19T10:55:01Z", "end": "2026-09-19T12:00:00Z"},
+    {"start": "2026-09-19T10:00:00Z", "end": "2026-09-19T11:04:59Z"},
+])
+def test_a_window_that_stops_within_the_skew_leaves_a_missing_entry_open(
+        tmp_path: Path, window: dict) -> None:
+    result = judge(tmp_path, [record()], _without(USER_ROW), export_window=window)
+    assert outcome(result) == left_open("issuance-outside-window")
+    # An entry that is there still backs the record.
+    assert outcome(judge(tmp_path, [record()], FULL, export_window=window)) == SUPPORTED
+
+
+def test_a_window_that_reaches_the_skew_exactly_covers_a_missing_entry(tmp_path: Path) -> None:
+    window = {"start": "2026-09-19T10:55:00Z", "end": "2026-09-19T11:05:00Z"}
+    result = judge(tmp_path, [record()], _without(USER_ROW), export_window=window)
+    assert outcome(result) == contradicted("issuance-unlogged")
+
+
+def test_a_contradiction_outranks_an_open_record(tmp_path: Path) -> None:
+    records = [record(subject=PAIRWISE), record("service", subject=OTHER)]
+    assert outcome(judge(tmp_path, records, FULL)) == contradicted("issuance-principal-mismatch")
+
+
+# --------------------------------------------------------------------------
+# Issuances to agents that no record accounts for.
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("agent", [
+    {"agentType": "agenticAppInstance"},
+    {"agentType": "agenticApp"},
+    {"agentType": "unknownFutureValue"},
+    {"agentType": "notAgentic", "agentSubjectType": "agentIDuser"},
+    {"agentType": "notAgentic", "agentSubjectType": "agentIdentityBlueprintPrincipal"},
+])
+def test_an_agent_sign_in_no_record_accounts_for_is_reported(tmp_path: Path,
+                                                             agent: dict) -> None:
+    result = judge(tmp_path, [record()], edited(SERVICE_ROW, agent=agent))
+    assert outcome(result) == SUPPORTED
+    assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "unknown",
+                                    "events": [SERVICE_ID]}
+
+
+def test_a_service_principal_is_not_by_that_alone_an_agent(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record()], FULL)
+    assert result["checks"][-1]["status"] == "pass"
+
+
+@pytest.mark.parametrize("agent", [None, KeyError, {}])
+def test_a_success_that_does_not_say_what_it_is_leaves_the_agents_unknown(
+        tmp_path: Path, agent: Any) -> None:
+    result = judge(tmp_path, [record()], edited(SERVICE_ROW, agent=agent))
+    assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "unknown",
+                                    "events": []}
+
+
+# --------------------------------------------------------------------------
+# The consumer's side.
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("issuer", [
+    "https://login.microsoftonline.com/common/v2.0",
+    "https://login.microsoftonline.com/organizations/v2.0",
+    "https://login.microsoftonline.com/contoso.onmicrosoft.com/v2.0",
+    f"https://idp.example.org/{TENANT}/v2.0",
+    f"https://login.microsoftonline.com.evil.example/{TENANT}/v2.0",
+    f"https://login.microsoftonline.com/{TENANT}/oauth2/default",
+    f"http://login.microsoftonline.com/{TENANT}/v2.0",
+    "https://[abc",
+])
+def test_an_issuer_that_names_no_entra_tenant_refuses(tmp_path: Path, issuer: str) -> None:
+    with pytest.raises(CaseError, match="assessment.issuer"):
+        judge(tmp_path, [record()], FULL, issuer=issuer)
+
+
+@pytest.mark.parametrize("declared", [
+    [], "interactiveUser", ["interactiveUser", "interactiveUser"], ["unknownFutureValue"],
+    [["interactiveUser"]], [1], {"interactiveUser": True}, 5,
+])
+def test_a_bad_declaration_of_types_refuses(tmp_path: Path, declared: Any) -> None:
+    with pytest.raises(CaseError, match="export_sign_in_types"):
+        judge(tmp_path, [record()], FULL, export_sign_in_types=declared)
+
+
+def test_entra_requires_the_declaration(tmp_path: Path) -> None:
+    with pytest.raises(CaseError, match="export_sign_in_types"):
+        judge(tmp_path, [record()], FULL, export_sign_in_types=None)
+
+
+@pytest.mark.parametrize("provider", ["auth0", "okta"])
+def test_no_other_provider_reads_the_declaration(tmp_path: Path, provider: str) -> None:
+    with pytest.raises(CaseError, match="export_sign_in_types"):
+        judge(tmp_path, [record()], [], provider=provider)
+
+
+@pytest.mark.parametrize("provider", [["entra"], {"entra": 1}, 5, "Entra"])
+def test_a_provider_that_is_no_known_name_refuses(tmp_path: Path, provider: Any) -> None:
+    with pytest.raises(CaseError, match="assessment.provider"):
+        judge(tmp_path, [record()], FULL, provider=provider)
+
+
+# --------------------------------------------------------------------------
+# Totality: no value anywhere in an export makes the reader raise, and none of
+# them in a member the verdict rests on backs the record.
+# --------------------------------------------------------------------------
+
+#: The members of the backing row that decide whether it backs the record.
+DECIDING = [("appId",), ("userId",), ("createdDateTime",), ("status",), ("status", "errorCode")]
+
+
+def test_no_value_in_an_export_makes_the_reader_raise(tmp_path: Path) -> None:
+    data = record()
+    one_row = {"@odata.context": FULL["@odata.context"], "value": [FULL["value"][USER_ROW]]}
+    raised, wrongly_backed, judged = [], [], 0
+    for path, export in variants(one_row, [h for h in HOSTILE if h not in LONG_URLS]):
+        judged += 1
+        try:
+            result = judge(tmp_path, [data], export)
+        except CaseError:
+            continue
+        except Exception as error:  # noqa: BLE001 - totality counts what escaped
+            raised.append(f"{path}: {type(error).__name__}: {error}")
+            continue
+        if path[:2] == ("value", 0) and path[2:] in DECIDING and outcome(result) == SUPPORTED:
+            node: Any = export
+            for step in path:
+                node = node.get(step) if isinstance(node, dict) else node[step]
+            # The hostile set holds 0, which is the success code the row already has.
+            if not (path[-1] == "errorCode" and type(node) is int and node == 0):
+                wrongly_backed.append(f"{path}: {node!r}")
+    assert raised == []
+    assert wrongly_backed == []
+    assert judged > 1000

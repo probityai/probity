@@ -1,0 +1,83 @@
+{
+  "@odata.context": "https://graph.microsoft.com/beta/$metadata#auditLogs/signIns",
+  "value": [
+    {
+      "id": "2d9b1f40-0000-4a11-9c00-000000000002",
+      "createdDateTime": "2026-09-19T11:00:02Z",
+      "userId": "",
+      "appId": "1e2f3a4b-5c6d-4e7f-8091-a2b3c4d5e6f7",
+      "appDisplayName": "reconciler",
+      "ipAddress": "203.0.113.7",
+      "clientAppUsed": "",
+      "correlationId": "d79f5bee-5860-4832-928f-3133e22ae912",
+      "conditionalAccessStatus": "notApplied",
+      "isInteractive": false,
+      "resourceDisplayName": "Ledger",
+      "resourceId": "00000003-0000-0000-c000-000000000000",
+      "resourceTenantId": "5f0c9a52-7d1e-4b8a-9c33-1a2b3c4d5e6f",
+      "homeTenantId": "5f0c9a52-7d1e-4b8a-9c33-1a2b3c4d5e6f",
+      "signInEventTypes": [
+        "servicePrincipal"
+      ],
+      "servicePrincipalId": "c9d8e7f6-a5b4-4c3d-9e2f-1a0b9c8d7e6f",
+      "agent": {
+        "agentType": "notAgentic",
+        "agentSubjectType": "notAgentic"
+      },
+      "status": {
+        "errorCode": 0,
+        "failureReason": null,
+        "additionalDetails": null
+      },
+      "location": {
+        "city": "Redmond",
+        "state": "Washington",
+        "countryOrRegion": "US",
+        "geoCoordinates": {
+          "altitude": null,
+          "latitude": 47.68050003051758,
+          "longitude": -122.12094116210938
+        }
+      }
+    },
+    {
+      "id": "66ea54eb-0000-4ee5-be62-000000000001",
+      "createdDateTime": "2026-09-19T11:00:01.1234567Z",
+      "userId": "b3c4d5e6-f708-4192-a3b4-c5d6e7f80912",
+      "appId": "7a1d2c3b-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
+      "appDisplayName": "reconciler",
+      "ipAddress": "203.0.113.7",
+      "clientAppUsed": "Browser",
+      "correlationId": "d79f5bee-5860-4832-928f-3133e22ae912",
+      "conditionalAccessStatus": "notApplied",
+      "isInteractive": true,
+      "resourceDisplayName": "Ledger",
+      "resourceId": "00000003-0000-0000-c000-000000000000",
+      "resourceTenantId": "5f0c9a52-7d1e-4b8a-9c33-1a2b3c4d5e6f",
+      "homeTenantId": "5f0c9a52-7d1e-4b8a-9c33-1a2b3c4d5e6f",
+      "signInEventTypes": [
+        "interactiveUser"
+      ],
+      "servicePrincipalId": "",
+      "agent": {
+        "agentType": "notAgentic",
+        "agentSubjectType": "notAgentic"
+      },
+      "status": {
+        "errorCode": 0,
+        "failureReason": null,
+        "additionalDetails": null
+      },
+      "location": {
+        "city": "Redmond",
+        "state": "Washington",
+        "countryOrRegion": "US",
+        "geoCoordinates": {
+          "altitude": null,
+          "latitude": 47.68050003051758,
+          "longitude": -122.12094116210938
+        }
+      }
+    }
+  ]
+}

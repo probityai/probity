@@ -203,7 +203,7 @@ def test_an_okta_member_of_the_wrong_type_refuses(tmp_path: Path, path: tuple,
 
 def test_unknown_provider_refuses(tmp_path: Path) -> None:
     with pytest.raises(CaseError):
-        judge(tmp_path, ["PR1"], [], provider="entra")
+        judge(tmp_path, ["PR1"], [], provider="keycloak")
 
 
 # --------------------------------------------------------------------------
