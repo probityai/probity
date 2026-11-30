@@ -118,6 +118,14 @@ def _instant(value: Any, label: str) -> datetime.datetime:
     return moment
 
 
+def _optional(value: Any, label: str) -> str | None:
+    """A string, or ``None`` for an absent or null member. A list or an object is refused: it
+    cannot be looked up in a set, and the export is malformed."""
+    if value is not None and not isinstance(value, str):
+        raise CaseError(f"{label}: expected a string or null")
+    return value
+
+
 def _ids(*values: Any) -> set[str]:
     return {v for v in values if isinstance(v, str) and v}
 
@@ -173,7 +181,7 @@ def _okta_events(raw: bytes) -> list[_Event]:
         label = f"idp export[{index}]"
         if not isinstance(item, dict):
             raise CaseError(f"{label}: expected an object")
-        if item.get("eventType") not in OKTA_GRANTS:
+        if _optional(item.get("eventType"), f"{label}.eventType") not in OKTA_GRANTS:
             continue
         actor = item.get("actor")
         targets = item.get("target") or []
@@ -187,7 +195,8 @@ def _okta_events(raw: bytes) -> list[_Event]:
             ids |= _ids(entity.get("id"), entity.get("alternateId"))
         outcome = item.get("outcome")
         result = outcome.get("result") if isinstance(outcome, dict) else None
-        agent = any(e.get("type") in AGENT_MARKERS for e in entities)
+        agent = any(_optional(e.get("type"), f"{label}: entity type") in AGENT_MARKERS
+                    for e in entities)
         events.append(_Event(_string(item.get("uuid"), f"{label}.uuid"),
                              _instant(item.get("published"), f"{label}.published"),
                              ids, ids, result == "SUCCESS", agent))
