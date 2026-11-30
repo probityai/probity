@@ -9,6 +9,14 @@ function (always(), failure(), cancelled()) that would make it run after a skipp
 Skipped jobs count as passed for a required check, so the required aggregator stays
 satisfied on a plain pull request.
 
+The same one batch run is the proof of a change, so in a workflow the merge queue
+triggers, no job's `if:` may leave `merge_group` out. A job that runs on a push and not
+in the queue first fails on main, after the change it should have held has landed. A
+job `if:` that names github.event_name must therefore either list
+`github.event_name == 'merge_group'` beside its other equalities, or use only `!=`
+comparisons with events other than merge_group. Any other use of the name, and a block
+scalar `if:` this reader cannot see into, is refused.
+
 Usage: check_ci_batch_only.py [WORKFLOW_DIR]   (default .github/workflows)
 Exit 0 clean, 1 with findings printed one per line.
 Dependency-free: it reads the small subset of YAML that workflow files use for the
@@ -21,6 +29,8 @@ import sys
 from pathlib import Path
 
 GATE = "github.event_name != 'pull_request' || startsWith(github.head_ref, 'merge-train/')"
+# GitHub reads context names and compares strings without regard to case.
+EVENT_USE = re.compile(r"github\.event_name\s*(==|!=)\s*'([a-z_]+)'", re.IGNORECASE)
 STATUS_FN = re.compile(r"\b(always|failure|cancelled)\s*\(")
 # Workflows that must run on every pull request, with the reason.
 EXEMPT = {
@@ -90,6 +100,29 @@ def jobs(text: str) -> dict[str, dict]:
     return out
 
 
+def leaves_out_merge_group(condition: str) -> str | None:
+    """Why a job `if:` may skip the job in the merge queue, or None when it cannot."""
+    if condition.startswith((">", "|")):
+        return "its if: is a block scalar this check cannot read (write it on one line)"
+    uses = [(op, event.lower()) for op, event in EVENT_USE.findall(condition)]
+    if len(uses) != condition.lower().count("event_name"):
+        return "its if: uses github.event_name other than in a == or != comparison"
+    if ("!=", "merge_group") in uses:
+        return "its if: excludes merge_group"
+    named = {event for op, event in uses if op == "=="}
+    if named and "merge_group" not in named:
+        return "its if: lists events by name without merge_group"
+    return None
+
+
+def check_queue(name: str, text: str) -> list[str]:
+    if "merge_group" not in triggers(text):
+        return []
+    return [f"{name}: job {job} can be skipped in the merge queue: {why}"
+            for job, value in jobs(text).items()
+            if (why := leaves_out_merge_group(value["if"]))]
+
+
 def check_text(name: str, text: str) -> list[str]:
     on = triggers(text)
     if not on & {"pull_request", "pull_request_target"} or name in EXEMPT:
@@ -124,7 +157,8 @@ def check_text(name: str, text: str) -> list[str]:
 def check_dir(path: Path) -> list[str]:
     findings: list[str] = []
     for wf in sorted([*path.glob("*.yml"), *path.glob("*.yaml")]):
-        findings += check_text(wf.name, wf.read_text())
+        text = wf.read_text()
+        findings += check_text(wf.name, text) + check_queue(wf.name, text)
     return findings
 
 
