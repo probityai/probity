@@ -1,4 +1,4 @@
-"""``agent_audit_record/v1``: does this signed agent audit record conform, by the published rules?
+"""``agent_audit_record/v1``: does this signed agent audit record conform, by a named draft revision?
 
 An agent audit record (draft-gilda-audit-agent-audit-record) is one in-toto Statement in a DSSE
 envelope signed by the observer. A retaining party may keep it beside a retention entry whose

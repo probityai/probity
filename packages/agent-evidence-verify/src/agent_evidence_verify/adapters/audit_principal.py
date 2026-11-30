@@ -8,14 +8,16 @@ this DSSE envelope is an agent audit record under the observer key the consumer 
 issuer's key by RFC 7638 thumbprint.
 
 The rule is ``_audit_record_reader.check_principal``, the one implementation that
-``agent_audit_record/v1`` runs as well, so the two claims cannot reach different verdicts on one
-principal. Vectors PR1 to PR27 of ``corpora/vectors-agent-audit-record`` in
+``agent_audit_record/v1`` runs as well. So a ``principal-*`` reason of either claim is the reason of
+the other, unless the full claim refused first on a rule this claim does not run, and where both
+pass they report one ``provider``. The rule reads each of its times (``decision.reportedAt``,
+``principal.issuedAt``, ``principal.expiresAt``) as an RFC 3339 date-time and nothing else. Vectors PR1 to PR27 of ``corpora/vectors-agent-audit-record`` in
 probityai/agent-evidence-vectors test it, and tests/data/audit-principal copies them. The assessment
 may name the ``revision`` it judges under, as ``agent_audit_record/v1`` does: the published revision
 ``draft-gilda-audit-agent-audit-record-04`` by default, or
 ``draft-gilda-audit-agent-audit-record-05-proposed``, under which a principal may also carry
-``identityProvider`` (checked against the provider its issuer names) and ``pinnedThumbprint``
-(checked against the key's thumbprint). The record never chooses its revision.
+``identityProvider`` (checked against the provider its issuer names; the issuer must then parse
+as an https URI) and ``pinnedThumbprint`` (checked against the key's thumbprint). The record never chooses its revision.
 
 Only the ``principal`` rule and the signature are checked. The rest of the record's rules belong to
 the full audit-record reader and are not repeated here. The signature is checked last, after every

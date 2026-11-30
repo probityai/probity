@@ -3,36 +3,66 @@
 ## 0.11.0 (unreleased)
 
 A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for
-revision 05 can be checked before that revision is published. Under the default, the published revision 04,
-every decision is unchanged.
+revision 05 can be checked before that revision is published.
 
 - `agent_audit_record/v1` and `audit_principal/v1` take an optional `revision`:
-  `draft-gilda-audit-agent-audit-record-04` (the default) or `draft-gilda-audit-agent-audit-record-05-proposed`.
-  The proposed profile measures each input's age at `decision.evaluatedAt` when the record carries it, refuses an
+  `draft-gilda-audit-agent-audit-record-04` (published, the default when the assessment has no `revision` key) or
+  `draft-gilda-audit-agent-audit-record-05-proposed`. Any other value, `null` included, is invalid input; the
+  library functions `audit_record.judge` and `audit_principal.verify` refuse it the same way. Only the consumer
+  chooses: nothing in a record selects a revision. Every decision's scope and check name the revision applied, and
+  a proposed decision names the proposal texts by SHA-256.
+- The proposed revision measures each input's age at `decision.evaluatedAt` when the record carries it, refuses an
   `evaluatedAt` more than the skew tolerance after `reportedAt` and a `lastResult` more than the tolerance after
   the reference time (`evaluation-result-after-decision`), treats an input exactly `maxAge` old as stale, accepts
   the principal members `identityProvider` (checked against the provider the issuer names,
   `principal-provider-mismatch`) and `pinnedThumbprint` (checked against `keyThumbprint`,
   `principal-pin-mismatch`), and releases a held zero settlement only with a record dated after the deadline.
-  Some records reach different verdicts under the two texts, so every decision's scope and check name the
-  revision applied, and a proposed decision names the proposal texts by SHA-256. Any other value is invalid input.
-- `audit_principal/v1` runs the full reader's principal rule instead of a second copy, so the two claims reach one
-  verdict on every principal. Its `decision.reportedAt` is now read as an RFC 3339 date-time, as the full reader
-  reads it; before, it accepted any ISO 8601 form. Both claims report a valid declared `identityProvider` with its
-  basis, `derived` when the issuer names that provider and `declared` when no rule names the issuer (a declared
-  `other` included).
-- Under the proposed revision the issuer must parse as an https URI before a provider is derived from it, else
-  `principal-malformed`: RFC 3986 characters only, no userinfo, and a host that is an IPv6 literal or non-empty
-  dot-separated labels with no percent-encoding. A host compares without case; each self-issued issuer is otherwise
-  that exact string, and a keycloak issuer's path is exactly `/realms/<realm>` or `/auth/realms/<realm>`. The
-  published revision does not parse the issuer.
-- No record bytes make either audit claim raise. A retention entry with an anchor kind or origin that is not a
-  string, or a `validationData` that is no collection, is a malformed entry; delegation-root material nested past
-  the parser is unreadable; a set the set checks cannot read is malformed (`set-unhandled-shape`); and a trust
-  document with an unreadable tree-head time is invalid input. 0.10.0 raised on each.
-- A set's `missing` lists the first 1000 sequence numbers issued and not held and, past that, `missingCount`
-  counts them all. 0.10.0 built one entry per missing number, so one signed `seq` near 2^53 exhausted memory.
-- The deadline reading of a held zero settlement is no longer a module-level switch.
+  Some records reach different verdicts under the two texts.
+- Under the proposed revision, when a principal declares `identityProvider`, its issuer must parse as an https URI
+  before the provider is derived from it, else `principal-malformed`: RFC 3986 characters only, no userinfo, a
+  port from 0 to 65535, and a host that is an IPv6 literal or non-empty dot-separated labels of letters, digits,
+  `-` and `_`, with no percent-encoding. The host compares without case; each self-issued issuer is otherwise that
+  exact string, and a keycloak issuer's path is exactly `/realms/<realm>` or `/auth/realms/<realm>`. Neither
+  revision parses the issuer of a principal that declares no provider.
+- `audit_principal/v1` runs the full reader's principal rule instead of a second copy. A `principal-*` reason of
+  either audit claim is the reason of the other, unless the full claim refused first on a rule the principal claim
+  does not run. Where both pass, they report one `provider`: a valid declared `identityProvider` with its basis,
+  `derived` when the issuer names that provider and `declared` when no rule names the issuer (a declared `other`
+  included).
+- The deadline reading of a held zero settlement was a module-level switch; the revision now decides it.
+
+### What changes under revision 04, the default
+
+Take a record that 0.10.0 returned a decision on, with a case, assessment and trust document that both versions
+accept. `agent_audit_record/v1`, `audit_principal/v1` and `idp_log_witness/v1` return the decision and reason
+0.10.0 returned, and the two audit claims return its codes, derived tier, consumption limit and set result. The
+five exceptions follow. Apart from them, the decision output only gains members: `revision` in the scope and the
+check of the two audit claims. The principal claim's `scope.limit` also names one more thing it does not establish.
+
+1. **A record 0.10.0 raised on now gets a verdict.** No record bytes make any of the three claims raise. A defect
+   no rule names is a refusal (`unhandled-shape`, `set-unhandled-shape`, `entry-shape-malformed`). Records 0.10.0
+   raised on include: a list or an object as a retention anchor's `kind` or `origin`; a `validationData` that is a
+   number or `true`; delegation-root material nested past the JSON parser; and a set holding a record whose
+   `decision` is not an object. `idp_log_witness/v1` also raised on an envelope with a member nested past the depth
+   its second parse allowed; it now parses a record once and judges that one.
+2. **Every time of the principal rule is read as the full reader reads it.** This reaches `audit_principal/v1` and,
+   through it, `idp_log_witness/v1`: `decision.reportedAt`, `principal.issuedAt` and `principal.expiresAt` are
+   RFC 3339 date-times and nothing else. Before, they were read with Python's `fromisoformat`, so the change goes
+   both ways. A spelling RFC 3339 does not admit is now refused where it could conform: the basic format, a week
+   date, a space for the `T`, a comma fraction, a time without seconds, an offset without its colon. A spelling
+   RFC 3339 admits and `fromisoformat` refused is now read: a lowercase `z`, and a leap second, 23:59:60 UTC on a
+   month's last day, read as the following midnight. For example, `2026-12-31T23:59:60Z` as `expiresAt` was
+   `principal-malformed`, and the same record now conforms when nothing else refuses it; as `reportedAt` it was
+   `timestamp-malformed`, and is now compared with the principal's lifetime.
+3. **A refusal may be named.** A reason 0.10.0 gave as `unhandled-shape` may now be a named code of the same
+   verdict.
+4. **The trust document is read before any record.** A tree-head time the reader cannot read is now invalid input
+   for every record. 0.10.0 judged a record that checked no anchor against that head, and could return
+   `supported`; it raised only when an anchor was checked against the head. Also invalid input now: a
+   `predicate_type` of `null` or the empty string, which 0.10.0 read as the trust document's predicate type.
+5. **The gap list is bounded.** A set's `missing` lists the first 1000 sequence numbers issued and not held and,
+   past that, `missingCount` counts them all. A set with at most 1000 gaps is reported as before. 0.10.0 built one
+   entry per missing number, so one signed `seq` near 2^53 exhausted memory.
 
 ## 0.10.0 (2026-11-24)
 

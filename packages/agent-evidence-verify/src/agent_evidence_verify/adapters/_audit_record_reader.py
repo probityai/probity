@@ -3,9 +3,20 @@
 A port of probityai/agent-evidence-vectors ``packaging/agent_evidence_vectors/auditrecord.py`` at
 commit 5928a5866 with that repository's pull request 653 applied (RFC 3339 time values only; NaN, a
 lone surrogate, any depth past 128, a 4300-digit integer and the dating bounds judged, never raised),
-the reader of ``corpora/vectors-agent-audit-record``, rule for rule and code for code, so the
-first refusal this reader names is the code a corpus member pins. The one change: the Ed25519 check
-runs through ``cryptography`` instead of the vectors rail. Its module text follows.
+the reader of ``corpora/vectors-agent-audit-record``. A refusal both readers make keeps that
+reader's code, so a first refusal can be compared with the code a corpus member pins. This reader
+departs from it in these ways:
+
+- the Ed25519 check runs through ``cryptography`` instead of the vectors rail;
+- the consumer names the text (``Policy.text``), and a rule proposed for revision 05 runs only
+  under ``TEXT_PROPOSED_05``;
+- under that text, the issuer of a principal that declares ``identityProvider`` is read by one
+  written grammar (``_ISSUER``) before a provider is derived from it, its host without case;
+- a set report lists the first ``MAX_MISSING`` sequence gaps and counts the rest;
+- bytes a rule did not foresee are refused (``UNHANDLED``), and a trust document's tree-head
+  times are read before any record is.
+
+Its module text follows.
 
 
 The record format is defined by the Internet-Draft
@@ -46,10 +57,14 @@ published text; ``decision.evaluatedAt`` when carried, under the proposed text),
 and the unavailable inputs are derived from the entries, so a record shaped for
 revision 02 is malformed.
 
-Every rule that differs between the published revision and the rules proposed for
-revision 05 reads ``Policy.text`` (``TEXT_PUBLISHED``, the default, or
-``TEXT_PROPOSED_05``); nothing else in the reader is a switch, and no module
-global changes a verdict.
+The text is chosen by ``Policy.text`` alone (``TEXT_PUBLISHED``, the default, or
+``TEXT_PROPOSED_05``): every rule that differs between the two reads it, or the text handed down
+from it. The vectors reader's mutation switches are carried as fixed readings: ``SETTLED_READING``,
+``ASSET_MATCH``, ``CLAIM_READING``, ``SET_GROUPING`` and ``SEQUENCE_SET_CHECKS`` are module
+dictionaries the rules read, and the ``disabled`` argument of the entry points skips one rule.
+``check_vectors.py`` in the vectors repository changes them to show which corpus members catch a
+weakened rule. Nothing in this package writes a dictionary or passes ``disabled`` from either
+claim, and no case, assessment, trust document or record reaches one.
 Rows R1 to R9 are retained records: the envelope beside the retention entry of
 Section 4.7, judged twice, once for the record's verdict and once by the dating
 check of Section 4.7.1, whose result is reported beside the verdict.
@@ -249,8 +264,8 @@ HELD_OPTIONAL = ("payee", "deadline")
 SETTLED_MEMBERS = ("amount", "asset", "payee", "source", "transaction")
 SETTLED_SOURCES = frozenset({"chain"})
 #: Which amount a later record of the ledger must count for a call that carries
-#: ``settled``: the settled amount (CS48), never the held one. A test reads the
-#: held amount instead.
+#: ``settled``: the settled amount (CS48), never the held one. ``check_vectors.py``
+#: reads the held amount instead.
 SETTLED_READING = {"amount": "settled"}
 PERMITS = frozenset({"permit", "permit-with-conditions"})
 #: The sentences of the consumption rule, by name, so a sweep can weaken one at a
@@ -2477,7 +2492,7 @@ def _set_release_unshown(group: list[dict[str, Any]]) -> bool:
 
 
 #: What one ledger counts in: a ledger counts one unit or one asset, and an asset
-#: is its CAIP-19 id with its decimals. A test drops the decimals (CS39).
+#: is its CAIP-19 id with its decimals. ``check_vectors.py`` drops the decimals (CS39).
 ASSET_MATCH = {"decimals": True}
 
 
@@ -2628,8 +2643,8 @@ def _set_retry_as_new(predicates: list[dict[str, Any]], ledger_of: dict[int, int
 
 
 #: The one way records are grouped: a replacement links two limit documents into
-#: one ledger. A test drops it to read the groups as one limitDigest each, or sets
-#: ``all`` to read every record as one ledger whatever its limit (CS25).
+#: one ledger. ``check_vectors.py`` drops it to read the groups as one limitDigest each, or
+#: sets ``all`` to read every record as one ledger whatever its limit (CS25).
 SET_GROUPING = {"chain": True, "all": False}
 
 
@@ -2700,7 +2715,7 @@ def _gaps(boundary: str, held: list[int], room: int) -> tuple[list[dict[str, Any
     return listed, previous - len(held)
 
 
-#: The two checks across the records of one sequence series; a test drops one.
+#: The two checks across the records of one sequence series; ``check_vectors.py`` drops one.
 SEQUENCE_SET_CHECKS = {"duplicate": True, "gap": True}
 
 
