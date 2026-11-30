@@ -98,8 +98,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/_audit_record_reader.py",
-      "bytes": 121192,
-      "sha256": "f2f093e3225c8b293347ef5eb8233a976a6099e7c76e436e3d1a1718874a4650"
+      "bytes": 122371,
+      "sha256": "cf6c4d0adbbc82a93acc9b21edef956031d23d422c3e244b525391602dbbc920"
     },
     {
       "path": "src/agent_evidence_verify/adapters/a2a_signed_card.py",
@@ -128,13 +128,13 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_principal.py",
-      "bytes": 10045,
-      "sha256": "4936c2384ec3a70d8f45331e7eed13930153ae9d8e0e81f51a5710bdcd261567"
+      "bytes": 11057,
+      "sha256": "6bbc398c560028582311d53785a30961ad1d54aae9443ffb6823681b461812af"
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_record.py",
-      "bytes": 10341,
-      "sha256": "b7ee38fe7b3b9be148c2c3a2a33029df70ce4f6cc73c07553a4b877506b1f510"
+      "bytes": 10518,
+      "sha256": "2ca751eb0cd0d841d4c9faa799e1340cd22c69416b21d644bd3b5fca0f35d02c"
     },
     {
       "path": "src/agent_evidence_verify/adapters/authority_anchor.py",
@@ -233,8 +233,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/idp_log_witness.py",
-      "bytes": 15117,
-      "sha256": "c39f1cae5116475f3840f505d51115e8780dee2048090103878818c1e90af8a8"
+      "bytes": 14918,
+      "sha256": "7511aec94cfc5a628f182b061e5027c0bfc3df7730c9cb1c68f2d85f345ba43d"
     },
     {
       "path": "src/agent_evidence_verify/adapters/jcs_canonical.py",
