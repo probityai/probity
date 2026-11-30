@@ -133,8 +133,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_record.py",
-      "bytes": 10518,
-      "sha256": "2ca751eb0cd0d841d4c9faa799e1340cd22c69416b21d644bd3b5fca0f35d02c"
+      "bytes": 10074,
+      "sha256": "0e44a9435c8850073b3411030352665651488f3f29ad094530c7f8dc3db7167a"
     },
     {
       "path": "src/agent_evidence_verify/adapters/authority_anchor.py",
