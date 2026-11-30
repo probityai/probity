@@ -317,10 +317,14 @@ def test_a_malformed_or_partial_export_refuses_without_a_verdict(
         judge(tmp_path, [record()], export())
 
 
-@pytest.mark.parametrize("raw", HOSTILE_BYTES, ids=range(len(HOSTILE_BYTES)))
+@pytest.mark.parametrize("raw", [b for b in HOSTILE_BYTES if b != b"[]"])
 def test_bytes_that_are_no_export_refuse(tmp_path: Path, raw: bytes) -> None:
     with pytest.raises(CaseError):
         judge(tmp_path, [record()], None, raw=raw)
+
+
+def test_an_empty_export_is_an_export_that_logged_nothing(tmp_path: Path) -> None:
+    assert outcome(judge(tmp_path, [record()], [])) == contradicted("issuance-unlogged")
 
 
 def test_export_bytes_changed_after_binding_refuse(tmp_path: Path) -> None:

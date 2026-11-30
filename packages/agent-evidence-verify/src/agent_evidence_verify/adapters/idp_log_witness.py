@@ -87,7 +87,7 @@ from __future__ import annotations
 import datetime
 import re
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 from ..common import CaseError, _digest, _string
 from ..ijson import (
@@ -227,7 +227,8 @@ def _auth0_events(raw: bytes) -> list[_Event]:
         label = f"idp export[{index}]"
         if not isinstance(item, dict):
             raise CaseError(f"{label}: expected an object")
-        data = item.get("data") if "data" in item and isinstance(item.get("data"), dict) else item
+        nested = item.get("data")
+        data = nested if isinstance(nested, dict) else item
         kind = data.get("type")
         if not isinstance(kind, str):
             raise CaseError(f"{label}.type: expected a string")
@@ -514,8 +515,10 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
             found_by.setdefault("contradicted", report.codes[0])
             checks.append({"id": f"record:{name}", "status": "fail", "finding": report.codes[0]})
             continue
-        principal = report.principal
+        # A valid report always carries the member the rule judged.
+        principal = cast("dict[str, Any]", report.principal)
         issued_at = reader._instant(principal["issuedAt"])
+        code: str | None
         if principal["issuer"] != issuer:
             code, status, verdict = "principal-issuer-unpinned", "fail", "contradicted"
             backing: set[str] = set()
@@ -525,7 +528,7 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
             code, backing = (_entra_finding(principal, issued_at, events, covered, (start, end))
                              if entra else _finding(principal, issued_at, events))
             if code is None:
-                status, verdict = "pass", None
+                status, verdict = "pass", ""  # nothing is filed under it without a code
             elif code in OPEN_FINDINGS:
                 status, verdict = "unknown", "not_established"
             else:
