@@ -22,10 +22,17 @@
     reproduction) rejected the whole note.
   - Request parsing, 0.2.0 to 0.13.0: `parse_add_checkpoint` raised a bare `ValueError` for a size of 5,000 digits.
   - Readers, 0.2.0 to 0.13.0: `verify_note` accepted a checkpoint of size 0 whose root is not the empty-tree hash.
-  - Readers, 0.4.0 to 0.13.0: `verify_note` counted an ML-DSA-44 line dated 0 as a checkpoint cosignature. That is the
-    signature of a subtree, and a 0.14.0 witness makes such signatures in `sign-subtree`, for subtrees that need not
-    be its latest checkpoint. Upgrade every reader that trusts a witness's ML-DSA-44 key before that witness serves
-    `sign-subtree`.
+  - Readers, 0.4.0 to 0.13.0: `verify_note` counted an ML-DSA-44 line dated 0 as a checkpoint cosignature. A line dated
+    0 is a subtree cosignature. Any witness that serves `sign-subtree` makes them, the `Witness` of 0.14.0 among them,
+    for subtrees that need not be its latest checkpoint. Upgrade every reader that trusts the ML-DSA-44 key of such a
+    witness.
+  - Witness server, 0.2.0 to 0.13.0: `serve_witness` read `Content-Length` with `int()`. A negative value passed the
+    64 KiB limit and the server read the body until the client closed the connection, and a value that is not a number
+    got no reply.
+
+- **Do not run an earlier release again on a state directory that 0.14.0 has written.** 0.14.0 keeps each log's state
+  in a `.checkpoint` file and removes the older `.state` file. Earlier releases read only `.state` files, so after such
+  a rollback the witness knows nothing of that log and cosigns it again from size 0, a fork included.
 
 - **Changed: feed files are read as written.** 0.13.0 and earlier read a feed's `witness-<key ID>.size` file with
   newline translation and `int()`, so a copy ending in CR or CRLF, a size with no newline and a size after a space all
@@ -37,6 +44,9 @@
   a CR in one is refused with 500 `witness_state_unreadable`. A witness `.state` file from an earlier release is still
   split on whitespace, so a CR in it is still read. Before upgrading a feed whose directory was converted to CRLF line
   endings (by a copy or a checkout tool), restore LF line endings.
+
+- **Shared vectors.** The two files added since 0.13.0, `authority_registry.json` and `c2sp-conformance.json`, are read
+  by the Python package only; the TypeScript twin needs no change and is not released with this version.
 
 - **The conformance registry's proof format** (`authority_registry`, [docs/authority-registry.md](docs/authority-registry.md)).
   `verify` checks one bundle offline: inclusion of a listing under a cosigned C2SP checkpoint, an optional full log
