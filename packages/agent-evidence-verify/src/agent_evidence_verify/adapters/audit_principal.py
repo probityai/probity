@@ -26,7 +26,8 @@ Decisions: a record with a conforming principal and a valid signature is ``suppo
 ``principal_absent``; any refusal is ``contradicted`` with its code as the reason. The check keeps
 the verdict, ``malformed`` (a defect in the carried bytes) or ``invalid`` (a coherent record whose
 signature fails), and, for a declared ``identityProvider``, whether the issuer names that provider
-(``derived``) or the value is the producer's word only (``declared``).
+(``derived``) or the value is the producer's word only (``declared``). No envelope bytes make the
+claim raise.
 """
 
 from __future__ import annotations
@@ -126,14 +127,9 @@ def _parse(raw: bytes) -> tuple[dict[str, Any], bytes, dict[str, Any]]:
 def _rules(predicate: dict[str, Any], revision: str) -> dict[str, str] | None:
     """The principal rule, and how a declared identity provider stands when it holds."""
     try:
-        reader.check_principal(predicate, revision)
+        return reader.check_principal(predicate, revision)
     except reader.Malformed as error:
         raise Malformed(error.code) from error
-    principal = predicate["principal"]
-    if "identityProvider" not in principal:
-        return None
-    return {"identityProvider": principal["identityProvider"],
-            "basis": reader.principal_provider_basis(principal)}
 
 
 def verify(raw: bytes, observer_public_key: str, revision: str = reader.TEXT_PUBLISHED) -> Report:
@@ -152,7 +148,7 @@ def verify(raw: bytes, observer_public_key: str, revision: str = reader.TEXT_PUB
         provider = _rules(predicate, revision)
     except Malformed as error:
         return Report("malformed", [error.code])
-    except (KeyError, TypeError, AttributeError, IndexError) as error:
+    except reader.UNHANDLED as error:
         return Report("malformed", [f"unhandled-shape:{error.__class__.__name__}"])
     try:
         signature = base64.b64decode(envelope["signatures"][0]["sig"], validate=True)

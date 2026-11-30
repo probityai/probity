@@ -32,7 +32,10 @@ chooses its own key, its own trusted heads or the rules it is judged under.
 Decisions: a record the reader finds valid, with a well-formed retention entry where it has one and
 a valid joint result where it is a set, is ``supported`` / ``record_conforms``; anything else is
 ``contradicted`` with the first refusal code as the reason. The check carries every field a
-corpus member declares, so a caller can compare it member for member.
+corpus member declares, so a caller can compare it member for member. Under the proposed revision
+a valid record whose principal declares ``identityProvider`` also carries ``provider``, the value
+and its basis, as ``audit_principal/v1`` reports it. No record bytes make the claim raise; only a
+consumer input (the case, the assessment, the trust document) is refused as one.
 """
 
 from __future__ import annotations
@@ -72,7 +75,7 @@ def _trust(raw: bytes | None) -> tuple[dict[str, Any], reader.AnchorTrust]:
         raise CaseError("assessment.trust: predicateType: expected a string")
     try:
         heads = reader.tree_heads(trust)
-    except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as error:
+    except (reader.Malformed, *reader.UNHANDLED) as error:
         raise CaseError(f"assessment.trust: anchorTrust unreadable: {error!r}") from error
     return trust, heads
 
@@ -84,7 +87,7 @@ def _within_limit(envelope: bytes) -> bool | None:
     try:
         predicate = reader.parse_statement(reader._envelope_payload(envelope)[1])["predicate"]
         return reader.within_limit(predicate)
-    except (reader.Malformed, KeyError, TypeError, ValueError, RecursionError):
+    except (reader.Malformed, *reader.UNHANDLED):
         return None
 
 
@@ -100,6 +103,8 @@ def _record(report: reader.Report, envelope: bytes) -> dict[str, Any]:
     out: dict[str, Any] = {"verdict": report.verdict, "codes": list(report.codes)}
     if report.verdict == "valid":
         out["derivedTier"] = report.derived_tier
+    if report.provider is not None:
+        out["provider"] = report.provider
     limit = _within_limit(envelope)
     if limit is not None:
         out["withinLimit"] = limit
@@ -137,11 +142,13 @@ def judge(raw: bytes, trust: dict[str, Any], heads: reader.AnchorTrust, shape: s
         reports, joint = reader.verify_set(raw, policy)
         try:
             envelopes = reader.set_records(raw)
-        except (reader.Malformed, ValueError, KeyError, TypeError):
+        except (reader.Malformed, *reader.UNHANDLED):
             envelopes = []
         check["records"] = [_record(r, e) for r, e in zip(reports, envelopes, strict=True)]
         check["set"] = {"verdict": joint.verdict, "codes": list(joint.codes),
                         "missing": joint.missing}
+        if joint.missing_count > len(joint.missing):
+            check["set"]["missingCount"] = joint.missing_count
         check["verdict"], check["codes"] = joint.verdict, list(joint.codes)
         ok = joint.verdict == "valid"
         first = list(joint.codes[:1])

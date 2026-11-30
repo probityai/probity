@@ -75,12 +75,12 @@ import dataclasses
 import datetime
 import functools
 import hashlib
+import ipaddress
 import json
 import re
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from typing import Any
-from urllib.parse import urlsplit
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
@@ -382,6 +382,20 @@ class Malformed(Exception):
         self.code = code
 
 
+#: What reading carried bytes of an unexpected shape can raise. Every entry point that reads a
+#: record turns one of these into a refusal, so no record makes the verifier raise. A rule that
+#: can name the defect raises ``Malformed`` first; this is the floor under a rule that did not.
+UNHANDLED = (
+    KeyError,
+    TypeError,
+    AttributeError,
+    IndexError,
+    ValueError,
+    ArithmeticError,
+    RecursionError,
+)
+
+
 #: The text a record is judged under. ``TEXT_PUBLISHED`` is the latest revision the IETF has
 #: published and the default. ``TEXT_PROPOSED_05`` applies, in addition, the rules proposed for
 #: revision 05 and not yet published: ``decision.evaluatedAt`` as the reference time with its two
@@ -436,6 +450,9 @@ class Report:
     verdict: str
     codes: list[str]
     derived_tier: str = ""
+    #: For a valid record whose principal declares ``identityProvider``: what
+    #: ``check_principal`` returned.
+    provider: dict[str, str] | None = None
 
 
 # --------------------------------------------------------------------------
@@ -742,6 +759,7 @@ class _State:
     predicate: dict[str, Any]
     policy: Policy
     derived_tier: str = ""
+    provider: dict[str, str] | None = None
 
 
 def _rule_statement(state: _State) -> None:
@@ -1292,6 +1310,21 @@ _ENTRA_HOSTS = frozenset(
 _ENTRA_SUFFIXES = (".ciamlogin.com",)
 _AUTH0_SUFFIXES = (".auth0.com",)
 _SELF_ISSUED = frozenset({"https://self-issued.me", "https://self-issued.me/v2"})
+#: The whole path of a keycloak issuer, one non-empty realm: no trailing or doubled slash.
+_KEYCLOAK_PATH = re.compile(r"(?:/auth)?/realms/[^/]+")
+#: An issuer under the proposed text: an https URI of RFC 3986 characters only (ASCII, no space,
+#: control or backslash), with no userinfo, whose host is an IPv6 literal or dot-separated labels
+#: of letters, digits, hyphens and underscores: no empty label, so no leading or trailing dot, and
+#: no percent-encoding. The derivation reads the host and path of this one parse and no other.
+_PCHAR = r"(?:[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})"
+_ISSUER = re.compile(
+    r"https://"
+    r"(?P<host>\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*)"
+    r"(?::(?P<port>[0-9]{1,5}))?"
+    rf"(?P<path>(?:/{_PCHAR}*)*)"
+    rf"(?:\?(?:{_PCHAR}|[/?])*)?"
+    rf"(?:#(?:{_PCHAR}|[/?])*)?"
+)
 #: An RFC 7638 SHA-256 thumbprint: 32 bytes in base64url without padding (PR24).
 _THUMBPRINT_SHAPE = re.compile(r"[A-Za-z0-9_-]{43}")
 #: How the client authenticated to the issuer: the IANA registry "OAuth Token
@@ -1371,6 +1404,8 @@ def _principal_shape(principal: Any, text: str = TEXT_PUBLISHED) -> None:
     if not all(_text(principal[name]) for name in texts):
         raise Malformed("principal-malformed")
     _principal_issuer_audience(principal)
+    if text == TEXT_PROPOSED_05:
+        _issuer_parts(principal["issuer"])
     if principal["authMethod"] not in PRINCIPAL_AUTH_METHODS:
         raise Malformed("principal-malformed")
     if principal["source"] not in PRINCIPAL_SOURCES:
@@ -1391,12 +1426,31 @@ def _principal_shape(principal: Any, text: str = TEXT_PUBLISHED) -> None:
     _principal_key_shape(principal["key"])
 
 
+def _issuer_parts(issuer: str) -> re.Match[str]:
+    """The parts of an issuer the proposed text can derive a provider from (``_ISSUER``), its
+    port in range and a bracketed host an IPv6 address; anything else is principal-malformed."""
+    parts = _ISSUER.fullmatch(issuer)
+    if parts is None or int(parts["port"] or 0) > 65535:
+        raise Malformed("principal-malformed")
+    if parts["host"].startswith("["):
+        try:
+            ipaddress.IPv6Address(parts["host"][1:-1])
+        except ValueError as exc:
+            raise Malformed("principal-malformed") from exc
+    return parts
+
+
 def derived_identity_provider(issuer: str) -> str:
     """The provider an https issuer names by its host and path, self-issued first;
-    ``other`` when the issuer is a custom domain no rule names (proposed text)."""
-    parts = urlsplit(issuer)
-    host = (parts.hostname or "").lower()
-    if issuer.rstrip("/") in _SELF_ISSUED:
+    ``other`` when the issuer is a custom domain no rule names (proposed text).
+
+    A host compares without case (RFC 3986 Section 3.2.2) in every rule, the two self-issued
+    issuers included. Everything else is exact: each self-issued issuer is that string with no
+    trailing slash, port or query, and a keycloak path is the whole path. An issuer that does
+    not parse is principal-malformed."""
+    parts = _issuer_parts(issuer)
+    host = parts["host"].lower()
+    if "https://" + host + issuer[parts.end("host") :] in _SELF_ISSUED:
         return "self_issued"
     if host.endswith(_OKTA_SUFFIXES):
         return "okta"
@@ -1404,21 +1458,9 @@ def derived_identity_provider(issuer: str) -> str:
         return "entra"
     if host.endswith(_AUTH0_SUFFIXES):
         return "auth0"
-    segments = [segment for segment in parts.path.split("/") if segment]
-    if segments[:1] == ["auth"]:
-        segments = segments[1:]
-    if len(segments) == 2 and segments[0] == "realms":
+    if _KEYCLOAK_PATH.fullmatch(parts["path"]):
         return "keycloak"
     return "other"
-
-
-def principal_provider_basis(principal: dict[str, Any]) -> str:
-    """How a declared ``identityProvider`` stands: ``derived`` when the issuer names that
-    provider, ``declared`` when the issuer is a custom domain and the value is only the
-    producer's word (PR19, PR20). Neither says a third party vouched for the principal,
-    and a ``self_issued`` provider is vouched for by nobody but the issuer's operator."""
-    derived = derived_identity_provider(principal["issuer"])
-    return "declared" if derived == "other" else "derived"
 
 
 def _principal_lifetime(principal: dict[str, Any], reported_at: Any) -> None:
@@ -1441,16 +1483,24 @@ def _principal_lifetime(principal: dict[str, Any], reported_at: Any) -> None:
 def _rule_principal(state: _State) -> None:
     """The optional principal member (``check_principal``)."""
     if "principal" in state.predicate:
-        check_principal(state.predicate, state.policy.text)
+        state.provider = check_principal(state.predicate, state.policy.text)
 
 
-def check_principal(pred: dict[str, Any], text: str = TEXT_PUBLISHED) -> None:
+def check_principal(pred: dict[str, Any], text: str = TEXT_PUBLISHED) -> dict[str, str] | None:
     """The IdP-authenticated principal the decision point established, bound to the
     agent's credential by its digest and to the issuer's key by its RFC 7638
     thumbprint (PR1 to PR16); under the proposed text, a declared identity provider
     agrees with the one its issuer names and a pinned thumbprint equals the key's
     (PR17 to PR27). The one implementation of the rule: ``audit_principal/v1``
-    calls it too."""
+    calls it too.
+
+    For a principal that declares ``identityProvider`` it returns the value and its basis:
+    ``derived`` when the issuer names that provider, ``declared`` when the derivation gives
+    ``other``, a custom domain, and the value is only the producer's word (PR19, PR20). A
+    declared ``other`` is ``declared`` too: ``other`` is what the derivation returns when no
+    rule names the issuer, so the issuer names nothing. Neither basis says a third party
+    vouched for the principal, and a ``self_issued`` provider is vouched for by nobody but the
+    issuer's operator. Otherwise it returns None."""
     principal = pred["principal"]
     _principal_shape(principal, text)
     delegation = pred["delegation"]
@@ -1463,14 +1513,19 @@ def check_principal(pred: dict[str, Any], text: str = TEXT_PUBLISHED) -> None:
         raise Malformed("principal-kid-mismatch")
     if principal["keyThumbprint"] != jwk_thumbprint(principal["key"]):
         raise Malformed("principal-thumbprint-mismatch")
+    provider = None
     if "identityProvider" in principal:
+        declared = principal["identityProvider"]
         derived = derived_identity_provider(principal["issuer"])
-        if derived != "other" and principal["identityProvider"] != derived:
+        if derived != "other" and declared != derived:
             raise Malformed("principal-provider-mismatch")
+        basis = "declared" if derived == "other" else "derived"
+        provider = {"identityProvider": declared, "basis": basis}
     if "pinnedThumbprint" in principal and (
         principal["pinnedThumbprint"] != principal["keyThumbprint"]
     ):
         raise Malformed("principal-pin-mismatch")
+    return provider
 
 
 # --------------------------------------------------------------------------
@@ -1825,9 +1880,9 @@ def verify(raw: bytes, policy: Policy, *, disabled: str | None = None) -> Report
                 rule(state)
     except Malformed as exc:
         return Report("malformed", [exc.code], state.derived_tier)
-    except (KeyError, TypeError, AttributeError, IndexError):
+    except UNHANDLED:
         return Report("malformed", ["unhandled-shape"])
-    return Report("valid", [], state.derived_tier)
+    return Report("valid", [], state.derived_tier, state.provider)
 
 
 # --------------------------------------------------------------------------
@@ -2097,8 +2152,8 @@ def _retention_shape(entry: Any) -> None:
     for anchor in anchors:
         if (
             not isinstance(anchor, dict)
-            or anchor.get("kind") not in ANCHOR_KINDS
-            or anchor.get("origin") not in ANCHOR_ORIGINS
+            or not _one_of(anchor.get("kind"), ANCHOR_KINDS)
+            or not _one_of(anchor.get("origin"), ANCHOR_ORIGINS)
             or not isinstance(anchor.get("proof"), str)
         ):
             raise Malformed("entry-shape-malformed")
@@ -2178,11 +2233,10 @@ def _dating_delegation_root(r: _Retained) -> None:
     """A delegation-root element whose digest equals delegation.rootDigest
     establishes the root and names its algorithm (R13); none leaves it not
     established, never a pass (R14); an unequal digest is malformed (R15)."""
-    elements = [
-        v
-        for v in r.entry.get("validationData") or []
-        if isinstance(v, dict) and v.get("for") == "delegation-root"
-    ]
+    data = r.entry.get("validationData") or []
+    if not isinstance(data, list | dict | str):
+        raise Malformed("entry-shape-malformed")
+    elements = [v for v in data if isinstance(v, dict) and v.get("for") == "delegation-root"]
     if len(elements) > 1 or (elements and r.root_digest is None):
         raise Malformed("entry-delegation-root-unexpected")
     if not elements:
@@ -2195,7 +2249,7 @@ def _dating_delegation_root(r: _Retained) -> None:
         raise Malformed("entry-delegation-root-mismatch")
     try:
         algorithm = _jwk_algorithm(material)
-    except (Malformed, KeyError, TypeError, ValueError, AttributeError) as exc:
+    except (Malformed, *UNHANDLED) as exc:
         raise Malformed("entry-delegation-root-unreadable") from exc
     r.delegation_root = {"result": "established", "algorithm": algorithm}
 
@@ -2284,6 +2338,8 @@ def date_retained(
                 rule(retained)
     except Malformed as exc:
         return Dating("malformed", [exc.code], dated_at)
+    except UNHANDLED:
+        return Dating("malformed", ["entry-shape-malformed"], dated_at)
     receipt = None
     if entry["received"]:
         receipt = "asserted-consistent" if retained.retention_time else "asserted-unchecked"
@@ -2302,6 +2358,8 @@ def tree_heads(manifest: dict[str, Any]) -> AnchorTrust:
         )
         for h in trust.get("treeHeads") or []
     ]
+    for head in held:
+        _instant(head.timestamp)
     held += [
         block_header(int(b["height"]), bytes.fromhex(b["header"]))
         for b in trust.get("blockHeaders") or []
@@ -2328,7 +2386,7 @@ def verify_retained(
         if _depth(bundle) > MAX_DEPTH:
             raise ValueError("a retained record nested past the profile's bound")
         envelope, entry = bundle["envelope"], bundle["retention"]
-    except (Malformed, ValueError, KeyError, TypeError, RecursionError):
+    except (Malformed, *UNHANDLED):
         unreadable = ["retained-unreadable"]
         return Report("malformed", unreadable), Dating("malformed", unreadable)
     report = verify(json.dumps(envelope).encode(), policy, disabled=disabled)
@@ -2337,7 +2395,7 @@ def verify_retained(
         pred = parse_statement(payload)["predicate"]
         issued_at = pred["issuedAt"]
         root_digest = (pred.get("delegation") or {}).get("rootDigest")
-    except (Malformed, KeyError, TypeError, AttributeError):
+    except (Malformed, *UNHANDLED):
         return report, Dating("malformed", ["entry-record-unreadable"])
     return report, date_retained(
         envelope, entry, issued_at, heads, disabled=disabled, root_digest=root_digest
@@ -2360,11 +2418,13 @@ def dating_rule_names() -> list[str]:
 
 @dataclass
 class SetReport:
-    """A set of records judged together under one ledger."""
+    """A set of records judged together under one ledger. ``missing`` lists the first
+    ``MAX_MISSING`` sequence numbers issued and not held; ``missing_count`` counts them all."""
 
     verdict: str
     codes: list[str]
     missing: list[dict[str, Any]] = dataclasses.field(default_factory=list)
+    missing_count: int = 0
 
 
 def _held_keys(pred: dict[str, Any]) -> set[str]:
@@ -2623,6 +2683,23 @@ def consumption_set_findings(
     return SetReport("valid", [])
 
 
+#: The most gaps a set report lists. A seq is any positive integer in the I-JSON range, so one
+#: signed record can leave 2**53 gaps; they are all counted and only the first are listed.
+MAX_MISSING = 1000
+
+
+def _gaps(boundary: str, held: list[int], room: int) -> tuple[list[dict[str, Any]], int]:
+    """The first ``room`` sequence numbers below the highest of ``held`` (sorted) that no
+    record holds, and how many there are."""
+    listed: list[dict[str, Any]] = []
+    previous = 0
+    for seq in held:
+        last = min(seq, previous + 1 + room - len(listed))
+        listed += [{"boundary": boundary, "seq": n} for n in range(previous + 1, last)]
+        previous = seq
+    return listed, previous - len(held)
+
+
 #: The two checks across the records of one sequence series; a test drops one.
 SEQUENCE_SET_CHECKS = {"duplicate": True, "gap": True}
 
@@ -2644,14 +2721,14 @@ def sequence_set_findings(predicates: list[dict[str, Any]], payloads: list[bytes
         len(digests) > 1 for held in series.values() for digests in held.values()
     ):
         return SetReport("malformed", ["sequence-duplicate"])
-    missing = []
+    missing: list[dict[str, Any]] = []
+    count = 0
     if SEQUENCE_SET_CHECKS["gap"]:
         for boundary in sorted(series):
-            held = series[boundary]
-            missing += [
-                {"boundary": boundary, "seq": n} for n in range(1, max(held)) if n not in held
-            ]
-    return SetReport("valid", [], missing)
+            listed, gaps = _gaps(boundary, sorted(series[boundary]), MAX_MISSING - len(missing))
+            missing += listed
+            count += gaps
+    return SetReport("valid", [], missing, count)
 
 
 def set_records(raw: bytes) -> list[bytes]:
@@ -2672,17 +2749,27 @@ def verify_set(
     A record that is itself malformed leaves the set unjudged (malformed)."""
     try:
         envelopes = set_records(raw)
-    except (Malformed, ValueError, KeyError, TypeError):
+    except (Malformed, *UNHANDLED):
         return [], SetReport("malformed", ["set-unreadable"])
     reports = [verify(env, policy, disabled=disabled) for env in envelopes]
     if any(r.verdict != "valid" for r in reports):
         return reports, SetReport("malformed", ["set-record-malformed"])
+    try:
+        return reports, _joint(envelopes, policy, disabled)
+    except Malformed as exc:
+        return reports, SetReport("malformed", [exc.code])
+    except UNHANDLED:
+        return reports, SetReport("malformed", ["set-unhandled-shape"])
+
+
+def _joint(envelopes: list[bytes], policy: Policy, disabled: str | None) -> SetReport:
+    """The records of a set, each already valid, judged together."""
     payloads = [_envelope_payload(env)[1] for env in envelopes]
     predicates = [parse_statement(payload)["predicate"] for payload in payloads]
     joint = consumption_set_findings(predicates, disabled=disabled, text=policy.text)
     if joint.verdict != "valid":
-        return reports, joint
-    return reports, sequence_set_findings(predicates, payloads)
+        return joint
+    return sequence_set_findings(predicates, payloads)
 
 
 def set_rule_names() -> list[str]:

@@ -18,8 +18,20 @@ every decision is unchanged.
   revision applied, and a proposed decision names the proposal texts by SHA-256. Any other value is invalid input.
 - `audit_principal/v1` runs the full reader's principal rule instead of a second copy, so the two claims reach one
   verdict on every principal. Its `decision.reportedAt` is now read as an RFC 3339 date-time, as the full reader
-  reads it; before, it accepted any ISO 8601 form. A valid declared `identityProvider` is reported with its basis,
-  `derived` when the issuer names that provider and `declared` when the issuer is a custom domain.
+  reads it; before, it accepted any ISO 8601 form. Both claims report a valid declared `identityProvider` with its
+  basis, `derived` when the issuer names that provider and `declared` when no rule names the issuer (a declared
+  `other` included).
+- Under the proposed revision the issuer must parse as an https URI before a provider is derived from it, else
+  `principal-malformed`: RFC 3986 characters only, no userinfo, and a host that is an IPv6 literal or non-empty
+  dot-separated labels with no percent-encoding. A host compares without case; each self-issued issuer is otherwise
+  that exact string, and a keycloak issuer's path is exactly `/realms/<realm>` or `/auth/realms/<realm>`. The
+  published revision does not parse the issuer.
+- No record bytes make either audit claim raise. A retention entry with an anchor kind or origin that is not a
+  string, or a `validationData` that is no collection, is a malformed entry; delegation-root material nested past
+  the parser is unreadable; a set the set checks cannot read is malformed (`set-unhandled-shape`); and a trust
+  document with an unreadable tree-head time is invalid input. 0.10.0 raised on each.
+- A set's `missing` lists the first 1000 sequence numbers issued and not held and, past that, `missingCount`
+  counts them all. 0.10.0 built one entry per missing number, so one signed `seq` near 2^53 exhausted memory.
 - The deadline reading of a held zero settlement is no longer a module-level switch.
 
 ## 0.10.0 (2026-11-24)
