@@ -76,6 +76,9 @@ class Report:
     codes: list[str]
     principal_present: bool = field(default=True)
     provider: dict[str, str] | None = None
+    #: On a valid report, the member the rule judged. A caller reads it from here and never
+    #: parses the envelope again: a second parse can refuse bytes this one admitted.
+    principal: dict[str, Any] | None = None
 
 
 def _pae(payload_type: str, payload: bytes) -> bytes:
@@ -171,7 +174,7 @@ def verify(raw: bytes, observer_public_key: str, revision: str = reader.TEXT_PUB
         return Report("malformed", ["envelope-signature-unreadable"])
     if not _ed25519_verify(public_key, _pae(envelope["payloadType"], payload), signature):
         return Report("invalid", ["envelope-signature-invalid"])
-    return Report("valid", [], provider=provider)
+    return Report("valid", [], provider=provider, principal=predicate["principal"])
 
 
 def report_check(report: Report, revision: str = reader.TEXT_PUBLISHED) -> dict[str, Any]:
