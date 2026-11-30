@@ -25,7 +25,7 @@
         "build-backend": "setuptools.build_meta"
       },
       "project.name": "agent-evidence-verify",
-      "project.version": "0.10.0",
+      "project.version": "0.11.0",
       "project.requires-python": ">=3.11",
       "project.dependencies": [
         "cryptography>=50.0.0",
@@ -63,7 +63,7 @@
         }
       }
     },
-    "sha256": "fd2018443a987070ba40103ad32aa75297d35815a6a9b9b467fd5b200f328701"
+    "sha256": "a8f970a34955028df29e20af3c0950471fe9953799e874d88ba3d7672ce66c7c"
   },
   "implementation": [
     {
@@ -98,8 +98,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/_audit_record_reader.py",
-      "bytes": 109061,
-      "sha256": "5c62db72883ad1f9b84aa1bb90df7fe95831927abb29ae71771432a7aeaad28e"
+      "bytes": 122371,
+      "sha256": "cf6c4d0adbbc82a93acc9b21edef956031d23d422c3e244b525391602dbbc920"
     },
     {
       "path": "src/agent_evidence_verify/adapters/a2a_signed_card.py",
@@ -128,13 +128,13 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_principal.py",
-      "bytes": 13943,
-      "sha256": "04a6edfb58ee43e4c3ea50d9043b10ebd712a8fc96d6f6cf9c6fbf5b49a6511f"
+      "bytes": 11057,
+      "sha256": "6bbc398c560028582311d53785a30961ad1d54aae9443ffb6823681b461812af"
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_record.py",
-      "bytes": 8682,
-      "sha256": "19062d8cf7b278474bc29f8a24796ebd8495a41297a1a8d3bc2d8a513b3f47ce"
+      "bytes": 10074,
+      "sha256": "0e44a9435c8850073b3411030352665651488f3f29ad094530c7f8dc3db7167a"
     },
     {
       "path": "src/agent_evidence_verify/adapters/authority_anchor.py",
@@ -233,8 +233,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/idp_log_witness.py",
-      "bytes": 15117,
-      "sha256": "c39f1cae5116475f3840f505d51115e8780dee2048090103878818c1e90af8a8"
+      "bytes": 14918,
+      "sha256": "7511aec94cfc5a628f182b061e5027c0bfc3df7730c9cb1c68f2d85f345ba43d"
     },
     {
       "path": "src/agent_evidence_verify/adapters/jcs_canonical.py",

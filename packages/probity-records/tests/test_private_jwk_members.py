@@ -145,12 +145,14 @@ PRIMITIVES = {"identity.public_jwk", "identity.jwk_thumbprint", "registry._alg_o
 #: bytes that are no JWK; the second kind is listed here with where its bytes come from.
 CONSTRUCTORS = {"from_public_bytes", "EllipticCurvePublicNumbers", "RSAPublicNumbers", "from_encoded_point"}
 NOT_A_JWK = {
+    "authority_registry._verify_sig": "raw Ed25519 bytes of a listing's subject key or of an operator key the "
+                                      "reviewer pins, each read through core.unb64, never a JWK",
     "bundle.read_evaluator": "hex public key of a pinned evaluator",
     "core.load_public": "PEM or raw Ed25519 bytes of a signer the auditor pins",
     "renewal.check_certificate_body": "base64 raw Ed25519 session key of a renewal certificate",
     "signing._raw_public": "raw Ed25519 bytes of a signer's public key",
     "stamp.verify_stamp": "raw key bytes the trust bundle reader already read through identity.public_jwk",
-    "witness.VerifierKey.verify": "a C2SP note verifier key",
+    "witness._public_of": "raw Ed25519 or ML-DSA-44 bytes of a C2SP note vkey (c2sp.org/signed-note), never a JWK",
 }
 #: Functions that read only keys this package made from its own key objects, never received ones.
 OWN_KEYS = {
