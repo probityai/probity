@@ -235,7 +235,8 @@ def _auth0_events(raw: bytes) -> list[_Event]:
         if kind not in AUTH0_ISSUED and kind not in AUTH0_REFUSED:
             continue
         event_id = _string(data.get("log_id", item.get("log_id")), f"{label}.log_id")
-        details = data.get("details") if isinstance(data.get("details"), dict) else {}
+        found = data.get("details")
+        details = found if isinstance(found, dict) else {}
         subjects = _ids(data.get("user_id"), data.get("agent_id"), data.get("external_agent_id"))
         subjects |= _actor_subjects(details.get("actor"))
         agent = bool(_ids(data.get("agent_id"), data.get("external_agent_id")))
