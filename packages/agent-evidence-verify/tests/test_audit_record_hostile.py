@@ -181,15 +181,18 @@ def _set_bytes(member: dict[str, Any], statements: list[dict[str, Any]]) -> byte
     return json.dumps({**member, "records": [signed(s) for s in statements]}).encode()
 
 
-def test_a_signers_member_that_is_no_list_refuses_the_set(tmp_path: Path) -> None:
-    """The set checks read agent.signers, which no per-record rule shapes; a number there
-    raised TypeError out of adjudicate."""
-    member, statements = _set_member("CS55")
-    permit = copy.deepcopy(statements[0])
-    permit["predicate"]["agent"]["signers"] = 5
-    result = _full(tmp_path, _set_bytes(member, [permit, *statements[1:]]),
-                   _trust(PROPOSED_DATA), PUBLISHED, "set")
-    assert result["decision"] == "contradicted"
+@pytest.mark.parametrize("decision", ["", "x", 5, [], None], ids=range(5))
+def test_a_set_record_whose_decision_is_no_object_refuses_the_set(decision: Any,
+                                                                  tmp_path: Path) -> None:
+    """In 0.10.0 each of these raised AttributeError out of adjudicate: the record was refused,
+    and the consumption limit then read from it was not."""
+    entry, member = _member(PUBLISHED_DATA, "CS53")
+    statements = [statement_of(envelope) for envelope in member["records"]]
+    statements[0]["predicate"]["decision"] = decision
+    trust = _trust(PUBLISHED_DATA)
+    result = _full(tmp_path, _set_bytes(member, statements), trust, PUBLISHED, "set",
+                   entry.get("predicateType"))
+    assert (result["decision"], result["reason"]) == ("contradicted", "set-record-malformed")
 
 
 def test_a_sequence_gap_of_any_size_is_counted_and_listed_in_part(tmp_path: Path) -> None:
