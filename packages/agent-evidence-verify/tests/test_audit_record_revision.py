@@ -323,3 +323,33 @@ def test_both_principal_claims_read_rfc_3339_only(reported_at: str) -> None:
     principal = _a_principal()
     with pytest.raises(reader.Malformed, match="timestamp-malformed"):
         reader._principal_lifetime(principal, reported_at)
+
+
+@pytest.mark.parametrize("revision", [None, "draft-gilda-audit-agent-audit-record-05", 5, ["x"]])
+def test_neither_library_entry_reads_an_unnamed_text(revision: Any) -> None:
+    """``judge`` read None as the published text, and ``verify`` did not check its text at all:
+    an unknown one came back as ``unhandled-shape:KeyError``, a defect of the presenter's record,
+    or as ``absent`` for a record with no principal."""
+    envelope = (DATA / MEMBERS["PR17"]["file"]).read_bytes()
+    with pytest.raises(CaseError, match="assessment.revision"):
+        audit_principal.verify(envelope, MANIFEST["keys"]["observer"]["publicKey"], revision)
+    with pytest.raises(CaseError, match="assessment.revision"):
+        audit_record.judge(envelope, MANIFEST, reader.tree_heads(MANIFEST), "envelope", None,
+                           revision)
+
+
+@pytest.mark.parametrize("predicate_type", ["", 0, False, ["x"], {}])
+def test_a_predicate_type_that_names_none_is_the_consumers_error(predicate_type: Any) -> None:
+    """The empty string stood in for the trust document's type in ``adjudicate`` and ``judge``."""
+    envelope = (DATA / MEMBERS["PR17"]["file"]).read_bytes()
+    with pytest.raises(CaseError, match="assessment.predicate_type"):
+        audit_record.judge(envelope, MANIFEST, reader.tree_heads(MANIFEST), "envelope",
+                           predicate_type, PROPOSED)
+    with pytest.raises(CaseError, match="assessment.predicate_type"):
+        _judge({**MEMBERS["PR17"], "predicateType": predicate_type}, PROPOSED)
+
+
+def test_a_null_predicate_type_in_an_assessment_is_the_consumers_error() -> None:
+    """A key that is there names a type: only a missing key takes the trust document's."""
+    with pytest.raises(CaseError, match="assessment.predicate_type"):
+        _judge({**MEMBERS["PR17"], "predicateType": None}, PROPOSED)

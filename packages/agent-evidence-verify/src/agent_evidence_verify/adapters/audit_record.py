@@ -47,6 +47,7 @@ from typing import Any
 from ..common import CaseError
 from ..ijson import IJSONError, describe, parse_ijson
 from . import _audit_record_reader as reader
+from .audit_principal import named_revision
 from .bound_records import assessment_for, bound, decision
 
 CLAIM_TYPE = "agent_audit_record/v1"
@@ -111,12 +112,11 @@ def _record(report: reader.Report, envelope: bytes) -> dict[str, Any]:
     return out
 
 
-def _revision(value: Any) -> str:
-    """The text the consumer judges under; absent is the published revision."""
-    if value is None:
-        return reader.TEXT_PUBLISHED
-    if not isinstance(value, str) or value not in reader.TEXTS:
-        raise CaseError(f"assessment.revision: expected one of {', '.join(reader.TEXTS)}")
+def _named_predicate_type(value: Any) -> str:
+    """A predicate type URI the consumer names. Null and the empty string name none, so neither
+    stands in for the trust document's."""
+    if not isinstance(value, str) or not value:
+        raise CaseError("assessment.predicate_type: expected a non-empty string")
     return value
 
 
@@ -125,11 +125,13 @@ def judge(raw: bytes, trust: dict[str, Any], heads: reader.AnchorTrust, shape: s
           revision: str = reader.TEXT_PUBLISHED) -> dict[str, Any]:
     """The reader's result for one record, retained record or set, as one check. ``shape`` is
     what the consumer says it holds; a retained record or set whose bytes cannot be read is
-    then refused as that shape, never re-read as a bare envelope."""
+    then refused as that shape, never re-read as a bare envelope. A ``predicate_type`` of None
+    is the trust document's."""
     if shape not in SHAPES:
         raise CaseError(f"assessment.shape: expected one of {', '.join(SHAPES)}")
-    configured = {"predicateType": predicate_type} if predicate_type else None
-    policy = reader.policy_for(trust, configured, _revision(revision))
+    configured = (None if predicate_type is None
+                  else {"predicateType": _named_predicate_type(predicate_type)})
+    policy = reader.policy_for(trust, configured, named_revision(revision))
     check: dict[str, Any] = {"id": "agent_audit_record_rules", "shape": shape,
                              "revision": policy.text}
     if shape == "retained":
@@ -169,10 +171,9 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     raw, binding = bound(artifacts, artifact_root, assessment["record"], "assessment.record")
     trust_raw, trust_binding = bound(artifacts, artifact_root, assessment["trust"],
                                      "assessment.trust")
-    predicate_type = assessment.get("predicate_type")
-    if predicate_type is not None and not isinstance(predicate_type, str):
-        raise CaseError("assessment.predicate_type: expected a string")
-    revision = _revision(assessment.get("revision"))
+    predicate_type = (_named_predicate_type(assessment["predicate_type"])
+                      if "predicate_type" in assessment else None)
+    revision = named_revision(assessment.get("revision", reader.TEXT_PUBLISHED))
     shape = assessment["shape"]
     if shape not in SHAPES:
         raise CaseError(f"assessment.shape: expected one of {', '.join(SHAPES)}")
@@ -183,7 +184,8 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     if raw is None:
         return decision(case_id, CLAIM_TYPE, scope, "not_established", "record_unavailable")
     trust, heads = _trust(trust_raw)
-    scope["predicate_type"] = predicate_type or trust.get("predicateType", "")
+    scope["predicate_type"] = (trust.get("predicateType", "") if predicate_type is None
+                               else predicate_type)
     scope["shape"] = shape
     check = judge(raw, trust, heads, shape, predicate_type, revision)
     if check["status"] == "pass":

@@ -132,8 +132,20 @@ def _rules(predicate: dict[str, Any], revision: str) -> dict[str, str] | None:
         raise Malformed(error.code) from error
 
 
+def named_revision(value: Any) -> str:
+    """The text the consumer names, spelled exactly. Anything else, null included, is the
+    consumer's error. A consumer that names no text passes the published one as its default, so
+    ``assessment.get`` tells a missing key from a null: a key that is there names a text."""
+    if not isinstance(value, str) or value not in reader.TEXTS:
+        raise CaseError(f"assessment.revision: expected one of {', '.join(reader.TEXTS)}")
+    return value
+
+
 def verify(raw: bytes, observer_public_key: str, revision: str = reader.TEXT_PUBLISHED) -> Report:
-    """Judge the principal of one DSSE envelope carrying an agent audit record statement."""
+    """Judge the principal of one DSSE envelope carrying an agent audit record statement. An
+    unknown ``revision`` raises CaseError before a byte of the record is read, so a consumer's
+    mistake is never reported as a defect of the record."""
+    named_revision(revision)
     try:
         envelope, payload, statement = _parse(raw)
         if statement.get("_type") != STATEMENT_TYPE:
@@ -172,20 +184,12 @@ def report_check(report: Report, revision: str = reader.TEXT_PUBLISHED) -> dict[
     return check
 
 
-def _revision(value: Any) -> str:
-    if value is None:
-        return reader.TEXT_PUBLISHED
-    if not isinstance(value, str) or value not in reader.TEXTS:
-        raise CaseError(f"assessment.revision: expected one of {', '.join(reader.TEXTS)}")
-    return value
-
-
 def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     """Judge the principal of one bound audit record envelope under the consumer's pinned key."""
     case_id, artifacts, assessment = assessment_for(
         case, policy, CLAIM_TYPE, {"envelope", "observer_public_key"}, {"revision"})
     key = _digest(assessment["observer_public_key"], "assessment.observer_public_key")
-    revision = _revision(assessment.get("revision"))
+    revision = named_revision(assessment.get("revision", reader.TEXT_PUBLISHED))
     raw, binding = bound(artifacts, artifact_root, assessment["envelope"], "assessment.envelope")
     scope: dict[str, Any] = {"envelope": binding, "predicate_type": PREDICATE_TYPE,
                              "observer_public_key": key, "limit": LIMIT, "revision": revision}
