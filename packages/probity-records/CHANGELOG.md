@@ -1,6 +1,52 @@
 # Changelog
 
-## 0.14.0 (unreleased)
+## 0.14.0 (2026-11-30)
+
+- **Fixed: faults in earlier releases. Upgrade witnesses, feeds and readers.** Each fault below was reproduced against
+  the published wheel of every release its line names, and none of them shows in 0.14.0.
+  - Witness, 0.4.0 to 0.13.0: with an ML-DSA-44 log key trusted, `add_checkpoint` checked only that key's line, which
+    signs the origin, size and root, and then made its Ed25519 cosignature (type 0x04) over the whole text, extension
+    lines included. A third party could add an extension line to the log's request and the witness cosigned it. Now
+    403 `witness_extensions_unsigned`.
+  - Witness, 0.2.0 to 0.13.0: two `Witness` objects on one state directory each trusted their own memory, so after one
+    cosigned a checkpoint the other could cosign a fork of it. The witness now takes a lock on the directory and
+    reads the state again before it checks a request.
+  - Witness, 0.2.0 to 0.13.0: a long log origin (130 bytes in the reproduction) made the state file name too long, and
+    `add_checkpoint` raised `OSError` on every request for that log.
+  - Policy, 0.2.0 to 0.13.0: `parse_policy` accepted one witness listed in two groups, and its one cosignature counted
+    in both, so one witness alone could meet a quorum of two groups. Now `policy_group_members`.
+  - Feed, 0.2.0 to 0.13.0: one faulty witness stopped `publish` although the other witnesses met the policy, by
+    answering with a line under another witness's name and key ID, with a 409 body such as a superscript two, or with a
+    reply that is not UTF-8; the last two raised a bare `ValueError`.
+  - Note readers, 0.2.0 to 0.13.0: a signature line from an unknown key with a long name (300 bytes in the
+    reproduction) rejected the whole note.
+  - Request parsing, 0.2.0 to 0.13.0: `parse_add_checkpoint` raised a bare `ValueError` for a size of 5,000 digits.
+  - Readers, 0.2.0 to 0.13.0: `verify_note` accepted a checkpoint of size 0 whose root is not the empty-tree hash.
+  - Readers, 0.4.0 to 0.13.0: `verify_note` counted an ML-DSA-44 line dated 0 as a checkpoint cosignature. A line dated
+    0 is a subtree cosignature. Any witness that serves `sign-subtree` makes them, the `Witness` of 0.14.0 among them,
+    for subtrees that need not be its latest checkpoint. Upgrade every reader that trusts the ML-DSA-44 key of such a
+    witness.
+  - Witness server, 0.2.0 to 0.13.0: `serve_witness` read `Content-Length` with `int()`. A negative value passed the
+    64 KiB limit and the server read the body until the client closed the connection, and a value that is not a number
+    got no reply.
+
+- **Do not run an earlier release again on a state directory that 0.14.0 has written.** 0.14.0 keeps each log's state
+  in a `.checkpoint` file and removes the older `.state` file. Earlier releases read only `.state` files, so after such
+  a rollback the witness knows nothing of that log and cosigns it again from size 0, a fork included.
+
+- **Changed: feed files are read as written.** 0.13.0 and earlier read a feed's `witness-<key ID>.size` file with
+  newline translation and `int()`, so a copy ending in CR or CRLF, a size with no newline and a size after a space all
+  read as the number. 0.14.0 accepts only a decimal with no leading zeros followed by one newline. Anything else is
+  that witness's error (`note_decimal_invalid`): nothing is sent to it, and `publish` refuses with
+  `feed_not_published` when the policy is not met without it. The feed's `checkpoint` file is also read without
+  newline translation: where 0.13.0 read a CRLF copy, `witnessed_size` and `LagGate` now raise
+  `note_control_character`. The witness's `<SHA-256 of origin>.checkpoint` files, new in 0.14.0, are read the same way:
+  a CR in one is refused with 500 `witness_state_unreadable`. A witness `.state` file from an earlier release is still
+  split on whitespace, so a CR in it is still read. Before upgrading a feed whose directory was converted to CRLF line
+  endings (by a copy or a checkout tool), restore LF line endings.
+
+- **Shared vectors.** The two files added since 0.13.0, `authority_registry.json` and `c2sp-conformance.json`, are read
+  by the Python package only; the TypeScript twin needs no change and is not released with this version.
 
 - **The conformance registry's proof format** (`authority_registry`, [docs/authority-registry.md](docs/authority-registry.md)).
   `verify` checks one bundle offline: inclusion of a listing under a cosigned C2SP checkpoint, an optional full log
@@ -27,7 +73,8 @@
   ML-DSA-44 line dated 0 is a subtree cosignature and is never made or counted as a checkpoint cosignature, so
   `sign_checkpoint(..., pq=...)` now needs a `timestamp`; a size-0 tree and an empty subtree carry only the empty-tree
   hash; the witness persists one fsynced `<hex SHA-256 of origin>.checkpoint` per log under a directory lock, reads a
-  0.13.0 `.state` file as its floor, and refuses to start on state it cannot read (`witness_state_unreadable`) or to
+  `.state` file from 0.13.0 or earlier as its floor, and refuses to start on state it cannot read
+  (`witness_state_unreadable`) or to
   cosign what it cannot persist (`witness_state_unwritable`); the monitor copy holds only lines the witness verified or
   made; `sign-subtree` answers 400 for more than one signature and signs with the key that cosigned; the feed keeps
   one verified line per asked witness and treats any transport fault as that witness's error; unknown keys of any name
