@@ -22,19 +22,28 @@ witnesses with at most f faulty, that takes 2q - n > f.
 
 Each leaf is the RFC 8785 bytes of one DSSE envelope. Its payload type is
 `application/vnd.authority-registry-statement+json;version=0.1`, its payload is the RFC 8785 bytes of one statement
-(`_type` `authority-registry-statement/0.1`), and it carries exactly one Ed25519 signature. DSSE signs the payload
-type and the payload, not the envelope, and the lifecycle names a statement by its leaf hash, so the envelope has one
-spelling. It has exactly `payloadType`, `payload` and `signatures`. The one signature has exactly `keyid` and `sig`,
+(`_type` `authority-registry-statement/0.1`), and it carries exactly one Ed25519 signature over the DSSE PAE of the
+received payload type and payload. DSSE signs the payload type and the payload, not the envelope, so the envelope has
+one spelling. It has exactly `payloadType`, `payload` and `signatures`. The one signature has exactly `keyid` and `sig`,
 and `keyid` is the lowercase sha256 hex of the raw key that verifies `sig`. Both base64 fields are canonical padded
 standard base64, and the signature's S is below the group order. An envelope outside this spelling has no effect
 (`registry_envelope_noncanonical`).
+
+A statement has one identity, its **statement digest**: the sha256 of its RFC 8785 bytes. The lifecycle is keyed by it,
+and `supersedes` and a withdrawal's `target` name it. The RFC 9162 leaf hash and index serve only for inclusion, and
+the verdict reports both.
+
+A payload type is `type "/" subtype *(";" name "=" value)`, with no whitespace and no quoting; each token is RFC 9110
+`tchar`, and a parameter name occurs at most once. Type, subtype and parameter names compare under ASCII case folding.
+Exactly the bytes above select version 0.1. Any other payload type that parses and has the same type and subtype is a
+statement of an unknown version; one that does not parse is malformed and has no effect.
 
 - A **listing** names `registry` (the log origin it is meant for), the `subject` (`component_kind`, `component_id`,
   `key_id`, `public_key_b64`), the `implementation` (`name`, `version`, `artifact_digest`), the `conformance` it passed
   (`suite_id`, `suite_digest`, `verifier_id`, `verifier_sha256`, `evidence_digest`), a half-open window
   `[valid_from, valid_until)`, and `supersedes`. `supersedes` is null for the key's first listing in this registry,
-  and otherwise the leaf hash of the key's current listing. The subject key signs it.
-- A **withdrawal** names `registry`, the `target` listing's leaf hash, a `reason` (`key_compromise`, `nonconformant`
+  and otherwise the statement digest of the key's current listing. The subject key signs it.
+- A **withdrawal** names `registry`, the `target` listing's statement digest, a `reason` (`key_compromise`, `nonconformant`
   or `retired`) and `effective_from`, which may be earlier than its place in the log. The listing's subject key signs
   it, or an operator key the reviewer pins does.
 
@@ -44,11 +53,18 @@ With the full log, the verifier applies every leaf in index order. A leaf takes 
 
 - A key's first listing must have `supersedes` null. A later listing takes effect when it names the key's current
   head, keeps its component kind and component, starts no earlier than the head, and is signed by the same key.
-- A byte-identical replay changes nothing and shares the state of the listing it copies.
+- A second copy of a statement, byte-identical or under a second signature, changes nothing and shares the state of
+  the statement it copies (`listing_replayed`). A withdrawal therefore ends every copy.
 - A withdrawal takes effect only against a listing established earlier in the log. A withdrawal of the head closes
   the key's chain, so listing again needs a new key. `key_compromise` ends every listing of the key, and after it
   nothing the key signs takes effect. When several withdrawals end one listing, the earliest `effective_from` governs.
-- A registry statement of an unknown version or kind makes the lifecycle indeterminate (`registry_statement_unknown`).
+- A registry statement this reader cannot read (another payload type version, another `_type` of the statement
+  family, or a kind other than listing and withdrawal) is judged by its signer before anything else. Signed by a
+  pinned operator key, it makes every lifecycle indeterminate. Signed by a key with an established listing that is not
+  compromised at that index, it makes that key's lifecycle indeterminate; a later compromise does not lift it. Any
+  other signer has no effect (`statement_signer_ineligible`), and neither does a signature that does not verify
+  (`statement_unsigned`). A verdict on key K is refused (`registry_statement_unknown`) exactly when such a statement
+  is scoped to every listing or to K.
 
 An established listing is in force over `[valid_from, end)`, where end is the earliest of its `valid_until`, its
 successor's `valid_from` and the `effective_from` of any withdrawal that ends it.
@@ -67,7 +83,8 @@ successor's `valid_from` and the `effective_from` of any withdrawal that ends it
 With `inclusion` alone the grade is `published`: the listing was in the log by checkpoint N, and withdrawal and
 supersession stay testimony. With `log` the grade is `in_force`. The verifier needs exactly N leaves, with the leaf at
 the inclusion's index byte-identical to it, recomputes the root, replays the lifecycle, and requires the listing to be
-established. A suffix of the log is never enough, because a withdrawal placed before a replayed copy of its listing
+established at exactly the inclusion's index and leaf hash: a bundle that names a later copy of an established
+listing fails (`listing_not_established`). A suffix of the log is never enough, because a withdrawal placed before a replayed copy of its listing
 would fall outside it.
 
 A pinned checkpoint comes only from the reviewer's own state. The bundle's checkpoint must be at least as large
@@ -81,15 +98,24 @@ T is the receipt's declared interval, `[time.value - uncertainty_ms, time.value 
 the in-force interval (grade `in_force`): `valid_from <= T_min` and `T_max < end`. Otherwise the first code that
 applies is reported, in this order: `listing_withdrawn`, `listing_superseded`, `listing_window`,
 `listing_time_ambiguous`. A listing whose subject disagrees with the trust root fails (`listing_subject_mismatch`).
-So does one for a key the trust root does not hold (`listing_key_not_in_trust_root`).
+So does one for a key the trust root does not hold (`listing_key_not_in_trust_root`), and one whose trust-root
+entry's window `[valid_from, valid_until)` does not hold over the whole of T (`listing_key_window`).
 
-`verify` returns the grade, the checkpoint, the witnesses that cosigned it, the listing, the withdrawals that end it
+The caller names the grade it requires: `verify(..., require="in_force")` or `require="published"`, with no default.
+`in_force` refuses a bundle without its log (`registry_grade_short`), so a caller that only catches exceptions cannot
+be handed a stripped bundle. Every public entry point (`trust_root_keys`, `parse_time`, `interval`, `read_listing`,
+`replay`, `verify`) checks its argument types and ranges and refuses with a registered code: `trust_root_invalid`,
+`registry_time_invalid`, `registry_time_naive` (an interval end that is naive or not in UTC) or
+`registry_input_invalid`.
+
+`verify` returns the grade, the checkpoint, the witnesses that cosigned it, the listing, its leaf hash and statement
+digest, the withdrawals that end it
 (with the key that signed each), the leaves that had no effect, and two lists: what was re-checked and what stays
 testimony. Testimony covers the conformance run until its evidence is re-run against pinned digests, the deployed
 implementation, whether the key was uncompromised when it signed, and anything appended after checkpoint N.
 
 ## Vectors
 
-`vectors/shared/authority_registry.json` holds 33 vectors, written by `authority_registry_vectors` through
+`vectors/shared/authority_registry.json` holds 37 vectors, written by `authority_registry_vectors` through
 `scripts/gen_shared_vectors.py`. Each passes with its grade or fails with exactly the one code it declares;
 `tests/test_authority_registry.py` holds the verifier to them.

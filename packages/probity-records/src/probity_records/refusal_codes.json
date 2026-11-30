@@ -2241,6 +2241,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/listing_key_not_in_trust_root"
   },
   {
+   "code": "listing_key_window",
+   "check": "authority.registry",
+   "meaning": "the interval under review is not inside the trust root's [valid_from, valid_until) for the listed key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/listing_key_window"
+  },
+  {
    "code": "listing_not_a_listing",
    "check": "authority.registry",
    "meaning": "the leaf the bundle proves is a withdrawal, not a listing",
@@ -2249,13 +2255,13 @@
   {
    "code": "listing_not_established",
    "check": "authority.registry",
-   "meaning": "the listing never took effect in the replayed log: a stale or missing supersedes, a closed chain, a start moved backwards or a key with an earlier listing",
+   "meaning": "the listing never took effect in the replayed log, or the bundle names a copy of it: a stale or missing supersedes, a closed chain, a start moved backwards, a key with an earlier listing, or a leaf other than the one that established the statement",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/listing_not_established"
   },
   {
    "code": "listing_replayed",
    "check": "authority.registry",
-   "meaning": "a byte-identical copy of a listing already established; it has no effect of its own",
+   "meaning": "a second copy of a statement already established (byte-identical, or the same statement under another signature); it has no effect of its own",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/listing_replayed"
   },
   {
@@ -2281,18 +2287,6 @@
    "check": "authority.registry",
    "meaning": "the interval under review straddles a boundary of the listing's in-force interval",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/listing_time_ambiguous"
-  },
-  {
-   "code": "listing_time_invalid",
-   "check": "authority.registry",
-   "meaning": "the interval under review is not two instants in order",
-   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/listing_time_invalid"
-  },
-  {
-   "code": "listing_trust_root_invalid",
-   "check": "authority.registry",
-   "meaning": "a trust-root or operator key entry whose key id is not the sha256 of its raw Ed25519 key, or a key listed twice",
-   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/listing_trust_root_invalid"
   },
   {
    "code": "listing_window",
@@ -3399,6 +3393,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/registry_envelope_noncanonical"
   },
   {
+   "code": "registry_grade_short",
+   "check": "authority.registry",
+   "meaning": "the bundle's grade is below the grade the caller requires: in_force needs the full log",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/registry_grade_short"
+  },
+  {
+   "code": "registry_input_invalid",
+   "check": "authority.registry",
+   "meaning": "a reviewer input of the wrong type or range: the bundle, policy, operator keys, pinned checkpoint, leaves, origin, index, now, max_age or the required grade",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/registry_input_invalid"
+  },
+  {
    "code": "registry_log_root_mismatch",
    "check": "authority.registry",
    "meaning": "the bundle's log is not the checkpoint's leaves: wrong count, another leaf at the index, or another root",
@@ -3419,8 +3425,20 @@
   {
    "code": "registry_statement_unknown",
    "check": "authority.registry",
-   "meaning": "a registry statement of a version or kind this reader cannot read; the lifecycle is indeterminate",
+   "meaning": "a registry statement of a version, type or kind this reader cannot read, signed by a pinned operator key or by the listing's own key; the lifecycle is indeterminate",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/registry_statement_unknown"
+  },
+  {
+   "code": "registry_time_invalid",
+   "check": "authority.registry",
+   "meaning": "a time that is not an RFC 3339 UTC instant with a Z suffix, an uncertainty that is not a count, an interval whose ends are out of order, or one that leaves the representable range",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/registry_time_invalid"
+  },
+  {
+   "code": "registry_time_naive",
+   "check": "authority.registry",
+   "meaning": "an interval end given as a naive datetime or one whose offset is not UTC",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/registry_time_naive"
   },
   {
    "code": "release_unrecorded",
@@ -3999,6 +4017,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/statement_signature_invalid"
   },
   {
+   "code": "statement_signer_ineligible",
+   "check": "authority.registry",
+   "meaning": "a statement this reader cannot read, signed by neither a pinned operator key nor a key established and uncompromised at its index; it has no effect",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/statement_signer_ineligible"
+  },
+  {
+   "code": "statement_unsigned",
+   "check": "authority.registry",
+   "meaning": "a statement this reader cannot read whose signature does not verify under the eligible key its keyid names; it has no effect",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/statement_unsigned"
+  },
+  {
    "code": "statement_writer_unknown",
    "check": "marker.chain",
    "meaning": "a hop's statement is written by a party the consumer does not trust",
@@ -4137,6 +4167,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/trust_bundle_malformed"
   },
   {
+   "code": "trust_root_invalid",
+   "check": "authority.registry",
+   "meaning": "the trust root is not an authority-trust-root/0.1 of key entries: an entry that is not an object of string members, a key id that is not the sha256 of its raw Ed25519 key, a key listed twice, an unknown kind or a window that is not two instants in order",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/trust_root_invalid"
+  },
+  {
    "code": "unauthenticated_tenant",
    "check": "identity.principals",
    "meaning": "a request names no tenant, or its credential does not authenticate it",
@@ -4265,7 +4301,7 @@
   {
    "code": "withdrawal_target_unknown",
    "check": "authority.registry",
-   "meaning": "a withdrawal whose target is not a listing established earlier in the log",
+   "meaning": "a withdrawal whose target is not the statement digest of a listing established earlier in the log",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/withdrawal_target_unknown"
   },
   {

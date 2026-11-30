@@ -25,7 +25,15 @@ from typing import Any
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from . import witness
-from .authority_registry import BUNDLE_TYPE, ED25519_ORDER, PAYLOAD_TYPE, STATEMENT_TYPE, envelope, leaf_bytes, pae
+from .authority_registry import (
+    BUNDLE_TYPE,
+    ED25519_ORDER,
+    PAYLOAD_TYPE,
+    STATEMENT_TYPE,
+    envelope,
+    leaf_bytes,
+    pae,
+)
 from .core import canonical, unb64
 
 ORIGIN = "registry.example/authority-conformance"
@@ -137,7 +145,7 @@ def trust_root(**changes: Any) -> dict[str, Any]:
             continue
         entry = {"component_id": component, "key_id": _kid(key), "kind": changes.get(f"{name}_kind", kind),
                  "public_key_b64": base64.b64encode(_raw(key)).decode(), "valid_from": "2026-11-01T00:00:00Z",
-                 "valid_until": "2026-12-31T23:59:59Z"}
+                 "valid_until": changes.get("valid_until", "2026-12-31T23:59:59Z")}
         keys.append(entry)
     return {"_type": "authority-trust-root/0.1", "keys": keys}
 
@@ -315,7 +323,8 @@ def vectors() -> list[dict[str, Any]]:
                         "effective before T ends the listing",
               bundle([gw, withdrawal(gw, STRANGER, effective_from="2026-11-02T00:00:00Z"), w_operator], 0),
               _fail("listing_withdrawn")),
-        _case("REG-23", "T falls outside the listing window", bundle(two, 0), _fail("listing_window"),
+        _case("REG-23", "T falls outside the listing window and inside the trust root's window for the key",
+              bundle(two, 0), _fail("listing_window"), trust=trust_root(valid_until="2027-06-30T00:00:00Z"),
               t_min="2027-01-15T00:00:00Z", t_max="2027-01-15T00:00:01Z"),
         _case("REG-24", "T's uncertainty interval straddles valid_until",
               bundle([listing("gw", valid_until="2026-11-20T10:10:00Z"), tool], 0),

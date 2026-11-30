@@ -478,9 +478,8 @@ def test_read_listing_and_replay_refuse_inputs_of_the_wrong_type() -> None:
         if not isinstance(value, str) or value == "":
             assert _refused(ar.read_listing, gw, value, 0) == "registry_input_invalid"
             assert _refused(ar.replay, [gw], value, OPS) == "registry_input_invalid"
-        if not (isinstance(value, int) and not isinstance(value, bool) and value >= 0) or value == 10**30:
-            if value != 10**30:
-                assert _refused(ar.read_listing, gw, av.ORIGIN, value) == "registry_input_invalid"
+        if not (isinstance(value, int) and not isinstance(value, bool) and value >= 0):
+            assert _refused(ar.read_listing, gw, av.ORIGIN, value) == "registry_input_invalid"
         if not isinstance(value, (list, tuple)):
             assert _refused(ar.replay, value, av.ORIGIN, OPS) == "registry_input_invalid"
         if value is not None and not isinstance(value, dict):
@@ -498,6 +497,8 @@ def test_verify_refuses_every_malformed_reviewer_input() -> None:
         for name in ("policy", "trust_root", "operator_keys", "t_min", "t_max", "pinned", "now", "max_age",
                      "require"):
             if name in ("operator_keys", "pinned", "now", "max_age") and value is None:
+                continue
+            if name == "operator_keys" and value == {}:
                 continue
             if name in ("now", "max_age") and isinstance(value, int) and not isinstance(value, bool) \
                     and 0 <= value < 2**63:

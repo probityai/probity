@@ -1303,7 +1303,7 @@
     }
   },
   {
-    "description": "T falls outside the listing window",
+    "description": "T falls outside the listing window and inside the trust root's window for the key",
     "expected": {
       "code": "listing_window",
       "verdict": "fail"
@@ -1338,7 +1338,7 @@
             "kind": "gateway",
             "public_key_b64": "iAfbqFe3LFZSv0tH/CCpOhBsMZvERZ97wxBa+kllIxE=",
             "valid_from": "2026-11-01T00:00:00Z",
-            "valid_until": "2026-12-31T23:59:59Z"
+            "valid_until": "2027-06-30T00:00:00Z"
           },
           {
             "component_id": "tool:shell",
@@ -1346,7 +1346,7 @@
             "kind": "tool",
             "public_key_b64": "BsigX9dQ0QGlRTbqGKSL+h32+jRfXzeAykeWb2hRokw=",
             "valid_from": "2026-11-01T00:00:00Z",
-            "valid_until": "2026-12-31T23:59:59Z"
+            "valid_until": "2027-06-30T00:00:00Z"
           },
           {
             "component_id": "gw:other",
@@ -1354,7 +1354,7 @@
             "kind": "gateway",
             "public_key_b64": "8/4xXg2exK0K4FYa3VECDHmgKfsLfWD3J6MUzjMvUQA=",
             "valid_from": "2026-11-01T00:00:00Z",
-            "valid_until": "2026-12-31T23:59:59Z"
+            "valid_until": "2027-06-30T00:00:00Z"
           }
         ]
       }
