@@ -91,7 +91,8 @@ def test_an_issuer_the_proposed_text_cannot_parse_is_malformed_in_both_claims(
         issuer: str, tmp_path: Path) -> None:
     """``https://[abc`` and ``https://x]y`` raised ValueError out of adjudicate. Userinfo, a
     backslash, an empty or dot-edged host, and a control or non-ASCII character are refused the
-    same way, before any provider is derived from them."""
+    same way, before any provider is derived from them. PR17 declares a provider: only then is
+    an issuer parsed."""
     record = envelope_bytes(_with_issuer(issuer))
     full = _full(tmp_path, record, _trust(PROPOSED_DATA), PROPOSED)
     alone = _alone(tmp_path, record, PROPOSED)

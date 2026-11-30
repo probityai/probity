@@ -1312,10 +1312,12 @@ _AUTH0_SUFFIXES = (".auth0.com",)
 _SELF_ISSUED = frozenset({"https://self-issued.me", "https://self-issued.me/v2"})
 #: The whole path of a keycloak issuer, one non-empty realm: no trailing or doubled slash.
 _KEYCLOAK_PATH = re.compile(r"(?:/auth)?/realms/[^/]+")
-#: An issuer under the proposed text: an https URI of RFC 3986 characters only (ASCII, no space,
-#: control or backslash), with no userinfo, whose host is an IPv6 literal or dot-separated labels
-#: of letters, digits, hyphens and underscores: no empty label, so no leading or trailing dot, and
-#: no percent-encoding. The derivation reads the host and path of this one parse and no other.
+#: An issuer a provider can be derived from: an https URI of RFC 3986 characters only (ASCII, no
+#: space, control or backslash), with no userinfo, whose host is an IPv6 literal or dot-separated
+#: labels of letters, digits, hyphens and underscores: no empty label, so no leading or trailing
+#: dot, and no percent-encoding. The derivation reads the host and path of this one parse and no
+#: other. It is a rule of the derivation alone, which runs only for a principal that declares
+#: ``identityProvider``: no pinned page applies it to any other issuer.
 _PCHAR = r"(?:[A-Za-z0-9._~!$&'()*+,;=:@-]|%[0-9A-Fa-f]{2})"
 _ISSUER = re.compile(
     r"https://"
@@ -1404,8 +1406,6 @@ def _principal_shape(principal: Any, text: str = TEXT_PUBLISHED) -> None:
     if not all(_text(principal[name]) for name in texts):
         raise Malformed("principal-malformed")
     _principal_issuer_audience(principal)
-    if text == TEXT_PROPOSED_05:
-        _issuer_parts(principal["issuer"])
     if principal["authMethod"] not in PRINCIPAL_AUTH_METHODS:
         raise Malformed("principal-malformed")
     if principal["source"] not in PRINCIPAL_SOURCES:
@@ -1427,8 +1427,8 @@ def _principal_shape(principal: Any, text: str = TEXT_PUBLISHED) -> None:
 
 
 def _issuer_parts(issuer: str) -> re.Match[str]:
-    """The parts of an issuer the proposed text can derive a provider from (``_ISSUER``), its
-    port in range and a bracketed host an IPv6 address; anything else is principal-malformed."""
+    """The parts of an issuer a provider can be derived from (``_ISSUER``), its port in range and
+    a bracketed host an IPv6 address; anything else is principal-malformed."""
     parts = _ISSUER.fullmatch(issuer)
     if parts is None or int(parts["port"] or 0) > 65535:
         raise Malformed("principal-malformed")
