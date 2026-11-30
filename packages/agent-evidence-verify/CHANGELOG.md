@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
+  The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
+  needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve
+  against this extra.
+
 ## 0.11.0 (2026-11-30)
 
 A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for
