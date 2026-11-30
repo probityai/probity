@@ -98,8 +98,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/_audit_record_reader.py",
-      "bytes": 117181,
-      "sha256": "ca1380c8065157500ceeeb54727b1eb7c8c99291ca22b627815aa8c45c2d3d94"
+      "bytes": 121192,
+      "sha256": "f2f093e3225c8b293347ef5eb8233a976a6099e7c76e436e3d1a1718874a4650"
     },
     {
       "path": "src/agent_evidence_verify/adapters/a2a_signed_card.py",
@@ -128,13 +128,13 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_principal.py",
-      "bytes": 10262,
-      "sha256": "7ec9ca6eab5dafe5b2805864911a4db5c5f1582bbddfc5726201be161a1ae575"
+      "bytes": 10045,
+      "sha256": "4936c2384ec3a70d8f45331e7eed13930153ae9d8e0e81f51a5710bdcd261567"
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_record.py",
-      "bytes": 9913,
-      "sha256": "04e60aa3fce9ef32bb791d71afb631953ec29f710b31babfae3b1b1d4b91f3a7"
+      "bytes": 10341,
+      "sha256": "b7ee38fe7b3b9be148c2c3a2a33029df70ce4f6cc73c07553a4b877506b1f510"
     },
     {
       "path": "src/agent_evidence_verify/adapters/authority_anchor.py",
