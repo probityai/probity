@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.11.0 (unreleased)
+## 0.11.0 (2026-11-30)
 
 A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for
 revision 05 can be checked before that revision is published.
