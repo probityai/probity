@@ -104,7 +104,7 @@ def test_the_principal_reader_refuses_each_member(member: str) -> None:
     v = base()
     principal = copy.deepcopy(v["principals"]["agent"])
     principal["key"][member] = "AQAB"
-    assert identity.check_principal(principal, v["at"], v["pins"]) == "principal_key_invalid"
+    assert identity.check_principal(principal, v["at"], v["pins"], role="agent", audiences=None) == "principal_key_invalid"
 
 
 @pytest.mark.parametrize("member", MEMBERS)

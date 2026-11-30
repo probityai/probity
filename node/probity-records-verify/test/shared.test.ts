@@ -25,7 +25,7 @@ for (const v of load("identity.json")) {
     const approvers = v.approvers === null ? null : new Set<string>(v.approvers);
     const counted = v.counted === undefined || v.counted === null ? undefined : new Set<string>(v.counted);
     const [problems, grade] = checkPrincipals(v.principals, v.at, v.pins, approvers,
-      { sponsors: v.sponsors === undefined ? undefined : v.sponsors, standingGrants: v.standingGrants ?? {} }, counted);
+      { sponsors: v.sponsors === undefined ? undefined : v.sponsors, standingGrants: v.standingGrants ?? {} }, counted, v.audiences);
     assert.deepEqual({ problems, grade }, { problems: v.expected.problems, grade: v.expected.grade });
   });
 }

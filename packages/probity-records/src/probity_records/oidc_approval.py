@@ -56,10 +56,12 @@ def embed_oidc_approval(record: Mapping[str, Any], payload: bytes, token: str, p
             "payloadB64": base64.b64encode(payload).decode("ascii"), "record": dict(record)}
 
 
-def verify_oidc_approval(embedded: Mapping[str, Any], pinned: Any, pins: Mapping[str, Iterable[str]]) -> str | None:
+def verify_oidc_approval(embedded: Mapping[str, Any], pinned: Any, pins: Mapping[str, Iterable[str]],
+                         audiences: Any = None) -> str | None:
     """None when ``embedded`` is an approval made by a fresh sign-in, as the approver ``pinned``
     (``{"issuer", "subject"}``), for exactly its approval body, under a provider key in ``pins``
-    (issuer to RFC 7638 thumbprints)."""
+    (issuer to RFC 7638 thumbprints). ``audiences`` is the auditor's pin of this deployment's audiences per role;
+    the sign-in is an ``approver`` principal."""
     record = embedded.get("record") or {}
     approval = record.get("approval") or {}
     principal = embedded.get("approvalPrincipal")
@@ -71,7 +73,8 @@ def verify_oidc_approval(embedded: Mapping[str, Any], pinned: Any, pins: Mapping
         return "approval_principal_not_pinned"
     if principal.get("source") != "id-token":
         return "approval_principal_not_an_id_token"
-    problem = check_principal(principal, str(record.get("decisionTime")), {k: list(v) for k, v in pins.items()})
+    problem = check_principal(principal, str(record.get("decisionTime")), {k: list(v) for k, v in pins.items()},
+                              role="approver", audiences=audiences)
     if problem is None:
         problem = verify_token(principal, token, jwks, at=str(record.get("decisionTime")))
     if problem is not None:

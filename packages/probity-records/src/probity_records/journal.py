@@ -344,7 +344,8 @@ def _check_approval(pred: dict[str, Any], problems: list[str], where: str, trust
     if pred.get("threshold") != policy["threshold"]:
         problems.append(f"{where}:threshold_not_pinned:{pred.get('threshold')}:{policy['threshold']}")
     signed, sig_problems = count_bindings(policy, bindings, str(pred.get("at")), trust.key_revoked,
-                                          oidc_pins=trust.identity_issuers)
+                                          oidc_pins=trust.identity_issuers,
+                                          oidc_audiences=trust.identity_audiences)
     problems.extend(f"{where}:{p}" for p in sig_problems)
     counted = signed & reader_allowed
     if len(counted) < policy["threshold"]:
@@ -467,7 +468,8 @@ def _check_identity(pred: dict[str, Any], trust: Trust | None, problems: list[st
     grants = _standing_grants(pred, trust, seen) if autonomous else None
     nameable, counted = approvers
     found, grade = check_principals(block, at, trust.identity_issuers, nameable, counted=counted,
-                                    sponsors=trust.agent_sponsors or None, standing_grants=grants)
+                                    sponsors=trust.agent_sponsors or None, standing_grants=grants,
+                                    audiences=trust.identity_audiences)
     problems.extend(f"{where}:{p}" for p in found)
     if grade == "autonomous":
         problems.extend(f"{where}:{p}" for p in _standing_problems(pred, block))

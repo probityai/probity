@@ -23,6 +23,13 @@ members) depends on it.
 An issuer's pins are a collection of thumbprints (a set, list or tuple); a pin written as one string is
 refused rather than searched, so a string that merely contains a thumbprint pins nothing.
 
+Audiences: an auditor may pin, per role, the audiences of THIS deployment (``audiences``: role to a collection of
+strings). A principal of a pinned role whose ``audience`` names none of them (compared whole, never by prefix) is
+refused (``principal_audience_not_pinned``): its credential was issued for another service. A role the pins do not name
+is not compared, and an auditor who pins none compares none. A pin that cannot be read as written refuses rather than
+leaving a role unchecked: a key that names no role (a misspelled ``approver``) or pins that are not a mapping refuse
+every principal, and a role whose value is not a collection (one string included) or is empty refuses that role's.
+
 Graded, never refused, on delegation: ``act-chain`` when the user's credential names the agent in
 ``act``, ``act-absent`` when it carries no ``act``. ``strict`` conformance needs the user, the agent and the
 sponsor, ``act-chain``, and the approvers exactly when an approval admitted the call: a call no human approved is
@@ -237,7 +244,23 @@ def _act_subjects(act: Any) -> list[str] | None:
     return out
 
 
-def check_principal(p: Any, at: str, pins: Mapping[str, Any]) -> str | None:
+def _audience_pinned(p: Mapping[str, Any], role: str, audiences: Any) -> bool:
+    """False when the auditor pinned this deployment's audiences and ``p``, a principal of ``role``, names none of
+    its role's, or when the pins cannot be read as written."""
+    if audiences is None:
+        return True
+    if not isinstance(audiences, Mapping) or not set(audiences) <= set(ROLES):
+        return False
+    if role not in audiences:
+        return True
+    allowed = audiences[role]
+    return isinstance(allowed, PIN_SETS) and any(isinstance(a, str) and a in allowed for a in p["audience"])
+
+
+def check_principal(p: Any, at: str, pins: Mapping[str, Any], *, role: str, audiences: Any) -> str | None:
+    """The first check ``p`` fails as a principal of ``role`` at ``at``, or None. ``audiences`` is the auditor's
+    pin of this deployment's audiences per role (None when it pins none); both are required so no caller leaves the
+    comparison out by omission."""
     problem = _shape(p)
     if problem:
         return problem
@@ -264,6 +287,8 @@ def check_principal(p: Any, at: str, pins: Mapping[str, Any]) -> str | None:
         return "principal_issuer_untrusted"
     if not isinstance(pinned, PIN_SETS) or thumb not in pinned:
         return "principal_key_not_pinned"
+    if not _audience_pinned(p, role, audiences):
+        return "principal_audience_not_pinned"
     if "act" in p and _act_subjects(p["act"]) is None:
         return "principal_act_malformed"
     return None
@@ -283,18 +308,20 @@ def approver_subjects(block: Mapping[str, Any]) -> set[str]:
     return {p["subject"] for p in approver_principals(block)}
 
 
-def _role_problems(block: Mapping[str, Any], role: str, at: str, pins: Mapping[str, Any]) -> list[str]:
+def _role_problems(block: Mapping[str, Any], role: str, at: str, pins: Mapping[str, Any],
+                   audiences: Any) -> list[str]:
     """``principal_<role>:<code>`` for each principal of ``role`` that fails the principal checks, the approver list's
     own refusals (too short, a subject twice), or nothing."""
     if role == "approver" and isinstance(block["approver"], list):
         members = block["approver"]
         if len(members) < APPROVER_LIST_MIN:
             return ["principal_approver_list_too_short"]
-        found = [f"principal_approver:{prob}" for m in members for prob in [check_principal(m, at, pins)] if prob]
+        found = [f"principal_approver:{prob}" for m in members
+                 for prob in [check_principal(m, at, pins, role=role, audiences=audiences)] if prob]
         if found:
             return found
         return ["principal_approver_duplicate"] if len({m["subject"] for m in members}) != len(members) else []
-    prob = check_principal(block[role], at, pins)
+    prob = check_principal(block[role], at, pins, role=role, audiences=audiences)
     problems: list[str] = []
     if prob:
         problems.append(f"principal_{role}:{prob}")
@@ -355,7 +382,8 @@ def _grant_problems(block: Mapping[str, Any], at: str,
 
 def _check_autonomous(block: dict[str, Any], at: str, pins: Mapping[str, Any], approvers: set[str] | None,
                       counted: set[str] | None, sponsors: Mapping[str, Any] | None,
-                      standing_grants: Mapping[str, Mapping[str, Any]]) -> tuple[list[str], str | None]:  # fmt: skip
+                      standing_grants: Mapping[str, Mapping[str, Any]],
+                      audiences: Any) -> tuple[list[str], str | None]:  # fmt: skip
     if "user" in block:
         return ["principals_autonomous_has_user"], None
     problems = [code for code, member in
@@ -367,11 +395,11 @@ def _check_autonomous(block: dict[str, Any], at: str, pins: Mapping[str, Any], a
     grant = standing_grants.get(block["standingGrant"]) if isinstance(block["standingGrant"], str) else None
     for role in ("agent", "approver"):
         if role in block:
-            problems += _role_problems(block, role, at, pins)
+            problems += _role_problems(block, role, at, pins, audiences)
     # The sponsor answered for the grant when it was issued: with no resolved grant there is no such instant, and
     # the grant's own refusal below is the reason the block falls.
-    prob = None if grant is None or "notBefore" not in grant else check_principal(block["sponsor"],
-                                                                                 str(grant["notBefore"]), pins)
+    prob = None if grant is None or "notBefore" not in grant else check_principal(
+        block["sponsor"], str(grant["notBefore"]), pins, role="sponsor", audiences=audiences)
     if prob:
         problems.append(f"principal_sponsor:{prob}")
     session = _session_problem(block["session"], at)
@@ -399,7 +427,8 @@ def _check_autonomous(block: dict[str, Any], at: str, pins: Mapping[str, Any], a
 
 def check_principals(block: Any, at: str, pins: Mapping[str, Any], approvers: set[str] | None = None, *,
                      counted: set[str] | None = None, sponsors: Mapping[str, Any] | None = None,
-                     standing_grants: Mapping[str, Mapping[str, Any]] | None = None) -> tuple[list[str], str | None]:
+                     standing_grants: Mapping[str, Mapping[str, Any]] | None = None,
+                     audiences: Mapping[str, Any] | None = None) -> tuple[list[str], str | None]:
     """(problems, grade) for one record's ``principals``. Grade is ``strict``, ``basic`` or ``autonomous``; None
     when a problem refuses the block.
 
@@ -410,13 +439,15 @@ def check_principals(block: Any, at: str, pins: Mapping[str, Any], approvers: se
 
     ``sponsors`` is the registry the auditor pins: agent client id to the (issuer, subject) pairs registered as its
     sponsors. ``standing_grants`` maps a grant digest to a grant body the caller verified against its own pinned
-    grant roots (``grants.chain_digests``); nothing in the record chooses either."""
+    grant roots (``grants.chain_digests``); nothing in the record chooses either. ``audiences`` is the auditor's pin of
+    this deployment's audiences per role."""
     if not isinstance(block, dict) or not block or set(block) - set(ROLES) - set(AUTONOMOUS):
         return ["principals_malformed"], None
     if set(block) & set(AUTONOMOUS):
         return _check_autonomous(block, at, pins, approvers, approvers if counted is None else counted, sponsors,
-                                 standing_grants or {})
-    problems = [found for role in ROLES if role in block for found in _role_problems(block, role, at, pins)]
+                                 standing_grants or {}, audiences)
+    problems = [found for role in ROLES if role in block
+                for found in _role_problems(block, role, at, pins, audiences)]
     if "user" not in block or "agent" not in block:
         problems.append("principals_need_user_and_agent")
     if problems:

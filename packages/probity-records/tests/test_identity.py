@@ -85,6 +85,18 @@ EXPECTED = {
     "ID53": ([], "strict"),
     "ID54": ([], "autonomous"),
     "ID55": ([], "strict"),
+    # the deployment's audiences pinned per role
+    "ID56": ([], "strict"),
+    "ID57": (["principal_agent:principal_audience_not_pinned"], None),
+    "ID58": ([], "strict"), "ID59": ([], "strict"),
+    "ID60": (["principal_agent:principal_audience_not_pinned"], None),
+    "ID61": (["principal_agent:principal_audience_not_pinned"], None),
+    "ID62": ([f"principal_{r}:principal_audience_not_pinned" for r in ALL], None),
+    "ID63": (["principal_approver:principal_audience_not_pinned"], None),
+    "ID64": (["principal_sponsor:principal_audience_not_pinned"], None),
+    "ID65": ([f"principal_{r}:principal_audience_not_pinned" for r in ALL], None),
+    "ID66": (["principal_agent:principal_audience_not_pinned"], None),
+    "ID67": (["principal_approver:principal_audience_not_pinned"], None),
 }
 #: The vectors whose escrowed tokens are refused, by role (every other token verifies).
 TOKEN_REFUSALS = {"ID36": {"user": "token_type_mismatch:id-jag"}, "ID37": {"agent": "token_not_yet_valid"}}

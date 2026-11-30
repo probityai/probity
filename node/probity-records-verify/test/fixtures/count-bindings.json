@@ -2,6 +2,7 @@
  "at": "2026-11-10T09:01:30Z",
  "cases": [
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -182,6 +183,564 @@
    "revocations": null
   },
   {
+   "audiences": {
+    "approver": [
+     "probity-gateway"
+    ]
+   },
+   "bindings": [
+    {
+     "approvalJwks": {
+      "keys": [
+       {
+        "crv": "Ed25519",
+        "kid": "idp-1",
+        "kty": "OKP",
+        "x": "4sgz1AOKjy6A5ZLHB2a8BnJUAs7obxWprGNngT-WqxQ"
+       }
+      ]
+     },
+     "approvalPrincipal": {
+      "audience": [
+       "probity-gateway"
+      ],
+      "authMethod": "client_secret_basic",
+      "clientId": "probity-gateway",
+      "expiresAt": "2026-11-10T09:05:00Z",
+      "issuedAt": "2026-11-10T09:01:01Z",
+      "issuer": "https://idp.example.com/realms/acme",
+      "jwksDigest": "317621c10ea74e89476271b30f95686fb48b80782ea71079fb1145bc81f9d096",
+      "key": {
+       "crv": "Ed25519",
+       "kid": "idp-1",
+       "kty": "OKP",
+       "x": "4sgz1AOKjy6A5ZLHB2a8BnJUAs7obxWprGNngT-WqxQ"
+      },
+      "keyThumbprint": "C22RqLJbTxlt3eXyk8B2hcVsDAwB2x1HMSd7g3cvQa8",
+      "kid": "idp-1",
+      "source": "id-token",
+      "subject": "4f1c2b7e-dave",
+      "tokenDigest": "6a2cde22ed2d42a38b0b4b4c93a23726001538fa484f4c1e7eea719b266223da"
+     },
+     "approvalToken": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiSldUIn0.eyJhdWQiOiJwcm9iaXR5LWdhdGV3YXkiLCJhdXRoX3RpbWUiOjE3OTQzMDEyNjAsImF6cCI6InByb2JpdHktZ2F0ZXdheSIsImV4cCI6MTc5NDMwMTUwMCwiaWF0IjoxNzk0MzAxMjYxLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbS9yZWFsbXMvYWNtZSIsIm5vbmNlIjoiN2RlMmQzN2E3ZDA0OWM2MzFkN2EwMmM0ZjFjMDdkYzY0ZDc0ZjBiODY2ZTYxNWQyMjFjYTc0YTYwOTc4ZDIzMiIsInN1YiI6IjRmMWMyYjdlLWRhdmUifQ._4H3q1PR0K9T1FjFhnAmHo9cOTGd5JTXQZEYqBF9Rdk1FD8E9EZdiNu3HSpjJp5pUJ1LiIciROS5FB793x-eAg",
+     "payloadB64": "eyJ1c2QiOjkwMH0=",
+     "record": {
+      "approval": {
+       "approvalId": "req-1",
+       "approver": "dave",
+       "event": "mcp/tools-call",
+       "expiresAt": "2026-11-10T09:10:00Z",
+       "issuedAt": "2026-11-10T09:00:00Z",
+       "keyId": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3",
+       "outcome": "approved",
+       "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "requestId": "req-1",
+       "target": "https://wires.example/mcp",
+       "tool": "wire"
+      },
+      "consumedApprovalIds": [],
+      "contractId": "https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v1",
+      "decisionTime": "2026-11-10T09:01:30Z",
+      "enforcement": "enforce",
+      "issuedApprovalIds": [
+       "req-1"
+      ],
+      "policyRelease": {
+       "firstServedAt": "2000-01-01T00:00:00Z",
+       "graceSeconds": 0,
+       "lastServedAt": "2999-01-01T00:00:00Z",
+       "lookup": "ok",
+       "releaseId": "test"
+      },
+      "presentedApprovals": [
+       {
+        "approvalId": "req-1",
+        "approver": "dave",
+        "event": "mcp/tools-call",
+        "expiresAt": "2026-11-10T09:10:00Z",
+        "issuedAt": "2026-11-10T09:00:00Z",
+        "keyId": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3",
+        "outcome": "approved",
+        "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+        "phase": "pre-execution",
+        "principal": "agent:acme",
+        "requestId": "req-1",
+        "target": "https://wires.example/mcp",
+        "tool": "wire"
+       }
+      ],
+      "trustedKeys": {
+       "dave": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3"
+      },
+      "use": {
+       "approvalId": "req-1",
+       "event": "mcp/tools-call",
+       "payloadFile": "payload.bin",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "target": "https://wires.example/mcp",
+       "tool": "wire",
+       "usedAt": "2026-11-10T09:01:30Z"
+      }
+     }
+    },
+    {
+     "approvalSig": "LQx0wwYCJP8PTDBPMizAkXkblS1Qeq4LDMq1ISuNMaug1lGQpJmEJsQ5LoEcDV/EGyw1OsXGDNiN5PL77d4pCg==",
+     "payloadB64": "eyJ1c2QiOjkwMH0=",
+     "record": {
+      "approval": {
+       "approvalId": "req-1",
+       "approver": "bob",
+       "event": "mcp/tools-call",
+       "expiresAt": "2026-11-10T09:10:00Z",
+       "issuedAt": "2026-11-10T09:00:00Z",
+       "keyId": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd",
+       "outcome": "approved",
+       "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "requestId": "req-1",
+       "target": "https://wires.example/mcp",
+       "tool": "wire"
+      },
+      "consumedApprovalIds": [],
+      "contractId": "https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v1",
+      "decisionTime": "2026-11-10T09:01:30Z",
+      "enforcement": "enforce",
+      "issuedApprovalIds": [
+       "req-1"
+      ],
+      "policyRelease": {
+       "firstServedAt": "2000-01-01T00:00:00Z",
+       "graceSeconds": 0,
+       "lastServedAt": "2999-01-01T00:00:00Z",
+       "lookup": "ok",
+       "releaseId": "test"
+      },
+      "presentedApprovals": [
+       {
+        "approvalId": "req-1",
+        "approver": "bob",
+        "event": "mcp/tools-call",
+        "expiresAt": "2026-11-10T09:10:00Z",
+        "issuedAt": "2026-11-10T09:00:00Z",
+        "keyId": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd",
+        "outcome": "approved",
+        "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+        "phase": "pre-execution",
+        "principal": "agent:acme",
+        "requestId": "req-1",
+        "target": "https://wires.example/mcp",
+        "tool": "wire"
+       }
+      ],
+      "trustedKeys": {
+       "bob": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd"
+      },
+      "use": {
+       "approvalId": "req-1",
+       "event": "mcp/tools-call",
+       "payloadFile": "payload.bin",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "target": "https://wires.example/mcp",
+       "tool": "wire",
+       "usedAt": "2026-11-10T09:01:30Z"
+      }
+     }
+    }
+   ],
+   "expected": [
+    [
+     "bob",
+     "dave"
+    ],
+    []
+   ],
+   "id": "the sign-in's audience is the approver audience pinned",
+   "pins": {
+    "https://idp.example.com/realms/acme": [
+     "C22RqLJbTxlt3eXyk8B2hcVsDAwB2x1HMSd7g3cvQa8"
+    ]
+   },
+   "revocations": null
+  },
+  {
+   "audiences": {
+    "approver": [
+     "https://other.example"
+    ]
+   },
+   "bindings": [
+    {
+     "approvalJwks": {
+      "keys": [
+       {
+        "crv": "Ed25519",
+        "kid": "idp-1",
+        "kty": "OKP",
+        "x": "4sgz1AOKjy6A5ZLHB2a8BnJUAs7obxWprGNngT-WqxQ"
+       }
+      ]
+     },
+     "approvalPrincipal": {
+      "audience": [
+       "probity-gateway"
+      ],
+      "authMethod": "client_secret_basic",
+      "clientId": "probity-gateway",
+      "expiresAt": "2026-11-10T09:05:00Z",
+      "issuedAt": "2026-11-10T09:01:01Z",
+      "issuer": "https://idp.example.com/realms/acme",
+      "jwksDigest": "317621c10ea74e89476271b30f95686fb48b80782ea71079fb1145bc81f9d096",
+      "key": {
+       "crv": "Ed25519",
+       "kid": "idp-1",
+       "kty": "OKP",
+       "x": "4sgz1AOKjy6A5ZLHB2a8BnJUAs7obxWprGNngT-WqxQ"
+      },
+      "keyThumbprint": "C22RqLJbTxlt3eXyk8B2hcVsDAwB2x1HMSd7g3cvQa8",
+      "kid": "idp-1",
+      "source": "id-token",
+      "subject": "4f1c2b7e-dave",
+      "tokenDigest": "6a2cde22ed2d42a38b0b4b4c93a23726001538fa484f4c1e7eea719b266223da"
+     },
+     "approvalToken": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiSldUIn0.eyJhdWQiOiJwcm9iaXR5LWdhdGV3YXkiLCJhdXRoX3RpbWUiOjE3OTQzMDEyNjAsImF6cCI6InByb2JpdHktZ2F0ZXdheSIsImV4cCI6MTc5NDMwMTUwMCwiaWF0IjoxNzk0MzAxMjYxLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbS9yZWFsbXMvYWNtZSIsIm5vbmNlIjoiN2RlMmQzN2E3ZDA0OWM2MzFkN2EwMmM0ZjFjMDdkYzY0ZDc0ZjBiODY2ZTYxNWQyMjFjYTc0YTYwOTc4ZDIzMiIsInN1YiI6IjRmMWMyYjdlLWRhdmUifQ._4H3q1PR0K9T1FjFhnAmHo9cOTGd5JTXQZEYqBF9Rdk1FD8E9EZdiNu3HSpjJp5pUJ1LiIciROS5FB793x-eAg",
+     "payloadB64": "eyJ1c2QiOjkwMH0=",
+     "record": {
+      "approval": {
+       "approvalId": "req-1",
+       "approver": "dave",
+       "event": "mcp/tools-call",
+       "expiresAt": "2026-11-10T09:10:00Z",
+       "issuedAt": "2026-11-10T09:00:00Z",
+       "keyId": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3",
+       "outcome": "approved",
+       "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "requestId": "req-1",
+       "target": "https://wires.example/mcp",
+       "tool": "wire"
+      },
+      "consumedApprovalIds": [],
+      "contractId": "https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v1",
+      "decisionTime": "2026-11-10T09:01:30Z",
+      "enforcement": "enforce",
+      "issuedApprovalIds": [
+       "req-1"
+      ],
+      "policyRelease": {
+       "firstServedAt": "2000-01-01T00:00:00Z",
+       "graceSeconds": 0,
+       "lastServedAt": "2999-01-01T00:00:00Z",
+       "lookup": "ok",
+       "releaseId": "test"
+      },
+      "presentedApprovals": [
+       {
+        "approvalId": "req-1",
+        "approver": "dave",
+        "event": "mcp/tools-call",
+        "expiresAt": "2026-11-10T09:10:00Z",
+        "issuedAt": "2026-11-10T09:00:00Z",
+        "keyId": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3",
+        "outcome": "approved",
+        "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+        "phase": "pre-execution",
+        "principal": "agent:acme",
+        "requestId": "req-1",
+        "target": "https://wires.example/mcp",
+        "tool": "wire"
+       }
+      ],
+      "trustedKeys": {
+       "dave": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3"
+      },
+      "use": {
+       "approvalId": "req-1",
+       "event": "mcp/tools-call",
+       "payloadFile": "payload.bin",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "target": "https://wires.example/mcp",
+       "tool": "wire",
+       "usedAt": "2026-11-10T09:01:30Z"
+      }
+     }
+    },
+    {
+     "approvalSig": "LQx0wwYCJP8PTDBPMizAkXkblS1Qeq4LDMq1ISuNMaug1lGQpJmEJsQ5LoEcDV/EGyw1OsXGDNiN5PL77d4pCg==",
+     "payloadB64": "eyJ1c2QiOjkwMH0=",
+     "record": {
+      "approval": {
+       "approvalId": "req-1",
+       "approver": "bob",
+       "event": "mcp/tools-call",
+       "expiresAt": "2026-11-10T09:10:00Z",
+       "issuedAt": "2026-11-10T09:00:00Z",
+       "keyId": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd",
+       "outcome": "approved",
+       "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "requestId": "req-1",
+       "target": "https://wires.example/mcp",
+       "tool": "wire"
+      },
+      "consumedApprovalIds": [],
+      "contractId": "https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v1",
+      "decisionTime": "2026-11-10T09:01:30Z",
+      "enforcement": "enforce",
+      "issuedApprovalIds": [
+       "req-1"
+      ],
+      "policyRelease": {
+       "firstServedAt": "2000-01-01T00:00:00Z",
+       "graceSeconds": 0,
+       "lastServedAt": "2999-01-01T00:00:00Z",
+       "lookup": "ok",
+       "releaseId": "test"
+      },
+      "presentedApprovals": [
+       {
+        "approvalId": "req-1",
+        "approver": "bob",
+        "event": "mcp/tools-call",
+        "expiresAt": "2026-11-10T09:10:00Z",
+        "issuedAt": "2026-11-10T09:00:00Z",
+        "keyId": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd",
+        "outcome": "approved",
+        "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+        "phase": "pre-execution",
+        "principal": "agent:acme",
+        "requestId": "req-1",
+        "target": "https://wires.example/mcp",
+        "tool": "wire"
+       }
+      ],
+      "trustedKeys": {
+       "bob": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd"
+      },
+      "use": {
+       "approvalId": "req-1",
+       "event": "mcp/tools-call",
+       "payloadFile": "payload.bin",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "target": "https://wires.example/mcp",
+       "tool": "wire",
+       "usedAt": "2026-11-10T09:01:30Z"
+      }
+     }
+    }
+   ],
+   "expected": [
+    [
+     "bob"
+    ],
+    [
+     "binding_0:principal_audience_not_pinned"
+    ]
+   ],
+   "id": "the sign-in is for another audience",
+   "pins": {
+    "https://idp.example.com/realms/acme": [
+     "C22RqLJbTxlt3eXyk8B2hcVsDAwB2x1HMSd7g3cvQa8"
+    ]
+   },
+   "revocations": null
+  },
+  {
+   "audiences": {
+    "aprover": [
+     "probity-gateway"
+    ]
+   },
+   "bindings": [
+    {
+     "approvalJwks": {
+      "keys": [
+       {
+        "crv": "Ed25519",
+        "kid": "idp-1",
+        "kty": "OKP",
+        "x": "4sgz1AOKjy6A5ZLHB2a8BnJUAs7obxWprGNngT-WqxQ"
+       }
+      ]
+     },
+     "approvalPrincipal": {
+      "audience": [
+       "probity-gateway"
+      ],
+      "authMethod": "client_secret_basic",
+      "clientId": "probity-gateway",
+      "expiresAt": "2026-11-10T09:05:00Z",
+      "issuedAt": "2026-11-10T09:01:01Z",
+      "issuer": "https://idp.example.com/realms/acme",
+      "jwksDigest": "317621c10ea74e89476271b30f95686fb48b80782ea71079fb1145bc81f9d096",
+      "key": {
+       "crv": "Ed25519",
+       "kid": "idp-1",
+       "kty": "OKP",
+       "x": "4sgz1AOKjy6A5ZLHB2a8BnJUAs7obxWprGNngT-WqxQ"
+      },
+      "keyThumbprint": "C22RqLJbTxlt3eXyk8B2hcVsDAwB2x1HMSd7g3cvQa8",
+      "kid": "idp-1",
+      "source": "id-token",
+      "subject": "4f1c2b7e-dave",
+      "tokenDigest": "6a2cde22ed2d42a38b0b4b4c93a23726001538fa484f4c1e7eea719b266223da"
+     },
+     "approvalToken": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiSldUIn0.eyJhdWQiOiJwcm9iaXR5LWdhdGV3YXkiLCJhdXRoX3RpbWUiOjE3OTQzMDEyNjAsImF6cCI6InByb2JpdHktZ2F0ZXdheSIsImV4cCI6MTc5NDMwMTUwMCwiaWF0IjoxNzk0MzAxMjYxLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbS9yZWFsbXMvYWNtZSIsIm5vbmNlIjoiN2RlMmQzN2E3ZDA0OWM2MzFkN2EwMmM0ZjFjMDdkYzY0ZDc0ZjBiODY2ZTYxNWQyMjFjYTc0YTYwOTc4ZDIzMiIsInN1YiI6IjRmMWMyYjdlLWRhdmUifQ._4H3q1PR0K9T1FjFhnAmHo9cOTGd5JTXQZEYqBF9Rdk1FD8E9EZdiNu3HSpjJp5pUJ1LiIciROS5FB793x-eAg",
+     "payloadB64": "eyJ1c2QiOjkwMH0=",
+     "record": {
+      "approval": {
+       "approvalId": "req-1",
+       "approver": "dave",
+       "event": "mcp/tools-call",
+       "expiresAt": "2026-11-10T09:10:00Z",
+       "issuedAt": "2026-11-10T09:00:00Z",
+       "keyId": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3",
+       "outcome": "approved",
+       "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "requestId": "req-1",
+       "target": "https://wires.example/mcp",
+       "tool": "wire"
+      },
+      "consumedApprovalIds": [],
+      "contractId": "https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v1",
+      "decisionTime": "2026-11-10T09:01:30Z",
+      "enforcement": "enforce",
+      "issuedApprovalIds": [
+       "req-1"
+      ],
+      "policyRelease": {
+       "firstServedAt": "2000-01-01T00:00:00Z",
+       "graceSeconds": 0,
+       "lastServedAt": "2999-01-01T00:00:00Z",
+       "lookup": "ok",
+       "releaseId": "test"
+      },
+      "presentedApprovals": [
+       {
+        "approvalId": "req-1",
+        "approver": "dave",
+        "event": "mcp/tools-call",
+        "expiresAt": "2026-11-10T09:10:00Z",
+        "issuedAt": "2026-11-10T09:00:00Z",
+        "keyId": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3",
+        "outcome": "approved",
+        "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+        "phase": "pre-execution",
+        "principal": "agent:acme",
+        "requestId": "req-1",
+        "target": "https://wires.example/mcp",
+        "tool": "wire"
+       }
+      ],
+      "trustedKeys": {
+       "dave": "0b60ef79be62211e826579c7afdb128560d852ce247f42f970265b0486341aa3"
+      },
+      "use": {
+       "approvalId": "req-1",
+       "event": "mcp/tools-call",
+       "payloadFile": "payload.bin",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "target": "https://wires.example/mcp",
+       "tool": "wire",
+       "usedAt": "2026-11-10T09:01:30Z"
+      }
+     }
+    },
+    {
+     "approvalSig": "LQx0wwYCJP8PTDBPMizAkXkblS1Qeq4LDMq1ISuNMaug1lGQpJmEJsQ5LoEcDV/EGyw1OsXGDNiN5PL77d4pCg==",
+     "payloadB64": "eyJ1c2QiOjkwMH0=",
+     "record": {
+      "approval": {
+       "approvalId": "req-1",
+       "approver": "bob",
+       "event": "mcp/tools-call",
+       "expiresAt": "2026-11-10T09:10:00Z",
+       "issuedAt": "2026-11-10T09:00:00Z",
+       "keyId": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd",
+       "outcome": "approved",
+       "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "requestId": "req-1",
+       "target": "https://wires.example/mcp",
+       "tool": "wire"
+      },
+      "consumedApprovalIds": [],
+      "contractId": "https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v1",
+      "decisionTime": "2026-11-10T09:01:30Z",
+      "enforcement": "enforce",
+      "issuedApprovalIds": [
+       "req-1"
+      ],
+      "policyRelease": {
+       "firstServedAt": "2000-01-01T00:00:00Z",
+       "graceSeconds": 0,
+       "lastServedAt": "2999-01-01T00:00:00Z",
+       "lookup": "ok",
+       "releaseId": "test"
+      },
+      "presentedApprovals": [
+       {
+        "approvalId": "req-1",
+        "approver": "bob",
+        "event": "mcp/tools-call",
+        "expiresAt": "2026-11-10T09:10:00Z",
+        "issuedAt": "2026-11-10T09:00:00Z",
+        "keyId": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd",
+        "outcome": "approved",
+        "payloadSha256": "9130740e20d112255678dd4f1431707c7820093e2c3911fd099624d8585d9e87",
+        "phase": "pre-execution",
+        "principal": "agent:acme",
+        "requestId": "req-1",
+        "target": "https://wires.example/mcp",
+        "tool": "wire"
+       }
+      ],
+      "trustedKeys": {
+       "bob": "2a0b65d7367c09b897e30e3762f2098f028935be708d043670d72c95199858bd"
+      },
+      "use": {
+       "approvalId": "req-1",
+       "event": "mcp/tools-call",
+       "payloadFile": "payload.bin",
+       "phase": "pre-execution",
+       "principal": "agent:acme",
+       "target": "https://wires.example/mcp",
+       "tool": "wire",
+       "usedAt": "2026-11-10T09:01:30Z"
+      }
+     }
+    }
+   ],
+   "expected": [
+    [
+     "bob"
+    ],
+    [
+     "binding_0:principal_audience_not_pinned"
+    ]
+   ],
+   "id": "a misspelled role in the audience pins",
+   "pins": {
+    "https://idp.example.com/realms/acme": [
+     "C22RqLJbTxlt3eXyk8B2hcVsDAwB2x1HMSd7g3cvQa8"
+    ]
+   },
+   "revocations": null
+  },
+  {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -359,6 +918,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -540,6 +1100,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -654,6 +1215,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -768,6 +1330,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -882,6 +1445,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -996,6 +1560,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -1209,6 +1774,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalSig": "LQx0wwYCJP8PTDBPMizAkXkblS1Qeq4LDMq1ISuNMaug1lGQpJmEJsQ5LoEcDV/EGyw1OsXGDNiN5PL77d4pCg==",
@@ -1292,6 +1858,7 @@
    "revocations": null
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {
@@ -1498,6 +2065,7 @@
    }
   },
   {
+   "audiences": null,
    "bindings": [
     {
      "approvalJwks": {

@@ -1,5 +1,17 @@
 # Changelog
 
+## Unreleased
+
+- An auditor can pin the audiences of its own deployment per principal role: `Trust.identity_audiences`
+  (`identityAudiences` in the TypeScript `TrustDoc`). A principal of a pinned role whose audience names none of them is
+  refused with the new code `principal_audience_not_pinned`, in a journal's `principals` blocks and in an approval made
+  by an OpenID Connect sign-in. Roles the auditor does not name are not compared, and an auditor who pins nothing gets
+  the verdicts of 0.14.0. A pin that cannot be read as written refuses: a key that names no role refuses every
+  principal.
+- `identity.check_principal` now takes the keyword arguments `role` and `audiences`, both required.
+  `identity.check_principals` takes `audiences=`, `quorum.count_bindings` takes `oidc_audiences=`, and
+  `oidc_approval.verify_oidc_approval` takes `audiences`.
+
 ## 0.14.0 (2026-11-30)
 
 - **Fixed: faults in earlier releases. Upgrade witnesses, feeds and readers.** Each fault below was reproduced against

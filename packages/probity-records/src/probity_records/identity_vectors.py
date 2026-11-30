@@ -33,6 +33,7 @@ from .identity import (
     jwk_thumbprint,
     jwks_digest,
     possession_grade,
+    token_segments,
     verify_token,
 )
 
@@ -301,6 +302,76 @@ def _pin_as_string(v: dict[str, Any]) -> None:
     v["pins"] = {ISSUER: "x" + v["pins"][ISSUER][0] + "x"}
 
 
+API = "https://api.example.com"
+#: Every role's audience in ``base``, as an auditor of this deployment pins them.
+AUDIENCES = {"user": [API], "agent": [API], "sponsor": ["console"], "approver": ["console"]}
+
+
+def _reissue(principal: dict[str, Any], token: str, audience: list[str]) -> str:
+    """The issuer's token for ``principal`` signed again for ``audience``, with the principal restated to match it, so
+    the audience is the only thing the vector changes."""
+    segments = token_segments(token)
+    if segments is None:
+        raise AssertionError("a base token does not read")
+    header, claims, _ = segments
+    claims["aud"] = audience[0] if len(audience) == 1 else list(audience)
+    fresh = _token(_key("probity-identity-vectors/issuer-key-1"), header["kid"], claims, header["typ"])
+    principal["audience"], principal["tokenDigest"] = list(audience), sha256_hex(fresh.encode())
+    return fresh
+
+
+def _audience_vectors() -> list[dict[str, Any]]:
+    """The deployment's audiences pinned per role (``audiences``); a vector without the member pins none."""
+    def pinned(vid: str, description: str, pins: Any, fn: Any = None) -> dict[str, Any]:
+        def apply(v: dict[str, Any]) -> None:
+            v["audiences"] = copy.deepcopy(pins)
+            if fn:
+                fn(v)
+
+        return _mut(vid, description, apply)
+
+    def elsewhere(role: str, *audience: str) -> Any:
+        def fn(v: dict[str, Any]) -> None:
+            v["tokens"][role] = _reissue(v["principals"][role], v["tokens"][role],
+                                         list(audience or ("https://other.example",)))
+
+        return fn
+
+    def one_listed_approver_elsewhere(v: dict[str, Any]) -> None:
+        _approvers(v, "bob", "carol")
+        v["tokens"]["approver"][1] = _reissue(v["principals"]["approver"][1], v["tokens"]["approver"][1],
+                                              ["https://other.example"])
+
+    def autonomous(vid: str, description: str, pins: Any) -> dict[str, Any]:
+        v = _auto(vid, description)
+        v["audiences"] = copy.deepcopy(pins)
+        return v
+
+    return [
+        pinned("ID56", "every role's audience is pinned and named: strict", AUDIENCES),
+        pinned("ID57", "the agent's audience names none of the agent's pinned audiences", AUDIENCES,
+               elsewhere("agent")),
+        pinned("ID58", "only the user's audiences are pinned; the roles not named are not compared: strict",
+               {"user": [API]}, elsewhere("agent")),
+        pinned("ID59", "one of the principal's audiences is one of two pinned: strict",
+               {"agent": ["https://api2.example.com", API]},
+               elsewhere("agent", "https://other.example", API)),
+        pinned("ID60", "the agent's pinned audiences are empty", {"agent": []}),
+        pinned("ID61", "the agent's pin is written as one string that contains the audience",
+               {"agent": f"x{API}x"}),
+        pinned("ID62", "a pin names no role (a misspelled approver): every principal is refused",
+               {"aprover": ["console"]}),
+        pinned("ID63", "one listed approver's audience is not pinned", AUDIENCES, one_listed_approver_elsewhere),
+        autonomous("ID64", "the autonomous sponsor's audience is not the sponsor's pinned one",
+                   {"sponsor": [API]}),
+        pinned("ID65", "the pins are a list, not a mapping of roles", [API]),
+        pinned("ID66", "an audience that only starts with the pinned one", {"agent": [API]},
+               elsewhere("agent", API + ".other.example")),
+        pinned("ID67", "the user's pinned audiences do not hold the approver's: only the approver is refused",
+               {"approver": [API]}),
+    ]
+
+
 def vectors() -> list[dict[str, Any]]:
     out = [
         _mut("ID1", "four principals, user credential names the agent in act: strict", lambda v: None),
@@ -342,6 +413,7 @@ def vectors() -> list[dict[str, Any]]:
              lambda v: v["principals"].pop("approver")),
     ]
     out += _many_approver_vectors()
+    out += _audience_vectors()
     for v in out:
         approvers = None if v["approvers"] is None else set(v["approvers"])
         counted = None if v.get("counted") is None else set(v["counted"])
@@ -350,7 +422,8 @@ def vectors() -> list[dict[str, Any]]:
                                            approvers, counted=counted,
                                            sponsors=None if sponsors is None else
                                            {a: frozenset(map(tuple, s)) for a, s in sponsors.items()},
-                                           standing_grants=v.get("standingGrants"))  # fmt: skip
+                                           standing_grants=v.get("standingGrants"),
+                                           audiences=v.get("audiences"))  # fmt: skip
         token_checks = {role: _token_check(p, v["tokens"][role], v["jwks"], v["at"])
                         for role, p in v["principals"].items() if role in v["tokens"]}
         v["expected"] = {"problems": problems, "grade": grade,  # an autonomous block has no user: act-absent

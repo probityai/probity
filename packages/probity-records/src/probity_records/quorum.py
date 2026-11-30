@@ -359,7 +359,8 @@ def approval_policy(policy_id: str, approver_pems: Mapping[str, bytes], threshol
 
 def count_bindings(policy: Mapping[str, Any], bindings: Iterable[Mapping[str, Any]], at: str,
                    key_revoked: Callable[[str, str], bool] | None = None,
-                   oidc_pins: Mapping[str, Iterable[str]] | None = None) -> tuple[set[str], list[str]]:
+                   oidc_pins: Mapping[str, Iterable[str]] | None = None,
+                   oidc_audiences: Mapping[str, Iterable[str]] | None = None) -> tuple[set[str], list[str]]:
     """The distinct approvers whose embedded approval-binding record carries a human approval signed
     by the key ``policy`` pins for that approver, and the problems found.
 
@@ -372,7 +373,8 @@ def count_bindings(policy: Mapping[str, Any], bindings: Iterable[Mapping[str, An
     An approver the policy pins as ``{"issuer", "subject"}`` approves by signing in at that OpenID
     Connect provider: its binding carries the provider's ID token in place of ``approvalSig`` and is
     counted only when ``oidc_approval.verify_oidc_approval`` accepts it under ``oidc_pins`` (issuer to
-    the provider key thumbprints the counter pinned; none pinned, none counted).
+    the provider key thumbprints the counter pinned; none pinned, none counted) and ``oidc_audiences`` (the counter's
+    pin of this deployment's audiences per role; the sign-in is held to ``approver``'s).
     """
     from .core import APPROVAL_DOMAIN
     from .oidc_approval import verify_oidc_approval
@@ -388,7 +390,7 @@ def count_bindings(policy: Mapping[str, Any], bindings: Iterable[Mapping[str, An
             problems.append(f"binding_{n}:approver_not_in_policy")
             continue
         if isinstance(raw, Mapping) or "approvalToken" in embedded:
-            problem = verify_oidc_approval(embedded, raw, oidc_pins or {})
+            problem = verify_oidc_approval(embedded, raw, oidc_pins or {}, oidc_audiences)
             if problem is not None:
                 problems.append(f"binding_{n}:{problem}")
                 continue

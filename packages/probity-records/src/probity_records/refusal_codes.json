@@ -2895,6 +2895,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_approver_without_approval"
   },
   {
+   "code": "principal_audience_not_pinned",
+   "check": "identity.principals",
+   "meaning": "the principal's audience names none of the audiences the verifier pinned for its role",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_audience_not_pinned"
+  },
+  {
    "code": "principal_cnf_invalid",
    "check": "identity.principals",
    "meaning": "the principal's confirmation key member is not a valid cnf",

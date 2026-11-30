@@ -30,6 +30,9 @@ class Trust:
     revocations: RevocationState | None = None
     #: issuer URL -> the RFC 7638 thumbprints the auditor pins for that issuer's signing keys
     identity_issuers: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    #: principal role (user, agent, sponsor, approver) -> the audiences of THIS deployment; a principal of a role
+    #: named here must name one of them (``principal_audience_not_pinned``), and a role not named is not compared
+    identity_audiences: Mapping[str, frozenset[str]] = field(default_factory=dict)
     #: "basic" accepts a principals block without an act chain (graded); "strict" refuses it (and accepts an
     #: "autonomous" block, which is strict-equivalent)
     identity_profile: str = "basic"

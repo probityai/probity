@@ -62,6 +62,12 @@ def cases() -> dict[str, dict[str, Any]]:
     pins = o.PINS
     return {
         "oidc and key approvals both count": {"bindings": [o.oidc(good), keyed()], "pins": pins},
+        "the sign-in's audience is the approver audience pinned": {"bindings": [o.oidc(good), keyed()], "pins": pins,
+                                                                  "audiences": {"approver": audience(good)}},
+        "the sign-in is for another audience": {"bindings": [o.oidc(good), keyed()], "pins": pins,
+                                                "audiences": {"approver": ["https://other.example"]}},
+        "a misspelled role in the audience pins": {"bindings": [o.oidc(good), keyed()], "pins": pins,
+                                                   "audiences": {"aprover": audience(good)}},
         "no provider pinned: the sign-in does not count": {"bindings": [o.oidc(good), keyed()], "pins": {}},
         "the body was edited after the sign-in": {"bindings": [edited, keyed()], "pins": pins},
         "a session from before the request": {"bindings": [o.oidc(good, auth_offset=-3600)], "pins": pins},
@@ -79,16 +85,22 @@ def cases() -> dict[str, dict[str, Any]]:
     }
 
 
+def audience(approval: dict[str, Any]) -> list[str]:
+    return list(o.oidc(approval)["approvalPrincipal"]["audience"])
+
+
 def result(case: dict[str, Any]) -> list[Any]:
     docs = case.get("revocations")
     state = None if docs is None else RevocationState.from_lists(docs["lists"], docs["rootKeyIds"])
     key_revoked = None if state is None else state.key_revoked
-    counted, problems = count_bindings(POLICY, case["bindings"], o.DECIDED, key_revoked, oidc_pins=case["pins"])
+    counted, problems = count_bindings(POLICY, case["bindings"], o.DECIDED, key_revoked, oidc_pins=case["pins"],
+                                       oidc_audiences=case.get("audiences"))
     return [sorted(counted), problems]
 
 
 def build() -> dict[str, Any]:
-    rows = [{"id": name, **case, "revocations": case.get("revocations"), "expected": result(case)}
+    rows = [{"id": name, **case, "audiences": case.get("audiences"), "revocations": case.get("revocations"),
+             "expected": result(case)}
             for name, case in cases().items()]
     return {"policy": POLICY, "at": o.DECIDED, "cases": rows}
 
@@ -105,6 +117,9 @@ def test_the_cases_reach_both_paths_and_the_revocation() -> None:
     assert expected["oidc and key approvals both count"] == [["bob", "dave"], []]
     assert expected["bob's key revoked before the decision"] == [["dave"], ["binding_1:approver_key_revoked"]]
     assert expected["bob's key revoked after the decision"] == [["bob", "dave"], []]
+    assert expected["the sign-in's audience is the approver audience pinned"] == [["bob", "dave"], []]
+    for name in ("the sign-in is for another audience", "a misspelled role in the audience pins"):
+        assert expected[name] == [["bob"], ["binding_0:principal_audience_not_pinned"]]
 
 
 if __name__ == "__main__":

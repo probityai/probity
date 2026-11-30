@@ -16,7 +16,7 @@ for (const c of fixture.cases) {
       const state = c.revocations.lists.reduce(applyRevocationList, newRevocationState(c.revocations.rootKeyIds));
       keyRevoked = (kid, at) => revokedAt(state, "key", kid, at);
     }
-    const { counted, problems } = countBindings(fixture.policy, c.bindings, fixture.at, { keyRevoked, oidcPins: c.pins });
+    const { counted, problems } = countBindings(fixture.policy, c.bindings, fixture.at, { keyRevoked, oidcPins: c.pins, oidcAudiences: c.audiences ?? undefined });
     assert.deepEqual([[...counted].sort(), problems], c.expected);
   });
 }

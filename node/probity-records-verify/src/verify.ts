@@ -1089,7 +1089,16 @@ function actSubjects(act: J): string[] | null {
   while (act !== undefined && act !== null) { if (!isObj(act) || typeof act.sub !== "string") return null; out.push(act.sub); act = act.act; }
   return out;
 }
-function checkPrincipal(p: J, at: string, pins: Record<string, string[]>): string | null {
+// identity._audience_pinned: false when the auditor pinned this deployment's audiences and the principal names none of
+// its role's (compared whole), or when the pins cannot be read as written.
+function audiencePinned(p: J, role: string, audiences: J): boolean {
+  if (audiences === undefined || audiences === null) return true;
+  if (!isObj(audiences) || Object.keys(audiences).some((k) => !ROLES.includes(k))) return false;
+  if (!Object.hasOwn(audiences, role)) return true;
+  const allowed = audiences[role];
+  return Array.isArray(allowed) && p.audience.some((a: J) => typeof a === "string" && allowed.includes(a));
+}
+function checkPrincipal(p: J, at: string, pins: Record<string, string[]>, role: string, audiences: J): string | null {
   const s = principalShape(p); if (s) return s;
   let thumb: string;
   try { thumb = jwkThumbprint(p.key); } catch { return "principal_key_invalid"; }
@@ -1104,6 +1113,7 @@ function checkPrincipal(p: J, at: string, pins: Record<string, string[]>): strin
   if (pinned === undefined) return "principal_issuer_untrusted";
   // an issuer's pins are a list of thumbprints; a pin written as one string is refused, never searched as text
   if (!Array.isArray(pinned) || !pinned.includes(thumb)) return "principal_key_not_pinned";
+  if (!audiencePinned(p, role, audiences)) return "principal_audience_not_pinned";
   if ("act" in p && actSubjects(p.act) === null) return "principal_act_malformed";
   return null;
 }
@@ -1115,15 +1125,15 @@ function approverPrincipals(block: J): J[] {
   return Array.isArray(block.approver) ? block.approver : [block.approver];
 }
 function approverSubjects(block: J): Set<string> { return new Set(approverPrincipals(block).map((p) => p.subject)); }
-function roleProblems(block: J, role: string, at: string, pins: Record<string, string[]>): string[] {
+function roleProblems(block: J, role: string, at: string, pins: Record<string, string[]>, audiences: J): string[] {
   if (role === "approver" && Array.isArray(block.approver)) {
     const members: J[] = block.approver;
     if (members.length < APPROVER_LIST_MIN) return ["principal_approver_list_too_short"];
-    const found = members.map((m) => checkPrincipal(m, at, pins)).filter((p) => p).map((p) => `principal_approver:${p}`);
+    const found = members.map((m) => checkPrincipal(m, at, pins, role, audiences)).filter((p) => p).map((p) => `principal_approver:${p}`);
     if (found.length) return found;
     return new Set(members.map((m) => m.subject)).size !== members.length ? ["principal_approver_duplicate"] : [];
   }
-  const p = checkPrincipal(block[role], at, pins);
+  const p = checkPrincipal(block[role], at, pins, role, audiences);
   return p ? [`principal_${role}:${p}`] : [];
 }
 const AUTONOMOUS = ["session", "standingGrant"];
@@ -1157,16 +1167,16 @@ function grantProblems(block: J, at: string, grants: Record<string, J>): string[
   if (block.sponsor.issuer !== g.sponsor.issuer || block.sponsor.subject !== g.sponsor.subject || Object.keys(g.sponsor).length !== 2) out.push("principals_sponsor_not_the_grant_sponsor");
   return out;
 }
-function checkAutonomous(block: J, at: string, pins: Record<string, string[]>, approvers: Set<string> | null, counted: Set<string> | null, auto: AutonomousTrust): [string[], string | null] {
+function checkAutonomous(block: J, at: string, pins: Record<string, string[]>, approvers: Set<string> | null, counted: Set<string> | null, auto: AutonomousTrust, audiences: J): [string[], string | null] {
   if ("user" in block) return [["principals_autonomous_has_user"], null];
   let problems: string[] = ([["principals_need_agent", "agent"], ["principals_need_sponsor", "sponsor"], ["principals_need_session", "session"], ["principals_need_standing_grant", "standingGrant"]] as const)
     .filter(([, m]) => !(m in block)).map(([code]) => code);
   if (problems.length) return [problems, null];
   const grants = auto.standingGrants ?? {};
   const grant = typeof block.standingGrant === "string" && Object.prototype.hasOwnProperty.call(grants, block.standingGrant) ? grants[block.standingGrant] : undefined;
-  for (const r of ["agent", "approver"]) if (r in block) problems.push(...roleProblems(block, r, at, pins));
+  for (const r of ["agent", "approver"]) if (r in block) problems.push(...roleProblems(block, r, at, pins, audiences));
   // the sponsor answered for the grant when it was issued; with no resolved grant the grant's own refusal decides
-  const sp = grant === undefined || !("notBefore" in grant) ? null : checkPrincipal(block.sponsor, String(grant.notBefore), pins);
+  const sp = grant === undefined || !("notBefore" in grant) ? null : checkPrincipal(block.sponsor, String(grant.notBefore), pins, "sponsor", audiences);
   if (sp) problems.push(`principal_sponsor:${sp}`);
   const sess = sessionProblem(block.session, at); if (sess) problems.push(sess);
   if (problems.length) return [problems, null];
@@ -1182,12 +1192,12 @@ function checkAutonomous(block: J, at: string, pins: Record<string, string[]>, a
 }
 // approvers: who the block may name as approver; counted: who the approval counted, every one of whom strict (and an
 // autonomous block) names. An allow's two are one set (counted undefined); a deny counts nobody (counted empty).
-export function checkPrincipals(block: J, at: string, pins: Record<string, string[]>, approvers: Set<string> | null, auto: AutonomousTrust = {}, counted?: Set<string> | null): [string[], string | null] {
+export function checkPrincipals(block: J, at: string, pins: Record<string, string[]>, approvers: Set<string> | null, auto: AutonomousTrust = {}, counted?: Set<string> | null, audiences?: J): [string[], string | null] {
   const tally = counted === undefined ? approvers : counted;
   if (!isObj(block) || !Object.keys(block).length || Object.keys(block).some((k) => !ROLES.includes(k) && !AUTONOMOUS.includes(k))) return [["principals_malformed"], null];
-  if (Object.keys(block).some((k) => AUTONOMOUS.includes(k))) return checkAutonomous(block, at, pins, approvers, tally, auto);
+  if (Object.keys(block).some((k) => AUTONOMOUS.includes(k))) return checkAutonomous(block, at, pins, approvers, tally, auto, audiences);
   const problems: string[] = [];
-  for (const r of ROLES) if (r in block) problems.push(...roleProblems(block, r, at, pins));
+  for (const r of ROLES) if (r in block) problems.push(...roleProblems(block, r, at, pins, audiences));
   if (!("user" in block) || !("agent" in block)) problems.push("principals_need_user_and_agent");
   if (problems.length) return [problems, null];
   const chain = "act" in block.user ? actSubjects(block.user.act) ?? [] : [];
@@ -1213,7 +1223,7 @@ export function strictShortfall(block: J, approvers: Set<string> | null, counted
 /** The signed revocation lists an auditor pinned and the root keys that may sign them (Trust.revocations,
  *  RevocationState.from_lists). */
 export interface RevocationsDoc { rootKeyIds: string[]; lists: J[] }
-export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
+export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityAudiences?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
 
 // The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms.
 const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
@@ -1690,7 +1700,7 @@ function verifyPrincipalToken(p: J, token: string, jwks: J, at: string | null): 
 // with an ID token, under a pinned provider key, for exactly this approval body, after the body was issued.
 const OIDC_SKEW_SECONDS = 60;
 export const oidcPrincipalId = (issuer: string, subject: string): string => sha256Hex(canonicalBytes({ issuer, subject }));
-function verifyOidcApproval(embedded: J, pinned: J, pins: Record<string, string[]>): string | null {
+function verifyOidcApproval(embedded: J, pinned: J, pins: Record<string, string[]>, audiences: J): string | null {
   const record = truthy(embedded?.record) ? embedded.record : {};
   const approval = truthy(record.approval) ? record.approval : {};
   const principal = embedded.approvalPrincipal, token = embedded.approvalToken, jwks = embedded.approvalJwks;
@@ -1699,7 +1709,7 @@ function verifyOidcApproval(embedded: J, pinned: J, pins: Record<string, string[
     return "approval_principal_not_pinned";
   if (principal.source !== "id-token") return "approval_principal_not_an_id_token";
   const at = String(record.decisionTime ?? "None");
-  const problem = checkPrincipal(principal, at, pins) ?? verifyPrincipalToken(principal, token, jwks, at);
+  const problem = checkPrincipal(principal, at, pins, "approver", audiences) ?? verifyPrincipalToken(principal, token, jwks, at);
   if (problem !== null) return problem;
   if (approval.keyId !== oidcPrincipalId(String(pinned.issuer), String(pinned.subject))) return "approval_key_id_is_not_the_principal";
   const segments = tokenSegments(token);
@@ -1757,7 +1767,7 @@ function revocationProblems(block: J, grade: string, at: string, trust: TrustDoc
 
 /** What countBindings checks beyond the policy (quorum.count_bindings): the key revocations the auditor pinned, and
  *  the identity providers' keys an OpenID Connect approver may sign in under (issuer to RFC 7638 thumbprints). */
-export interface BindingTrust { keyRevoked?: (kid: string, at: string) => boolean; oidcPins?: Record<string, string[]> }
+export interface BindingTrust { keyRevoked?: (kid: string, at: string) => boolean; oidcPins?: Record<string, string[]>; oidcAudiences?: Record<string, string[]> }
 
 export function countBindings(policy: J, bindings: J[], at = "", trust: BindingTrust = {}): { counted: Set<string>; problems: string[] } {
   validatePolicy(policy);
@@ -1767,7 +1777,7 @@ export function countBindings(policy: J, bindings: J[], at = "", trust: BindingT
     const raw = policy.approvers[who];
     if (raw === undefined) { problems.push(`binding_${n}:approver_not_in_policy`); return; }
     if (isObj(raw) || (isObj(embedded) && Object.hasOwn(embedded, "approvalToken"))) {
-      const problem = verifyOidcApproval(embedded, raw, trust.oidcPins ?? {});
+      const problem = verifyOidcApproval(embedded, raw, trust.oidcPins ?? {}, trust.oidcAudiences);
       if (problem !== null) { problems.push(`binding_${n}:${problem}`); return; }
       if (counted.has(who)) { problems.push(`binding_${n}:duplicate_approver`); return; }
       counted.add(who);
@@ -1820,7 +1830,7 @@ function checkApproval(pred: J, problems: string[], where: string, trust: TrustD
   if (policy === undefined) { problems.push(`${where}:approval_policy_not_pinned`); return [null, null]; }
   if (!pyEq(pred.threshold, policy.threshold)) problems.push(`${where}:threshold_not_pinned:${pyRepr(pred.threshold, isFloat(pred, "threshold", pred.threshold))}:${pyRepr(policy.threshold, isFloat(policy, "threshold", policy.threshold))}`);
   const { counted: signed, problems: sigProblems } = countBindings(policy, bindings, String(pred.at ?? "None"), {
-    keyRevoked: approverKeyRevoked(trust), oidcPins: trust.identityIssuers ?? {} });
+    keyRevoked: approverKeyRevoked(trust), oidcPins: trust.identityIssuers ?? {}, oidcAudiences: trust.identityAudiences });
   problems.push(...sigProblems.map((p) => `${where}:${p}`));
   const counted = [...signed].filter((a) => readerAllowed.has(a));
   if (counted.length < policy.threshold) problems.push(`${where}:approvals_below_threshold:${counted.length}:${policy.threshold}`);
@@ -1908,7 +1918,7 @@ function checkLine(i: number, line: string, keys: KeyObject[], prev: string, tru
       }
       const sponsors = trust.agentSponsors && Object.keys(trust.agentSponsors).length ? trust.agentSponsors : null;
       const [nameable, tally] = approvers;
-      const [found, grade] = checkPrincipals(block, String(pred.at), trust.identityIssuers ?? {}, nameable, { sponsors, standingGrants: grants }, tally);
+      const [found, grade] = checkPrincipals(block, String(pred.at), trust.identityIssuers ?? {}, nameable, { sponsors, standingGrants: grants }, tally, trust.identityAudiences);
       problems.push(...found.map((p) => `${where}:${p}`));
       if (grade === "autonomous") problems.push(...standingProblems(pred, block).map((p) => `${where}:${p}`));
       if (grade !== null) problems.push(...revocationProblems(block, grade, String(pred.at), trust).map((p) => `${where}:${p}`));

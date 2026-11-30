@@ -928,13 +928,15 @@ APPROVAL_IDP_POLICY = approval_policy("refunds1of2", {WHO["ops"]: OPS.public_pem
 
 
 def identity_trust() -> tuple[Trust, dict]:
-    """The auditor of the identities family: the identity vectors' issuer pins, the strict profile, a 1-of-2 approval
-    policy."""
+    """The auditor of the identities family: the identity vectors' issuer pins, the audiences of every role but the
+    sponsor's (a role not named is not compared), the strict profile, a 1-of-2 approval policy."""
     pins = identity_base()["pins"]
     policies = {"refunds1of2": APPROVAL_IDP_POLICY}
+    audiences = {"agent": ["https://api.example.com"], "approver": ["console"], "user": ["https://api.example.com"]}
     trust = Trust(identity_profile="strict", identity_issuers={url: frozenset(t) for url, t in pins.items()},
-                  quorum_policies=policies)
-    return trust, {"identityProfile": "strict", "identityIssuers": pins, "quorumPolicies": policies}
+                  identity_audiences={role: frozenset(a) for role, a in audiences.items()}, quorum_policies=policies)
+    return trust, {"identityAudiences": audiences, "identityProfile": "strict", "identityIssuers": pins,
+                   "quorumPolicies": policies}
 
 
 def identity_call(phase: str, principals: dict | None, **kw) -> dict:
@@ -960,6 +962,11 @@ def identity_rows() -> list[tuple[str, str, object]]:
     swapped["user"]["act"] = {"sub": "agent-payroll"}
     refreshed = copy.deepcopy(block)
     refreshed["agent"]["tokenDigest"] = "ab" * 32
+
+    elsewhere = copy.deepcopy(block)
+    elsewhere["agent"]["audience"] = ["https://other.example"]
+    sponsor_elsewhere = copy.deepcopy(block)
+    sponsor_elsewhere["sponsor"]["audience"] = ["https://other.example"]
 
     def allow(principals: dict | None) -> dict:
         return identity_call("authorize", principals, decision="allow", reason="no_approval_required")
@@ -995,6 +1002,10 @@ def identity_rows() -> list[tuple[str, str, object]]:
          lambda d: identity_case(d, [approved("ops"), identity_call("intent", approved("ops")["principals"])])),
         ("IJ10", "the intent of an unapproved allow names an approver",
          lambda d: identity_case(d, [allow(block), identity_call("intent", full)])),
+        ("IJ11", "the agent's credential was issued for another service's audience",
+         lambda d: identity_case(d, [allow(elsewhere)])),
+        ("IJ12", "the sponsor's audience is another, and the auditor pins none for sponsors: identity holds",
+         lambda d: identity_case(d, [allow(sponsor_elsewhere)])),
     ]
 
 
