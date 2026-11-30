@@ -40,7 +40,8 @@ Issuances to an agent principal inside the window that no record accounts for ar
 ``unobserved_issuances`` check. They do not contradict the claim, which is about the records, but a
 consumer who holds a complete set of records reads them as tokens used outside the sandbox.
 
-Each record is first judged by ``audit_principal/v1``. A record whose principal does not conform
+Each record is first judged by ``audit_principal/v1``, and the principal reconciled is the one that
+rule judged, its ``issuedAt`` read as that rule reads it. A record whose principal does not conform
 contradicts the claim with that rule's code; a record without a principal leaves it
 ``not_established``. The export is bound by length and SHA-256 like every other artifact, and a
 malformed export refuses with no verdict.
@@ -48,7 +49,6 @@ malformed export refuses with no verdict.
 
 from __future__ import annotations
 
-import base64
 import datetime
 from pathlib import Path
 from typing import Any
@@ -62,6 +62,7 @@ from ..ijson import (
     parse_ijson,
     parse_lines,
 )
+from . import _audit_record_reader as reader
 from . import audit_principal
 from .bound_records import assessment_for, bound, decision
 
@@ -196,16 +197,9 @@ def _okta_events(raw: bytes) -> list[_Event]:
 READERS = {"auth0": _auth0_events, "okta": _okta_events}
 
 
-def _principal(raw: bytes) -> dict[str, Any]:
-    """The principal member of an envelope ``audit_principal`` has already judged valid."""
-    envelope = parse_ijson(raw)
-    statement = parse_ijson(base64.b64decode(envelope["payload"], validate=True))
-    return statement["predicate"]["principal"]
-
-
-def _finding(principal: dict[str, Any], events: list[_Event]) -> tuple[str | None, set[str]]:
+def _finding(principal: dict[str, Any], issued_at: datetime.datetime,
+             events: list[_Event]) -> tuple[str | None, set[str]]:
     """The first finding for one principal, or ``None``, and the event ids that back it."""
-    issued_at = datetime.datetime.fromisoformat(principal["issuedAt"])
     client, subject = principal["clientId"], principal["subject"]
     near = [e for e in events if abs(e.at - issued_at) <= SKEW and client in e.clients]
     backing = {e.event_id for e in near if e.issued and subject in e.subjects}
@@ -278,15 +272,15 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
             found_by.setdefault("contradicted", report.codes[0])
             checks.append({"id": f"record:{name}", "status": "fail", "finding": report.codes[0]})
             continue
-        principal = _principal(raw)
-        issued_at = datetime.datetime.fromisoformat(principal["issuedAt"])
+        principal = report.principal
+        issued_at = reader._instant(principal["issuedAt"])
         if principal["issuer"] != issuer:
             code, status, verdict = "principal-issuer-unpinned", "fail", "contradicted"
             backing: set[str] = set()
         elif not start <= issued_at <= end:
             code, status, verdict, backing = "issuance-outside-window", "unknown", "not_established", set()
         else:
-            found, backing = _finding(principal, events)
+            found, backing = _finding(principal, issued_at, events)
             code, status, verdict = (found, "fail", "contradicted") if found else (None, "pass", None)
         accounted |= backing
         check: dict[str, Any] = {"id": f"record:{name}", "status": status,

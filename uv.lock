@@ -174,7 +174,7 @@ requires-dist = [
     { name = "inspect-ai", marker = "extra == 'inspect-historical'", specifier = "==0.3.281" },
     { name = "jcs-admit", marker = "extra == 'witness'", specifier = "~=0.1.0" },
     { name = "jsonschema", marker = "extra == 'test'", specifier = ">=4,<5" },
-    { name = "probity-records", specifier = ">=0.9.0,<0.11" },
+    { name = "probity-records", specifier = ">=0.9.0,<0.16" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8,<10" },
     { name = "rfc8785", specifier = "==0.1.4" },
 ]
@@ -211,7 +211,7 @@ wheels = [
 
 [[package]]
 name = "agent-evidence-verify"
-version = "0.10.0"
+version = "0.11.0"
 source = { editable = "packages/agent-evidence-verify" }
 dependencies = [
     { name = "agent-evidence-vocabulary" },
@@ -4165,7 +4165,7 @@ provides-extras = ["agentdojo"]
 
 [[package]]
 name = "probity-records"
-version = "0.9.0"
+version = "0.13.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "agent-evidence-vectors" },
@@ -4174,9 +4174,9 @@ dependencies = [
     { name = "cryptography" },
     { name = "jcs-admit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/30/b6/47f9f14b49ded6578ec5457c6674ab21aad7fb6c5acc70dc36de843b1e64/probity_records-0.9.0.tar.gz", hash = "sha256:deb8742415b40cf87ea70fffa356737823072f24ca9d8fc8498dda2d086d628a", size = 268995, upload-time = "2026-11-24T18:23:47.034Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/55/71/b6d3906a56ea8cfc13395b3952e8f812776c76f027376cba4480356be1ae/probity_records-0.13.0.tar.gz", hash = "sha256:dd8e1f59fd5357bbe51d7b00c1c2c5630e67a120f14bc9af8faf17b52c58cbf9", size = 412521, upload-time = "2026-11-29T06:45:02.91Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/a6/26/0b3424cc84b6eead7ff08e94b6f674f22241b75b27f2a5de264905acbcbf/probity_records-0.9.0-py3-none-any.whl", hash = "sha256:a49966d3f76299ad2c8dafa6e61f8e5d3ecf7ddd5c1e5416f206ecddcdfe2762", size = 213534, upload-time = "2026-11-24T18:23:45.793Z" },
+    { url = "https://files.pythonhosted.org/packages/35/09/c0f3d494a0e7d12e5c6acd6efb323827c5ba1cb3e98ed5175741b871f75b/probity_records-0.13.0-py3-none-any.whl", hash = "sha256:c6a44ca05d484348e4d5b7c204023b2bb45b3019b316d6ba4e1362d3fc9d957f", size = 273218, upload-time = "2026-11-29T06:45:01.707Z" },
 ]
 
 [[package]]
