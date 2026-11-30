@@ -1141,10 +1141,10 @@ class Witness:
         """Read every origin's latest cosigned checkpoint from its one file. A file that does not parse, or whose
         origin does not hash to its name, refuses: a witness never runs on state it cannot read.
 
-        Release 0.12.0 kept ``<hex of origin>.state`` (size and root) instead. Such a file is read as the floor for
-        its origin until that origin's checkpoint file exists, then removed: dropping it unread would be a restart
-        that forgets what the witness signed, the one fault a witness exists to prevent, so this is the one place a
-        former format is still read."""
+        Releases up to 0.13.0 kept ``<hex of origin>.state`` (size and root) instead. Such a file is read as the
+        floor for its origin until that origin's checkpoint file exists, then removed: dropping it unread would be a
+        restart that forgets what the witness signed, the one fault a witness exists to prevent, so this is the one
+        place a former format is still read."""
         if self.state_dir is None:
             return
         directory = Path(self.state_dir)

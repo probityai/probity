@@ -204,7 +204,7 @@ def test_the_witness_answers_422_for_a_size_zero_checkpoint_with_another_root() 
 
 # ---- D4: the witness never forgets what it cosigned --------------------------------------------------------------
 def test_a_state_directory_from_release_0_12_0_is_remembered_then_replaced(tmp_path: Path) -> None:
-    """0.12.0 wrote ``<hex of origin>.state``; dropping it unread would be a restart that forgets."""
+    """Releases up to 0.13.0 wrote ``<hex of origin>.state``; dropping it unread would be a restart that forgets."""
     log, key = Ed25519PrivateKey.generate(), Ed25519PrivateKey.generate()
     leaves = _leaves(5)
     (tmp_path / (ORIGIN.encode().hex() + ".state")).write_text(
