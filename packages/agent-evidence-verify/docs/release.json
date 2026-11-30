@@ -1,11 +1,11 @@
 {
   "package": "agent-evidence-verify",
-  "version": "0.10.0",
-  "tag": "agent-evidence-verify-v0.10.0",
-  "commit": "6bdf0d7d8e738880a400362843f5f5b2a30d63bb",
-  "uploaded": "2026-11-24",
+  "version": "0.11.0",
+  "tag": "agent-evidence-verify-v0.11.0",
+  "commit": "6f5b49a1d241cee3fe943349ed17d0908c63f670",
+  "uploaded": "2026-11-30",
   "files": [
-    {"name": "agent_evidence_verify-0.10.0-py3-none-any.whl", "sha256": "e0d289b6fa61f4bc28584731816c69f1ae5b9780988323e8d56b45169026faac"},
-    {"name": "agent_evidence_verify-0.10.0.tar.gz", "sha256": "867afc7d3bc36566f00036aa6a8b8989abebd1b2663f254f5c734e899bf0ff32"}
+    {"name": "agent_evidence_verify-0.11.0-py3-none-any.whl", "sha256": "e5f3596493bdda1a97104d70ce13f8118095845b21d21329ca4a05e929f225de"},
+    {"name": "agent_evidence_verify-0.11.0.tar.gz", "sha256": "0c05747cfc95205522a98ba63cc88368fb71bcb1cf5f66900869f189cd3d88b1"}
   ]
 }

@@ -78,6 +78,8 @@ def body(approver: str = "dave", key: str | None = None, **over: Any) -> dict[st
         "principal": "agent:acme",
         "target": USE["target"],
         "tool": "wire",
+        "outcome": "approved",
+        "requestId": "req-1",
         **over,
     }
 
@@ -113,6 +115,8 @@ def oidc(
         {approval["approver"]: approval["keyId"]},
         DECIDED,
         RELEASE,
+        issued=["req-1"],
+        enforcement="enforce",
     )
     return embed_oidc_approval(record, payload, token, principal, JWKS)
 
@@ -120,7 +124,15 @@ def oidc(
 def keyed(approval: dict[str, Any]) -> dict[str, Any]:
     signed = sign_approval(BOB, approval)
     record, payload = build_approval_binding(
-        approval, USE, PAYLOAD, [], {"bob": BOB.key_id}, DECIDED, RELEASE
+        approval,
+        USE,
+        PAYLOAD,
+        [],
+        {"bob": BOB.key_id},
+        DECIDED,
+        RELEASE,
+        issued=["req-1"],
+        enforcement="enforce",
     )
     return embed_approval_binding(record, payload, signed["sig"])
 

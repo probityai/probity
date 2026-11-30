@@ -1,6 +1,6 @@
 {
   "name": "@probityai/records-verify",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Offline verifier for probity-records journals: the same verdicts as the Python verifier, byte for byte, on the shared vectors",
   "type": "module",
   "license": "Apache-2.0",
@@ -27,7 +27,8 @@
   "scripts": {
     "test": "node --test test/*.test.ts",
     "build": "node scripts/build.mjs",
-    "prepack": "node scripts/build.mjs"
+    "prepack": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p ."
   },
   "dependencies": {
     "@bufbuild/cel": "0.6.0",
@@ -38,5 +39,9 @@
   ],
   "publishConfig": {
     "access": "public"
+  },
+  "devDependencies": {
+    "@types/node": "22.20.7",
+    "typescript": "5.9.3"
   }
 }
