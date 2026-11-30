@@ -4,8 +4,12 @@ Each vector is ``{"id", "description", "input", "expected"}``. ``input`` is ``{"
 "operator_keys", "pinned", "t_min", "t_max"}``: ``bundle`` the proof bundle as a JSON value (a verifier reads its RFC
 8785 bytes), ``policy`` the c2sp.org/tlog-policy text, ``trust_root`` an ``authority-trust-root/0.1`` document,
 ``operator_keys`` key id to base64 raw Ed25519 key, ``pinned`` null or ``{"origin", "size", "root"}`` (root in
-base64), and ``t_min`` and ``t_max`` the interval under review. ``expected`` is ``{"verdict": "pass", "grade"}`` or
-``{"verdict": "fail", "code"}``.
+base64), ``t_min`` and ``t_max`` the interval under review, and ``require`` the grade the caller requires
+(``in_force`` for a bundle that carries the log, ``published`` otherwise). ``expected`` is
+``{"verdict": "pass", "grade"}`` or ``{"verdict": "fail", "code"}``.
+
+A listing's ``supersedes`` and a withdrawal's ``target`` name a statement by its digest, the sha256 of its RFC 8785
+bytes (``statement_digest``), never by a leaf hash.
 
 The expectations are declared here, one per vector, from the format's rules; they are never read back from the
 verifier. Keys derive from fixed seeds and every timestamp is fixed, so the file is byte-identical on every run.
@@ -21,8 +25,8 @@ from typing import Any
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
 from . import witness
-from .authority_registry import BUNDLE_TYPE, STATEMENT_TYPE, envelope, leaf_bytes, pae
-from .core import canonical
+from .authority_registry import BUNDLE_TYPE, ED25519_ORDER, PAYLOAD_TYPE, STATEMENT_TYPE, envelope, leaf_bytes, pae
+from .core import canonical, unb64
 
 ORIGIN = "registry.example/authority-conformance"
 WITNESS_TIME = 1_795_000_000  # 2026-11-17, seconds since the epoch, as c2sp.org/tlog-cosignature dates
@@ -46,6 +50,77 @@ WITNESSES = {name: _key(f"witness-{name}") for name in ("w1", "w2", "w3")}
 GW, TOOL, OTHER, OPERATOR, STRANGER = (_key(n) for n in ("gw", "tool", "other", "operator", "stranger"))
 COMPONENTS = {"gw": (GW, "gateway", "gw:main"), "tool": (TOOL, "tool", "tool:shell"),
               "other": (OTHER, "gateway", "gw:other")}
+
+
+def sdigest(leaf: bytes) -> str:
+    """The statement digest of the statement a leaf carries: the sha256 of its payload bytes, which are RFC 8785."""
+    import json
+
+    return hashlib.sha256(unb64(json.loads(leaf)["payload"])).hexdigest()
+
+
+# A second, equally valid Ed25519 signature over the same bytes (RFC 8032 with another nonce), so a vector can hold
+# two envelopes of one statement that differ in their signature alone. The deterministic signer cannot make one.
+_P = 2**255 - 19
+_D = -121665 * pow(121666, _P - 2, _P) % _P
+
+
+def _recover_x(y: int) -> int:
+    x2 = (y * y - 1) * pow(_D * y * y + 1, _P - 2, _P) % _P
+    x = pow(x2, (_P + 3) // 8, _P)
+    if (x * x - x2) % _P:
+        x = x * pow(2, (_P - 1) // 4, _P) % _P
+    return _P - x if x & 1 else x
+
+
+_GY = 4 * pow(5, _P - 2, _P) % _P
+_GX = _recover_x(_GY)
+_G = (_GX, _GY, 1, _GX * _GY % _P)
+
+
+def _add(p: tuple[int, int, int, int], q: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    a = (p[1] - p[0]) * (q[1] - q[0]) % _P
+    b = (p[1] + p[0]) * (q[1] + q[0]) % _P
+    c = 2 * p[3] * q[3] * _D % _P
+    d = 2 * p[2] * q[2] % _P
+    e, f, g, h = b - a, d - c, d + c, b + a
+    return e * f % _P, g * h % _P, f * g % _P, e * h % _P
+
+
+def _mul(s: int, p: tuple[int, int, int, int]) -> tuple[int, int, int, int]:
+    q = (0, 1, 1, 0)
+    while s:
+        if s & 1:
+            q = _add(q, p)
+        p, s = _add(p, p), s >> 1
+    return q
+
+
+def _point_bytes(p: tuple[int, int, int, int]) -> bytes:
+    zi = pow(p[2], _P - 2, _P)
+    x, y = p[0] * zi % _P, p[1] * zi % _P
+    return (y | ((x & 1) << 255)).to_bytes(32, "little")
+
+
+def hedged_sign(key: Ed25519PrivateKey, message: bytes, salt: bytes) -> bytes:
+    """An Ed25519 signature by ``key`` over ``message`` whose nonce also hashes ``salt``: valid, and not the one the
+    deterministic signer makes."""
+    h = hashlib.sha512(key.private_bytes_raw()).digest()
+    a = (int.from_bytes(h[:32], "little") & ((1 << 254) - 8)) | (1 << 254)
+    r = int.from_bytes(hashlib.sha512(salt + h[32:] + message).digest(), "little") % ED25519_ORDER
+    big_r = _point_bytes(_mul(r, _G))
+    k = int.from_bytes(hashlib.sha512(big_r + _raw(key) + message).digest(), "little") % ED25519_ORDER
+    return big_r + ((r + k * a) % ED25519_ORDER).to_bytes(32, "little")
+
+
+def resigned(leaf: bytes, key: Ed25519PrivateKey, salt: bytes = b"second") -> bytes:
+    """The same statement under a second valid signature by the same key: one statement digest, another leaf."""
+    import json
+
+    env = json.loads(leaf)
+    body = unb64(env["payload"])
+    env["signatures"][0]["sig"] = base64.b64encode(hedged_sign(key, pae(env["payloadType"], body), salt)).decode()
+    return leaf_bytes(env)
 
 
 def policy() -> str:
@@ -91,16 +166,32 @@ def listing(who: str, *, supersedes: str | None = None, valid_from: str = "2026-
 def withdrawal(target: bytes, signer: Ed25519PrivateKey, *, reason: str = "retired",
                effective_from: str = "2026-11-15T00:00:00Z") -> bytes:
     statement = {"_type": STATEMENT_TYPE, "kind": "withdrawal", "registry": ORIGIN,
-                 "target": witness.leaf_hash(target).hex(), "reason": reason, "effective_from": effective_from}
+                 "target": sdigest(target), "reason": reason, "effective_from": effective_from}
     return leaf_bytes(envelope(statement, signer, _raw(signer)))
 
 
-def unknown_version(who: str) -> bytes:
-    key = COMPONENTS[who][0]
-    body = canonical({"_type": "authority-registry-statement/0.2", "kind": "listing", "registry": ORIGIN})
-    ptype = "application/vnd.authority-registry-statement+json;version=0.2"
-    return leaf_bytes({"payloadType": ptype, "payload": base64.b64encode(body).decode(),
-                       "signatures": [{"keyid": _kid(key), "sig": base64.b64encode(key.sign(pae(ptype, body))).decode()}]})
+#: The three forms of a registry statement this reader cannot read: another version of the payload type, another
+#: member of the statement family under the supported payload type, and a kind other than listing or withdrawal.
+UNKNOWN_FORMS: dict[str, tuple[str, dict[str, Any]]] = {
+    "version": ("application/vnd.authority-registry-statement+json;version=0.2",
+                {"_type": "authority-registry-statement/0.2", "kind": "listing", "registry": ORIGIN}),
+    "type": (PAYLOAD_TYPE, {"_type": "authority-registry-statement/0.2", "kind": "listing", "registry": ORIGIN}),
+    "kind": (PAYLOAD_TYPE, {"_type": STATEMENT_TYPE, "kind": "revocation", "registry": ORIGIN}),
+}
+
+
+def signed_leaf(payload_type: str, statement: dict[str, Any], signer: Ed25519PrivateKey,
+                keyid: str | None = None) -> bytes:
+    """A leaf in the one envelope spelling, signed by ``signer`` over the PAE of exactly ``payload_type``."""
+    body = canonical(statement)
+    sig = signer.sign(pae(payload_type, body))
+    return leaf_bytes({"payloadType": payload_type, "payload": base64.b64encode(body).decode(),
+                       "signatures": [{"keyid": keyid or _kid(signer), "sig": base64.b64encode(sig).decode()}]})
+
+
+def unknown_statement(signer: Ed25519PrivateKey, form: str = "version") -> bytes:
+    payload_type, statement = UNKNOWN_FORMS[form]
+    return signed_leaf(payload_type, statement, signer)
 
 
 def rekeyed(leaf: bytes, keyid: str) -> bytes:
@@ -154,7 +245,8 @@ def _case(vid: str, description: str, b: dict[str, Any], expected: dict[str, Any
     return {"id": vid, "description": description, "expected": expected,
             "input": {"bundle": b, "policy": policy(), "trust_root": trust or trust_root(),
                       "operator_keys": {_kid(OPERATOR): base64.b64encode(_raw(OPERATOR)).decode()},
-                      "pinned": pinned, "t_min": t_min, "t_max": t_max}}
+                      "pinned": pinned, "t_min": t_min, "t_max": t_max,
+                      "require": "in_force" if "log" in b else "published"}}
 
 
 def _pass(grade: str) -> dict[str, Any]:
@@ -168,9 +260,9 @@ def _fail(code: str) -> dict[str, Any]:
 def vectors() -> list[dict[str, Any]]:
     gw, tool, other = listing("gw"), listing("tool"), listing("other")
     two, three = [gw, tool], [gw, tool, other]
-    gw_late = listing("gw", supersedes=witness.leaf_hash(gw).hex(), valid_from="2026-11-25T00:00:00Z",
+    gw_late = listing("gw", supersedes=sdigest(gw), valid_from="2026-11-25T00:00:00Z",
                       version="1.1.0")
-    gw_early = listing("gw", supersedes=witness.leaf_hash(gw).hex(), valid_from="2026-11-15T00:00:00Z",
+    gw_early = listing("gw", supersedes=sdigest(gw), valid_from="2026-11-15T00:00:00Z",
                        version="1.1.0")
     w_subject = withdrawal(gw, GW)
     w_operator = withdrawal(gw, OPERATOR, reason="nonconformant")
@@ -188,7 +280,7 @@ def vectors() -> list[dict[str, Any]]:
         _case("REG-06", "full log: a byte-identical replay later in the log has no effect",
               bundle([gw, tool, gw], 0), _pass("in_force")),
         _case("REG-07", "full log: a listing under another key that names this key's head as supersedes has no effect",
-              bundle([gw, listing("other", supersedes=witness.leaf_hash(gw).hex())], 0), _pass("in_force")),
+              bundle([gw, listing("other", supersedes=sdigest(gw))], 0), _pass("in_force")),
         _case("REG-08", "full log: a withdrawal of another key's listing does not count against this one",
               bundle([gw, other, withdrawal(other, OTHER, effective_from="2026-11-10T00:00:00Z")], 0),
               _pass("in_force")),
@@ -240,14 +332,15 @@ def vectors() -> list[dict[str, Any]]:
               pinned=pinned_of(two)),
         _case("REG-29", "full log: a successor that moves its start before its head's has no effect; the bundle "
                         "points at it",
-              bundle([gw, listing("gw", supersedes=witness.leaf_hash(gw).hex(), valid_from="2026-10-15T00:00:00Z",
+              bundle([gw, listing("gw", supersedes=sdigest(gw), valid_from="2026-10-15T00:00:00Z",
                                   version="1.1.0")], 1), _fail("listing_not_established")),
-        _case("REG-30", "full log: a statement of another version of the format sits in the log",
-              bundle([gw, unknown_version("tool")], 0), _fail("registry_statement_unknown")),
+        _case("REG-30", "full log: an operator-signed statement of another version of the format sits in the log; "
+                        "every listing's lifecycle is indeterminate",
+              bundle([gw, unknown_statement(OPERATOR)], 0), _fail("registry_statement_unknown")),
         _case("REG-31", "full log: after a retired withdrawal of the head, the key lists again; the bundle points at "
                         "the new listing",
               bundle([gw, withdrawal(gw, GW, effective_from="2026-11-10T00:00:00Z"),
-                      listing("gw", supersedes=witness.leaf_hash(gw).hex(), valid_from="2026-11-15T00:00:00Z",
+                      listing("gw", supersedes=sdigest(gw), valid_from="2026-11-15T00:00:00Z",
                               version="1.1.0")], 2), _fail("listing_not_established")),
         _case("REG-32", "full log: T's interval straddles the effective_from of a withdrawal",
               bundle([gw, withdrawal(gw, OPERATOR, reason="nonconformant", effective_from="2026-11-20T10:10:00Z")],
@@ -255,4 +348,15 @@ def vectors() -> list[dict[str, Any]]:
         _case("REG-33", "full log: a copy of the listing with another unsigned keyid sits before it, then an "
                         "operator withdrawal of the listing; the copy has no effect and the listing is withdrawn",
               bundle([rekeyed(gw, _kid(TOOL)), gw, w_operator], 1), _fail("listing_withdrawn")),
+        _case("REG-34", "full log: a second signature over a listing in force is the same listing; the bundle names "
+                        "that copy, which established nothing",
+              bundle([gw, tool, resigned(gw, GW)], 2), _fail("listing_not_established")),
+        _case("REG-35", "full log: a byte-identical copy of a listing in force at a later index; the bundle names "
+                        "the copy",
+              bundle([gw, tool, gw], 2), _fail("listing_not_established")),
+        _case("REG-36", "full log: an unknown statement signed by another established key does not block this "
+                        "key's verdict",
+              bundle([gw, tool, unknown_statement(TOOL)], 0), _pass("in_force")),
+        _case("REG-37", "full log: an unknown statement signed by the listing's own key, after the listing",
+              bundle([gw, tool, unknown_statement(GW)], 0), _fail("registry_statement_unknown")),
     ]
