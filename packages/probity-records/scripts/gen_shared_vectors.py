@@ -8,7 +8,8 @@ grant chains, ``identities.json`` journals whose records name the parties to a c
 a permit's later records name, the approver an allow counts), ``approvers.json`` journals whose approval two
 people gave and whose ``approver`` names each counted signer as a list, ``canonical_identity.json`` the canonical identity
 strings of ``canonical_identity_vectors``, ``identity_digests.json`` the identity digests of
-``digests_vectors``, ``delegation.json`` the session-key certificates of ``delegation_vectors``, ``erasure.json`` the record envelope v2 cases of ``erasure_vectors``, ``grant_bodies.json`` and
+``digests_vectors``, ``delegation.json`` the session-key certificates of ``delegation_vectors``, ``erasure.json`` the record envelope v2 cases of ``erasure_vectors``, ``authority_registry.json`` the conformance registry proof bundles of
+``authority_registry_vectors``, ``grant_bodies.json`` and
 ``grant_calls.json`` the grant body grammar and per-call cases of ``grant_body_vectors``. ``canonical.json`` holds bytes and the canonical
 bytes or typed refusal both twins must report for them; ``received.json`` holds journals whose
 signed bytes have no canonical form. Run from the package: ``uv run python
@@ -51,6 +52,9 @@ from probity_records import (
     verify_journal,
 )
 from probity_records import canonical as jcs
+from probity_records.authority_registry_vectors import (
+    vectors as authority_registry_vectors,
+)
 from probity_records.canonical_identity_vectors import (
     vectors as canonical_identity_vectors,
 )
@@ -1255,6 +1259,8 @@ def main(out: Path) -> None:
     (out / "delegation.json").write_text(json.dumps(delegation_vectors(), indent=2, sort_keys=True) + "\n")
     (out / "identity_digests.json").write_text(json.dumps(digest_vectors(), indent=2, sort_keys=True) + "\n")
     (out / "erasure.json").write_text(json.dumps(erasure_vectors(), indent=2, sort_keys=True) + "\n")
+    (out / "authority_registry.json").write_text(json.dumps(authority_registry_vectors(), indent=2, sort_keys=True)
+                                                  + "\n")
     (out / "canonical.json").write_text(json.dumps(canonical_rows(), indent=2, sort_keys=True) + "\n")
     (out / "received.json").write_text(json.dumps(received_rows(), indent=2, sort_keys=True) + "\n")
     (out / "revocation.json").write_text(json.dumps(revocation_rows(), indent=2, sort_keys=True) + "\n")

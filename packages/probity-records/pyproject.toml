@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "probity-records"
-version = "0.13.0"
+version = "0.14.0"
 description = "Signed, offline-verifiable records of agent tool calls: single-use permits, approval binding and lost-reply outcomes"
 readme = "README.md"
 requires-python = ">=3.12"
@@ -15,7 +15,7 @@ dependencies = [
     "cel-expr-python==0.1.3",
     "cryptography>=50,<51",
     "jcs-admit~=0.1.1",
-    "agent-evidence-verify>=0.9.0,<0.12",
+    "agent-evidence-verify>=0.9.0,<0.13",
     "agent-evidence-vectors>=0.38.0,<0.40",
 ]
 keywords = ["ai-agents", "dsse", "in-toto", "approvals", "tool-calls", "audit"]
@@ -28,6 +28,7 @@ Issues = "https://github.com/probityai/probity/issues"
 # depend on it bring their own dependency trees.
 [dependency-groups]
 dev = [
+    "hypothesis>=6.170.14,<7",
     "mypy>=1.18,<2",
     "pytest>=9.2.0,<10",
     "ruff==0.17.3",

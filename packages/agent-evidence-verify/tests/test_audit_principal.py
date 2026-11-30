@@ -14,7 +14,7 @@ from typing import Any
 
 import pytest
 from agent_evidence_verify import adjudicate
-from agent_evidence_verify.adapters import audit_principal
+from agent_evidence_verify.adapters import _audit_record_reader as reader
 
 DATA = Path(__file__).resolve().parent / "data" / "audit-principal"
 MANIFEST = json.loads((DATA / "MANIFEST.json").read_text(encoding="utf-8"))
@@ -104,4 +104,4 @@ def test_thumbprint_reproduces_the_rfc_7638_example() -> None:
         "BJECPebWKRXjBZCiFV4n3oknjhMstn64tZ_2W-5JsGY4Hc5n9yBXArwl93lqt7_RN5w6Cf0h4QyQ5v-65YGjQR0_"
         "FDW2QvzqY368QQMicAtaSqzs8KJZgnYb9c7d0zgdAZHzu6qMQvRL5hajrn1n91CbOpbISD08qNLyrdkt-bFTWhAI"
         "4vMQFh6WeZu0fM4lFd2NcRwr3XPksINHaQ-G_xBniIqbw0Ls1jF44-csFCur-kEgU8awapJzKnqDKgw")}
-    assert audit_principal.jwk_thumbprint(key) == "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
+    assert reader.jwk_thumbprint(key) == "NzbLsXh8uDCcd-6MNwXF4W_7noWXFZAfHkxZsRGC9Xs"
