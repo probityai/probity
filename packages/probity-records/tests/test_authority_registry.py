@@ -138,7 +138,7 @@ def test_the_inclusion_leaf_must_be_a_readable_listing() -> None:
     assert code_of(av.bundle([gw, av.withdrawal(gw, av.GW)], 1, full=False)) == "listing_not_a_listing"
     other_type = ar.leaf_bytes({**_env(gw), "payloadType": "application/vnd.in-toto+json"})
     assert code_of(av.bundle([other_type], 0, full=False)) == "registry_statement_malformed"
-    assert code_of(av.bundle([av.unknown_version("gw")], 0, full=False)) == "registry_statement_unknown"
+    assert code_of(av.bundle([av.unknown_statement(av.GW)], 0, full=False)) == "registry_statement_unknown"
     assert ar.replay([other_type], av.ORIGIN, OPS).ignored == [(0, "registry_statement_malformed")]
 
 
@@ -222,7 +222,8 @@ def test_a_malformed_bundle_is_refused(bundle: dict[str, Any]) -> None:
 
 def test_bundle_bytes_that_are_not_json_are_refused() -> None:
     with pytest.raises(ar.AuthorityRegistryError) as info:
-        ar.verify(b'{"a":1,"a":1}', policy=av.policy(), trust_root=av.trust_root(), t_min=T0, t_max=T1)
+        ar.verify(b'{"a":1,"a":1}', policy=av.policy(), trust_root=av.trust_root(), t_min=T0, t_max=T1,
+                  require="published")
     assert info.value.code == "registry_bundle_malformed"
 
 
