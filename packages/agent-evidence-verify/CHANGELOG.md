@@ -2,6 +2,29 @@
 
 ## Unreleased
 
+- `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
+  `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1`): it decides allow or deny,
+  names the deciding check and says why, in the contract's order. With one record it follows the external-verifier
+  contract of the `vectors-authority-at-dispatch` corpus (exit 0 allow, 1 deny) and gives the corpus's answer on all
+  fourteen cases. `--freshness-limit` selects the deployed limit, and a record stating another one is denied
+  `freshness_limit_not_selected`. Evidence observed after `decisionTime` is denied `evidence_age_inconsistent`;
+  the corpus's reference reader accepts a matching negative age. A record that cannot be judged (a repeated member, a
+  mistyped member, a time with no zone, a payload path outside its directory or through a link that loops, a file that
+  cannot be read) exits 2 naming the member, never allow or deny. Several records, or one with `--summary` or
+  `--expect`, are judged one row each: with no signed outcome a deny fails the run (exit 1), and a record not judged
+  exits 2. Corpus mode answers `authority-at-dispatch/v1` with the same checks.
+- With `--envelopes` or `--suite` and a pinned `--signer`, each record's signed outcome (a CAIP-380 portable proof
+  envelope in the EIP-191 profile) is checked: the qHash, the low-s signature recovered with the package's own
+  secp256k1 code, the did:pkh binding and the pinned signer. Each record is bound to its signed decision by the signed
+  time, request time, payload digest (against the record and the dispatched bytes), status read time, status age
+  limit, delegation, principal, agent wallet and, where signed, the grant (its scope as `allowedActions` less
+  `deniedActions`). An envelope published twice or named by two records fails every record naming it, and sameness is
+  the signed message, not the qHash: a second qHash over the same signature (the did's address in other letter case)
+  counts as the same envelope. Each record is reported on its own row, and a record that cannot be read fails only its
+  row. `--suite` (with a required `--expect`) adds the `SHA256SUMS`, `manifest.json` and `trace.jsonl` checks of a
+  published suite, refuses a suite with no records, a count that is not an integer and a case directory linked out of
+  the suite. Doc: `docs/authority-at-dispatch.md`.
+- `agent_evidence_verify.portable_proof` checks one EIP-191 portable proof envelope from its bytes alone.
 - The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
   The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
   needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve

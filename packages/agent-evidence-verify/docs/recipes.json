@@ -327,6 +327,11 @@
       "sha256": "66f3139503a46af9a04cff5c030c842795535bf6ab40ef1fa35547c1fa8ec0eb"
     },
     {
+      "path": "src/agent_evidence_verify/authority_dispatch.py",
+      "bytes": 48074,
+      "sha256": "b8ea46e4b4247d0ba0bfb744d2afc76f50d6f72d594963a79e6f8bcd4716763b"
+    },
+    {
       "path": "src/agent_evidence_verify/broker_records.py",
       "bytes": 21413,
       "sha256": "26eb2232cb0c29b0c7ad309d8cf97482699b1e879e1e20b383d478e4906582d3"
@@ -338,8 +343,8 @@
     },
     {
       "path": "src/agent_evidence_verify/cli.py",
-      "bytes": 5376,
-      "sha256": "c66037cd0d0f5625f2180da73557668ed8086ecd41366de8e3160f3ad85a893a"
+      "bytes": 5637,
+      "sha256": "8022febd202aa52cd9c1d7f43ff375419f5750c8393d2d2d34482064e89de101"
     },
     {
       "path": "src/agent_evidence_verify/common.py",
@@ -353,8 +358,8 @@
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
-      "bytes": 7740,
-      "sha256": "aface4cf6ccfeedf1f082bd54c4347bc457df15b198b2835f21b95c6a5e62693"
+      "bytes": 8072,
+      "sha256": "6b53faf9c62e6bf843ab5199950d2e84a45e0d4b41db706e7241c58b697809ee"
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
@@ -420,6 +425,11 @@
       "path": "src/agent_evidence_verify/ocsf_decision.py",
       "bytes": 50377,
       "sha256": "a2a4aa71df9ca93a20fea91ef732764c1e0dc0aacf95ba59a505af78506de466"
+    },
+    {
+      "path": "src/agent_evidence_verify/portable_proof.py",
+      "bytes": 9301,
+      "sha256": "d97645746ea54b1a8be77a6e8525f3f7982c32c8fbdbfeffe00f668be2532a91"
     },
     {
       "path": "src/agent_evidence_verify/strictb64.py",

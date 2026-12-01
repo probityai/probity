@@ -9,3 +9,4 @@ recursive-include vectors-operand-lineage *.json *.py *.md
 recursive-include vectors-done-checks *.json *.py *.md
 recursive-include tests *.jsonl *.chain
 recursive-include examples *.chain
+include tests/data/authority-dispatch/proofable-2026-11-23/SHA256SUMS
