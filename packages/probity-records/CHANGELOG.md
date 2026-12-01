@@ -1,5 +1,26 @@
 # Changelog
 
+## Unreleased
+
+- **Added: the caller rule of Revocation Check v1 (`probity_records.passport_check`), with a receipt a second reader
+  can verify.** `decide` takes one observation (the revocation responder's answer, the answer already applied, the
+  held Passport, the action and the organisation's limit for an irreversible one) and returns proceed, refetch or
+  deny with a registered reason, applying sections 5.1 to 5.4 of the specification: the answer's body and status,
+  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time held),
+  the reuse of an earlier answer, and the minimum revision. `sign_receipt` and `verify_receipt` record the observation
+  with the decision, and the reader recomputes the decision from the record and refuses one that does not follow.
+  Pinned by 47 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+- **Registered: 23 refusal codes, 17 under `passport.check` and 6 under `passport.receipt`.**
+  - `passport.check`: `passport_check_age_invalid`, `passport_check_body_invalid`,
+    `passport_check_evaluated_in_future`, `passport_check_identity_unresolved`, `passport_check_irreversible_reuse`,
+    `passport_check_issuer_mismatch`, `passport_check_not_reusable`, `passport_check_observation_invalid`,
+    `passport_check_revision_below_floor`, `passport_check_revision_withdrawn`, `passport_check_revoked`,
+    `passport_check_scope_entry`, `passport_check_stale`, `passport_check_status_not_ok`,
+    `passport_check_subject_mismatch`, `passport_check_superseded` and `passport_check_unanswered`.
+  - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
+    `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
+    `passport_receipt_type_unexpected`.
+
 ## 0.16.0 (2026-12-01)
 
 - **`url_safe` refuses every address literal under `denyPrivate`, and no reader asks which addresses are private.**
