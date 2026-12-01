@@ -247,7 +247,7 @@ TAMPERED: list[tuple[str, str, Callable[[], dict], tuple[str, str]]] = [
      lambda: edited(USER_ROW, createdDateTime="2026-09-19T10:54:59Z"),
      contradicted("issuance-unlogged")),
     ("another tenant's sign-in", "user",
-     lambda: edited(USER_ROW, resourceTenantId=OTHER), contradicted("issuance-unlogged")),
+     lambda: edited(USER_ROW, resourceTenantId=OTHER), left_open("tenant-not-comparable")),
 ]
 
 
@@ -476,6 +476,71 @@ def test_a_window_that_reaches_the_skew_exactly_covers_a_missing_entry(tmp_path:
     assert outcome(result) == contradicted("issuance-unlogged")
 
 
+# --------------------------------------------------------------------------
+# An entry not tied to the pinned tenant is evidence of nothing, and is not
+# dropped either: where it may be the record's own, the record stays open.
+# --------------------------------------------------------------------------
+
+@pytest.mark.parametrize("tenant", [OTHER, "", None, "00000000-0000-0000-0000-000000000000",
+                                    KeyError])
+@pytest.mark.parametrize(("kind", "row"), [("user", USER_ROW), ("service", SERVICE_ROW)])
+def test_a_sign_in_not_tied_to_the_tenant_leaves_the_record_open(
+        tmp_path: Path, tenant: Any, kind: str, row: int) -> None:
+    """A row that names another resource tenant, or none, neither backs the record nor vanishes
+    so that the record reads as unlogged."""
+    result = judge(tmp_path, [record(kind)], edited(row, resourceTenantId=tenant))
+    assert outcome(result) == left_open("tenant-not-comparable")
+    assert result["checks"][0]["backing_events"] == []
+
+
+def test_the_users_home_tenant_does_not_tie_a_row_to_the_issuer(tmp_path: Path) -> None:
+    export = edited(USER_ROW, resourceTenantId=OTHER, homeTenantId=TENANT)
+    assert outcome(judge(tmp_path, [record()], export)) == left_open("tenant-not-comparable")
+
+
+def test_a_foreign_row_with_no_subject_leaves_the_record_open(tmp_path: Path) -> None:
+    export = edited(USER_ROW, resourceTenantId=OTHER, userId=KeyError)
+    assert outcome(judge(tmp_path, [record()], export)) == left_open("tenant-not-comparable")
+
+
+def test_a_pairwise_subject_beside_a_foreign_success_is_open(tmp_path: Path) -> None:
+    export = edited(USER_ROW, resourceTenantId=OTHER)
+    result = judge(tmp_path, [record(subject=PAIRWISE)], export)
+    assert outcome(result) == left_open("tenant-not-comparable")
+
+
+@pytest.mark.parametrize(("members", "expected"), [
+    # Another user's success elsewhere is not this subject's, and the tenant's own log is silent.
+    ({"userId": OTHER}, contradicted("issuance-unlogged")),
+    # A refusal elsewhere cannot be the record's issuance, and is no refusal by this tenant.
+    ({"status": failed()}, contradicted("issuance-unlogged")),
+])
+def test_a_foreign_row_that_cannot_be_the_records_own_is_not_evidence(
+        tmp_path: Path, members: dict, expected: tuple[str, str]) -> None:
+    export = edited(USER_ROW, resourceTenantId=OTHER, **members)
+    assert outcome(judge(tmp_path, [record()], export)) == expected
+
+
+def test_a_foreign_row_does_not_outrank_a_backing_row(tmp_path: Path) -> None:
+    export = second_row(USER_ROW, resourceTenantId=OTHER)
+    result = judge(tmp_path, [record()], export)
+    assert outcome(result) == SUPPORTED
+    assert result["checks"][0]["backing_events"] == [USER_ID]
+
+
+def test_a_foreign_success_of_the_subject_outranks_a_mismatch(tmp_path: Path) -> None:
+    """The tenant's own row names another user, but the record's own may be the foreign one."""
+    export = second_row(USER_ROW, resourceTenantId=OTHER)
+    export["value"][USER_ROW]["userId"] = OTHER
+    assert outcome(judge(tmp_path, [record()], export)) == left_open("tenant-not-comparable")
+
+
+def test_a_foreign_row_leaves_an_uncovered_export_uncovered(tmp_path: Path) -> None:
+    result = judge(tmp_path, [record()], edited(USER_ROW, resourceTenantId=OTHER),
+                   export_sign_in_types=["interactiveUser"])
+    assert outcome(result) == left_open("sign-in-types-uncovered")
+
+
 def test_a_contradiction_outranks_an_open_record(tmp_path: Path) -> None:
     records = [record(subject=PAIRWISE), record("service", subject=OTHER)]
     assert outcome(judge(tmp_path, records, FULL)) == contradicted("issuance-principal-mismatch")
@@ -498,6 +563,30 @@ def test_an_agent_sign_in_no_record_accounts_for_is_reported(tmp_path: Path,
     assert outcome(result) == SUPPORTED
     assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "unknown",
                                     "events": [SERVICE_ID]}
+
+
+@pytest.mark.parametrize("tenant", [OTHER, KeyError])
+def test_an_agent_sign_in_not_tied_to_the_tenant_is_still_reported(tmp_path: Path,
+                                                                   tenant: Any) -> None:
+    """The row is no evidence about a record, but it is a logged issuance no record accounts for;
+    it must not disappear from the check."""
+    other_app = "abcdabcd-1111-4222-8333-944455566677"
+    agent = {"agentType": "agenticAppInstance", "agentSubjectType": "agenticAppInstance"}
+    export = second_row(SERVICE_ROW, appId=other_app, servicePrincipalId=other_app,
+                        resourceTenantId=tenant, agent=agent)
+    if tenant is KeyError:
+        del export["value"][-1]["resourceTenantId"]
+    result = judge(tmp_path, [record("service")], export)
+    assert outcome(result) == SUPPORTED
+    assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "unknown",
+                                    "events": [OTHER]}
+
+
+def test_an_unclassified_foreign_success_leaves_the_agents_unknown(tmp_path: Path) -> None:
+    export = second_row(SERVICE_ROW, appId=OTHER, resourceTenantId=OTHER, agent=None)
+    result = judge(tmp_path, [record("service")], export)
+    assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "unknown",
+                                    "events": []}
 
 
 def test_a_service_principal_is_not_by_that_alone_an_agent(tmp_path: Path) -> None:

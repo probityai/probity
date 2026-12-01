@@ -148,8 +148,12 @@ State what you queried in the assessment's `export_sign_in_types`, which `entra`
 other provider reads. An export with a row that has no `signInEventTypes`, such as a v1.0 export,
 can declare `["interactiveUser"]` only; any wider declaration is refused. The `issuer` must be an
 Entra issuer that names a tenant id (`https://login.microsoftonline.com/<tenant>/v2.0` or
-`https://sts.windows.net/<tenant>/`), and a row whose `resourceTenantId` names another tenant is
-not evidence.
+`https://sts.windows.net/<tenant>/`). A beta row is tied to that tenant when its
+`resourceTenantId` names it. A row whose `resourceTenantId` names another tenant, or that leaves
+it out, is no evidence for or against a record: Microsoft documents `resourceTenantId` as the
+tenant of the resource and the issuer as the tenant of the authenticated user, and nothing ties
+the two together. Such a row is not dropped either. When it is a success by the record's client
+for the record's subject, or for no named subject, the record is `tenant-not-comparable`.
 
 A sign-in succeeded when `status.errorCode` is the integer 0. Every other code, an interrupted
 sign-in's included, is a refusal. A record's `principal.clientId` is matched with `appId`, which every row
@@ -177,18 +181,19 @@ the export could have held the row:
 | `sign-in-types-uncovered` | `export_sign_in_types` lacks one of the four types | `not_established` |
 | `issuance-outside-window` | the window does not reach 300 seconds on each side of the issuance | `not_established` |
 | `subject-not-comparable` | a successful sign-in by the client is near, and the record's subject is not an object id or the row names no subject | `not_established` |
+| `tenant-not-comparable` | a successful sign-in by the client, for the record's subject or naming none, is near in a row not tied to the pinned tenant | `not_established` |
 | `issuance-refused` | a refusal of the client and subject is near; for a subject that is not an object id, any refusal of the client | `contradicted` |
 | `issuance-principal-mismatch` | successful sign-ins by the client are near, each for another subject | `contradicted` |
 | `issuance-unlogged` | no successful sign-in by the client is near | `contradicted` |
 
-`unobserved_issuances` lists successful sign-ins that the row's `agent` member marks as an agent's.
-It reads `pass` only when all four types are declared and every unaccounted success in the window
+`unobserved_issuances` lists successful sign-ins that the row's `agent` member marks as an agent's,
+rows not tied to the pinned tenant included. It reads `pass` only when all four types are declared and every unaccounted success in the window
 says what kind of identity it is.
 
 A backing row shows a successful sign-in by that client and subject near the issuance time. The
 record carries nothing that ties the row to one token. `createdDateTime` is when the sign-in was
-initiated. A row without `resourceTenantId`, which a v1.0 row does not have, is not tied to the
-tenant by its own bytes. The two exports in
+initiated. A v1.0 row has no `resourceTenantId`, so nothing in its own bytes ties it to the
+tenant; it is read as the pinned tenant's. The two exports in
 [tests/data/idp-log-witness-entra](../tests/data/idp-log-witness-entra) are authored from the
 published member names; no tenant produced them. Other Entra log formats, the Azure Monitor
 diagnostic export among them, are not read.

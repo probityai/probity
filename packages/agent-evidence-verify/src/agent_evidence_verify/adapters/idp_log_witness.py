@@ -29,8 +29,12 @@ Three exports are read, each in its published shape:
   managed identity sign-in is ``servicePrincipalId`` and nothing else: a token's ``oid`` and
   ``sub`` name the service principal object, never the application id, so ``appId`` is never a
   subject. An entry of a type the resource does not define, or of both kinds at once, names no
-  subject. An entry whose ``resourceTenantId`` names another tenant than the pinned issuer's is
-  not evidence.
+  subject. An entry is tied to the pinned issuer's tenant when its ``resourceTenantId`` names that
+  tenant, or when it is a v1.0 entry, which has no such member. Any other entry, one whose
+  ``resourceTenantId`` names another tenant or that leaves it out, is never evidence for or
+  against a record: no captured definition says that tenant issued the token, so it can neither
+  back a record nor rule one out. When such an entry could be the record's own issuance, the
+  record is left open.
 
 Entra differs from the other two in what its log can say, so its assessment also takes
 ``export_sign_in_types``, the ``signInEventTypes`` the consumer queried. The log never carries a
@@ -64,6 +68,10 @@ For ``entra``, an entry that backs the record ends the search. Without one:
 ``subject-not-comparable``
     a successful sign-in by that client is near, and either the record's subject is not an object
     id or that entry names no subject, so the log cannot say whose it was (``not_established``);
+``tenant-not-comparable``
+    a successful sign-in by that client, for the record's subject or naming none, is near, and the
+    entry is not tied to the pinned tenant, so the log cannot say whether that tenant issued the
+    token (``not_established``);
 ``issuance-refused``
     a refusal of that client and subject is near. Where the record's subject is not an object id,
     no success is near here, and any refusal of that client counts;
@@ -114,9 +122,9 @@ ENTRA_LIMIT = (
     "the record can be matched to one token by, so a backing entry shows a successful sign-in by "
     "that client and subject near the issuance time, not that it issued this token. A record "
     "subject in GUID form is read as an object id. createdDateTime is when the sign-in was "
-    "initiated. An entry without resourceTenantId, which the v1.0 signIn does not have, is not "
-    "tied to the tenant by its own bytes. export_sign_in_types is the consumer's word for the "
-    "query behind the export."
+    "initiated. A v1.0 entry has no resourceTenantId, so it is not tied to the tenant by its own "
+    "bytes; it is read as the pinned tenant's. export_sign_in_types is the consumer's word for "
+    "the query behind the export."
 )
 
 PROVIDERS = frozenset({"auth0", "entra", "okta"})
@@ -156,6 +164,7 @@ _ENTRA_ISSUER_PATH = re.compile(rf"/(?P<tenant>{_GUID.pattern})(?:/v2\.0)?/?")
 #: The findings that leave the claim open; every other finding contradicts it.
 OPEN_FINDINGS = frozenset({
     "issuance-outside-window", "sign-in-types-uncovered", "subject-not-comparable",
+    "tenant-not-comparable",
 })
 
 #: Auth0 ``sub_profile`` and Okta actor types that mark an agent principal.
@@ -165,16 +174,17 @@ AGENT_MARKERS = frozenset({"ai_agent", "AIAgent", "WorkloadPrincipal"})
 class _Event:
     """One normalized issuance or refusal from the provider's export."""
 
-    __slots__ = ("agent", "at", "classified", "clients", "event_id", "issued", "subjects",
-                 "tenant")
+    __slots__ = ("agent", "at", "classified", "clients", "event_id", "foreign", "issued",
+                 "subjects")
 
     def __init__(self, event_id: str, at: datetime.datetime, clients: set[str],
                  subjects: set[str], issued: bool, agent: bool, *,
-                 classified: bool = True, tenant: str | None = None) -> None:
+                 classified: bool = True, foreign: bool = False) -> None:
         #: Whether the entry says what kind of identity it is for. Only Entra can leave it out.
         self.classified = classified
-        #: The tenant the entry itself names, where the provider's export carries one.
-        self.tenant = tenant
+        #: Whether the entry is not tied to the pinned tenant, so it is never evidence for or
+        #: against a record. Only Entra entries name a tenant.
+        self.foreign = foreign
         self.event_id = event_id
         self.at = at
         self.clients = clients
@@ -343,7 +353,7 @@ def _entra_agent(value: Any, label: str) -> tuple[bool, bool]:
     return any(k in ENTRA_AGENT_TYPES for k in kinds), kinds[0] is not None
 
 
-def _entra_event(item: Any, label: str) -> tuple[_Event, frozenset[str] | None]:
+def _entra_event(item: Any, label: str, tenant: str) -> tuple[_Event, frozenset[str] | None]:
     if not isinstance(item, dict):
         raise CaseError(f"{label}: expected an object")
     event_id = _canonical_id(_string(item.get("id"), f"{label}.id"))
@@ -364,18 +374,21 @@ def _entra_event(item: Any, label: str) -> tuple[_Event, frozenset[str] | None]:
     elif types is None or types <= ENTRA_USER_TYPES:
         subjects = _ids(user)
     agent, classified = _entra_agent(item.get("agent"), f"{label}.agent")
+    # A v1.0 entry (no signInEventTypes) has no resourceTenantId to name; a beta entry that leaves
+    # it out names no tenant, and its absence is not read as the pinned one.
+    own = _entra_id(item.get("resourceTenantId"), f"{label}.resourceTenantId")
+    foreign = own != tenant and not (own is None and types is None)
     event = _Event(event_id, _instant(item.get("createdDateTime"), f"{label}.createdDateTime"),
-                   {client}, subjects, code == 0, agent, classified=classified,
-                   tenant=_entra_id(item.get("resourceTenantId"), f"{label}.resourceTenantId"))
+                   {client}, subjects, code == 0, agent, classified=classified, foreign=foreign)
     return event, types
 
 
-def _entra_events(raw: bytes, declared: frozenset[str]) -> list[_Event]:
+def _entra_events(raw: bytes, declared: frozenset[str], tenant: str) -> list[_Event]:
     events: list[_Event] = []
     seen: set[str] = set()
     for index, item in enumerate(_entra_items(raw)):
         label = f"idp export[{index}]"
-        event, types = _entra_event(item, label)
+        event, types = _entra_event(item, label, tenant)
         if event.event_id in seen:
             raise CaseError(f"{label}.id: the export holds this sign-in twice")
         seen.add(event.event_id)
@@ -418,6 +431,9 @@ def _entra_finding(principal: dict[str, Any], issued_at: datetime.datetime,
     client = _canonical_id(principal["clientId"])
     subject = _canonical_id(principal["subject"])
     near = [e for e in events if abs(e.at - issued_at) <= SKEW and client in e.clients]
+    # An entry not tied to the pinned tenant is evidence of nothing below but the last open case.
+    elsewhere = [e for e in near if e.foreign and e.issued]
+    near = [e for e in near if not e.foreign]
     successes = [e for e in near if e.issued]
     backing = {e.event_id for e in successes if subject in e.subjects}
     if backing:
@@ -432,6 +448,10 @@ def _entra_finding(principal: dict[str, Any], issued_at: datetime.datetime,
     # contradictions below.
     if successes and (not comparable or any(not e.subjects for e in successes)):
         return "subject-not-comparable", set()
+    # A success in another tenant's name, or in none, may be the record's own issuance. A refusal
+    # there cannot be, and a success naming another object id is not this subject's.
+    if any(subject in e.subjects or not e.subjects or not comparable for e in elsewhere):
+        return "tenant-not-comparable", set()
     # A subject the log cannot carry cannot narrow the refusals, and no success is near.
     if any(not e.issued and (subject in e.subjects or not comparable) for e in near):
         return "issuance-refused", set()
@@ -480,7 +500,7 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     if entra != ("export_sign_in_types" in assessment):
         raise CaseError("assessment.export_sign_in_types: required for entra, and read for no "
                         "other provider")
-    tenant = _entra_tenant(issuer) if entra else None
+    tenant = _entra_tenant(issuer) if entra else ""
     declared = _declared_types(assessment["export_sign_in_types"]) if entra else frozenset()
     covered = declared == ENTRA_SIGN_IN_TYPES
     key = _digest(assessment["observer_public_key"], "assessment.observer_public_key")
@@ -506,11 +526,10 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     if export_raw is None:
         return decision(case_id, CLAIM_TYPE, scope, "not_established", "export_unavailable")
     try:
-        events = (_entra_events(export_raw, declared) if entra
+        events = (_entra_events(export_raw, declared, tenant) if entra
                   else READERS[provider](export_raw))
     except UnicodeDecodeError as error:
         raise CaseError("idp export: not UTF-8") from error
-    events = [e for e in events if e.tenant is None or e.tenant == tenant]
 
     checks: list[dict[str, Any]] = []
     found_by: dict[str, str] = {}
