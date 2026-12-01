@@ -25,8 +25,10 @@
   checkpoint and, when a custody is pinned and the checkpoint states none that can be compared, reports
   `key_custody_provenance_malformed`. `windowS` is compared in whole microseconds, so a window past what a
   `timedelta` holds is read (shared vector DG32) instead of raising `OverflowError` in `verify_delegation` and
-  `delegate`. The checkpoint, witness, custody and loss-report stages each refuse the run as `record_check_raised`
-  when they raise. Only the auditor's own mistakes (no key pinned, a trust of the wrong type) still raise.
+  `delegate`; DG33 to DG35 hold both readers to the exact microsecond over the whole range a timestamp spells. A
+  checkpoint statement with no `predicate` member is `checkpoint_invalid:record_statement_malformed`, as one whose
+  predicate is not an object. The checkpoint, witness, custody and loss-report stages each refuse the run as
+  `record_check_raised` when they raise. Only the auditor's own mistakes (no key pinned, a trust of the wrong type) still raise.
 - **Changed: a `Trust` is typed.** `waive_revocation` must be a bool (the text `"false"` or a `0` is refused with
   `TypeError`, in `Trust` and in a trust document), `possession_skew_seconds` a whole number of seconds, 0 or more,
   and `identity_profile` one of `basic` or `strict`. A second reader reads a trust document's `waiveRevocation` the

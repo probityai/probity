@@ -14,6 +14,7 @@ from __future__ import annotations
 import copy
 import hashlib
 from collections.abc import Callable
+from datetime import datetime, timedelta
 from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -24,6 +25,10 @@ from .signing import DELEGATION_DOMAIN, DELEGATION_FORMAT, verify_delegation
 
 NOT_BEFORE, NOT_AFTER = "2026-11-23T12:00:00.000000Z", "2026-11-23T12:10:00.000000Z"
 WINDOW_S = 600
+#: The whole range a timestamp spells (0001-01-01T00:00:00Z to 9999-12-31T23:59:59Z), in seconds: 315537897599, whose
+#: count of microseconds is far above 2**53, so a reader that compares the window in floating point can round it.
+FIRST, LAST = "0001-01-01T00:00:00.000000Z", "9999-12-31T23:59:59.000000Z"
+FULL_RANGE_S = (datetime(9999, 12, 31, 23, 59, 59) - datetime(1, 1, 1)) // timedelta(seconds=1)
 
 
 def _key(seed: str) -> Ed25519PrivateKey:
@@ -88,6 +93,13 @@ COVERS = [
     {"at": "2026-11-23T12:05:00", "description": "an instant with no offset names no instant: outside"},
     {"at": "2026-11-23 12:05:00Z", "description": "outside the timestamp grammar: outside"},
 ]
+#: The instants that bound the whole-range window of DG33, each compared in whole microseconds.
+WHOLE_RANGE_COVERS = [
+    {"at": FIRST, "description": "the first instant a timestamp spells is inside"},
+    {"at": "9999-12-31T23:59:58.999999Z", "description": "one microsecond before notAfter is inside"},
+    {"at": LAST, "description": "the notAfter instant is outside (half-open)"},
+    {"at": "0001-01-01T00:00:00+00:01", "description": "an offset that names an instant before the first: outside"},
+]
 
 #: (id, description, certificate, pinned roots, the code a reader must refuse with, or None for an accepted one).
 CASES: list[tuple[str, str, Any, list[Ed25519PrivateKey], str | None]] = [
@@ -146,6 +158,14 @@ CASES: list[tuple[str, str, Any, list[Ed25519PrivateKey], str | None]] = [
      [ROOT], "delegation_root_key_id_mismatch"),
     ("DG32", "a declared window of 2**53 - 1 seconds, the top of its range, longer than any timedelta holds: accepted",
      signed(body(windowS=2**53 - 1)), [ROOT], None),
+    ("DG33", "a window over the whole range a timestamp spells, exactly as long as declared: accepted",
+     signed(body(notBefore=FIRST, notAfter=LAST, windowS=FULL_RANGE_S)), [ROOT], None),
+    ("DG34", "a window over the whole range a timestamp spells, one microsecond longer than declared",
+     signed(body(notBefore=FIRST, notAfter="9999-12-31T23:59:59.000001Z", windowS=FULL_RANGE_S)), [ROOT],
+     "delegation_window_exceeds_declared"),
+    ("DG35", "a window over the whole range a timestamp spells, declared one second shorter",
+     signed(body(notBefore=FIRST, notAfter=LAST, windowS=FULL_RANGE_S - 1)), [ROOT],
+     "delegation_window_exceeds_declared"),
 ]
 
 
@@ -172,7 +192,8 @@ def vectors() -> list[dict[str, Any]]:
         covers: list[dict[str, Any]] = []
         if code is None:
             d = verify_delegation(cert, [r.public_key() for r in roots])
-            covers = [{**c, "expected": d.covers(c["at"])} for c in (COVERS if vid == "DG01" else COVERS[:4])]
+            instants = {"DG01": COVERS, "DG33": WHOLE_RANGE_COVERS}.get(vid, COVERS[:4])
+            covers = [{**c, "expected": d.covers(c["at"])} for c in instants]
         rows.append({"certificate": cert, "covers": covers, "description": description, "expected": expected,
                      "id": vid, "roots": [_b64(_raw(r)) for r in roots]})
     return rows

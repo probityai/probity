@@ -925,6 +925,34 @@ def test_a_custody_the_checkpoint_states_is_compared_for_a_plain_and_a_delegated
         assert (out["failures"] == []) is ok, (provenance, out["failures"])
 
 
+def test_a_writer_killed_after_its_checkpoint_keeps_the_custody_check_and_never_passes() -> (
+    None
+):
+    # concurrency-crash: the checkpoint was signed over two lines, then the writer was killed mid-append (a torn tail)
+    # or after appending a whole third line it never checkpointed. The custody stage still judges the signed checkpoint.
+    raw_lines = _two_good_lines()
+    third = _journal_lines([(grant_predicate(one_grant(), AT), AT)] * 3)[2].encode()
+    whole = b"\n".join(raw_lines) + b"\n"
+    for provenance, ok in (({"backend": "aws-kms"}, True), ({"backend": "local"}, False)):
+        cp = _checkpoint(raw_lines, provenance)
+        pinned = _fresh_trust(key_custody={GATE.key_id: "aws-kms"})
+        for tail, crash in ((third[:17], "torn"), (third + b"\n", "unchecked")):
+            d = _workdir()
+            (d / JOURNAL_FILE).write_bytes(whole + tail)
+            out = verify_journal(d, PEMS, cp, trust=pinned)
+            custody = [f for f in out["failures"] if f.startswith("key_custody")]
+            assert out["verdict"] != "PASS", (crash, provenance, out)
+            assert not [f for f in out["failures"] if f.startswith("record_check_raised")]
+            assert custody == ([] if ok else [f"key_custody_differs:{GATE.key_id[:12]}:local:aws-kms"]), (
+                crash,
+                out["failures"],
+            )
+            if crash == "torn":
+                assert out["tornTailBytes"] == 17 and out["records"] == 2, out
+            else:
+                assert "checkpoint_count_mismatch:2:3" in out["failures"], out["failures"]
+
+
 @pytest.mark.parametrize(
     "predicate", ["x", ["count"], 7, None, {"count": "1"}, {"count": 2}, {}]
 )

@@ -1042,5 +1042,119 @@
     "roots": [
       "nzdmq53++WPxmivHRetNJMzyexvGk8vjQnNDPZCp2zQ="
     ]
+  },
+  {
+    "certificate": {
+      "body": {
+        "custody": "ours",
+        "format": "probity-key-delegation/v2",
+        "hierarchy": "record",
+        "notAfter": "9999-12-31T23:59:59.000000Z",
+        "notBefore": "0001-01-01T00:00:00.000000Z",
+        "rootKeyId": "8d2f223ebff372e528049d60c9ba15eec1866bc0c953c3446c5b7c274786e932",
+        "rootProvenance": {
+          "backend": "local"
+        },
+        "sessionKey": "nJcTaQCYYknRp5FT2XrtQ7/TlQHeUBSQfH32pGC+/L8=",
+        "tenant": "tenant-a",
+        "windowS": 315537897599
+      },
+      "sig": "Zcdsz19ltn8JZGs/J/hq/YFQ3YJJu8prozFUS2bvLLrhDF9IO4BC7CCn6bHMNOssNw6ZKHMlVqu3FK/syCgIDg=="
+    },
+    "covers": [
+      {
+        "at": "0001-01-01T00:00:00.000000Z",
+        "description": "the first instant a timestamp spells is inside",
+        "expected": true
+      },
+      {
+        "at": "9999-12-31T23:59:58.999999Z",
+        "description": "one microsecond before notAfter is inside",
+        "expected": true
+      },
+      {
+        "at": "9999-12-31T23:59:59.000000Z",
+        "description": "the notAfter instant is outside (half-open)",
+        "expected": false
+      },
+      {
+        "at": "0001-01-01T00:00:00+00:01",
+        "description": "an offset that names an instant before the first: outside",
+        "expected": false
+      }
+    ],
+    "description": "a window over the whole range a timestamp spells, exactly as long as declared: accepted",
+    "expected": {
+      "delegation": {
+        "custody": "ours",
+        "hierarchy": "record",
+        "notAfter": "9999-12-31T23:59:59.000000Z",
+        "notBefore": "0001-01-01T00:00:00.000000Z",
+        "rootKeyId": "8d2f223ebff372e528049d60c9ba15eec1866bc0c953c3446c5b7c274786e932",
+        "sessionKeyId": "5d285dad22528d05329795c3a511a7f074fa15a2fafda860a5a12eff2a462406",
+        "tenant": "tenant-a",
+        "windowS": 315537897599
+      }
+    },
+    "id": "DG33",
+    "roots": [
+      "nzdmq53++WPxmivHRetNJMzyexvGk8vjQnNDPZCp2zQ="
+    ]
+  },
+  {
+    "certificate": {
+      "body": {
+        "custody": "ours",
+        "format": "probity-key-delegation/v2",
+        "hierarchy": "record",
+        "notAfter": "9999-12-31T23:59:59.000001Z",
+        "notBefore": "0001-01-01T00:00:00.000000Z",
+        "rootKeyId": "8d2f223ebff372e528049d60c9ba15eec1866bc0c953c3446c5b7c274786e932",
+        "rootProvenance": {
+          "backend": "local"
+        },
+        "sessionKey": "nJcTaQCYYknRp5FT2XrtQ7/TlQHeUBSQfH32pGC+/L8=",
+        "tenant": "tenant-a",
+        "windowS": 315537897599
+      },
+      "sig": "mgZ690vroRrKIrBH0ztp71+QByAuS87VnSbqs179wofwTx2POwxpMS5dts5Cdpa3AvtrQdTDZvWcVOjYSMguAQ=="
+    },
+    "covers": [],
+    "description": "a window over the whole range a timestamp spells, one microsecond longer than declared",
+    "expected": {
+      "refused": "delegation_window_exceeds_declared"
+    },
+    "id": "DG34",
+    "roots": [
+      "nzdmq53++WPxmivHRetNJMzyexvGk8vjQnNDPZCp2zQ="
+    ]
+  },
+  {
+    "certificate": {
+      "body": {
+        "custody": "ours",
+        "format": "probity-key-delegation/v2",
+        "hierarchy": "record",
+        "notAfter": "9999-12-31T23:59:59.000000Z",
+        "notBefore": "0001-01-01T00:00:00.000000Z",
+        "rootKeyId": "8d2f223ebff372e528049d60c9ba15eec1866bc0c953c3446c5b7c274786e932",
+        "rootProvenance": {
+          "backend": "local"
+        },
+        "sessionKey": "nJcTaQCYYknRp5FT2XrtQ7/TlQHeUBSQfH32pGC+/L8=",
+        "tenant": "tenant-a",
+        "windowS": 315537897598
+      },
+      "sig": "dF/6nrKx2malQLmXHz+JSuCDne6q3YytI2kQNIR5vpFBK9SiAuccf5waQQNW56v7HDSamESbXBki5upsMaYuAg=="
+    },
+    "covers": [],
+    "description": "a window over the whole range a timestamp spells, declared one second shorter",
+    "expected": {
+      "refused": "delegation_window_exceeds_declared"
+    },
+    "id": "DG35",
+    "roots": [
+      "nzdmq53++WPxmivHRetNJMzyexvGk8vjQnNDPZCp2zQ="
+    ]
   }
 ]
