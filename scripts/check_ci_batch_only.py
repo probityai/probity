@@ -264,7 +264,7 @@ def _condition(holder: dict) -> tuple:
     if "if" not in holder:
         return ("lit", True)
     raw = holder["if"]
-    if not isinstance(raw, str) or raw.strip() == "":
+    if not isinstance(raw, str):
         raise wx.ExprError("its if: is not an expression")
     return wx.parse_if(raw)
 
@@ -334,15 +334,13 @@ class _Queue:
     def _output_value(raw: Any, ctx: wx.Context, why: str) -> Any:
         if not isinstance(raw, str):
             return wx.Unknown(why)
-        text = raw.strip()
-        if "${{" not in text:
-            return raw
         try:
-            if text.startswith("${{") and text.endswith("}}") and text.count("${{") == 1:
-                return wx.text(wx.evaluate(wx.parse(text[3:-2]), ctx))
+            if wx.segments(raw) is None:
+                return raw
+            node = wx.whole_template(raw)
         except wx.ExprError:
-            pass
-        return wx.Unknown(why)
+            return wx.Unknown(why)
+        return wx.Unknown(why) if node is None else wx.text(wx.evaluate(node, ctx))
 
     def independent(self, path: tuple[str, ...], scope: Scope, job_id: str,
                     seen: frozenset = frozenset()) -> bool:
@@ -604,16 +602,16 @@ class _Queue:
                 continue
             try:
                 parts = wx.template_parts(raw)
+                whole = wx.whole_template(raw)
             except wx.ExprError:
                 values[key], independent[key] = wx.Unknown(f"inputs.{name}"), False
                 continue
             independent[key] = all(self.independent(p, scope, job_id) for part in parts for p in wx.references(part))
-            text = raw.strip()
             if not parts:
                 values[key] = _typed(raw, kind)
                 independent[key] = not isinstance(values[key], wx.Unknown)
-            elif text.startswith("${{") and text.endswith("}}") and text.count("${{") == 1:
-                values[key] = wx.evaluate(parts[0], ctx)
+            elif whole is not None:
+                values[key] = wx.evaluate(whole, ctx)
             else:
                 values[key] = wx.Unknown(f"inputs.{name}")
         return values, independent

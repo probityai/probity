@@ -250,16 +250,61 @@ def test_nesting_has_a_limit():
         wx.parse("!" * 200 + "a")
 
 
-@pytest.mark.parametrize("raw,ok", [
-    ("${{ a }}", True), ("  ${{ a }}\n", True), ("a == 'b'", True),
-    ("${{ a }} && b", False), ("a && ${{ b }}", False), ("${{ a }}${{ b }}", False),
+SUCCESS = ("call", "success", ())
+
+
+@pytest.mark.parametrize("raw,tree", [
+    # no ${{: the text is the condition (ConvertToIfCondition)
+    ("a == 'b'", ("cmp", "==", ("ctx", "a"), ("lit", "b"))),
+    ("", SUCCESS), ("  \t\n", SUCCESS), ("\v\f", SUCCESS),
+    # one ${{ }} spanning the whole text: its expression, nothing stripped around it
+    ("${{ a }}", ("ctx", "a")),
+    ("${{a}}", ("ctx", "a")),
+    ("${{ '}}' == a }}", ("cmp", "==", ("lit", "}}"), ("ctx", "a"))),
+    ("${{ a == 'x}}y' }}", ("cmp", "==", ("ctx", "a"), ("lit", "x}}y"))),
+    # an expression of quoted strings only is text, and that text is the condition (ParseScalar 580-587)
+    ("${{ 'github.event_name == ''push''' }}", ("cmp", "==", ("prop", ("ctx", "github"), "event_name"), ("lit", "push"))),
+    ("${{ '' }}", SUCCESS),
+    ("${{ ' ' }}", SUCCESS),
+    ("${{ 'a' }}", ("ctx", "a")),
+    # literal text around or between segments: a format() string template
+    ("  ${{ a }}\n", ("template", ("  ", ("ctx", "a"), "\n"))),
+    ("${{ a }} && false", ("template", (("ctx", "a"), " && false"))),
+    ("a && ${{ b }}", ("template", ("a && ", ("ctx", "b")))),
+    ("${{ a }}${{ b }}", ("template", (("ctx", "a"), ("ctx", "b")))),
 ])
-def test_if_text_is_wrapped_whole_or_not_at_all(raw, ok):
-    if ok:
+def test_if_text_is_read_as_github_reads_it(raw, tree):
+    assert wx.parse_if(raw) == tree
+
+
+@pytest.mark.parametrize("raw", [
+    "${{ a", "${{ 'a }}", "${{ }}", "${{ a }} ${{ ( }}", " ", "  ", "$­{{ a }}", "${‍{ a }}",
+    "${{ 'a' 'b' }}", "${{ 'a ' }}",
+])
+def test_if_text_it_cannot_read_is_an_error(raw):
+    with pytest.raises(wx.ExprError):
         wx.parse_if(raw)
-    else:
-        with pytest.raises(wx.ExprError):
-            wx.parse_if(raw)
+
+
+def test_a_template_is_true_only_when_its_literal_text_is_not_empty():
+    ctx = wx.Context({"a": wx.Unknown("a")})
+    assert wx.evaluate(wx.parse_if("x${{ a }}"), ctx).truth is True
+    assert wx.evaluate(wx.parse_if("${{ a }}${{ a }}"), ctx).truth is None
+    node = wx.parse_if("{'${{ a }}'}${{ b.c }}")
+    assert wx.references(node) == [("a",), ("b", "c")]
+    assert wx.render(node) == "format('{{''{0}''}}{1}', a, b.c)"
+
+
+def test_whole_templates_and_their_parts():
+    assert wx.whole_template("${{ a }}") == ("ctx", "a")
+    assert wx.whole_template("${{ 'x' }}") == ("lit", "x")
+    assert wx.whole_template(" ${{ a }}") is None
+    assert wx.whole_template("${{ a }}${{ b }}") is None
+    assert wx.whole_template("plain") is None
+    assert wx.segments("plain") is None
+    assert wx.segments("a${{ b }}c${{ '}}' }}") == [(1, 9, " b "), (10, 21, " '}}' ")]
+    with pytest.raises(wx.ExprError):
+        wx.whole_template("${{ a")
 
 
 def test_template_parts_and_references():

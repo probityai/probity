@@ -236,8 +236,27 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         self.assertRefused(CHECK.check_queue("ci.yml", after), "job a")
         self.assertEqual(CHECK.check_queue("x.yml", "on: push\njobs:\n  a:\n    if: github.event_name == 'push'\n"), [])
 
-    def test_a_template_that_does_not_wrap_the_whole_condition_is_refused(self):
-        self.assertRefused(job_if("${{ github.event_name == 'merge_group' }} && false"), "reads it as a string")
+    def test_if_text_is_read_as_github_reads_it(self):
+        # Literal text beside ${{ }} makes a format() string that is always true (TemplateReader.ParseScalar):
+        # the job runs on every event, so the queue keeps it and a plain pull request starts it.
+        for condition in ("${{ github.event_name == 'merge_group' }} && false",
+                          ">\n      ${{ github.event_name == 'push' }}",  # D8: the folded scalar ends in a newline
+                          "\"${{ github.event_name == 'push' }} \""):
+            with self.subTest(condition=condition):
+                self.assertEqual(job_if(condition), [])
+        pr = "on:\n  pull_request:\njobs:\n  a:\n    runs-on: x\n    if: {}\n"
+        for condition in (">\n      ${{ github.event_name != 'pull_request' }}",  # D9
+                          "\"${{ github.event_name != 'pull_request' }} \"",  # D10
+                          "''", "\"  \"", "${{ '' }}"):  # an empty condition is success()
+            with self.subTest(condition=condition):
+                self.assertIn("job a can run on a plain pull_request", " ".join(pr_findings(pr.format(condition))))
+        # A whole ${{ }} made only of quoted strings is text, and that text is the condition GitHub runs.
+        self.assertRefused(job_if("${{ 'github.event_name == ''push''' }}"), "job a", "github.event_name")
+        self.assertEqual(pr_findings(pr.format("${{ 'github.event_name != ''pull_request''' }}")), [])
+        # A }} inside a quoted string does not close the expression.
+        self.assertEqual(job_if("${{ github.event_name != 'x}}' }}"), [])
+        self.assertRefused(job_if("${{ github.event_name == 'x}}' || github.event_name == 'push' }}"), "job a")
+        self.assertRefused(job_if("\"$\u00ad{{ github.event_name == 'push' }}\""), "cannot be read")
 
     def test_text_it_cannot_read_is_refused(self):
         for condition in ("${{ github.event_name ?? 'x' }}", "\"github.event_name\u00a0== 'push'\"", "nope()",

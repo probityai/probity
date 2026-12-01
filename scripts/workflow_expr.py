@@ -36,6 +36,7 @@ to start with, or a prefix it is known not to start with, each compared by ASCII
 from __future__ import annotations
 
 import re
+import unicodedata
 from dataclasses import dataclass, field
 from typing import Any
 
@@ -157,7 +158,8 @@ def tokenize(text: str) -> list[tuple[str, Any]]:
 
 # --- parser ------------------------------------------------------------------------------------
 # AST nodes are tuples: ("lit", v) ("num", text) ("ctx", name) ("prop", node, name) ("index", node, node)
-# ("filter", node) ("not", node) ("and", l, r) ("or", l, r) ("cmp", op, l, r) ("call", name, args)
+# ("filter", node) ("not", node) ("and", l, r) ("or", l, r) ("cmp", op, l, r) ("call", name, args), and
+# ("template", pieces) for a string template, whose pieces are literal text and expression nodes.
 
 
 class _Parser:
@@ -308,33 +310,120 @@ def parse(text: str) -> tuple:
     return node
 
 
-def parse_if(raw: str) -> tuple:
-    """Parse the text of an `if:`: an expression, either bare or wrapped whole in one ${{ }}.
+# --- templates ---------------------------------------------------------------------------------
+# A port of TemplateReader.ParseScalar (TemplateReader.cs lines 484 to 620) and of
+# PipelineTemplateConverter.ConvertToIfCondition (lines 665 to 688). Nothing is stripped first.
 
-    GitHub reads a value that holds ${{ }} anywhere but around the whole text as a string
-    template, whose result is a non-empty string and so always true. That form is refused.
+_TRIM = " \t\n\r\v\f"  # the ASCII characters .NET's Trim and IsNullOrWhiteSpace remove
+
+
+def _hidden(raw: str) -> str:
+    # .NET's String.IndexOf(String) compares by culture, which skips characters such as a soft hyphen or a
+    # zero-width joiner (Unicode format characters). Text where they could hide or reveal a ${{ is refused.
+    return "".join(c for c in raw if unicodedata.category(c) != "Cf")
+
+
+def segments(raw: str) -> list[tuple[int, int, str]] | None:
+    """The ${{ }} segments of a scalar as ParseScalar finds them: (start, end, inner), with `end` one past
+    the closing }}. A }} inside a quoted string does not close a segment. None when there is no ${{."""
+    if _hidden(raw).count("${{") != raw.count("${{"):
+        raise ExprError("${{ is split by a character GitHub's text search may skip")
+    if "${{" not in raw:
+        return None
+    out, i = [], 0
+    while (start := raw.find("${{", i)) >= 0:
+        end, in_string = -1, False
+        for j in range(start + 3, len(raw)):
+            if raw[j] == "'":
+                in_string = not in_string
+            elif not in_string and raw[j] == "}" and raw[j - 1] == "}":
+                end = j
+                break
+        if end < 0:
+            raise ExprError("a ${{ is not closed")
+        out.append((start, end + 1, raw[start + 3:end - 1]))
+        i = end + 1
+    return out
+
+
+def _whole(segs: list[tuple[int, int, str]] | None, raw: str) -> str | None:
+    """The inner text when one segment spans the whole scalar, else None."""
+    if segs and len(segs) == 1 and segs[0][0] == 0 and segs[0][1] == len(raw):
+        return segs[0][2]
+    return None
+
+
+def _expression_string(trimmed: str) -> str | None:
+    """TemplateReader.IsExpressionString: the text of an expression that is only quoted strings, else None."""
+    out, in_string = [], False
+    for i, c in enumerate(trimmed):
+        if c == "'":
+            in_string = not in_string
+            if in_string and i != 0:
+                out.append(c)
+        elif not in_string:
+            return None
+        else:
+            out.append(c)
+    return "".join(out)
+
+
+def _blank(text: str) -> bool:
+    """String.IsNullOrWhiteSpace, decided where Python and .NET agree on what whitespace is."""
+    if text.strip(_TRIM) == "":
+        return True
+    if text.isspace():
+        raise ExprError("the text is only whitespace that GitHub and this check may count differently")
+    return False
+
+
+def parse_if(raw: str) -> tuple:
+    """The condition GitHub runs for the text of an `if:`.
+
+    - text with no ${{ is the condition itself;
+    - one ${{ }} that spans the whole text is its expression, except that an expression made only of
+      quoted strings is read as text (ParseScalar), and that text is then the condition;
+    - a condition that is empty or whitespace is success() (ConvertToIfCondition);
+    - anything else is a string template: GitHub joins the literal text and the values with format(),
+      so the condition is a string, truthy whenever the literal text outside the segments is not empty.
     """
-    text = raw.strip(_SPACE)
-    if text.startswith("${{") and text.endswith("}}"):
-        inner = text[3:-2]
-        if "${{" not in inner:
-            return parse(inner)
-    if "${{" in text:
-        raise ExprError("${{ }} does not wrap the whole condition, so GitHub reads it as a string")
-    return parse(text)
+    segs = segments(raw)
+    inner = _whole(segs, raw)
+    if segs is None:
+        condition = raw
+    elif inner is not None:
+        node = parse(inner)
+        condition = _expression_string(inner.strip(_TRIM))
+        if condition is None:
+            return node
+    else:
+        return _template(raw, segs)
+    return ("call", "success", ()) if _blank(condition) else parse(condition)
+
+
+def _template(raw: str, segs: list[tuple[int, int, str]]) -> tuple:
+    pieces: list[Any] = []
+    last = 0
+    for start, end, inner in segs:
+        if start > last:
+            pieces.append(raw[last:start])
+        pieces.append(parse(inner))
+        last = end
+    if last < len(raw):
+        pieces.append(raw[last:])
+    return ("template", tuple(pieces))
 
 
 def template_parts(raw: str) -> list[tuple]:
     """The expressions inside a value that may hold ${{ }} templates (a `with:` or `outputs:` value)."""
-    out = []
-    rest = raw
-    while (start := rest.find("${{")) >= 0:
-        end = rest.find("}}", start + 3)
-        if end < 0:
-            raise ExprError("a ${{ is not closed")
-        out.append(parse(rest[start + 3:end]))
-        rest = rest[end + 2:]
-    return out
+    return [parse(inner) for _, _, inner in segments(raw) or []]
+
+
+def whole_template(raw: str) -> tuple | None:
+    """The expression when one ${{ }} spans the whole text, else None. (A whole expression made only of
+    quoted strings reads as its text, which is the value that expression has, so no special case.)"""
+    inner = _whole(segments(raw), raw)
+    return None if inner is None else parse(inner)
 
 
 # --- evaluation --------------------------------------------------------------------------------
@@ -447,6 +536,10 @@ def evaluate(node: tuple, ctx: Context) -> Any:
         if isinstance(eq, Unknown) or node[1] == "==":
             return eq
         return not eq
+    if kind == "template":
+        # format() keeps the literal text, so the string is truthy when that text is not empty.
+        literal = "".join(p for p in node[1] if isinstance(p, str))
+        return Unknown("a string template", True if literal else None)
     if kind == "call":
         name = node[1]
         if name in STATUS_FUNCTIONS:
@@ -533,6 +626,10 @@ def references(node: tuple) -> list[tuple[str, ...]]:
         elif kind == "cmp":
             walk(n[2])
             walk(n[3])
+        elif kind == "template":
+            for p in n[1]:
+                if not isinstance(p, str):
+                    walk(p)
         elif kind == "call":
             if n[1] in STATUS_FUNCTIONS or n[1] == "hashfiles":
                 out.append(("()", n[1]))
@@ -572,6 +669,16 @@ def render(node: tuple) -> str:
         return f"{_postfix_base(node[1])}[{render(node[2])}]"
     if kind == "filter":
         return f"{_postfix_base(node[1])}.*"
+    if kind == "template":
+        # The format() call GitHub builds for a string template (ParseScalar lines 595 to 619).
+        fmt, args = "", []
+        for p in node[1]:
+            if isinstance(p, str):
+                fmt += p.replace("'", "''").replace("{", "{{").replace("}", "}}")
+            else:
+                fmt += "{" + str(len(args)) + "}"
+                args.append(render(p))
+        return f"format('{fmt}', {', '.join(args)})"
     if kind == "not":
         inner = render(node[1])
         return f"!({inner})" if node[1][0] == "cmp" else f"!{inner}"
