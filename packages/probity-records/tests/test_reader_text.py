@@ -71,7 +71,7 @@ TS_PINNED: dict[str, dict[str, int]] = {
     'identity.ts': {'parseInt()': 1, 'toLowerCase()': 1},
     'revocation.ts': {'Date': 1},
     'sf.ts': {'Number()': 1, 'String()': 1},
-    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 35, 'trim()': 1},
+    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 35},
     'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'net address parser': 1, 'parseInt()': 1,
                       'toLowerCase()': 11, 'trim()': 1},
 }

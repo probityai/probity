@@ -850,7 +850,7 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
                 payload, cp_signer = open_envelope(dict(checkpoint_env), keys)
                 signer_ids.add(cp_signer)
                 signed = admitted_loads(payload)
-                cp = signed["predicate"] if isinstance(signed, dict) else None
+                cp = signed.get("predicate") if isinstance(signed, dict) else None
                 if not isinstance(cp, dict):
                     cp = None
                     raise ValueError("record_statement_malformed")
