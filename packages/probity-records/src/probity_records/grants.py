@@ -52,7 +52,7 @@ authorize, intent and effect records, so an outsider walks grant to permit to ef
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
@@ -411,7 +411,7 @@ _STRUCTURE: dict[tuple[str, frozenset[str]], tuple[tuple[str, ...], tuple[str, .
 _STRUCTURE_MAX = 4096
 
 
-def _structure(chain: list[Mapping[str, Any]], root_key_ids: frozenset[str]) -> tuple[tuple[str, ...], tuple[str, ...], str]:
+def _structure(chain: Sequence[Mapping[str, Any]], root_key_ids: frozenset[str]) -> tuple[tuple[str, ...], tuple[str, ...], str]:
     """The time-independent half of a chain check: shapes, signatures, root trust, parent links and
     the narrowing proof. Returns (issuer key ids, grant digests, "ok" or the refusal). Memoised on
     the exact chain content and the pinned roots, so an altered byte anywhere misses the cache."""
@@ -464,7 +464,7 @@ def _structure(chain: list[Mapping[str, Any]], root_key_ids: frozenset[str]) -> 
     return out
 
 
-def verify_chain(chain: list[Mapping[str, Any]], root_key_ids: set[str], at: str,
+def verify_chain(chain: Sequence[Mapping[str, Any]], root_key_ids: set[str], at: str,
                  revoked_grants: set[str] | None = None,
                  key_revoked: Any = None) -> tuple[dict[str, Any] | None, str]:
     """Verify a root-to-leaf grant chain at time ``at``.
@@ -497,7 +497,7 @@ def verify_chain(chain: list[Mapping[str, Any]], root_key_ids: set[str], at: str
     return dict(chain[-1]["body"]), "ok"
 
 
-def chain_problem(chain: list[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> str | None:
+def chain_problem(chain: Sequence[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> str | None:
     """None when ``chain`` is a well-formed chain rooted in a pinned issuer whose every link verifies and narrows
     its parent; otherwise the first defect. Time-independent: the window, the review date and revocation are
     judged per use (``verify_chain``)."""
@@ -507,7 +507,7 @@ def chain_problem(chain: list[Mapping[str, Any]], root_key_ids: set[str] | froze
     return None if result == "ok" else result
 
 
-def chain_digests(chain: list[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> dict[str, dict[str, Any]]:
+def chain_digests(chain: Sequence[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> dict[str, dict[str, Any]]:
     """Every grant body of a structurally verified chain, by digest; empty when the chain does not verify."""
     if not chain:
         return {}
@@ -545,7 +545,7 @@ def verify_call_under_grant(leaf: Mapping[str, Any], tool: str, args: Any, ctx: 
     return "approval_required" if spec.get("approval", "none") == "required" else "ok"
 
 
-def verify_grant_allow(chain: list[Mapping[str, Any]], tool: str, args: Any, at: str, root_key_ids: set[str],
+def verify_grant_allow(chain: Sequence[Mapping[str, Any]], tool: str, args: Any, at: str, root_key_ids: set[str],
               revoked_grants: set[str] | None = None, key_revoked: Any = None,
               ctx: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Re-derive, offline, what a grant chain allows for one recorded call: ``{"decision", "reason", "grantDigest", "chain"}``.
@@ -562,7 +562,7 @@ def verify_grant_allow(chain: list[Mapping[str, Any]], tool: str, args: Any, at:
             "chain": [grant_digest(g["body"]) for g in chain]}
 
 
-def grant_evidence(chain: list[Mapping[str, Any]], args: Any, ctx: Mapping[str, Any] | None = None,
+def grant_evidence(chain: Sequence[Mapping[str, Any]], args: Any, ctx: Mapping[str, Any] | None = None,
                    possession: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """What a tool-call record carries so an outsider re-runs the grant check offline. ``possession`` is the
     record of the proof the presenter gave (``possession.possession_record``): the verifier checks it names the

@@ -14,7 +14,7 @@ from __future__ import annotations
 import base64
 import json
 import tempfile
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
@@ -102,9 +102,9 @@ def judge_approval_binding(record: Mapping[str, Any], payload: bytes) -> dict[st
 
 
 def build_uncertain_effect(*, record_id: str, action: str, operation_id: str, idempotency_key: str,
-                           args_sha256_hex: str, attempts: list[Mapping[str, Any]], owner_id: str,
+                           args_sha256_hex: str, attempts: Sequence[Mapping[str, Any]], owner_id: str,
                            owner_effects: int, outcome: str, as_of: str,
-                           reconciliations: list[Mapping[str, Any]] | None = None,
+                           reconciliations: Sequence[Mapping[str, Any]] | None = None,
                            deduplicates_by_key: bool = False,
                            key_retention_seconds: float | None = None) -> dict[str, Any]:
     """An uncertain_effect/v1 record. ``attempts`` items carry ``dispatchedAt`` and ``reply``.
@@ -174,7 +174,7 @@ def embed_approval_binding(record: Mapping[str, Any], payload: bytes, approval_s
 
 def tool_call_predicate(*, phase: str, run_id: str, tool_call_id: str, tool: str, args_sha256_hex: str,
                         permit_id: str | None, decision: str | None = None, reason: str | None = None,
-                        approval_bindings: list[Mapping[str, Any]] | None = None, threshold: int | None = None,
+                        approval_bindings: Sequence[Mapping[str, Any]] | None = None, threshold: int | None = None,
                         approval_policy: str | None = None,
                         outcome: str | None = None,
                         result_sha256: str | None = None, uncertain_effect: Mapping[str, Any] | None = None,
