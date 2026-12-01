@@ -189,6 +189,11 @@ def test_admission_of_values_json_cannot_spell(value: Any, reason: str | None) -
     assert refused.value.reason == reason
 
 
+def test_null_and_the_booleans_are_admitted_as_themselves() -> None:
+    assert dcb.identity_sha256([None, True, False, {"n": None}]) == hashlib.sha256(
+        b'[null,true,false,{"n":null}]').digest()
+
+
 def test_an_array_64_deep_is_admitted_and_65_deep_is_not() -> None:
     value: Any = 0
     for _ in range(64):
