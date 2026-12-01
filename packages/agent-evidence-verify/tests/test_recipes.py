@@ -161,8 +161,8 @@ def _edit(path, pattern, replacement):
 
 def test_dependency_bot_bump_of_optional_extra_keeps_index_current(repository, monkeypatch, capsys):
     _generate(repository, monkeypatch)
-    _edit(repository / "pyproject.toml", rb'"a2a-sdk\[http-server\]==[^"]+"',
-          b'"a2a-sdk[http-server]==99.0.0"')
+    _edit(repository / "pyproject.toml", rb'"a2a-sdk\[http-server\][^"]*"',
+          b'"a2a-sdk[http-server]>=99,<100"')
     _edit(repository / "pyproject.toml", rb'"pytest>=[^"]+"', b'"pytest>=99,<100"')
     code, err = _check(repository, monkeypatch, capsys)
     assert code == 0, err

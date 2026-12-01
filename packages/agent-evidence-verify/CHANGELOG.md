@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
+  The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
+  needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve
+  against this extra.
+
 ### Microsoft Entra in `idp_log_witness/v1`
 
 - The provider `entra` reconciles records with Microsoft Graph `signIn` objects. Its assessment also takes
@@ -16,10 +21,10 @@
   reads `pass` only when every unaccounted success says, in both `agent` members, that it is not an agent's. A response
   that carries `@odata.nextLink`, a repeated sign-in id, an absent or nil `appId` and an `errorCode` that is not an
   integer are invalid input. The `auth0` and `okta` rules for a record are unchanged.
-- An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.10.0 raised
-  `TypeError` on it. A number or a boolean there is invalid input too, where 0.10.0 read it as some other value.
+- An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.11.0 raised
+  `TypeError` on it. A number or a boolean there is invalid input too, where 0.11.0 read it as some other value.
 
-## 0.11.0 (unreleased)
+## 0.11.0 (2026-11-30)
 
 A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for
 revision 05 can be checked before that revision is published.
