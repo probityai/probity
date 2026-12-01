@@ -210,9 +210,11 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
 
 
 #: Crash sentinels: each makes one function raise ``KeyError("crash")`` on entry. Every distinct killer is run under
-#: every sentinel, and none may count as killed. _root_pin (a policy refusal) and _fingerprint (read directly by the
-#: Base64URL spelling killer) are reached by killers no other sentinel reaches.
-SENTINELS = ("_admit", "identity_key", "_delegation", "walk", "_root_bindings", "_root_pin", "_fingerprint")
+#: every sentinel, and none may count as killed. _root_pin (a policy refusal), _fingerprint (read directly by the
+#: Base64URL spelling killer) and _verdict (read directly by the verdict-order killer) are reached by killers no other
+#: sentinel reaches.
+SENTINELS = ("_admit", "identity_key", "_delegation", "walk", "_root_bindings", "_root_pin", "_fingerprint",
+             "_verdict")
 
 
 def _apply(tree: Path, edits: list[tuple[str, str]]) -> None:
