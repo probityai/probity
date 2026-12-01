@@ -19,10 +19,9 @@ import tomllib
 from pathlib import Path
 
 import pytest
+from agent_evidence_verify import execution_evidence
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
-from agent_evidence_verify import execution_evidence
 
 PACKAGE = Path(__file__).resolve().parents[1]
 SOURCE = PACKAGE / "src" / "agent_evidence_verify"
@@ -61,9 +60,9 @@ def signing_code(path: Path) -> list[str]:
         elif isinstance(node, ast.Import):
             found += [f"{node.lineno}:import {a.name}" for a in node.names
                       if a.name.split(".")[0] in SIGNING_PACKAGES]
-        elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
-            if node.module.split(".")[0] in SIGNING_PACKAGES:
-                found.append(f"{node.lineno}:from {node.module}")
+        elif (isinstance(node, ast.ImportFrom) and node.level == 0 and node.module
+              and node.module.split(".")[0] in SIGNING_PACKAGES):
+            found.append(f"{node.lineno}:from {node.module}")
     return found
 
 

@@ -14,22 +14,43 @@ from probity_records.grants import body_problem, tools_problem
 
 SHARED = Path(__file__).resolve().parents[1] / "vectors" / "shared"
 BODIES = json.loads((SHARED / "grant_bodies.json").read_text(encoding="utf-8"))
-TOOL_VECTORS = [v for v in BODIES if isinstance(v["body"], dict) and "tools" in v["body"]]
+TOOL_VECTORS = [
+    v for v in BODIES if isinstance(v["body"], dict) and "tools" in v["body"]
+]
 
 # Any JSON value: what a token's or a grant's ``tools`` member can hold.
 JSON = st.recursive(
-    st.none() | st.booleans() | st.integers() | st.floats(allow_nan=False) | st.text(max_size=8),
-    lambda inner: st.lists(inner, max_size=4) | st.dictionaries(st.text(max_size=6), inner, max_size=4),
+    st.none()
+    | st.booleans()
+    | st.integers()
+    | st.floats(allow_nan=False, allow_infinity=False)
+    | st.text(max_size=8),
+    lambda inner: (
+        st.lists(inner, max_size=4)
+        | st.dictionaries(st.text(max_size=6), inner, max_size=4)
+    ),
     max_leaves=20,
 )
 # Constraints drawn from the well-formed ones the vectors use, plus any JSON value.
-CONSTRAINTS = st.sampled_from([c for spec in TOOLS.values() for c in spec["args"].values()]) | JSON
-SPECS = st.fixed_dictionaries(
-    {"args": st.dictionaries(st.text(max_size=6), CONSTRAINTS, max_size=3) | JSON},
-    optional={"approval": st.sampled_from(["none", "required", "sometimes"]) | JSON,
-              "when": st.lists(st.sampled_from(["value > 1", "", "args.x ==", "true"]) | JSON, max_size=2) | JSON,
-              "quorum": JSON},
-) | JSON
+CONSTRAINTS = (
+    st.sampled_from([c for spec in TOOLS.values() for c in spec["args"].values()])
+    | JSON
+)
+SPECS = (
+    st.fixed_dictionaries(
+        {"args": st.dictionaries(st.text(max_size=6), CONSTRAINTS, max_size=3) | JSON},
+        optional={
+            "approval": st.sampled_from(["none", "required", "sometimes"]) | JSON,
+            "when": st.lists(
+                st.sampled_from(["value > 1", "", "args.x ==", "true"]) | JSON,
+                max_size=2,
+            )
+            | JSON,
+            "quorum": JSON,
+        },
+    )
+    | JSON
+)
 TOOL_MAPS = st.dictionaries(st.text(max_size=8), SPECS, max_size=3) | JSON
 
 
@@ -65,8 +86,14 @@ def test_every_vector_tools_member_reads_as_inside_a_body(v: dict) -> None:
         ({"t": {"args": {}, "approval": "sometimes"}}, "grant_approval_level:t"),
         ({"t": {"args": {}, "when": "value > 1"}}, "grant_when_shape:t"),
         ({"t": {"args": {}, "when": [1]}}, "grant_when_shape:t"),
-        ({"t": {"args": {}, "when": ["value =="]}}, "grant_when_invalid:t.0:cel_syntax_invalid"),
-        ({"t": {"args": {}, "quorum": "x"}}, "grant_quorum_invalid:t:quorum_policy_shape"),
+        (
+            {"t": {"args": {}, "when": ["value =="]}},
+            "grant_when_invalid:t.0:cel_syntax_invalid",
+        ),
+        (
+            {"t": {"args": {}, "quorum": "x"}},
+            "grant_quorum_invalid:t:quorum_policy_shape",
+        ),
     ],
 )
 def test_named_cases_agree_with_the_body_reader(tools: Any, code: str | None) -> None:
@@ -88,7 +115,9 @@ def test_the_issuer_type_check_is_not_part_of_the_verifier_reading() -> None:
 
 @settings(max_examples=600, deadline=None)
 @given(TOOL_MAPS)
-def test_tools_problem_is_body_problem_on_the_tools_axis_and_never_raises(tools: Any) -> None:
+def test_tools_problem_is_body_problem_on_the_tools_axis_and_never_raises(
+    tools: Any,
+) -> None:
     got = tools_problem(tools)
     assert got is None or isinstance(got, str)
     assert got == _in_body(tools)
