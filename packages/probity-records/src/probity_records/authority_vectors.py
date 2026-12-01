@@ -378,11 +378,13 @@ def _carried_rows() -> list[dict[str, Any]]:
     swapped["approvers"]["frank"] = raw_public(key("approver-frank"))
     other = policy("solo", ("alice",), 1, proposerBound=True)
 
-    def carried(pol: dict[str, Any], voters: tuple[str, ...], proposer: str = "agent-refunds") -> str:
+    def carried(pol: dict[str, Any], voters: tuple[str, ...], proposer: str = "agent-refunds",
+                voted: dict[str, Any] | None = None) -> str:
+        """The grant carries ``pol``; the votes are under ``voted`` (``pol`` unless given)."""
         tools = {TOOL: {"approval": "required", "args": ARG_RULES, "quorum": pol}}
         chain = one_grant(tools=tools)
         pred = grant_predicate(chain, AT)
-        pred["authority"]["quorum"] = quorum_evidence(pol, voters, proposer=proposer)
+        pred["authority"]["quorum"] = quorum_evidence(voted or pol, voters, proposer=proposer)
         return line(pred, AT)
 
     doc = trust_doc(lists=FRESH, policies={"pay": pinned})
@@ -395,6 +397,8 @@ def _carried_rows() -> list[dict[str, Any]]:
              carried(other, ("alice",)), doc),
         case("RQ04", "carried", "the carried pay has the pinned id and threshold, one approver changed",
              carried(swapped, ("alice", "bob", "carol")), doc),
+        case("RQ05", "carried", "the grant carries a changed pay policy, the votes are under the pinned one",
+             carried(swapped, ("alice", "bob", "carol"), voted=pinned), doc),
     ]
 
 

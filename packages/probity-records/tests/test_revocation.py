@@ -7,7 +7,6 @@ and must agree with these refusals.
 from __future__ import annotations
 
 import base64
-from datetime import timedelta
 import copy
 import gc
 import importlib.util
@@ -17,6 +16,7 @@ import statistics
 import threading
 import time
 from collections.abc import MutableMapping
+from datetime import timedelta
 from pathlib import Path
 
 import pytest

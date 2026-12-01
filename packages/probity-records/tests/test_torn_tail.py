@@ -19,8 +19,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from probity_records import Journal, Signer, verify_journal
 from probity_records import journal as journal_mod
 from probity_records import witness as w
-from probity_records.clock import FixedClock, from_datetime
 from probity_records.authority import Trust
+from probity_records.clock import FixedClock, from_datetime
 from probity_records.journal import JOURNAL_FILE, KEYS_FILE, TORN_TAIL_TYPE
 
 WAIVED = Trust(waive_revocation=True)  # no revocation list is pinned here: the auditor waives revocation

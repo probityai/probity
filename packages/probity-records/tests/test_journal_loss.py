@@ -8,8 +8,8 @@ from pathlib import Path
 
 import pytest
 from probity_records import Journal, Signer, verify_journal
-from probity_records.clock import FixedClock
 from probity_records.authority import Trust
+from probity_records.clock import FixedClock
 from probity_records.journal import GAP_TYPE, JOURNAL_FILE, TORN_TAIL_TYPE
 
 WAIVED = Trust(waive_revocation=True)  # no revocation list is pinned here: the auditor waives revocation
