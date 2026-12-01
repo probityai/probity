@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -164,21 +165,22 @@ def test_a_hostile_key_certificate_line_is_a_failure_not_a_crash(tmp_path: Path)
 
 
 def _custody_run(tmp_path: Path, payload: bytes) -> list[str]:
-    """The failures of a journal whose checkpoint the pinned key signed over ``payload``, its custody pinned."""
+    """The failures of a fresh one-line journal whose checkpoint its pinned key signed over ``payload``, its custody
+    pinned."""
     signer = Signer.generate()
-    journal = Journal(tmp_path, signer, clock=SystemClock())
+    where = Path(tempfile.mkdtemp(dir=tmp_path))
+    journal = Journal(where, signer, clock=SystemClock())
     journal.append("https://example.test/t", "s0", "0" * 64, {"phase": "note"})
     trust = authority.Trust(key_custody={signer.key_id: "aws-kms"})
-    out = journal_mod.verify_journal(tmp_path, [signer.public_pem()], _signed(signer, payload), trust=trust)
+    out = journal_mod.verify_journal(where, [signer.public_pem()], _signed(signer, payload), trust=trust)
     failures: list[str] = out["failures"]
     return failures
 
 
-def _left_to_the_checkpoint_check(failures: list[str], code: str | None = None) -> None:
-    """The checkpoint check refuses it (by ``code`` when given), and the custody stage neither judges nor raises."""
-    refused = [f for f in failures if f.startswith("checkpoint_invalid:")]
-    assert refused if code is None else refused == [f"checkpoint_invalid:{code}"], failures
-    assert not [f for f in failures if f.startswith(("key_custody", "record_check_raised"))], failures
+def _left_to_the_checkpoint_check(failures: list[str], code: str) -> None:
+    """The checkpoint check refuses it by ``code``, the journal line verifies, and the custody stage neither judges nor
+    raises: that refusal is the run's only failure."""
+    assert failures == [f"checkpoint_invalid:{code}"], failures
 
 
 def test_a_hostile_checkpoint_provenance_is_left_to_the_checkpoint_check(tmp_path: Path) -> None:
