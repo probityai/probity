@@ -22,8 +22,8 @@ from probity_records import (
     raw_public,
     tool_call_predicate,
     verify_grant_allow,
+    verify_journal,
 )
-from probity_records import verify_journal
 from probity_records.clock import SystemClock
 from probity_records.possession import cnf_for_certificate, cnf_for_signer
 
