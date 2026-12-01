@@ -507,6 +507,35 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         reviewed = "  changes:\n    steps:\n      - id: map\n        env:\n          EVENT: ${{ github.event_name }}\n        run: x\n"
         self.assertEqual(queue(reviewed), [])
 
+    def test_every_evaluated_key_is_scanned_for_event_reads(self):
+        flip = "${{ github.event_name == 'merge_group' && 'docs' || '.' }}"
+        for label, block in (
+            ("E2 Windows reads variables without regard to case",
+             "  a:\n    steps:\n      - shell: pwsh\n        run: if ($env:github_event_name -eq 'merge_group') { exit 0 }\n"),
+            ("E3 step working-directory", f"  a:\n    steps:\n      - working-directory: {flip}\n        run: make test\n"),
+            ("E4 job defaults", f"  a:\n    defaults:\n      run:\n        working-directory: {flip}\n    steps:\n      - run: x\n"),
+            ("E5 job environment", f"  a:\n    environment: {flip}\n    steps:\n      - if: vars.FULL == 'true'\n        run: x\n"),
+            ("E6 shell indirection", "  a:\n    steps:\n      - run: v=GITHUB_EVENT; v=${v}_NAME; [ \"${!v}\" = merge_group ] && exit 0\n"),
+            ("runs-on", f"  a:\n    runs-on: {flip}\n"),
+            ("container", f"  a:\n    container:\n      image: {flip}\n"),
+            ("timeout", "  a:\n    timeout-minutes: ${{ github.event_name == 'merge_group' && 1 || 60 }}\n"),
+            ("step shell", "  a:\n    steps:\n      - shell: ${{ github.event_name }}\n        run: x\n"),
+            ("a key GitHub may add later", f"  a:\n    steps:\n      - future-key: {flip}\n        run: x\n"),
+        ):
+            with self.subTest(label=label):
+                self.assertRefused(queue(block), "can act differently in the merge queue")
+        self.assertRefused(CHECK.check_queue(
+            "ci.yml", f"on: merge_group\ndefaults:\n  run:\n    working-directory: {flip}\njobs:\n  a: {{}}\n"),
+            "the workflow env or defaults")
+        for label, block in (
+            ("concurrency", "  a:\n    concurrency:\n      group: ci-${{ github.ref }}\n      cancel-in-progress: true\n"),
+            ("names", ("  a:\n    name: build ${{ github.event_name }}\n    steps:\n"
+                       "      - name: step ${{ github.event_name }}\n        id: s\n        run: x\n")),
+            ("a variable that only starts like one", "  a:\n    steps:\n      - run: echo $GITHUB_REFS_SEEN ${OTHER}\n"),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(queue(block), [])
+
     def test_the_reviewed_readers_are_exactly_the_ones_in_the_repository(self):
         findings, readers = CHECK.scan_dir(ROOT / ".github/workflows")
         self.assertEqual(findings, [])

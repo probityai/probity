@@ -77,8 +77,30 @@ EVENT_INDEPENDENT = frozenset({"matrix", "strategy", "job", "runner", "steps", "
 # The github context fields that tell one event from another, and the variables a step's shell reads them from.
 EVENT_FIELDS = frozenset({"event_name", "event", "event_path", "ref", "ref_name", "ref_type", "ref_protected",
                           "base_ref", "head_ref", "workflow_ref"})
+# Matched without regard to case, because Windows reads environment variables without regard to case.
 _EVENT_VARIABLE = re.compile(
-    r"GITHUB_(?:EVENT_NAME|EVENT_PATH|REF|REF_NAME|REF_TYPE|REF_PROTECTED|BASE_REF|HEAD_REF|WORKFLOW_REF)(?![A-Za-z0-9_])")
+    r"GITHUB_(?:EVENT_NAME|EVENT_PATH|REF|REF_NAME|REF_TYPE|REF_PROTECTED|BASE_REF|HEAD_REF|WORKFLOW_REF)(?![A-Za-z0-9_])",
+    re.IGNORECASE)
+# Shell indirection (${!name}) reads a variable whose name the text does not hold.
+_INDIRECT = re.compile(r"\$\{!")
+# The keys of a job and of a step that the event-read scan skips, each with its reason. Every other key,
+# including one GitHub adds later, is scanned for event reads.
+JOB_KEYS_NOT_SCANNED = {
+    "if": "read as a condition",
+    "continue-on-error": "read by its own rule",
+    "strategy": "read by its own rule",
+    "needs": "job ids, not expressions",
+    "outputs": "read where a condition or a step reads them",
+    "name": "a display name",
+    "steps": "each step is read on its own",
+    "concurrency": "a cancelled queue run fails ci-ok, so cancellation cannot turn a batch green",
+}
+STEP_KEYS_NOT_SCANNED = {
+    "if": "read as a condition",
+    "continue-on-error": "read by its own rule",
+    "name": "a display name",
+    "id": "a step id, not an expression",
+}
 # Steps (workflow, job, step id) of a workflow the queue triggers that hand the event to a program,
 # each with the reason the merge queue still does everything a push or a pull request would. A step
 # that reads the event and is not listed here is a finding, and an entry no step matches fails the tests.
@@ -204,8 +226,8 @@ def load(text: str) -> dict:
 
 
 class Workflow:
-    def __init__(self, name: str, on: dict[str, Any], jobs: dict[str, dict], env: Any = None):
-        self.name, self.on, self.jobs, self.env = name, on, jobs, env
+    def __init__(self, name: str, on: dict[str, Any], jobs: dict[str, dict], env: Any = None, defaults: Any = None):
+        self.name, self.on, self.jobs, self.env, self.defaults = name, on, jobs, env, defaults
 
 
 def read_workflow(name: str, text: str) -> Workflow:
@@ -226,7 +248,7 @@ def read_workflow(name: str, text: str) -> Workflow:
         if not isinstance(job, dict):
             raise WorkflowError(f"job {job_id} is not a mapping")
         _needs(job, job_id)
-    return Workflow(name, {k.lower(): v for k, v in on.items()}, jobs, doc.get("env"))
+    return Workflow(name, {k.lower(): v for k, v in on.items()}, jobs, doc.get("env"), doc.get("defaults"))
 
 
 def _needs(job: dict, job_id: str = "") -> list[str]:
@@ -463,10 +485,12 @@ class _Queue:
         return outputs if isinstance(outputs, dict) else None
 
     def event_reads(self, value: Any, scope: Scope, job_id: str | None) -> list[str]:
-        """What in a run:, env: or with: value tells the event apart."""
+        """What in a scanned value (a run:, env:, with:, working-directory: or any other evaluated key) tells the event apart."""
         out: set[str] = set()
         for text in _strings(value):
             out |= {m.group() for m in _EVENT_VARIABLE.finditer(text)}
+            if _INDIRECT.search(text):
+                out.add("a variable named by shell indirection")
             try:
                 parts = wx.template_parts(text)
             except wx.ExprError as e:
@@ -532,7 +556,8 @@ class _Queue:
         return self.runs(node, scope, job_id, ctx)
 
     def workflow(self, scope: Scope, stack: tuple[str, ...]) -> None:
-        self.reader((scope.wf.name, None, None), scope.wf.env, f"{scope.label}: the workflow env", scope, None)
+        self.reader((scope.wf.name, None, None), [scope.wf.env, scope.wf.defaults],
+                    f"{scope.label}: the workflow env or defaults", scope, None)
         for job_id, job in scope.wf.jobs.items():
             where = f"{scope.label}: job {job_id}"
             for n in _needs(job):
@@ -549,8 +574,8 @@ class _Queue:
                     self.findings.append(f"{where} can be skipped in the merge queue: {why}")
             # A local called workflow's inputs are bound and followed into it, so its with: is not a read here.
             local = isinstance(job.get("uses"), str) and job["uses"].startswith("./")
-            self.reader((scope.wf.name, job_id, None), [job.get("env"), None if local else job.get("with")],
-                        f"{where} env or with", scope, job_id)
+            scanned = {k: v for k, v in job.items() if k not in JOB_KEYS_NOT_SCANNED and not (local and k == "with")}
+            self.reader((scope.wf.name, job_id, None), scanned, where, scope, job_id)
             if "uses" in job:
                 self.call(job, scope, job_id, ctx, stack)
             self.steps(job.get("steps"), f"{where}", scope, job_id, ctx, stack)
@@ -586,8 +611,8 @@ class _Queue:
             name = next((v for v in (step.get("id"), step.get("name")) if isinstance(v, str)), str(i))
             uses = step.get("uses")
             local = isinstance(uses, str) and uses.startswith("./")
-            self.reader((scope.wf.name, job_id, f"{via}{name}"),
-                        [step.get("run"), step.get("env"), None if local else step.get("with")], label, scope, job_id)
+            scanned = {k: v for k, v in step.items() if k not in STEP_KEYS_NOT_SCANNED and not (local and k == "with")}
+            self.reader((scope.wf.name, job_id, f"{via}{name}"), scanned, label, scope, job_id)
             if isinstance(uses, str) and uses.startswith("./"):
                 self.action(uses, step, label, scope, job_id, ctx, stack)
 
