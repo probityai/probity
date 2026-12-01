@@ -6,6 +6,7 @@ import sys
 import tempfile
 import unittest
 from pathlib import Path
+from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 SPEC = importlib.util.spec_from_file_location("check_ci_batch_only", ROOT / "scripts/check_ci_batch_only.py")
@@ -504,8 +505,13 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         ):
             with self.subTest(label=label):
                 self.assertEqual(queue(block), [])
+        # The listed location with other text is stale until EVENT_READERS reviews that text.
         reviewed = "  changes:\n    steps:\n      - id: map\n        env:\n          EVENT: ${{ github.event_name }}\n        run: x\n"
-        self.assertEqual(queue(reviewed), [])
+        self.assertRefused(queue(reviewed), "has changed since EVENT_READERS reviewed it")
+        step = CHECK.load(QUEUE_HEAD + reviewed)["jobs"]["changes"]["steps"][0]
+        entry = {**CHECK.EVENT_READERS[("ci.yml", "changes", "map")], "digest": CHECK.step_digest(step)}
+        with mock.patch.dict(CHECK.EVENT_READERS, {("ci.yml", "changes", "map"): entry}):
+            self.assertEqual(queue(reviewed), [])
 
     def test_every_evaluated_key_is_scanned_for_event_reads(self):
         flip = "${{ github.event_name == 'merge_group' && 'docs' || '.' }}"
@@ -535,6 +541,52 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         ):
             with self.subTest(label=label):
                 self.assertEqual(queue(block), [])
+
+    def test_a_reviewed_reader_is_trusted_only_for_its_reviewed_text_and_outputs(self):
+        real = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+        step = next(s for s in CHECK.load(real)["jobs"]["changes"]["steps"] if s.get("id") == "map")
+        self.assertEqual(CHECK.step_digest(step), CHECK.EVENT_READERS[("ci.yml", "changes", "map")]["digest"])
+        # E9: the reviewed step edited to emit an event flag that a new job skips on.
+        edited = real.replace(
+            "      jobs: ${{ steps.map.outputs.jobs }}\n",
+            "      jobs: ${{ steps.map.outputs.jobs }}\n      queue: ${{ steps.map.outputs.queue }}\n", 1).replace(
+            "          python3 scripts/ci_select.py \"$EVENT\" \"$BASE\" HEAD | tee -a \"$GITHUB_OUTPUT\"\n",
+            "          python3 scripts/ci_select.py \"$EVENT\" \"$BASE\" HEAD | tee -a \"$GITHUB_OUTPUT\"\n"
+            "          echo \"queue=$([ \"$EVENT\" = merge_group ] && echo true || echo false)\" >> \"$GITHUB_OUTPUT\"\n", 1)
+        edited = edited.replace("\n  lint:\n", "\n  slow:\n    needs: [changes]\n    if: needs.changes.outputs.queue != 'true'\n"
+                                "    runs-on: ubuntu-24.04\n    steps:\n      - run: make slow\n\n  lint:\n", 1)
+        self.assertIn("queue=$(", edited)
+        self.assertIn("  slow:", edited)
+        others = {p.name: p.read_bytes() for p in (ROOT / ".github/workflows").iterdir() if p.suffix in (".yml", ".yaml")}
+        findings = CHECK._queue(CHECK.read_workflow("ci.yml", edited), {**others, "ci.yml": edited}, ROOT).findings
+        self.assertEqual(len(findings), 3, findings)
+        self.assertRefused(findings, "job changes step 2 reads github.event", "has changed since EVENT_READERS",
+                           "job slow can be skipped in the merge queue", "needs.changes.outputs.queue",
+                           "job ci-ok step 1", "can act differently in the merge queue: it reads needs")
+        # Even with the step text unchanged, an output the review did not cover is event-dependent.
+        block = ("  changes:\n    outputs:\n      q: ${{ steps.map.outputs.queue }}\n      m: ${{ steps.MAP.outputs.members }}\n"
+                 "    steps:\n      - id: map\n        env:\n          EVENT: ${{ github.event_name }}\n        run: x\n"
+                 "      - if: steps.map.outputs.queue != 'true'\n        run: y\n"
+                 "      - run: echo '${{ toJSON(steps) }} ${{ steps.map.outcome }} ${{ steps.Map.outputs.rust }}'\n"
+                 "  a:\n    needs: changes\n    if: needs.changes.outputs.q == 'x'\n"
+                 "  b:\n    needs: changes\n    if: needs.changes.outputs.m == 'x'\n")
+        step = CHECK.load(QUEUE_HEAD + block)["jobs"]["changes"]["steps"][0]
+        entry = {**CHECK.EVENT_READERS[("ci.yml", "changes", "map")], "digest": CHECK.step_digest(step)}
+        with mock.patch.dict(CHECK.EVENT_READERS, {("ci.yml", "changes", "map"): entry}):
+            findings = queue(block)
+        self.assertEqual(len(findings), 3, findings)
+        self.assertRefused(findings, "job changes step 2 can be skipped", "steps.map.outputs.queue",
+                           "job changes step 3 can act differently in the merge queue: it reads steps",
+                           "job a can be skipped", "needs.changes.outputs.q")
+        self.assertNotIn("job b", " ".join(findings))
+        # Upper-case ids in EVENT_READERS and in the workflow match each other, as GitHub's ids do.
+        upper = block.replace("id: map", "id: MAP")
+        step = CHECK.load(QUEUE_HEAD + upper)["jobs"]["changes"]["steps"][0]
+        entry = {**entry, "digest": CHECK.step_digest(step)}
+        with mock.patch.dict(CHECK.EVENT_READERS, {("ci.yml", "CHANGES", "Map"): entry}, clear=True):
+            findings = queue(upper)
+        self.assertEqual(len(findings), 3, findings)
+        self.assertNotIn("has changed since", " ".join(findings))
 
     def test_the_reviewed_readers_are_exactly_the_ones_in_the_repository(self):
         findings, readers = CHECK.scan_dir(ROOT / ".github/workflows")

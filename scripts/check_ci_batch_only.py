@@ -3,8 +3,10 @@
 
 CI runs once per batch: on a merge-train/* pull request, in the merge queue, on main, on a
 schedule or by hand. This check reads every workflow with a YAML parser and evaluates each
-condition with workflow_expr.py, which implements GitHub's expression language over contexts
-that hold what is known about one event and an unknown value for the rest.
+condition with workflow_expr.py, which decides a proven subset of GitHub's expression language
+over contexts that hold what is known about one event and an unknown value for the rest. Plain
+YAML scalars are typed as GitHub's reader types them (the YAML 1.2 core schema), and an if: is read
+as GitHub's template reader reads it.
 
 A plain pull request must start no job. For each pull request event a workflow triggers on
 (pull_request, pull_request_target, pull_request_review, pull_request_review_comment), with
@@ -21,28 +23,32 @@ is event_name merge_group, ref refs/heads/gh-readonly-queue/..., empty head_ref 
 a null event.pull_request and an empty inputs context; every other value is unknown. A job's
 if: is read as its chain of && operands, and each operand must either:
 
-- evaluate to true in that context, or
 - read only values that do not change with the event (needs.<job>.result, an output of a
   needed job computed only from such values, steps, matrix, strategy, job, runner, vars,
-  and the status functions) and not evaluate to false.
+  constants and the status functions); such an operand has the same value on every event, so
+  it is not evaluated, and a skip it causes is not tied to the event; or
+- evaluate to true in that context.
 
-Then, for any value of those event-independent parts, the queue runs the job whenever any
-other event would. Anything else is refused with its reason: an operand that is false in the
-queue, one that reads github, env or another value this check cannot pin, one it cannot
-parse. The same holds for the if: of every step, for every continue-on-error (which must not
-be able to turn true in the queue, because a job that may fail green is a skipped check), for
-the strategy that decides which matrix jobs start, and for each job of a workflow called with
-uses: ./.github/workflows/..., whose inputs are bound from the caller's with:. A workflow
-called from another repository is refused, because this check cannot read it.
+Anything else is refused with its reason: an operand that reads github, env or another value
+this check cannot pin and is not provably true, one it cannot parse. The same holds for the if:
+of every step, for every continue-on-error (which must not be able to turn true in the queue,
+because a job that may fail green is a skipped check), for the strategy that decides which
+matrix jobs start, and for each job of a workflow called with uses: ./.github/workflows/...,
+whose inputs are bound from the caller's with:. A workflow called from another repository is
+refused, because this check cannot read it.
 
-A step's own text is read too. A run:, env: or with: that reads the event (github.event_name,
-github.ref and the other fields that tell one event from another, the GITHUB_EVENT_NAME,
-GITHUB_REF and similar shell variables, or a needed output or input computed from them) can
-make the step act differently in the queue, so it is a finding unless EVENT_READERS lists it
-with the reason the queue still does the work. The one listed reader hands the event to
+A job's and a step's own text is read too: every key except the few JOB_KEYS_NOT_SCANNED and
+STEP_KEYS_NOT_SCANNED list with their reasons, and the workflow env and defaults. A value that
+reads the event (github.event_name, github.ref and the other fields that tell one event from
+another, the GITHUB_EVENT_NAME, GITHUB_REF and similar shell variables in any case, shell
+indirection, or a needed output, input or step output computed from them) can make the step act
+differently in the queue, so it is a finding unless EVENT_READERS lists it. An entry holds the
+digest of the whole step it reviewed and the outputs it reviewed: an edit makes it stale, and any
+other output read from it is event-dependent. The one listed reader hands the event to
 scripts/ci_select.py, whose property tests hold that the merge queue selects at least what a
 push or a pull request selects. What stays outside the check is a program that finds the event
-without naming it in the workflow text.
+without naming it in the workflow text (a script reading GITHUB_EVENT_PATH itself, or
+actions/github-script reading context.eventName).
 
 A file that is not a workflow this check can read (YAML it rejects, a duplicate key, a merge
 key, a tag, no on:, no jobs) is a finding too, never a pass.
@@ -52,6 +58,8 @@ Usage: uv run --frozen --only-group dev python scripts/check_ci_batch_only.py [W
 """
 from __future__ import annotations
 
+import hashlib
+import json
 import re
 import sys
 from pathlib import Path
@@ -104,10 +112,37 @@ STEP_KEYS_NOT_SCANNED = {
 # Steps (workflow, job, step id) of a workflow the queue triggers that hand the event to a program,
 # each with the reason the merge queue still does everything a push or a pull request would. A step
 # that reads the event and is not listed here is a finding, and an entry no step matches fails the tests.
+# An entry holds the sha256 of the whole step it reviewed (step_digest) and the outputs it reviewed: an edit
+# to the step makes the entry stale, which is a finding, and any other output read from it is event-dependent.
+# Job and step ids are compared in lower case on both sides.
 EVENT_READERS = {
-    ("ci.yml", "changes", "map"): "passes the event to scripts/ci_select.py, whose property tests in "
-    "tests/test_ci_select.py hold that the merge queue selects every job a push or a pull request selects",
+    ("ci.yml", "changes", "map"): {
+        "digest": "sha256:43099f1dcfcc8a9e96cf9d3a7af514a909cf8fad47a0b3e7310785c0555fe6fb",
+        "outputs": frozenset({"members", "rust", "runner", "plugins", "jobs"}),
+        "reason": "passes the event to scripts/ci_select.py, whose property tests in tests/test_ci_select.py hold "
+                  "that the merge queue selects every job a push or a pull request selects, that the other "
+                  "outputs are the same on every event, and that it writes exactly these outputs",
+    },
 }
+
+
+def _reader(workflow: str, job_id: str, step_id: str) -> dict | None:
+    return next((e for (w, j, s), e in EVENT_READERS.items()
+                 if w == workflow and j.lower() == job_id.lower() and s.lower() == step_id.lower()), None)
+
+
+def step_digest(step: dict) -> str:
+    """The sha256 of a step's whole mapping, every key and typed scalar included."""
+    def plain(v: Any) -> Any:
+        if isinstance(v, YamlValue):
+            return {"yaml": v.kind, "source": v.source}
+        if isinstance(v, dict):
+            return {k: plain(x) for k, x in v.items()}
+        if isinstance(v, list):
+            return [plain(x) for x in v]
+        return v
+    text = json.dumps(plain(step), sort_keys=True, ensure_ascii=True)
+    return "sha256:" + hashlib.sha256(text.encode("ascii")).hexdigest()
 _PLAIN_TAGS = {
     yaml.ScalarNode: "tag:yaml.org,2002:str",
     yaml.SequenceNode: "tag:yaml.org,2002:seq",
@@ -432,6 +467,15 @@ class _Queue:
         root = path[0]
         if root == "()":
             return path[1] in wx.STATUS_FUNCTIONS
+        if root == "steps":
+            # A reviewed event reader's step is independent only through its outcome and its reviewed outputs.
+            readers = [s for (w, j, s) in EVENT_READERS if w == scope.wf.name and j.lower() == job_id.lower()]
+            if len(path) < 2:
+                return not readers
+            entry = _reader(scope.wf.name, job_id, path[1])
+            if entry is not None:
+                return len(path) >= 3 and (path[2] in ("outcome", "conclusion") or (
+                    path[2] == "outputs" and len(path) >= 4 and path[3] in entry["outputs"]))
         if root in EVENT_INDEPENDENT:
             return True
         if root == "inputs":
@@ -498,16 +542,22 @@ class _Queue:
                 continue
             for p in (p for part in parts for p in wx.references(part)):
                 if (p[0] == "github" and (len(p) == 1 or p[1] in EVENT_FIELDS)) or (
-                        p[0] in ("needs", "inputs") and not (job_id and self.independent(p, scope, job_id))):
+                        p[0] in ("needs", "inputs", "steps") and not (job_id and self.independent(p, scope, job_id))):
                     out.add(".".join(p))
         return sorted(out)
 
-    def reader(self, key: tuple, value: Any, label: str, scope: Scope, job_id: str | None) -> None:
+    def reader(self, key: tuple, value: Any, label: str, scope: Scope, job_id: str | None,
+               step: dict | None = None) -> None:
         reads = self.event_reads(value, scope, job_id)
         if not reads:
             return
         self.readers.add(key)
-        if key not in EVENT_READERS:
+        entry = _reader(*key) if step is not None else None
+        if entry is not None and entry["digest"] != step_digest(step):
+            self.findings.append(
+                f"{label} reads {', '.join(reads)} and has changed since EVENT_READERS reviewed it "
+                f"(its digest is now {step_digest(step)}); review it again")
+        elif entry is None:
             self.findings.append(
                 f"{label} can act differently in the merge queue: it reads {', '.join(reads)}; "
                 "remove the read, or list it in EVENT_READERS with the reason the queue still does the work")
@@ -612,7 +662,7 @@ class _Queue:
             uses = step.get("uses")
             local = isinstance(uses, str) and uses.startswith("./")
             scanned = {k: v for k, v in step.items() if k not in STEP_KEYS_NOT_SCANNED and not (local and k == "with")}
-            self.reader((scope.wf.name, job_id, f"{via}{name}"), scanned, label, scope, job_id)
+            self.reader((scope.wf.name, job_id, f"{via}{name}"), scanned, label, scope, job_id, step)
             if isinstance(uses, str) and uses.startswith("./"):
                 self.action(uses, step, label, scope, job_id, ctx, stack)
 

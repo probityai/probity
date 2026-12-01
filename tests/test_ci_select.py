@@ -129,3 +129,15 @@ def test_the_members_and_flags_do_not_depend_on_the_event(paths):
             out = ci_select.select(event, "base", "head")
         results.append({k: v for k, v in out.items() if k != "jobs"})
     assert results[0] == results[1] == results[2]
+
+
+def test_the_selector_writes_exactly_the_outputs_the_batch_check_reviewed():
+    # check_ci_batch_only.py trusts only these outputs of the ci.yml step that runs the selector.
+    spec = importlib.util.spec_from_file_location("check_ci_batch_only", ROOT / "scripts/check_ci_batch_only.py")
+    check = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("check_ci_batch_only", check)
+    spec.loader.exec_module(check)
+    reviewed = check.EVENT_READERS[("ci.yml", "changes", "map")]["outputs"]
+    for event in ("merge_group", "push", "pull_request", "schedule", "workflow_dispatch"):
+        with mock.patch.object(ci_select, "changed_paths", return_value=["README.md"]):
+            assert set(ci_select.select(event, "base", "head")) == reviewed, event
