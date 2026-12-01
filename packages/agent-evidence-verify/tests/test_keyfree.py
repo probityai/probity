@@ -1128,6 +1128,8 @@ FORMS = [
     ("pkgutil resolve", "import pkgutil\npkgutil.resolve_name('x:y')\n"),
     ("a new dependency", "import requests\n"),
     ("NFKC fullwidth sign", "key.\uff53\uff49\uff47\uff4e(m)\n"),
+    ("sign split by spaces and a line continuation", "key . \\\n    sign (m)\n"),
+    ("sign after a semicolon and a tab", "x = 1;\tkey.sign(m)\n"),
     (
         "match class keyword pattern",
         "match key:\n    case object(sign=s):\n        s(m)\n",
