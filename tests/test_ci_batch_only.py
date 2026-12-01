@@ -194,9 +194,28 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
                           "${{ +1 }}", "${{ case(vars.A == 'x', true, false) }}", "${{ vars.A == 'x' && false }}",
                           "${{ always() && vars.SKIP != 'true' }}",
                           # hashFiles reads the checked-out tree and what earlier, scanned steps wrote
-                          "${{ hashFiles('x') != '' }}", "${{ hashFiles(matrix.dir, 'b/**') == '' }}"):
+                          "${{ hashFiles('x') != '' }}", "${{ hashFiles(matrix.dir, 'b/**') == '' }}",
+                          # in every position, nested, beside other calls, in any case, with spaces
+                          "${{ HASHFILES('x') == '' }}", "${{ hashfiles ( 'a' , 'b' ) != '' }}",
+                          "${{ !hashFiles('x') }}", "${{ hashFiles('x') }}",
+                          "${{ '' == hashFiles('x') }}", "${{ hashFiles('x') == hashFiles('y') }}",
+                          "${{ format('{0}', hashFiles('x')) == 'a' }}", "${{ hashFiles(format('{0}', vars.D)) == '' }}",
+                          "${{ hashFiles(hashFiles('x')) != '' }}",
+                          "${{ hashFiles('x') != '' && hashFiles('y') == '' }}",
+                          "${{ always() && hashFiles('x') != '' }}",
+                          "${{ github.event_name != 'schedule' && hashFiles('x') != '' }}",
+                          "${{ hashFiles('x') != '' && github.event_name != 'schedule' }}"):
             with self.subTest(condition=condition):
                 self.assertEqual(job_if(condition), [])
+        # hashFiles over an event-dependent argument reads the event through that argument, wherever it sits
+        for condition in ("${{ hashFiles(github.event_name) != '' }}", "${{ HASHFILES(github.ref) == '' }}",
+                          "${{ !hashFiles('x', github.event_name) }}", "${{ hashFiles('x') == github.event_name }}",
+                          "${{ format('{0}', hashFiles(github.sha)) == 'a' }}",
+                          "${{ hashFiles(hashFiles(github.event_name)) != '' }}",
+                          "${{ hashFiles('x') != '' && github.event_name == 'push' }}",
+                          "${{ github.event_name == 'push' && hashFiles('x') != '' }}"):
+            with self.subTest(condition=condition):
+                self.assertRefused(job_if(condition), "job a")
         # An event-dependent conjunct beside it is still proved on its own.
         self.assertRefused(job_if("${{ false && github.event_name == 'push' }}"), "is false in the merge queue")
         self.assertRefused(job_if("${{ vars.A == 'x' || github.event_name == 'push' }}"), "cannot be proved true")
@@ -752,6 +771,118 @@ class TheQueueProofHasNoSlack(unittest.TestCase):
                 self.assertEqual(seen.call_args.args[0], Path(".github/workflows"))
             (wf / "ci.yml").write_text(QUEUE_HEAD + "  a:\n    if: github.event_name != 'schedule'\n")
             self.assertEqual(CHECK.main(["x", str(wf)]), 0)
+
+
+def independence(block: str, path: tuple, job: str = "a", inputs: dict | None = None, files: dict | None = None,
+                 name: str = "ci.yml") -> bool:
+    """What the queue proof answers for one reference: does `path` (lower case, as references() returns it)
+    have the same value on every event, read from `job` of the workflow `block`."""
+    wf = CHECK.read_workflow(name, QUEUE_HEAD + block)
+    scope = CHECK.Scope(wf, name, inputs_independent=inputs)
+    return CHECK._Queue(dict(files or {}), None).independent(path, scope, job)
+
+
+class EventIndependenceIsAnswered(unittest.TestCase):
+    """_Queue.independent decides which references a conjunct may read without being evaluated, so each answer is
+    pinned here as a boolean, a branch at a time (a wrong answer on any of them passes an event-tied skip)."""
+
+    TWO = ("  s:\n    outputs:\n      v: x\n      w: y\n  t:\n    outputs:\n      e: ${{ github.event_name }}\n"
+           "  a:\n    needs: [s, t]\n")
+
+    def check(self, expected, *args, **kwargs):
+        with self.subTest(args=args[:2]):
+            self.assertIs(independence(*args, **kwargs), expected)
+
+    def test_status_functions_and_hashfiles_do_not_change_with_the_event(self):
+        for call, ok in (("success", True), ("always", True), ("failure", True), ("cancelled", True),
+                         ("hashfiles", True), ("contains", False), ("fromjson", False), ("hash", False)):
+            self.check(ok, "  a:\n    runs-on: x\n", ("()", call))
+
+    def test_a_reviewed_event_reader_is_independent_only_through_its_outcome_and_reviewed_outputs(self):
+        job = "  changes:\n    runs-on: x\n"
+        reader = ("steps", "map")
+        for path, ok in ((reader + ("outcome",), True), (reader + ("conclusion",), True),
+                         (reader + ("outputs", "rust"), True), (reader + ("outputs", "jobs"), True),
+                         (reader + ("outputs", "other"), False), (reader + ("outputs",), False),
+                         (reader + ("result",), False), (reader, False),
+                         # a step that is not the reviewed reader is event-independent; a bare steps is not,
+                         # because it holds the reader
+                         (("steps", "build"), True), (("steps", "build", "outputs", "v"), True),
+                         (("steps",), False)):
+            self.check(ok, job, path, job="changes")
+        for path in (("steps", "map"), ("steps", "map", "outputs", "rust"), ("steps", "build"), ("steps",)):
+            self.check(True, "  other:\n    runs-on: x\n", path, job="other")
+        # the reader is reviewed for one workflow and one job: another job of it, and the same job id in another
+        # workflow, hold no reader
+        self.check(True, job + "  a:\n    runs-on: x\n", ("steps",), job="a")
+        self.check(True, job, ("steps",), job="changes", name="other.yml")
+        self.check(True, job, ("steps", "map"), job="changes", name="other.yml")
+
+    def test_the_other_roots(self):
+        block = "  a:\n    runs-on: x\n"
+        for root in ("matrix", "strategy", "job", "runner", "steps", "vars"):
+            self.check(True, block, (root, "x"))
+        for path in (("github", "event_name"), ("github", "event", "action"), ("env", "x"), ("secrets", "x"),
+                     ("inputs",), ("inputs", "x"), ("nope", "x")):
+            self.check(False, block, path)
+        self.check(True, block, ("inputs", "x"), inputs={"x": True})
+        self.check(False, block, ("inputs", "x"), inputs={"x": False})
+        self.check(False, block, ("inputs", "y"), inputs={"x": True})
+        self.check(False, block, ("inputs",), inputs={"x": True})
+
+    def test_needs_reads_only_the_jobs_it_names(self):
+        for path, ok in ((("needs", "s", "result"), True), (("needs", "t", "result"), True),
+                         (("needs", "s", "outputs", "v"), True), (("needs", "s", "outputs", "w"), True),
+                         (("needs", "s", "outputs"), True), (("needs", "s"), True),
+                         (("needs", "t", "outputs", "e"), False), (("needs", "t", "outputs"), False),
+                         (("needs", "t"), False), (("needs",), False),
+                         (("needs", "s", "foo"), False), (("needs", "t", "foo"), False),
+                         (("needs", "s", "outputs", "undeclared"), True),
+                         (("needs", "zzz"), False), (("needs", "zzz", "result"), False)):
+            self.check(ok, self.TWO, path)
+        # a need that is not a job of the workflow cannot be read at all
+        ghost = "  a:\n    needs: [ghost]\n"
+        for path in (("needs", "ghost", "result"), ("needs", "ghost", "outputs", "v"), ("needs",)):
+            self.check(False, ghost, path)
+
+    def test_a_called_workflow_is_read_only_through_its_declared_outputs(self):
+        call = "  s:\n    uses: ./.github/workflows/b.yml\n  a:\n    needs: s\n"
+        quiet = "on: workflow_call\njobs:\n  j:\n    runs-on: x\n"
+        loud = ("on:\n  workflow_call:\n    outputs:\n      x:\n        value: ${{ jobs.j.outputs.x }}\n"
+                "jobs:\n  j:\n    runs-on: x\n")
+        path = ("needs", "s", "outputs", "x")
+        self.check(True, call, path, files={"b.yml": quiet})
+        self.check(False, call, path, files={"b.yml": loud})
+        self.check(False, call, path, files={})
+        self.check(False, call, path, files={"b.yml": "jobs:\n  j:\n    runs-on: x\n"})  # no on: key, so unreadable
+        self.check(True, call, ("needs", "s", "result"), files={"b.yml": loud})
+
+    def test_an_output_is_independent_when_every_read_in_it_is(self):
+        head = "  a:\n    needs: s\n"
+        for outputs, ok in (
+            ("v: const", True), ("v: 1.10", True), ("v: ${{ 'x' }}", True), ("v: ${{ vars.A }}", True),
+            ("v: ${{ steps.x.outputs.v }}", True), ("v: ${{ success() }}", True),
+            ("v: ${{ github.event_name }}", False), ("v: pre-${{ github.ref }}", False),
+            ("v: ${{ ( }}", False), ("v: [a]", False),
+            ("v: ${{ needs.s.outputs.v }}", False),   # an output that reads itself
+        ):
+            self.check(ok, f"  s:\n    outputs:\n      {outputs}\n" + head, ("needs", "s", "outputs", "v"))
+        # one output that reads the event does not spoil another that is named
+        self.check(True, "  s:\n    outputs:\n      v: ${{ vars.A }}\n      w: ${{ github.sha }}\n" + head,
+                   ("needs", "s", "outputs", "v"))
+        self.check(False, "  s:\n    outputs:\n      v: ${{ vars.A }}\n      w: ${{ github.sha }}\n" + head,
+                   ("needs", "s", "outputs"))
+        # a cycle of two outputs
+        self.check(False, "  s:\n    outputs:\n      v: ${{ needs.s.outputs.w }}\n      w: ${{ needs.s.outputs.v }}\n"
+                   + head, ("needs", "s", "outputs", "v"))
+        # outputs that are not a mapping
+        for outputs in ("[a]", "text"):
+            self.check(False, f"  s:\n    outputs: {outputs}\n" + head, ("needs", "s", "outputs", "v"))
+        # the same, read through a second job
+        chain = ("  s:\n    outputs:\n      v: ${{ vars.A }}\n  m:\n    needs: s\n    outputs:\n"
+                 "      v: ${{ needs.s.outputs.v }}\n  a:\n    needs: m\n")
+        self.check(True, chain, ("needs", "m", "outputs", "v"))
+        self.check(False, chain.replace("vars.A", "github.ref"), ("needs", "m", "outputs", "v"))
 
 
 if __name__ == "__main__":
