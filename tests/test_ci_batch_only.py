@@ -387,9 +387,9 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
 
     def test_a_step_that_reads_the_event_is_refused_unless_it_is_a_reviewed_reader(self):
         for label, block in (
-            ("output from the event", "  s:\n    outputs:\n      go: ${{ steps.x.outputs.go }}\n    steps:\n"
+            ("output from the event", ("  s:\n    outputs:\n      go: ${{ steps.x.outputs.go }}\n    steps:\n"
              "      - id: x\n        run: echo \"go=${{ github.event_name != 'merge_group' }}\" >> \"$GITHUB_OUTPUT\"\n"
-             "  a:\n    needs: s\n    if: needs.s.outputs.go == 'true'\n"),
+             "  a:\n    needs: s\n    if: needs.s.outputs.go == 'true'\n")),
             ("early exit", "  a:\n    steps:\n      - run: '[ \"${{ github.event_name }}\" = merge_group ] && exit 0'\n"),
             ("shell variable", "  a:\n    steps:\n      - run: test \"$GITHUB_EVENT_NAME\" = merge_group && exit 0\n"),
             ("braced shell variable", "  a:\n    steps:\n      - run: echo ${GITHUB_REF}\n"),
@@ -399,8 +399,8 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             ("remote workflow input", "  a:\n    uses: o/r/.github/workflows/x.yml@v1\n    with:\n      e: ${{ github.event_name }}\n"),
             ("whole context", "  a:\n    steps:\n      - run: echo '${{ toJSON(github) }}'\n"),
             ("job env", "  a:\n    env:\n      E: ${{ github.event_name }}\n    steps:\n      - run: x\n"),
-            ("event-derived output", "  s:\n    outputs:\n      ev: ${{ github.event_name }}\n"
-             "  a:\n    needs: s\n    steps:\n      - run: test '${{ needs.s.outputs.ev }}' = push\n"),
+            ("event-derived output", ("  s:\n    outputs:\n      ev: ${{ github.event_name }}\n"
+             "  a:\n    needs: s\n    steps:\n      - run: test '${{ needs.s.outputs.ev }}' = push\n")),
             ("unreadable expression", "  a:\n    steps:\n      - run: echo ${{ ( }}\n"),
         ):
             with self.subTest(label=label):
@@ -408,10 +408,10 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         self.assertRefused(CHECK.check_queue("ci.yml", "on: merge_group\nenv:\n  E: ${{ github.base_ref }}\njobs:\n  a: {}\n"),
                            "the workflow env")
         for label, block in (
-            ("selection output", "  s:\n    outputs:\n      m: ${{ steps.x.outputs.m }}\n"
-             "  a:\n    needs: s\n    steps:\n      - run: echo '${{ needs.s.outputs.m }} ${{ toJSON(needs) }}'\n"),
-            ("repository and token", "  a:\n    steps:\n      - env:\n          T: ${{ github.token }}\n"
-             "        run: echo ${{ github.repository }} ${{ github.sha }} $GITHUB_REFS_SEEN\n"),
+            ("selection output", ("  s:\n    outputs:\n      m: ${{ steps.x.outputs.m }}\n"
+             "  a:\n    needs: s\n    steps:\n      - run: echo '${{ needs.s.outputs.m }} ${{ toJSON(needs) }}'\n")),
+            ("repository and token", ("  a:\n    steps:\n      - env:\n          T: ${{ github.token }}\n"
+             "        run: echo ${{ github.repository }} ${{ github.sha }} $GITHUB_REFS_SEEN\n")),
         ):
             with self.subTest(label=label):
                 self.assertEqual(queue(block), [])

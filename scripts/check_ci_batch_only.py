@@ -412,9 +412,8 @@ class _Queue:
                 out.add(f"an expression this check cannot read ({e})")
                 continue
             for p in (p for part in parts for p in wx.references(part)):
-                if p[0] == "github" and (len(p) == 1 or p[1] in EVENT_FIELDS):
-                    out.add(".".join(p))
-                elif p[0] in ("needs", "inputs") and not (job_id and self.independent(p, scope, job_id)):
+                if (p[0] == "github" and (len(p) == 1 or p[1] in EVENT_FIELDS)) or (
+                        p[0] in ("needs", "inputs") and not (job_id and self.independent(p, scope, job_id))):
                     out.add(".".join(p))
         return sorted(out)
 
