@@ -35,7 +35,6 @@ from probity_records.passport_check import (
     Response,
     Unanswered,
     decide,
-    valid_answer,
 )
 
 ISSUER = "https://issuer.example.com"
@@ -104,15 +103,14 @@ def translate(inp: dict[str, Any]) -> Observation:
     applied = None
     previous = inp.get("previously_applied")
     if previous is not None:
-        if not valid_answer(previous):
-            raise ValueError("previously_applied is not a valid answer")
-        # The suite gives only whether the retained answer is past its directive. The record carries the headers a
-        # reader derives that from, so the case is translated into headers that give the same answer: received one
-        # second past a max-age of 60 (expired), or just now with an hour's lifetime.
+        # The suite gives the retained answer as a value and only whether it is past its directive. The record carries
+        # the bytes and the headers a reader derives that from, so the case is translated into headers that give the
+        # same answer: received one second past a max-age of 60 (expired), or just now with an hour's lifetime.
+        earlier = json.dumps(previous).encode("utf-8")
         if inp.get("previously_applied_expired"):
-            applied = Applied(previous, now - (DEFAULT_MAX_AGE + 1) * 1_000_000, (f"max-age={DEFAULT_MAX_AGE}",), ())
+            applied = Applied(earlier, (f"max-age={DEFAULT_MAX_AGE}",), (), now - (DEFAULT_MAX_AGE + 1) * 1_000_000)
         else:
-            applied = Applied(previous, now, ("max-age=3600",), ())
+            applied = Applied(earlier, ("max-age=3600",), (), now)
     return Observation(asked=asked, held=held, answered_by=answered_by, received=got, applied=applied,
                        decided_at_us=now, reused=reused, irreversible=bool(received.get("irreversible")))
 

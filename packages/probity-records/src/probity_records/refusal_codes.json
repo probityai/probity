@@ -2542,12 +2542,6 @@
   },
   {
    "check": "passport.check",
-   "code": "passport_check_clock_order",
-   "meaning": "the caller decided before it received the revocation answer",
-   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_clock_order"
-  },
-  {
-   "check": "passport.check",
    "code": "passport_check_evaluated_in_future",
    "meaning": "the revocation answer was evaluated more than the clock skew after the caller decided",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_evaluated_in_future"
@@ -2579,7 +2573,7 @@
   {
    "check": "passport.check",
    "code": "passport_check_observation_invalid",
-   "meaning": "a member of the observation handed to the caller rule is not of its type or bound, the earlier applied answer included",
+   "meaning": "a member of the observation handed to the caller rule is not of its type or bound, an answer in it was received after the decision, or the earlier applied answer is not a section 5.1 answer",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_observation_invalid"
   },
   {

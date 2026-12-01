@@ -8,7 +8,13 @@ the record that fills that gap and the one rule both sides apply.
 ``decide`` is the caller rule of the specification (sections 3 to 6), over an ``Observation``: what the caller saw (the
 network outcome, the raw body bytes, the ``Cache-Control`` and ``Age`` field values as received, when it received the
 answer and when it decided), what it holds (the Passport's issuer, subject and revision), what it asked, which issuer's
-responder answered, and the earlier answer it applied. It returns ``proceed``, ``deny`` or ``refetch`` and one code.
+responder answered, and the earlier answer it applied (its bytes and headers as received). It returns ``proceed``,
+``deny`` or ``refetch`` and one code.
+
+The rule has one owner for each fact. ``_admit`` is the only check of every member's type and bound, for a hand-built
+observation and a recorded one alike; ``answer_of`` is the only reader of an answer's bytes, for the new answer and the
+retained one alike; ``_judge`` is the whole of section 5.3 for whichever answer is about to be applied; ``_directives``
+is the only reader of the ``Cache-Control`` grammar.
 
 A receipt is a DSSE envelope over an in-toto Statement whose subject is the gated action and whose predicate records
 the observation and the decision (``docs/passport-check.md``). ``verify_receipt`` opens it under the given keys, reads
@@ -32,7 +38,6 @@ from typing import Any, Final
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .core import (
-    JsonRefused,
     admitted_loads,
     ascii_lower,
     canonical,
@@ -58,8 +63,14 @@ DENY: Final = "deny"
 REFETCH: Final = "refetch"
 OUTCOMES: Final = (PROCEED, DENY, REFETCH)
 
-#: AI Passport v1 section 14: the clock skew a caller allows, at most five minutes.
+#: AI Passport v1 section 14: the clock skew a caller allows between its clock and the responder's, at most five minutes.
 SKEW_US: Final = 300 * 1_000_000
+#: The longest a caller may hold an answer and still apply it as the answer to the request that brought it; held longer,
+#: applying it is a reuse whatever the record says. Holding is read on one clock (the caller's receipt and decision), so
+#: the two-clock skew is not its bound. One second is the resolution of the irreversible limit (whole seconds) and the
+#: smallest limit above 0: within it the caller's own holding never exceeds a limit above 0, and a limit of 0 keeps the
+#: allowance its first use needs ("with a limit of 0, it obtains an answer for that action", section 5.3).
+FIRST_USE_US: Final = 1_000_000
 #: Revocation Check v1 section 5.3: the reuse limit for an irreversible action where the organisation sets none.
 DEFAULT_IRREVERSIBLE_LIMIT_S: Final = 5
 #: The largest body a receipt carries, and the most field lines of one header it records.
@@ -73,12 +84,15 @@ MAX_LIMIT_S: Final = 86400
 _REQUIRED: Final = ("subject", "revoked", "revoked_scopes", "min_required_revision", "evaluated_at", "state_version")
 _HEX64: Final = re.compile(r"[0-9a-f]{64}")
 _DIGITS: Final = re.compile(r"[0-9]{1,15}")
-_OWS: Final = " \t"
-#: RFC 9110 section 5.6.2 token and 5.6.4 quoted-string, spelled out as ASCII classes (no ``\\w`` or ``\\s``), and the
-#: ``token [ "=" ( token / quoted-string ) ]`` form of a cache directive (RFC 9111 section 5.2).
-_TOKEN: Final = r"[!#$%&'*+\-.^_`|~0-9A-Za-z]+"
-_QUOTED: Final = r'"(?:[\t \x21\x23-\x5b\x5d-\x7e\x80-\xff]|\\[\t \x21-\x7e\x80-\xff])*"'
-_DIRECTIVE: Final = re.compile(rf"{_TOKEN}(?:={_TOKEN}|={_QUOTED})?")
+#: RFC 9110 section 5.6.2 token and 5.6.4 quoted-string, spelled out as ASCII classes (no ``\\w`` or ``\\s``).
+_TOKEN: Final = r"[!#$%&'*+\-.^_`|~0-9A-Za-z]++"
+_QUOTED: Final = r'"(?:[\t \x21\x23-\x5b\x5d-\x7e\x80-\xff]|\\[\t \x21-\x7e\x80-\xff])*+"'
+#: One member of an RFC 9110 section 5.6.1 list of RFC 9111 section 5.2 cache directives: optional white space, an
+#: optional ``token [ "=" ( token / quoted-string ) ]``, optional white space, then a comma or the end of the field line.
+#: Every quantifier is possessive, so a match never backtracks.
+_MEMBER: Final = re.compile(rf"[ \t]*+(?:({_TOKEN})(?:=({_TOKEN}|{_QUOTED}))?)?[ \t]*+(?:,|\Z)")
+_ENVELOPE_MEMBERS: Final = frozenset({"payload", "payloadType", "signatures"})
+_ENTRY_MEMBERS: Final = frozenset({"sig", "keyid"})
 
 
 class PassportCheckRefused(ValueError):
@@ -127,14 +141,14 @@ class Unanswered:
 
 @dataclass(frozen=True)
 class Applied:
-    """The earlier answer the caller applied for this subject, with what a reader needs to judge its age: the instant
-    the caller received it and the ``Cache-Control`` and ``Age`` field values that came with it. Whether it is past its
-    directive is derived from these at decision time, never taken from the caller's word."""
+    """The earlier answer the caller applied for this subject, as it received it: the body bytes of that 200, its
+    ``Cache-Control`` and ``Age`` field values, and the instant it received them. It is read by the same parser and judged
+    by the same freshness rule as the new answer; whether it is past its directive is derived, never taken on trust."""
 
-    answer: Mapping[str, Any]
+    body: bytes
+    cache_control: tuple[str, ...]
+    age: tuple[str, ...]
     received_at_us: int
-    cache_control: tuple[str, ...] = ()
-    age: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -162,6 +176,19 @@ class Decision:
     code: str
 
 
+@dataclass(frozen=True)
+class Answer:
+    """A revocation answer under section 5.1, read from its bytes by ``answer_of``: every member of its type, the
+    timestamp as microseconds since the epoch. The rule reads nothing else of an answer."""
+
+    subject: str | None
+    revoked: bool
+    revoked_scopes: tuple[Any, ...]
+    min_required_revision: int
+    evaluated_at_us: int
+    state_version: int
+
+
 def _deny(code: str) -> Decision:
     return Decision(DENY, code=code)
 
@@ -178,192 +205,135 @@ def _instant(value: Any) -> int | None:
         return None
 
 
-def valid_answer(body: Any) -> bool:
-    """Revocation Check v1 section 5.1: every required member, each of its type. An absent ``revoked`` is not false,
-    and ``revoked`` that is not a JSON boolean is not an answer."""
-    if not isinstance(body, dict) or any(member not in body for member in _REQUIRED):
-        return False
-    subject = body["subject"]
-    return ((subject is None or (isinstance(subject, str) and is_utf8_text(subject)))
-            and isinstance(body["revoked"], bool) and isinstance(body["revoked_scopes"], list)
-            and _count(body["min_required_revision"]) and _count(body["state_version"])
-            and _instant(body["evaluated_at"]) is not None)  # fmt: skip
-
-
-def _list_members(text: str) -> list[str] | None:
-    """The members of an RFC 9110 section 5.6.1 comma-separated list, each without the optional white space around
-    it. A comma inside a quoted-string is not a separator; empty members are dropped, as the section tells a recipient
-    to do. None when a quoted-string is left open."""
-    members: list[str] = []
-    start = 0
-    quoted = False
-    escaped = False
-    for at, char in enumerate(text):
-        if quoted:
-            if escaped:
-                escaped = False
-            elif char == "\\":
-                escaped = True
-            elif char == '"':
-                quoted = False
-        elif char == '"':
-            quoted = True
-        elif char == ",":
-            members.append(text[start:at])
-            start = at + 1
-    if quoted:
+def answer_of(body: bytes) -> Answer | None:
+    """Sections 5.1 and 5.2: the answer the bytes of a 200 carry, or None for a body that is not a valid answer (which
+    the caller treats as revoked). The body is I-JSON (``admitted_loads``: no duplicate member at any depth, no
+    non-finite number, no lone surrogate) and an object with every required member of its type. An absent ``revoked``
+    is not false, and a ``revoked`` that is not a JSON boolean is not an answer. The body's size is bounded where the
+    observation is admitted, so the parser takes no second bound."""
+    try:
+        value = admitted_loads(body, max_bytes=None)
+    except ValueError:
         return None
-    members.append(text[start:])
-    return [member.strip(_OWS) for member in members if member.strip(_OWS)]
+    if not isinstance(value, dict) or any(member not in value for member in _REQUIRED):
+        return None
+    subject, revoked, scopes = value["subject"], value["revoked"], value["revoked_scopes"]
+    floor, version, evaluated = value["min_required_revision"], value["state_version"], _instant(value["evaluated_at"])
+    if (not (subject is None or isinstance(subject, str)) or not isinstance(revoked, bool)
+            or not isinstance(scopes, list) or not _count(floor) or not _count(version) or evaluated is None):  # fmt: skip
+        return None
+    return Answer(subject, revoked, tuple(scopes), floor, evaluated, version)
+
+
+def _directives(line: str) -> list[tuple[str, str]] | None:
+    """The cache directives of one field line, as (name in ASCII lower case, argument or ''), in order; None when the
+    line is not an RFC 9110 section 5.6.1 list of ``token [ "=" ( token / quoted-string ) ]``. Empty members are
+    dropped, as the section tells a recipient to do; a comma inside a quoted-string is not a separator."""
+    found: list[tuple[str, str]] = []
+    at = 0
+    while at < len(line):
+        member = _MEMBER.match(line, at)
+        if member is None:
+            return None
+        if member[1] is not None:
+            found.append((ascii_lower(member[1]), member[2] or ""))
+        at = member.end()
+    return found
+
+
+def lifetime_us(cache_control: Sequence[str]) -> int:
+    """How long the caller may reuse the answer, in microseconds: the first ``max-age`` (RFC 9111 section 5.2.2.1, its
+    value 1 to 15 of the digits 0 to 9 in token form), and 0, an answer applied only to the request it answered
+    (section 5.3), when there is none, when the first has any other value, when ``no-store`` or ``no-cache`` is present,
+    or when any field line is outside the grammar. Each field line is a list of its own (RFC 9110 section 5.3 joins
+    lines only because each is one), so a quoted-string never spans two lines. Names compare ASCII case-insensitively."""
+    directives: list[tuple[str, str]] = []
+    for line in cache_control:
+        found = _directives(line)
+        if found is None:
+            return 0
+        directives += found
+    if any(name in ("no-store", "no-cache") for name, _ in directives):
+        return 0
+    max_ages = [value for name, value in directives if name == "max-age"]
+    if not max_ages or not _DIGITS.fullmatch(max_ages[0]):
+        return 0
+    return decimal(max_ages[0]) * 1_000_000
+
+
+def _age_us(age: Sequence[str]) -> int | None:
+    """The ``Age`` the answer came with, in microseconds: 0 when it came with none, None for anything but one field value
+    of 1 to 15 of the digits 0 to 9 (RFC 9111 section 5.1: Age is one delta-seconds)."""
+    if not age:
+        return 0
+    if len(age) != 1 or not _DIGITS.fullmatch(age[0]):
+        return None
+    return decimal(age[0]) * 1_000_000
+
+
+def _judge(answer: Answer, got: Response | Applied, reuse: bool, now: int, limit_s: int | None) -> str | None:
+    """Section 5.3 for one answer about to be applied at ``now``, received as ``got``: the code of the first rule it
+    breaks, or None. ``reuse`` is whether this application is a reuse; ``limit_s`` is the organisation's limit when the
+    action is irreversible, else None. The same function judges the new answer and a retained one, so no rule holds for
+    one and not the other."""
+    upstream = _age_us(got.age)
+    if upstream is None:
+        return "passport_check_age_invalid"
+    current = upstream + now - got.received_at_us
+    lifetime = lifetime_us(got.cache_control)
+    if lifetime == 0:
+        if reuse:
+            return "passport_check_not_reusable"  # applied once, to the request it answered
+        if got.age:
+            return "passport_check_stale"  # RFC 9111 section 5.1: a cache served an answer no cache may serve
+    elif current >= lifetime:
+        return "passport_check_stale"  # RFC 9111 section 4.2: the current age reached the lifetime
+    if now - answer.evaluated_at_us > lifetime + SKEW_US:
+        return "passport_check_stale"
+    if answer.evaluated_at_us - now > SKEW_US:
+        return "passport_check_evaluated_in_future"
+    # A reused answer for an irreversible action is no older than the limit, and with a limit of 0 none is reused. Its
+    # age is the larger of the responder's clock and the caller's own: a responder clock set ahead, an Age, or the time
+    # the caller held it never makes the answer younger.
+    if reuse and limit_s is not None and (limit_s == 0 or max(now - answer.evaluated_at_us, current) > limit_s * 1_000_000):
+        return "passport_check_irreversible_reuse"
+    return None
 
 
 @dataclass(frozen=True)
-class Freshness:
-    """What ``Cache-Control`` lets a caller do: ``lifetime_s`` the first ``max-age``, None when there is none that
-    parses; ``no_store`` when ``no-store`` or ``no-cache`` is present. An answer with no lifetime, a lifetime of 0,
-    or either of those directives, may be applied only to the request it answered (section 5.3)."""
+class _Retained:
+    """The earlier answer the caller applied, as admitted: its parsed answer and how it was received."""
 
-    lifetime_s: int | None
-    no_store: bool
-
-    @property
-    def once(self) -> bool:
-        return self.no_store or not self.lifetime_s
+    answer: Answer
+    got: Applied
 
 
-def freshness(cache_control: Sequence[str]) -> Freshness:
-    """RFC 9111 section 5.2 as Revocation Check v1 section 5.3 reads it. Field lines join into one list (RFC 9110
-    section 5.3), read by its grammar: a comma inside a quoted-string does not separate, and one directive outside
-    ``token [ "=" ( token / quoted-string ) ]`` makes the field one the caller cannot parse, which has no lifetime.
-    Directive names compare ASCII case-insensitively. The first ``max-age`` counts; its value is 1 to 15 of the digits
-    0 to 9, and any other value (quoted, signed, spaced, empty) leaves the whole field without a lifetime."""
-    members = _list_members(",".join(cache_control))
-    if members is None or any(not _DIRECTIVE.fullmatch(member) for member in members):
-        return Freshness(None, False)
-    lifetime: int | None = None
-    no_store = False
-    seen_max_age = False
-    unparseable = False
-    for directive in members:
-        name, eq, value = directive.partition("=")
-        name = ascii_lower(name)
-        if name in ("no-store", "no-cache"):
-            no_store = True
-        elif name == "max-age" and not seen_max_age:
-            seen_max_age = True
-            if eq and _DIGITS.fullmatch(value):
-                lifetime = decimal(value)
-            else:
-                unparseable = True
-    return Freshness(None if unparseable else lifetime, no_store)
+@dataclass(frozen=True)
+class _Admitted:
+    """An observation every member of which is of its type and bound, and its retained answer parsed (None when the
+    caller applied none)."""
 
-
-def _age_s(age: Sequence[str]) -> int | None:
-    """The one ``Age`` value; None for anything else (two field lines, a sign, white space, a value that is not 1 to
-    15 of the digits 0 to 9). RFC 9111 section 5.1: Age is one delta-seconds."""
-    if len(age) != 1 or not _DIGITS.fullmatch(age[0]):
-        return None
-    return decimal(age[0])
-
-
-def _too_old(age_us: int, limit_s: int) -> bool:
-    """Section 5.3: a reused answer for an irreversible action may be no older than the limit, and with a limit of 0 the
-    caller obtains an answer for that action, so no reuse passes."""
-    return limit_s == 0 or age_us > limit_s * 1_000_000
-
-
-def _stale(response: Response, body: Mapping[str, Any], obs: Observation) -> str | None:
-    """The code of the freshness rule the answer breaks at decision time, or None (section 5.3)."""
-    fresh = freshness(response.cache_control)
-    age = _age_s(response.age) if response.age else 0
-    if age is None:
-        return "passport_check_age_invalid"
-    now = obs.decided_at_us
-    resident = now - response.received_at_us
-    if resident < 0:
-        return "passport_check_clock_order"
-    evaluated = micros(body["evaluated_at"])
-    # An answer applied more than the skew after it arrived is applied again, whatever the caller calls it.
-    reused = obs.reused or resident > SKEW_US
-    if reused and fresh.once:
-        return "passport_check_not_reusable"
-    if (fresh.no_store or fresh.lifetime_s == 0) and response.age:
-        return "passport_check_stale"  # an answer no cache may serve, yet it came through one
-    if fresh.lifetime_s is None and age != 0:
-        return "passport_check_stale"  # applied once only if Age is 0
-    lifetime_us = 0 if fresh.once else (fresh.lifetime_s or 0) * 1_000_000
-    if not fresh.once and age * 1_000_000 + resident >= lifetime_us:
-        return "passport_check_stale"  # RFC 9111 section 4.2: current age reached the lifetime
-    if now - evaluated > lifetime_us + SKEW_US:
-        return "passport_check_stale"
-    if evaluated - now > SKEW_US:
-        return "passport_check_evaluated_in_future"
-    # The answer's age is the larger of the responder's clock and the caller's own: a responder clock set ahead, or an
-    # Age it reports, never makes an answer younger than the time the caller has held it.
-    if reused and obs.irreversible and _too_old(max(now - evaluated, age * 1_000_000 + resident),
-                                                obs.irreversible_limit_s):
-        return "passport_check_irreversible_reuse"
-    return None
-
-
-def _held_age_us(applied: Applied, now: int) -> int | None:
-    """The retained answer's current age by its own headers (RFC 9111 section 4.2.3): ``Age`` plus the time since the
-    caller received it; None when its ``Age`` is not one value of 1 to 15 digits."""
-    age = _age_s(applied.age) if applied.age else 0
-    return None if age is None else age * 1_000_000 + (now - applied.received_at_us)
-
-
-def _expired(applied: Applied, now: int) -> bool:
-    """Whether the retained answer is past its directive: no parseable lifetime, no-store or no-cache, a lifetime of 0
-    or an unreadable ``Age`` (each makes it single-use, and a retained answer is a second use), or a current age that
-    has reached its lifetime."""
-    fresh = freshness(applied.cache_control)
-    held = _held_age_us(applied, now)
-    return held is None or fresh.once or held >= (fresh.lifetime_s or 0) * 1_000_000
-
-
-def _merge(body: dict[str, Any], applied: Applied | None, now: int) -> tuple[dict[str, Any], bool] | str:
-    """Section 5.4: the answer to apply, and whether it is the retained earlier one, or the code that denies."""
-    if applied is None or applied.answer.get("subject") != body["subject"]:
-        return body, False
-    older = applied.answer
-    expired = _expired(applied, now)
-    if body["state_version"] < older["state_version"]:
-        return "passport_check_superseded" if expired else (dict(older), True)
-    if body["state_version"] == older["state_version"] and not expired:
-        return dict(body, revoked=body["revoked"] or older["revoked"],
-                    min_required_revision=max(body["min_required_revision"], older["min_required_revision"]),
-                    revoked_scopes=[*older["revoked_scopes"], *body["revoked_scopes"]]), False
-    return body, False
-
-
-def _retained_stale(applied: Applied, answer: Mapping[str, Any], obs: Observation) -> str | None:
-    """The freshness rule a retained answer that decides must meet: applying it is a reuse, so its own age, the larger
-    of the responder's clock and its time held, is judged like a reused answer's."""
-    now = obs.decided_at_us
-    evaluated = micros(answer["evaluated_at"])
-    if evaluated - now > SKEW_US:
-        return "passport_check_evaluated_in_future"
-    held = _held_age_us(applied, now) or 0
-    if obs.irreversible and _too_old(max(now - evaluated, held), obs.irreversible_limit_s):
-        return "passport_check_irreversible_reuse"
-    return None
+    retained: _Retained | None
 
 
 def _text_ok(value: Any) -> bool:
-    return isinstance(value, str) and is_utf8_text(value) and 0 < len(value) <= MAX_TEXT
+    return is_utf8_text(value) and 0 < len(value) <= MAX_TEXT
 
 
 def _lines_ok(value: Any) -> bool:
-    return (isinstance(value, tuple | list) and len(value) <= MAX_FIELD_LINES
-            and all(isinstance(line, str) and is_utf8_text(line) and len(line.encode("utf-8")) <= MAX_FIELD_BYTES
-                    for line in value))  # fmt: skip
+    return (isinstance(value, tuple) and len(value) <= MAX_FIELD_LINES
+            and all(is_utf8_text(line) and len(line.encode("utf-8")) <= MAX_FIELD_BYTES for line in value))  # fmt: skip
+
+
+def _got_ok(got: Response | Applied, decided_at_us: int) -> bool:
+    """The members a response and a retained answer share: bytes within the bound, field lines within theirs, and an
+    instant of receipt that is not after the decision (a caller cannot apply what it has not received)."""
+    return (isinstance(got.body, bytes) and len(got.body) <= MAX_BODY_BYTES and _lines_ok(got.cache_control)
+            and _lines_ok(got.age) and exact_int(got.received_at_us) and got.received_at_us <= decided_at_us)  # fmt: skip
 
 
 def _asked_ok(asked: Any) -> bool:
-    if not isinstance(asked, Mapping):
-        return False
-    return (set(asked) in ({"subject"}, {"authority", "identifier"})
+    return (isinstance(asked, Mapping) and set(asked) in ({"subject"}, {"authority", "identifier"})
             and all(_text_ok(member) for member in asked.values()))  # fmt: skip
 
 
@@ -373,78 +343,97 @@ def _held_ok(held: Any) -> bool:
                             and _HEX64.fullmatch(held.sha256) is not None and isinstance(held.refetched, bool))  # fmt: skip
 
 
-def _unanswered_ok(why: Any) -> bool:
-    return why in UNANSWERED
-
-
-def _received_ok(received: Any) -> bool:
+def _received_ok(received: Any, decided_at_us: int) -> bool:
     if isinstance(received, Unanswered):
-        return _unanswered_ok(received.reason)
-    return (isinstance(received, Response) and exact_int(received.status) and isinstance(received.body, bytes)
-            and _lines_ok(received.cache_control) and _lines_ok(received.age)
-            and exact_int(received.received_at_us))  # fmt: skip
+        return received.reason in UNANSWERED
+    return (isinstance(received, Response) and exact_int(received.status) and 100 <= received.status <= 599
+            and _got_ok(received, decided_at_us))  # fmt: skip
 
 
-def _applied_ok(applied: Any, decided_at_us: int) -> bool:
-    return applied is None or (isinstance(applied, Applied) and valid_answer(applied.answer)
-                               and exact_int(applied.received_at_us) and applied.received_at_us <= decided_at_us
-                               and _lines_ok(applied.cache_control) and _lines_ok(applied.age))  # fmt: skip
+def _admit(obs: Any) -> _Admitted | None:
+    """The one check of an observation's members, for one a caller built by hand and one a receipt recorded: every
+    member of its type and bound, and the retained answer a section 5.1 answer. A value outside these makes the rule's
+    comparisons say nothing (``nan``), raise, or read as another type, so nothing reads an observation that fails it."""
+    if not (isinstance(obs, Observation) and exact_int(obs.decided_at_us) and _asked_ok(obs.asked)
+            and _held_ok(obs.held) and _text_ok(obs.answered_by) and _received_ok(obs.received, obs.decided_at_us)
+            and isinstance(obs.reused, bool) and isinstance(obs.irreversible, bool)
+            and exact_int(obs.irreversible_limit_s) and 0 <= obs.irreversible_limit_s <= MAX_LIMIT_S):  # fmt: skip
+        return None
+    applied = obs.applied
+    if applied is None:
+        return _Admitted(None)
+    if not isinstance(applied, Applied) or not _got_ok(applied, obs.decided_at_us):
+        return None
+    retained = answer_of(applied.body)
+    return None if retained is None else _Admitted(_Retained(retained, applied))
 
 
 def observation_ok(obs: Any) -> bool:
-    """Whether every member of an observation is of its type and bound: what ``read_predicate`` enforces on a receipt,
-    enforced on one a caller built by hand. A value outside these makes the comparisons of the rule say nothing
-    (``nan``), raise, or read as another type, so ``decide`` denies before it reads any of them."""
-    return (isinstance(obs, Observation) and _asked_ok(obs.asked) and _held_ok(obs.held) and _text_ok(obs.answered_by)
-            and _received_ok(obs.received) and exact_int(obs.decided_at_us)
-            and _applied_ok(obs.applied, obs.decided_at_us) and isinstance(obs.reused, bool)
-            and isinstance(obs.irreversible, bool) and exact_int(obs.irreversible_limit_s)
-            and 0 <= obs.irreversible_limit_s <= MAX_LIMIT_S)  # fmt: skip
+    """Whether ``decide`` reads this observation: every member of its type and bound (``_admit``). A receipt whose
+    recorded observation fails this is malformed."""
+    return _admit(obs) is not None
+
+
+def _apply(answer: Answer, retained: _Retained | None, obs: Observation) -> Answer | str:
+    """Section 5.4: the answer to apply, given the new one and the retained one, or the code that denies. The retained
+    answer counts only for the same subject; it is within its directive when section 5.3 lets it be reused now. A lower
+    new answer is discarded: the retained one decides, as a reuse held to the irreversible limit, or the caller denies
+    when it is past its directive. Equal versions within the directive merge to the more restrictive; in a merge the
+    retained answer can only restrict, so the proceed rests on the new answer, which was judged already."""
+    if retained is None or retained.answer.subject != answer.subject:
+        return answer
+    older = retained.answer
+    now = obs.decided_at_us
+    within = _judge(older, retained.got, True, now, None) is None
+    if answer.state_version < older.state_version:
+        if not within:
+            return "passport_check_superseded"
+        limit = obs.irreversible_limit_s if obs.irreversible else None
+        return _judge(older, retained.got, True, now, limit) or older
+    if answer.state_version == older.state_version and within:
+        return Answer(answer.subject, answer.revoked or older.revoked, older.revoked_scopes + answer.revoked_scopes,
+                      max(answer.min_required_revision, older.min_required_revision), answer.evaluated_at_us,
+                      answer.state_version)
+    return answer
 
 
 def decide(obs: Observation) -> Decision:
     """The caller rule of Revocation Check v1 over one observation: ``proceed`` only when every condition holds,
     ``refetch`` when only the held revision is below the floor and this is not already the one refetch, otherwise
     ``deny`` with the code of the first condition that fails."""
-    if not observation_ok(obs):
+    admitted = _admit(obs)
+    if admitted is None:
         return _deny("passport_check_observation_invalid")
     received = obs.received
     if isinstance(received, Unanswered):
         return _deny("passport_check_unanswered")
     if received.status != 200:
         return _deny("passport_check_status_not_ok")  # section 5.2: listed or not
-    try:
-        body = admitted_loads(received.body, max_bytes=MAX_BODY_BYTES)
-    except (JsonRefused, ValueError):
-        return _deny("passport_check_body_invalid")  # duplicate members, non-finite numbers, not JSON
-    if not valid_answer(body):
-        return _deny("passport_check_body_invalid")
-    stale = _stale(received, body, obs)
+    answer = answer_of(received.body)
+    if answer is None:
+        return _deny("passport_check_body_invalid")  # duplicate members, non-finite numbers, a member of another type
+    now = obs.decided_at_us
+    reuse = obs.reused or now - received.received_at_us > FIRST_USE_US
+    stale = _judge(answer, received, reuse, now, obs.irreversible_limit_s if obs.irreversible else None)
     if stale is not None:
         return _deny(stale)
-    merged = _merge(body, obs.applied, obs.decided_at_us)
-    if isinstance(merged, str):
-        return _deny(merged)
-    merged, retained = merged
-    if retained and obs.applied is not None:
-        stale = _retained_stale(obs.applied, merged, obs)
-        if stale is not None:
-            return _deny(stale)
-    subject = merged["subject"]
-    if subject is None:
+    if answer.subject is None:
         return _deny("passport_check_identity_unresolved")  # unresolved, ambiguous or withdrawn binding
-    if "subject" in obs.asked and subject != obs.asked["subject"]:
+    if "subject" in obs.asked and answer.subject != obs.asked["subject"]:
         return _deny("passport_check_subject_mismatch")
     held = obs.held
     if held is not None and obs.answered_by != held.issuer:
         return _deny("passport_check_issuer_mismatch")
-    if held is not None and subject != held.subject:
+    if held is not None and answer.subject != held.subject:
         return _deny("passport_check_subject_mismatch")
-    if merged["revoked"]:  # a boolean: both answers passed section 5.1
+    applied = _apply(answer, admitted.retained, obs)
+    if isinstance(applied, str):
+        return _deny(applied)
+    if applied.revoked:
         return _deny("passport_check_revoked")
-    if merged["revoked_scopes"]:
+    if applied.revoked_scopes:
         return _deny("passport_check_scope_entry")  # section 6.2: v1 defines no entry type
-    if held is not None and held.revision < merged["min_required_revision"]:
+    if held is not None and held.revision < applied.min_required_revision:
         if held.refetched:
             return _deny("passport_check_revision_withdrawn")
         return Decision(REFETCH, code="passport_check_revision_below_floor")
@@ -454,8 +443,8 @@ def decide(obs: Observation) -> Decision:
 # --- the record ------------------------------------------------------------------------------------------------------
 
 
-def _text(value: Any, what: str, *, empty: bool = False) -> str:
-    if not isinstance(value, str) or not is_utf8_text(value) or len(value) > MAX_TEXT or (not value and not empty):
+def _text(value: Any, what: str) -> str:
+    if not _text_ok(value):
         raise _malformed(f"{what} is text of 1 to {MAX_TEXT} characters")
     return value
 
@@ -466,17 +455,8 @@ def _hex64(value: Any, what: str) -> str:
     return value
 
 
-def _bool(value: Any, what: str) -> bool:
-    if not isinstance(value, bool):
-        raise _malformed(f"{what} is a boolean")
-    return value
-
-
-def _members(value: Any, what: str, required: frozenset[str], optional: frozenset[str] = frozenset()) -> dict[str, Any]:
-    if not isinstance(value, dict):
-        raise _malformed(f"{what} is an object")
-    keys = set(value)
-    if not required <= keys or not keys <= required | optional:
+def _members(value: Any, what: str, members: frozenset[str]) -> dict[str, Any]:
+    if not isinstance(value, dict) or set(value) != members:
         raise _malformed(f"{what} has exactly the members of passport-check/v1")
     return value
 
@@ -488,63 +468,40 @@ def _time(value: Any, what: str) -> int:
     return instant
 
 
-def _lines(value: Any, what: str) -> tuple[str, ...]:
-    if not isinstance(value, list) or len(value) > MAX_FIELD_LINES:
-        raise _malformed(f"{what} is a list of at most {MAX_FIELD_LINES} field values")
-    for line in value:
-        if not isinstance(line, str) or not is_utf8_text(line) or len(line.encode("utf-8")) > MAX_FIELD_BYTES:
-            raise _malformed(f"{what} holds field values of at most {MAX_FIELD_BYTES} bytes")
-    return tuple(value)
+def _bytes(value: Any, what: str) -> bytes:
+    try:
+        return unb64(value)
+    except ValueError as exc:
+        raise _malformed(f"{what} is canonical base64") from exc
 
 
-def _asked(value: Any) -> dict[str, str]:
-    if isinstance(value, dict) and set(value) == {"subject"}:
-        return {"subject": _text(value["subject"], "asked.subject")}
-    asked = _members(value, "asked", frozenset({"authority", "identifier"}))
-    return {"authority": _text(asked["authority"], "asked.authority"),
-            "identifier": _text(asked["identifier"], "asked.identifier")}
+def _lines(value: Any) -> Any:
+    """A recorded list of field values as the tuple an observation holds; any other value is left for ``_admit``."""
+    return tuple(value) if isinstance(value, list) else value
 
 
 def _held(value: Any) -> Held | None:
     if value is None:
         return None
-    held = _members(value, "passport", frozenset({"issuer", "subject", "revision", "sha256", "refetched"}))
-    if not _count(held["revision"]):
-        raise _malformed("passport.revision is a non-negative integer")
-    return Held(_text(held["issuer"], "passport.issuer"), _text(held["subject"], "passport.subject"),
-                held["revision"], _hex64(held["sha256"], "passport.sha256"), _bool(held["refetched"], "passport.refetched"))
+    return Held(**_members(value, "passport", frozenset({"issuer", "subject", "revision", "sha256", "refetched"})))
 
 
 def _received(value: Any) -> Response | Unanswered:
-    if isinstance(value, dict) and set(value) == {"outcome"} and value["outcome"] in UNANSWERED:
+    if isinstance(value, dict) and set(value) == {"outcome"}:
         return Unanswered(value["outcome"])
     got = _members(value, "received", frozenset({"outcome", "status", "bodyB64", "cacheControl", "age", "receivedAt"}))
     if got["outcome"] != "response":
         raise _malformed("received.outcome is response, timeout or unreachable")
-    status = got["status"]
-    if not exact_int(status) or not 100 <= status <= 599:
-        raise _malformed("received.status is an HTTP status code")
-    try:
-        body = unb64(got["bodyB64"]) if got["bodyB64"] != "" else b""
-    except ValueError as exc:
-        raise _malformed("received.bodyB64 is canonical base64") from exc
-    if len(body) > MAX_BODY_BYTES:
-        raise _malformed(f"received body is at most {MAX_BODY_BYTES} bytes")
-    return Response(status, body, _lines(got["cacheControl"], "received.cacheControl"),
-                    _lines(got["age"], "received.age"), _time(got["receivedAt"], "received.receivedAt"))
+    return Response(got["status"], _bytes(got["bodyB64"], "received.bodyB64"), _lines(got["cacheControl"]),
+                    _lines(got["age"]), _time(got["receivedAt"], "received.receivedAt"))
 
 
-def _applied(value: Any, decided_at: int) -> Applied | None:
+def _applied(value: Any) -> Applied | None:
     if value is None:
         return None
-    applied = _members(value, "applied", frozenset({"answer", "receivedAt", "cacheControl", "age"}))
-    if not valid_answer(applied["answer"]):
-        raise _malformed("applied.answer is a revocation answer under section 5.1")
-    received_at = _time(applied["receivedAt"], "applied.receivedAt")
-    if received_at > decided_at:
-        raise _malformed("applied.receivedAt is not after use.decidedAt")
-    return Applied(applied["answer"], received_at, _lines(applied["cacheControl"], "applied.cacheControl"),
-                   _lines(applied["age"], "applied.age"))
+    got = _members(value, "applied", frozenset({"bodyB64", "cacheControl", "age", "receivedAt"}))
+    return Applied(_bytes(got["bodyB64"], "applied.bodyB64"), _lines(got["cacheControl"]), _lines(got["age"]),
+                   _time(got["receivedAt"], "applied.receivedAt"))
 
 
 @dataclass(frozen=True)
@@ -561,51 +518,48 @@ class Receipt:
 
 
 def read_predicate(predicate: Any) -> tuple[str, str, str, Observation, Decision]:
-    """The action name and digest, the responder URL, the observation and the recorded decision of a predicate, read
-    in its exact shape; ``PassportCheckRefused`` (``passport_receipt_malformed``) for anything else."""
+    """The action name and digest, the responder URL, the observation and the recorded decision of a predicate;
+    ``PassportCheckRefused`` (``passport_receipt_malformed``) for anything else. This reads the record's syntax only
+    (exact members, base64, RFC 3339 text, the outcome literals); the observation's types and bounds are ``_admit``'s,
+    the one check ``decide`` applies, so a receipt is malformed exactly when ``decide`` would not read its observation."""
     p = _members(predicate, "predicate", frozenset({"action", "asked", "passport", "responder", "received", "applied",
                                                    "use", "decision"}))
     action = _members(p["action"], "action", frozenset({"name", "sha256"}))
     responder = _members(p["responder"], "responder", frozenset({"issuer", "url"}))
     use = _members(p["use"], "use", frozenset({"decidedAt", "reused", "irreversible", "irreversibleLimitS"}))
     decision = _members(p["decision"], "decision", frozenset({"outcome", "code"}))
-    limit = use["irreversibleLimitS"]
-    if not _count(limit) or limit > MAX_LIMIT_S:
-        raise _malformed(f"use.irreversibleLimitS is an integer from 0 to {MAX_LIMIT_S}")
     if decision["outcome"] not in OUTCOMES:
         raise _malformed("decision.outcome is proceed, deny or refetch")
-    received = _received(p["received"])
-    decided_at = _time(use["decidedAt"], "use.decidedAt")
-    if isinstance(received, Response) and received.received_at_us > decided_at:
-        raise _malformed("received.receivedAt is not after use.decidedAt")
     obs = Observation(
-        asked=_asked(p["asked"]), held=_held(p["passport"]), answered_by=_text(responder["issuer"], "responder.issuer"),
-        received=received, applied=_applied(p["applied"], decided_at), decided_at_us=decided_at,
-        reused=_bool(use["reused"], "use.reused"), irreversible=_bool(use["irreversible"], "use.irreversible"),
-        irreversible_limit_s=limit)
+        asked=p["asked"], held=_held(p["passport"]), answered_by=responder["issuer"], received=_received(p["received"]),
+        applied=_applied(p["applied"]), decided_at_us=_time(use["decidedAt"], "use.decidedAt"), reused=use["reused"],
+        irreversible=use["irreversible"], irreversible_limit_s=use["irreversibleLimitS"])
+    if not observation_ok(obs):
+        raise _malformed("the recorded observation is outside the types and bounds of passport-check/v1")
     recorded_code = _text(decision["code"], "decision.code")  # a recorded value, compared with the derived registered code
     recorded = Decision(decision["outcome"], code=recorded_code)
     return (_text(action["name"], "action.name"), _hex64(action["sha256"], "action.sha256"),
             _text(responder["url"], "responder.url"), obs, recorded)
 
 
-def _envelope_exact(envelope: Any) -> bool:
-    """A DSSE envelope with exactly ``payload``, ``payloadType`` and ``signatures``, each signature entry with ``sig``
-    and at most ``keyid``. ``keyid`` is unsigned and never read, so a member beyond these is a member nothing signs."""
-    if not isinstance(envelope, dict) or set(envelope) != {"payload", "payloadType", "signatures"}:
+def _only_dsse_members(envelope: Any) -> bool:
+    """No member a signature does not cover: the envelope has no member beyond ``payload``, ``payloadType`` and
+    ``signatures``, and each signature entry is an object with none beyond ``sig`` and a text ``keyid`` (unsigned and
+    never read). The shared DSSE reader checks that the members it needs are present; this, that there are no others."""
+    if not isinstance(envelope, dict) or not set(envelope) <= _ENVELOPE_MEMBERS:
         return False
-    entries = envelope["signatures"]
-    return isinstance(entries, list) and all(
-        isinstance(entry, dict) and "sig" in entry and set(entry) <= {"sig", "keyid"}
-        and ("keyid" not in entry or isinstance(entry["keyid"], str)) for entry in entries)  # fmt: skip
+    entries = envelope.get("signatures")
+    return not isinstance(entries, list) or all(
+        isinstance(entry, dict) and set(entry) <= _ENTRY_MEMBERS and isinstance(entry.get("keyid", ""), str)
+        for entry in entries)  # fmt: skip
 
 
 def verify_receipt(envelope: Any, keys: Sequence[Ed25519PublicKey], *, action_sha256: str | None = None) -> Receipt:
     """A passport-check/v1 receipt that verifies under one of ``keys`` and whose recorded decision is the one
     ``decide`` gives over its recorded observation. ``action_sha256``, when given, is the action the reader expects the
     receipt to gate. Every refusal is ``PassportCheckRefused`` with a registered code."""
-    if not _envelope_exact(envelope):
-        raise PassportCheckRefused("passport_receipt_signature_unverified", "the envelope has exactly its DSSE members")
+    if not _only_dsse_members(envelope):
+        raise PassportCheckRefused("passport_receipt_signature_unverified", "a member DSSE does not define")
     try:
         payload, signer = open_envelope(envelope, list(keys))
     except ValueError as exc:
@@ -614,7 +568,7 @@ def verify_receipt(envelope: Any, keys: Sequence[Ed25519PublicKey], *, action_sh
         raise PassportCheckRefused("passport_receipt_signature_unverified") from exc
     try:
         body = admitted_loads(payload)
-    except (JsonRefused, ValueError) as exc:
+    except ValueError as exc:
         raise _malformed("the payload is I-JSON") from exc
     stmt = _members(body, "statement", frozenset({"_type", "subject", "predicateType", "predicate"}))
     if stmt["_type"] != STATEMENT_TYPE or not same_identifier(stmt["predicateType"], PASSPORT_CHECK):
@@ -635,24 +589,35 @@ def verify_receipt(envelope: Any, keys: Sequence[Ed25519PublicKey], *, action_sh
 # --- building a receipt ----------------------------------------------------------------------------------------------
 
 
+def _stamp(timestamps: Mapping[str, str], name: str) -> str:
+    if name not in timestamps:
+        raise _malformed(f"timestamps hold {name}")
+    return timestamps[name]
+
+
+def _b64(data: bytes) -> str:
+    return base64.b64encode(data).decode("ascii")
+
+
 def predicate_of(obs: Observation, *, action_name: str, action_sha256: str, responder_url: str,
                  timestamps: Mapping[str, str]) -> dict[str, Any]:
     """The passport-check/v1 predicate for an observation, with the decision ``decide`` gives. ``timestamps`` holds
     the RFC 3339 text of ``decidedAt``, of ``receivedAt`` for a response and of ``appliedReceivedAt`` for an applied
-    answer: the record carries the caller's own spelling, and a reader checks that it names the instants in ``obs``."""
-    held = obs.held
+    answer: the record carries the caller's own spelling, and a reader checks that it names the instants in ``obs``.
+    Only an observation ``decide`` reads is recorded."""
+    if not observation_ok(obs):
+        raise _malformed("the observation is outside the types and bounds of passport-check/v1")
     received = obs.received
-    if obs.applied is not None and "appliedReceivedAt" not in timestamps:
-        raise _malformed("timestamps hold appliedReceivedAt for an applied answer")
-    decision = decide(obs)
+    applied = obs.applied
     got: dict[str, Any]
     if isinstance(received, Unanswered):
         got = {"outcome": received.reason}
     else:
-        got = {"outcome": "response", "status": received.status,
-               "bodyB64": "" if not received.body else _b64(received.body),
+        got = {"outcome": "response", "status": received.status, "bodyB64": _b64(received.body),
                "cacheControl": list(received.cache_control), "age": list(received.age),
-               "receivedAt": timestamps["receivedAt"]}
+               "receivedAt": _stamp(timestamps, "receivedAt")}
+    held = obs.held
+    decision = decide(obs)
     pred = {
         "action": {"name": action_name, "sha256": action_sha256},
         "asked": dict(obs.asked),
@@ -661,11 +626,11 @@ def predicate_of(obs: Observation, *, action_name: str, action_sha256: str, resp
                                                "refetched": held.refetched},
         "responder": {"issuer": obs.answered_by, "url": responder_url},
         "received": got,
-        "applied": None if obs.applied is None else {"answer": dict(obs.applied.answer),
-                                                      "receivedAt": timestamps["appliedReceivedAt"],
-                                                      "cacheControl": list(obs.applied.cache_control),
-                                                      "age": list(obs.applied.age)},
-        "use": {"decidedAt": timestamps["decidedAt"], "reused": obs.reused, "irreversible": obs.irreversible,
+        "applied": None if applied is None else {"bodyB64": _b64(applied.body),
+                                                  "cacheControl": list(applied.cache_control),
+                                                  "age": list(applied.age),
+                                                  "receivedAt": _stamp(timestamps, "appliedReceivedAt")},
+        "use": {"decidedAt": _stamp(timestamps, "decidedAt"), "reused": obs.reused, "irreversible": obs.irreversible,
                 "irreversibleLimitS": obs.irreversible_limit_s},
         "decision": {"outcome": decision.outcome, "code": decision.code},
     }
@@ -673,10 +638,6 @@ def predicate_of(obs: Observation, *, action_name: str, action_sha256: str, resp
     if read != obs:
         raise _malformed("the timestamps name the observation's instants")
     return pred
-
-
-def _b64(data: bytes) -> str:
-    return base64.b64encode(data).decode("ascii")
 
 
 def sign_receipt(signer: Any, predicate: Mapping[str, Any]) -> dict[str, Any]:
