@@ -2578,6 +2578,12 @@
   },
   {
    "check": "passport.check",
+   "code": "passport_check_observation_invalid",
+   "meaning": "a member of the observation handed to the caller rule is not of its type or bound, the earlier applied answer included",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_observation_invalid"
+  },
+  {
+   "check": "passport.check",
    "code": "passport_check_revision_below_floor",
    "meaning": "the held Passport's revision is below the subject's minimum required revision: fetch the current one",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_revision_below_floor"
