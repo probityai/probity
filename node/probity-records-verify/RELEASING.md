@@ -14,16 +14,20 @@ The package is the TypeScript twin of the `probity-records` verifier. It is publ
 4. The last step reads the version back with `npm view @probityai/records-verify version`. A release whose version is
    already on npm publishes nothing and ends green.
 
-`prepack` builds `dist/` from `src/` with `scripts/build.mjs`, so a packed tarball holds plain JavaScript.
+`prepack` builds `dist/` from `src/` with `scripts/build.mjs`, so a packed tarball holds plain JavaScript. npm reads
+`package.json` before `prepack` runs, and drops a `bin` entry whose file is not on disk yet, so the workflow also runs
+`node scripts/build.mjs` before `npm publish`; a publish by hand does the same.
 
 ## Trusted publisher (set once per package)
 
 The package's trusted-publisher entry on npmjs.com is: owner `probityai`, repository `probity`, workflow
-`release-npm.yml`, environment `npm`. Without it the publish ends in `EOTP`/`E404`, as the first run of tag
-`records-verify-v0.2.0` did (`npm error code EOTP`, run 46593996501): the registry asks for a one-time password that
-a stored token cannot give. After the entry exists, a release needs no second factor. To retry a release whose publish
-failed before the entry existed, delete the release and its tag and create the release again on the current `main`
-(a re-run would use the old workflow file).
+`release-npm.yml`, environment `npm`. Without it the publish fails: with the stored token the first run of tag
+`records-verify-v0.2.0` ended in `npm error code EOTP` (run 46593996501), and the tokenless run of this workflow ended
+in `npm error code E404 ... PUT https://registry.npmjs.org/@probityai%2frecords-verify - Not found` (run 46714140715)
+after the provenance statement was signed, because the registry found no trusted publisher for the job's identity.
+After the entry exists, a release needs no second factor. To retry a release whose publish failed before the entry
+existed, re-run the failed run of the release (`gh run rerun <id> -R probityai/probity --failed`) when the failed run
+used this workflow file, else delete the release and its tag and create the release again on the current `main`.
 
 ## Publish by hand
 
