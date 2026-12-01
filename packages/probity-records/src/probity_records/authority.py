@@ -87,10 +87,15 @@ def _check_grant(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust: Tr
         problems.append(f"{where}:grant_needs_approval:{verdict['reason']}")
     if verdict["grantDigest"] and verdict["grantDigest"] != pred.get("grantDigest"):
         problems.append(f"{where}:grant_digest_differs_from_record")
-    if "possession" in evidence and verdict["grantDigest"]:
-        problem = possession_record_problem(evidence["possession"], evidence["chain"][-1]["body"].get("cnf"))
-        if problem:
-            problems.append(f"{where}:{problem}")
+    if verdict["grantDigest"]:
+        # Every grant names a cnf key, so an allow under it rests on a proof by that key: a record that leaves the
+        # proof out is a bearer presentation, never a clean one (grants module docstring).
+        if "possession" not in evidence:
+            problems.append(f"{where}:possession_record_missing")
+        else:
+            problem = possession_record_problem(evidence["possession"], evidence["chain"][-1]["body"].get("cnf"))
+            if problem:
+                problems.append(f"{where}:{problem}")
 
 
 def _quorum_outcome(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust: Trust, at: str,

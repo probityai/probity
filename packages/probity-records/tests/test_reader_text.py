@@ -23,10 +23,9 @@ SRC = PACKAGE / "src" / "probity_records"
 TS_SRC = PACKAGE.parents[1] / "node" / "probity-records-verify" / "src"
 
 #: The Python request readers: no finding of any kind.
-PY_STRICT = ("addresses", "certificate", "constraints", "possession", "stamp", "trust_bundle", "verified_identities")
-#: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of
-#: codes.
-PY_NOT_READERS = ("__init__", "__main__", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
+PY_STRICT = ("addresses", "authority_registry", "certificate", "constraints", "possession", "stamp", "trust_bundle", "verified_identities")
+#: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of codes.
+PY_NOT_READERS = ("__init__", "__main__", "authority_registry_vectors", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
                   "delegation_vectors", "digests_vectors", "erasure_vectors", "grant_body_vectors", "identity_vectors",
                   "refusal_codes", "refusal_lint", "verified_identities_vectors")  # fmt: skip
 #: Every other Python file, with the findings it has today. The count is exact: a file that loses a call lowers its pin in the same change. ``core`` keeps one

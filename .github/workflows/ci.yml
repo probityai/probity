@@ -3704,7 +3704,7 @@ jobs:
   version-pins:
     name: "version-pins"
     needs: [changes]
-    if: ${{ (fromJSON(needs.changes.outputs.jobs)['version-pins']) && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'workflow_dispatch') }}
+    if: ${{ (fromJSON(needs.changes.outputs.jobs)['version-pins']) && (github.event_name == 'push' || github.event_name == 'pull_request' || github.event_name == 'merge_group' || github.event_name == 'workflow_dispatch') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:

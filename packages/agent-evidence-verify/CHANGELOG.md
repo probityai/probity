@@ -1,5 +1,132 @@
 # Changelog
 
+## Unreleased
+
+- `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
+  `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1`): it decides allow or deny,
+  names the deciding check and says why, in the contract's order. With one record it follows the external-verifier
+  contract of the `vectors-authority-at-dispatch` corpus (exit 0 allow, 1 deny) and gives the corpus's answer on all
+  fourteen cases. `--freshness-limit` selects the deployed limit, and a record stating another one is denied
+  `freshness_limit_not_selected`. Evidence observed after `decisionTime` is denied `evidence_age_inconsistent`;
+  the corpus's reference reader accepts a matching negative age. A record that cannot be judged (a repeated member, a
+  mistyped member, a time with no zone, a payload path outside its directory or through a link that loops, a file that
+  cannot be read) exits 2 naming the member, never allow or deny. Several records, or one with `--summary` or
+  `--expect`, are judged one row each: with no signed outcome a deny fails the run (exit 1), and a record not judged
+  exits 2. Corpus mode answers `authority-at-dispatch/v1` with the same checks.
+- With `--envelopes` or `--suite` and a pinned `--signer`, each record's signed outcome (a CAIP-380 portable proof
+  envelope in the EIP-191 profile) is checked: the qHash, the low-s signature recovered with the package's own
+  secp256k1 code, the did:pkh binding and the pinned signer. Each record is bound to its signed decision by the signed
+  time, request time, payload digest (against the record and the dispatched bytes), status read time, status age
+  limit, delegation, principal, agent wallet and, where signed, the grant (its scope as `allowedActions` less
+  `deniedActions`). An envelope published twice or named by two records fails every record naming it, and sameness is
+  the signed message, not the qHash: a second qHash over the same signature (the did's address in other letter case)
+  counts as the same envelope. Each record is reported on its own row, and a record that cannot be read fails only its
+  row. `--suite` (with a required `--expect`) adds the `SHA256SUMS`, `manifest.json` and `trace.jsonl` checks of a
+  published suite, refuses a suite with no records, a count that is not an integer and a case directory linked out of
+  the suite. Doc: `docs/authority-at-dispatch.md`.
+- `agent_evidence_verify.portable_proof` checks one EIP-191 portable proof envelope from its bytes alone.
+- The package holds no signing code, and a test holds it there. The published test keys that
+  `adversarial_execution_evidence/v1` refuses are written out as raw public keys
+  (`execution_evidence.PUBLISHED_TEST_KEYS`) instead of being derived from their seeds at run time, which needed a
+  private-key object; `published_test_keys()` and `PUBLISHED_TEST_KEY_ROLES` are gone. `tests/test_keyfree.py` reads
+  the syntax tree of every module of the package and of agent-evidence-vocabulary. Outside a fixed list of
+  standard-library modules every import must name an exact entry, the `a2a` and witness extras included, so a
+  dependency module nobody read is refused. Every dependency module, and every standard-library module that can
+  import, spawn or run code, is read only through a fixed attribute table and is never passed, assigned or returned;
+  `importlib.resources.files` and `uvicorn.run`, which import by string when given one, are only called in fixed
+  shapes. Re-exports of those modules (computed from the running interpreter) and private standard-library helpers
+  are refused, a belt still refuses private-key names, `.sign` read in any position and the dynamic routes (`__import__`,
+  `eval`, `exec`, `compile`, `getattr` with a computed name, `sys.modules`, frames, entry points, unsafe YAML loaders),
+  every table entry must be read by some module, and the runtime dependencies are held to the three it has read. One
+  `__import__("json")` in `decision_record` is an ordinary import now.
+- The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
+  The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
+  needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve
+  against this extra.
+
+### Microsoft Entra in `idp_log_witness/v1`
+
+- The provider `entra` reconciles records with Microsoft Graph beta `signIn` objects. Its assessment also takes
+  `export_sign_in_types`, the sign-in event types the export was queried for. A missing sign-in is a finding only
+  when all four types are declared and the window reaches 300 seconds on each side of the issuance; otherwise the
+  record is `not_established` (`sign-in-types-uncovered`, `issuance-outside-window`). The log carries object ids and
+  never a token's pairwise `sub`, so a record whose subject is not an object id is `subject-not-comparable`, never
+  `issuance-principal-mismatch`. The subject of a service principal or managed identity sign-in is its
+  `servicePrincipalId` alone, never its `appId`, and a row that names no subject leaves the record open. A row whose
+  `resourceTenantId` names another tenant than the issuer's, or that leaves it out, neither backs a record nor rules
+  one out: where it may be the record's own sign-in, the record is `tenant-not-comparable`. `unobserved_issuances`
+  reads `pass` only when every unaccounted success says, in both `agent` members, that it is not an agent's. A response
+  that carries `@odata.nextLink`, a response without the beta `@odata.context` or with other members, a v1.0
+  export or any row without `signInEventTypes`, a `signInEventTypes` that is
+  empty, null or holds a value the beta resource does not define, a repeated sign-in id, an id member that is neither a GUID nor absent (missing,
+  `null`, `""` or the nil GUID), an absent `id` or `appId` and an `errorCode` that is not an integer are invalid
+  input. The `auth0` and `okta` rules for a record are unchanged.
+- An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.11.0 raised
+  `TypeError` on it. A number or a boolean there is invalid input too, where 0.11.0 read it as some other value.
+
+## 0.11.0 (2026-11-30)
+
+A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for
+revision 05 can be checked before that revision is published.
+
+- `agent_audit_record/v1` and `audit_principal/v1` take an optional `revision`:
+  `draft-gilda-audit-agent-audit-record-04` (published, the default when the assessment has no `revision` key) or
+  `draft-gilda-audit-agent-audit-record-05-proposed`. Any other value, `null` included, is invalid input; the
+  library functions `audit_record.judge` and `audit_principal.verify` refuse it the same way. Only the consumer
+  chooses: nothing in a record selects a revision. Every decision's scope and check name the revision applied, and
+  a proposed decision names the proposal texts by SHA-256.
+- The proposed revision measures each input's age at `decision.evaluatedAt` when the record carries it, refuses an
+  `evaluatedAt` more than the skew tolerance after `reportedAt` and a `lastResult` more than the tolerance after
+  the reference time (`evaluation-result-after-decision`), treats an input exactly `maxAge` old as stale, accepts
+  the principal members `identityProvider` (checked against the provider the issuer names,
+  `principal-provider-mismatch`) and `pinnedThumbprint` (checked against `keyThumbprint`,
+  `principal-pin-mismatch`), and releases a held zero settlement only with a record dated after the deadline.
+  Some records reach different verdicts under the two texts.
+- Under the proposed revision, when a principal declares `identityProvider`, its issuer must parse as an https URI
+  before the provider is derived from it, else `principal-malformed`: RFC 3986 characters only, no userinfo, a
+  port from 0 to 65535, and a host that is an IPv6 literal or non-empty dot-separated labels of letters, digits,
+  `-` and `_`, with no percent-encoding. The host compares without case; each self-issued issuer is otherwise that
+  exact string, and a keycloak issuer's path is exactly `/realms/<realm>` or `/auth/realms/<realm>`. Neither
+  revision parses the issuer of a principal that declares no provider.
+- `audit_principal/v1` runs the full reader's principal rule instead of a second copy. A `principal-*` reason of
+  either audit claim is the reason of the other, unless the full claim refused first on a rule the principal claim
+  does not run. Where both pass, they report one `provider`: a valid declared `identityProvider` with its basis,
+  `derived` when the issuer names that provider and `declared` when no rule names the issuer (a declared `other`
+  included).
+- The deadline reading of a held zero settlement was a module-level switch; the revision now decides it.
+
+### What changes under revision 04, the default
+
+Take a record that 0.10.0 returned a decision on, with a case, assessment and trust document that both versions
+accept. `agent_audit_record/v1`, `audit_principal/v1` and `idp_log_witness/v1` return the decision and reason
+0.10.0 returned, and the two audit claims return its codes, derived tier, consumption limit and set result. The
+five exceptions follow. Apart from them, the decision output only gains members: `revision` in the scope and the
+check of the two audit claims. The principal claim's `scope.limit` also names one more thing it does not establish.
+
+1. **A record 0.10.0 raised on now gets a verdict.** No record bytes make any of the three claims raise. A defect
+   no rule names is a refusal (`unhandled-shape`, `set-unhandled-shape`, `entry-shape-malformed`). Records 0.10.0
+   raised on include: a list or an object as a retention anchor's `kind` or `origin`; a `validationData` that is a
+   number or `true`; delegation-root material nested past the JSON parser; and a set holding a record whose
+   `decision` is not an object. `idp_log_witness/v1` also raised on an envelope with a member nested past the depth
+   its second parse allowed; it now parses a record once and judges that one.
+2. **Every time of the principal rule is read as the full reader reads it.** This reaches `audit_principal/v1` and,
+   through it, `idp_log_witness/v1`: `decision.reportedAt`, `principal.issuedAt` and `principal.expiresAt` are
+   RFC 3339 date-times and nothing else. Before, they were read with Python's `fromisoformat`, so the change goes
+   both ways. A spelling RFC 3339 does not admit is now refused where it could conform: the basic format, a week
+   date, a space for the `T`, a comma fraction, a time without seconds, an offset without its colon. A spelling
+   RFC 3339 admits and `fromisoformat` refused is now read: a lowercase `z`, and a leap second, 23:59:60 UTC on a
+   month's last day, read as the following midnight. For example, `2026-12-31T23:59:60Z` as `expiresAt` was
+   `principal-malformed`, and the same record now conforms when nothing else refuses it; as `reportedAt` it was
+   `timestamp-malformed`, and is now compared with the principal's lifetime.
+3. **A refusal may be named.** A reason 0.10.0 gave as `unhandled-shape` may now be a named code of the same
+   verdict.
+4. **The trust document is read before any record.** A tree-head time the reader cannot read is now invalid input
+   for every record. 0.10.0 judged a record that checked no anchor against that head, and could return
+   `supported`; it raised only when an anchor was checked against the head.
+5. **The gap list is bounded.** A set's `missing` lists the first 1000 sequence numbers issued and not held and,
+   past that, `missingCount` counts them all. A set with at most 1000 gaps is reported as before. 0.10.0 built one
+   entry per missing number, so one signed `seq` near 2^53 exhausted memory.
+
 ## 0.10.0 (2026-11-24)
 
 A minor release: `web_bot_auth/v1` can pin a covered field, a null time limit is invalid input, and a new corpus holds the agent browser profile.

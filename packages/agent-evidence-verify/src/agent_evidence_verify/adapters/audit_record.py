@@ -1,4 +1,4 @@
-"""``agent_audit_record/v1``: does this signed agent audit record conform, by the published rules?
+"""``agent_audit_record/v1``: does this signed agent audit record conform, by a named draft revision?
 
 An agent audit record (draft-gilda-audit-agent-audit-record) is one in-toto Statement in a DSSE
 envelope signed by the observer. A retaining party may keep it beside a retention entry whose
@@ -15,6 +15,13 @@ past side the entry's ``maxAge``, the late anchor bound ``anchorWithin`` plus th
 OpenTimestamps time the 7200 second allowance on both the ``receivedAt`` and the late bound. Every
 integer is read inside the I-JSON range before any arithmetic, so 2^53 and above is refused.
 
+The assessment may name the ``revision`` of the draft it judges under: the published revision
+``draft-gilda-audit-agent-audit-record-04`` (the default) or
+``draft-gilda-audit-agent-audit-record-05-proposed``, the rules proposed for revision 05 and not
+yet published. The two disagree on some records (an input exactly maxAge old, a hold at its
+deadline), so the decision always names the revision it applied, and a proposed decision names
+the proposed texts by digest. The record never chooses its revision.
+
 The assessment names the ``shape`` the consumer holds (``envelope``, ``retained`` or ``set``), and
 the record never chooses it: a reader that took the shape off the bytes would let a presenter strip
 a retention entry whose dating fails and be judged as a bare envelope that passes. The trust
@@ -25,7 +32,10 @@ chooses its own key, its own trusted heads or the rules it is judged under.
 Decisions: a record the reader finds valid, with a well-formed retention entry where it has one and
 a valid joint result where it is a set, is ``supported`` / ``record_conforms``; anything else is
 ``contradicted`` with the first refusal code as the reason. The check carries every field a
-corpus member declares, so a caller can compare it member for member.
+corpus member declares, so a caller can compare it member for member. Under the proposed revision
+a valid record whose principal declares ``identityProvider`` also carries ``provider``, the value
+and its basis, as ``audit_principal/v1`` reports it. No record bytes make the claim raise; only a
+consumer input (the case, the assessment, the trust document) is refused as one.
 """
 
 from __future__ import annotations
@@ -37,6 +47,7 @@ from typing import Any
 from ..common import CaseError
 from ..ijson import IJSONError, describe, parse_ijson
 from . import _audit_record_reader as reader
+from .audit_principal import named_revision
 from .bound_records import assessment_for, bound, decision
 
 CLAIM_TYPE = "agent_audit_record/v1"
@@ -65,7 +76,7 @@ def _trust(raw: bytes | None) -> tuple[dict[str, Any], reader.AnchorTrust]:
         raise CaseError("assessment.trust: predicateType: expected a string")
     try:
         heads = reader.tree_heads(trust)
-    except (AttributeError, KeyError, TypeError, ValueError, OverflowError) as error:
+    except (reader.Malformed, *reader.UNHANDLED) as error:
         raise CaseError(f"assessment.trust: anchorTrust unreadable: {error!r}") from error
     return trust, heads
 
@@ -77,7 +88,7 @@ def _within_limit(envelope: bytes) -> bool | None:
     try:
         predicate = reader.parse_statement(reader._envelope_payload(envelope)[1])["predicate"]
         return reader.within_limit(predicate)
-    except (reader.Malformed, KeyError, TypeError, ValueError, RecursionError):
+    except (reader.Malformed, *reader.UNHANDLED):
         return None
 
 
@@ -93,6 +104,8 @@ def _record(report: reader.Report, envelope: bytes) -> dict[str, Any]:
     out: dict[str, Any] = {"verdict": report.verdict, "codes": list(report.codes)}
     if report.verdict == "valid":
         out["derivedTier"] = report.derived_tier
+    if report.provider is not None:
+        out["provider"] = report.provider
     limit = _within_limit(envelope)
     if limit is not None:
         out["withinLimit"] = limit
@@ -100,15 +113,17 @@ def _record(report: reader.Report, envelope: bytes) -> dict[str, Any]:
 
 
 def judge(raw: bytes, trust: dict[str, Any], heads: reader.AnchorTrust, shape: str,
-          predicate_type: str | None = None) -> dict[str, Any]:
+          predicate_type: str | None = None,
+          revision: str = reader.TEXT_PUBLISHED) -> dict[str, Any]:
     """The reader's result for one record, retained record or set, as one check. ``shape`` is
     what the consumer says it holds; a retained record or set whose bytes cannot be read is
     then refused as that shape, never re-read as a bare envelope."""
     if shape not in SHAPES:
         raise CaseError(f"assessment.shape: expected one of {', '.join(SHAPES)}")
     configured = {"predicateType": predicate_type} if predicate_type else None
-    policy = reader.policy_for(trust, configured)
-    check: dict[str, Any] = {"id": "agent_audit_record_rules", "shape": shape}
+    policy = reader.policy_for(trust, configured, named_revision(revision))
+    check: dict[str, Any] = {"id": "agent_audit_record_rules", "shape": shape,
+                             "revision": policy.text}
     if shape == "retained":
         report, dated = reader.verify_retained(raw, policy, heads)
         check.update(_record(report, _retained_envelope(raw)))
@@ -119,11 +134,13 @@ def judge(raw: bytes, trust: dict[str, Any], heads: reader.AnchorTrust, shape: s
         reports, joint = reader.verify_set(raw, policy)
         try:
             envelopes = reader.set_records(raw)
-        except (reader.Malformed, ValueError, KeyError, TypeError):
+        except (reader.Malformed, *reader.UNHANDLED):
             envelopes = []
         check["records"] = [_record(r, e) for r, e in zip(reports, envelopes, strict=True)]
         check["set"] = {"verdict": joint.verdict, "codes": list(joint.codes),
                         "missing": joint.missing}
+        if joint.missing_count > len(joint.missing):
+            check["set"]["missingCount"] = joint.missing_count
         check["verdict"], check["codes"] = joint.verdict, list(joint.codes)
         ok = joint.verdict == "valid"
         first = list(joint.codes[:1])
@@ -140,23 +157,27 @@ def judge(raw: bytes, trust: dict[str, Any], heads: reader.AnchorTrust, shape: s
 def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     """Judge one bound agent audit record under the consumer's pinned trust document."""
     case_id, artifacts, assessment = assessment_for(
-        case, policy, CLAIM_TYPE, {"record", "trust", "shape"}, {"predicate_type"})
+        case, policy, CLAIM_TYPE, {"record", "trust", "shape"}, {"predicate_type", "revision"})
     raw, binding = bound(artifacts, artifact_root, assessment["record"], "assessment.record")
     trust_raw, trust_binding = bound(artifacts, artifact_root, assessment["trust"],
                                      "assessment.trust")
     predicate_type = assessment.get("predicate_type")
     if predicate_type is not None and not isinstance(predicate_type, str):
         raise CaseError("assessment.predicate_type: expected a string")
+    revision = named_revision(assessment.get("revision", reader.TEXT_PUBLISHED))
     shape = assessment["shape"]
     if shape not in SHAPES:
         raise CaseError(f"assessment.shape: expected one of {', '.join(SHAPES)}")
-    scope = {"record": binding, "trust": trust_binding, "limit": LIMIT}
+    scope: dict[str, Any] = {"record": binding, "trust": trust_binding, "limit": LIMIT,
+                             "revision": revision}
+    if revision == reader.TEXT_PROPOSED_05:
+        scope["proposed_texts"] = dict(reader.PROPOSED_05_TEXTS)
     if raw is None:
         return decision(case_id, CLAIM_TYPE, scope, "not_established", "record_unavailable")
     trust, heads = _trust(trust_raw)
     scope["predicate_type"] = predicate_type or trust.get("predicateType", "")
     scope["shape"] = shape
-    check = judge(raw, trust, heads, shape, predicate_type)
+    check = judge(raw, trust, heads, shape, predicate_type, revision)
     if check["status"] == "pass":
         return decision(case_id, CLAIM_TYPE, scope, "supported", "record_conforms", [check])
     return decision(case_id, CLAIM_TYPE, scope, "contradicted", check["first_code"], [check])

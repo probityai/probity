@@ -145,6 +145,8 @@ PRIMITIVES = {"identity.public_jwk", "identity.jwk_thumbprint", "registry._alg_o
 #: bytes that are no JWK; the second kind is listed here with where its bytes come from.
 CONSTRUCTORS = {"from_public_bytes", "EllipticCurvePublicNumbers", "RSAPublicNumbers", "from_encoded_point"}
 NOT_A_JWK = {
+    "authority_registry._verify_sig": "raw Ed25519 bytes of a listing's subject key or of an operator key the "
+                                      "reviewer pins, each read through core.unb64, never a JWK",
     "bundle.read_evaluator": "hex public key of a pinned evaluator",
     "core.load_public": "PEM or raw Ed25519 bytes of a signer the auditor pins",
     "renewal.check_certificate_body": "base64 raw Ed25519 session key of a renewal certificate",

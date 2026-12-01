@@ -19,6 +19,15 @@ from typing import Any
 import pytest
 from agent_evidence_verify import adjudicate
 from agent_evidence_verify.common import CaseError
+from audit_record_hostile import (
+    HOSTILE,
+    LONG_URLS,
+    PUBLIC,
+    envelope_bytes,
+    signed,
+    statement_of,
+    variants,
+)
 
 DATA = Path(__file__).resolve().parent / "data" / "audit-principal"
 MANIFEST = json.loads((DATA / "MANIFEST.json").read_text(encoding="utf-8"))
@@ -177,6 +186,96 @@ def test_malformed_export_refuses_without_a_verdict(tmp_path: Path, provider: st
         judge(tmp_path, ["PR1"], None, provider=provider, raw=raw)
 
 
+@pytest.mark.parametrize("path", [("eventType",), ("actor", "type"), ("target", 0, "type")])
+@pytest.mark.parametrize("value", [[], ["a"], {}, {"a": 1}, 5, True])
+def test_an_okta_member_of_the_wrong_type_refuses(tmp_path: Path, path: tuple,
+                                                  value: Any) -> None:
+    """A list or an object here raised TypeError out of adjudicate; a number or a boolean was
+    read as another event type or actor type."""
+    event = okta("o1", "reconciler", "user:alice@example.org")
+    node: Any = event
+    for step in path[:-1]:
+        node = node[step]
+    node[path[-1]] = value
+    with pytest.raises(CaseError):
+        judge(tmp_path, ["PR1"], [event], provider="okta")
+
+
 def test_unknown_provider_refuses(tmp_path: Path) -> None:
     with pytest.raises(CaseError):
-        judge(tmp_path, ["PR1"], [], provider="entra")
+        judge(tmp_path, ["PR1"], [], provider="keycloak")
+
+
+# --------------------------------------------------------------------------
+# One reader: the witness reconciles the principal audit_principal/v1 judged, at the instant
+# that rule read. A second parse or a second time reader raises on bytes the first admits.
+# --------------------------------------------------------------------------
+
+def _judge_envelope(tmp_path: Path, envelope: bytes, export: Any,
+                    window: dict | None = None) -> dict:
+    """One envelope signed under the hostile tests' key, against an Auth0 export."""
+    artifacts = {}
+    for name, data in (("r.json", envelope), ("export.json", json.dumps(export).encode())):
+        (tmp_path / name).write_bytes(data)
+        artifacts[name] = {"path": name, "length": len(data),
+                           "sha256": hashlib.sha256(data).hexdigest()}
+    case = {"schema_version": "probity-case/v1", "case_id": "c1", "artifacts": artifacts}
+    policy = {"schema_version": "probity-policy/v1", "assessments": {"c1": {
+        "claim_type": "idp_log_witness/v1", "envelopes": ["r.json"], "observer_public_key": PUBLIC,
+        "idp_export": "export.json", "provider": "auth0", "issuer": ISSUER,
+        "export_window": window or WINDOW}}}
+    return adjudicate(case, policy, tmp_path)
+
+
+def _pr1() -> Any:
+    return statement_of(json.loads((DATA / FILES["PR1"]).read_text(encoding="utf-8")))
+
+
+@pytest.mark.parametrize(("issued_at", "logged", "start"), [
+    ("2026-09-19T11:00:00z", "2026-09-19T11:00:01Z", WINDOW["start"]),
+    ("2026-09-19t11:00:00z", "2026-09-19T11:00:01Z", WINDOW["start"]),
+    # A leap second reads as the next midnight, so an event just after it backs the record.
+    ("2026-08-31T23:59:60Z", "2026-09-01T00:00:01Z", "2026-08-31T23:00:00Z"),
+])
+def test_an_issuance_time_the_principal_rule_admits_is_reconciled(
+        tmp_path: Path, issued_at: str, logged: str, start: str) -> None:
+    """Each of these is RFC 3339, so the principal rule admits it, and each raised ValueError
+    out of adjudicate where the witness read it again with ``fromisoformat``."""
+    statement = _pr1()
+    statement["predicate"]["principal"]["issuedAt"] = issued_at
+    export = [auth0("a1", "seccft", date=logged, user_id="user:alice@example.org")]
+    result = _judge_envelope(tmp_path, envelope_bytes(statement), export,
+                             {"start": start, "end": WINDOW["end"]})
+    assert outcome(result) == ("supported", "issuances_reconciled")
+    assert result["checks"][0]["issued_at"] == issued_at
+
+
+def test_an_envelope_the_principal_rule_admits_is_not_parsed_a_second_time(tmp_path: Path) -> None:
+    """The principal rule reads an envelope nested one level deeper than its statement may be;
+    a second parse under the shared default bound raised on it. DSSE signs the payload only, so
+    a presenter can add such a member to any record."""
+    nested: Any = 1
+    for _ in range(128):
+        nested = [nested]
+    envelope = {**signed(_pr1()), "extra": nested}
+    export = [auth0("a1", "seccft", user_id="user:alice@example.org")]
+    result = _judge_envelope(tmp_path, json.dumps(envelope).encode(), export)
+    assert outcome(result) == ("supported", "issuances_reconciled")
+
+
+def test_no_principal_value_makes_the_witness_raise(tmp_path: Path) -> None:
+    """Every node of the principal replaced by every hostile value, and removed."""
+    spellings = ["2026-09-19T11:00:00z", "2026-09-19t11:00:00+00:00",
+                 "2026-09-19T11:00:00." + "1" * 40 + "Z", "2026-08-31T23:59:60Z",
+                 "2026-08-31T15:59:60-08:00", "2026-06-30T23:59:60z"]
+    export = [auth0("a1", "seccft", user_id="user:alice@example.org")]
+    raised = []
+    for path, statement in variants(_pr1(), [h for h in HOSTILE if h not in LONG_URLS]
+                                    + spellings):
+        if path[:2] != ("predicate", "principal"):
+            continue
+        try:
+            _judge_envelope(tmp_path, envelope_bytes(statement), export)
+        except Exception as error:  # noqa: BLE001 - totality counts what escaped
+            raised.append(f"{path}: {type(error).__name__}: {error}")
+    assert raised == []

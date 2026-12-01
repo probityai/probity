@@ -12,7 +12,7 @@ Run ``verify_journal`` first: the walk reads statements, it does not re-verify s
 
 from __future__ import annotations
 
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from typing import Any
 
 from .core import Signer, sign_permit
@@ -21,7 +21,7 @@ from .identifiers import same_identifier
 from .records import TOOL_CALL_RECORD
 
 
-def grant_permit_claims(*, permit: str, tool: str, args_sha256_hex: str, chain: list[Mapping[str, Any]],
+def grant_permit_claims(*, permit: str, tool: str, args_sha256_hex: str, chain: Sequence[Mapping[str, Any]],
                         ctx: Mapping[str, Any], issued_at: str, revocation_seq: int | None = None) -> dict[str, Any]:
     """The claims of a permit minted under a grant: the leaf grant digest, every ancestor's digest,
     and the call context (workflow, run, call id) the grant's context constraints were checked on."""

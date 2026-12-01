@@ -1,6 +1,93 @@
 # Changelog
 
-## 0.14.0 (unreleased)
+## Unreleased
+
+- **Fixed: an allow that names a grant key but carries no possession record is now refused.** Both readers, Python and
+  TypeScript, refuse such an allow with the registered code `possession_record_missing`, where before the missing
+  record passed unchecked. The shared vectors gain GV16 to GV18 for the case, the vector generator gives each grant
+  allow its own proof, and the two readers agree on the 163 shared vectors.
+- **`grants.tools_problem` validates a grant's `tools` member on its own.** It returns the refusal code
+  `body_problem` names for a body that is well formed on every other axis, from the same check, and never raises.
+  A reader that carries a tool map without a grant around it (a token minted for one) no longer builds a
+  placeholder body to reach the check. No refusal code is added or changed.
+- **Constraint nesting is bounded at depth 32, in both verifiers.** An `all`, `any` or `not` constraint at depth 32
+  (the outermost constraint is at depth 1) that nests another is refused as `constraint_member_invalid:<type>.of`
+  before either reader recurses into it. A tool map or grant body nested 1000 deep used to raise `RecursionError` in
+  `tools_problem`, `body_problem` and `constraints.check` (and `RangeError` in the TypeScript `bodyProblem` from about
+  3000); every depth of `all`, `any` and `not` nesting now gets a code: `tools_problem` and `body_problem` return it,
+  and `constraints.check` raises `ConstraintError` carrying it. The shared vectors GBN1 to GBN6 hold both twins to the
+  bound.
+
+## 0.15.0 (2026-12-01)
+
+- **The refusal registry carries the peer certificate, forwarded certificate, channel and receiver request refusals.**
+  `refusal_codes.json` registers 21 codes, so a verifier or a receiver that reports one names a registered code
+  instead of keeping its own table. Under `peer.certificate`, the refusals of a peer's X.509-SVID: a chain that is
+  empty or does not parse, a leaf that is no SVID, a trust domain no pinned bundle issues for, a bundle not scoped for
+  the role, a path that does not reach a root of its bundle, and an agent certificate that names another identity
+  than its registry entry. Under `peer.forwarded`, the five refusals of a certificate chain that a pinned
+  terminating proxy forwarded in a signed header. Under `peer.channel`, the refusal of a channel the deployment does
+  not authenticate. `possession.proof` gains the refusal of a principal token that confirms another key than the one
+  the request proves. Under `receiver.request`, the eight refusals of a request whose own form is wrong, before any
+  credential is read. Two tests hold each code under its check and the set of peer and receiver request codes to the
+  table. No code that 0.14.0 registered changes.
+
+## 0.14.0 (2026-11-30)
+
+- **Fixed: faults in earlier releases. Upgrade witnesses, feeds and readers.** Each fault below was reproduced against
+  the published wheel of every release its line names, and none of them shows in 0.14.0.
+  - Witness, 0.4.0 to 0.13.0: with an ML-DSA-44 log key trusted, `add_checkpoint` checked only that key's line, which
+    signs the origin, size and root, and then made its Ed25519 cosignature (type 0x04) over the whole text, extension
+    lines included. A third party could add an extension line to the log's request and the witness cosigned it. Now
+    403 `witness_extensions_unsigned`.
+  - Witness, 0.2.0 to 0.13.0: two `Witness` objects on one state directory each trusted their own memory, so after one
+    cosigned a checkpoint the other could cosign a fork of it. The witness now takes a lock on the directory and
+    reads the state again before it checks a request.
+  - Witness, 0.2.0 to 0.13.0: a long log origin (130 bytes in the reproduction) made the state file name too long, and
+    `add_checkpoint` raised `OSError` on every request for that log.
+  - Policy, 0.2.0 to 0.13.0: `parse_policy` accepted one witness listed in two groups, and its one cosignature counted
+    in both, so one witness alone could meet a quorum of two groups. Now `policy_group_members`.
+  - Feed, 0.2.0 to 0.13.0: one faulty witness stopped `publish` although the other witnesses met the policy, by
+    answering with a line under another witness's name and key ID, with a 409 body such as a superscript two, or with a
+    reply that is not UTF-8; the last two raised a bare `ValueError`.
+  - Note readers, 0.2.0 to 0.13.0: a signature line from an unknown key with a long name (300 bytes in the
+    reproduction) rejected the whole note.
+  - Request parsing, 0.2.0 to 0.13.0: `parse_add_checkpoint` raised a bare `ValueError` for a size of 5,000 digits.
+  - Readers, 0.2.0 to 0.13.0: `verify_note` accepted a checkpoint of size 0 whose root is not the empty-tree hash.
+  - Readers, 0.4.0 to 0.13.0: `verify_note` counted an ML-DSA-44 line dated 0 as a checkpoint cosignature. A line dated
+    0 is a subtree cosignature. Any witness that serves `sign-subtree` makes them, the `Witness` of 0.14.0 among them,
+    for subtrees that need not be its latest checkpoint. Upgrade every reader that trusts the ML-DSA-44 key of such a
+    witness.
+  - Witness server, 0.2.0 to 0.13.0: `serve_witness` read `Content-Length` with `int()`. A negative value passed the
+    64 KiB limit and the server read the body until the client closed the connection, and a value that is not a number
+    got no reply.
+
+- **Do not run an earlier release again on a state directory that 0.14.0 has written.** 0.14.0 keeps each log's state
+  in a `.checkpoint` file and removes the older `.state` file. Earlier releases read only `.state` files, so after such
+  a rollback the witness knows nothing of that log and cosigns it again from size 0, a fork included.
+
+- **Changed: feed files are read as written.** 0.13.0 and earlier read a feed's `witness-<key ID>.size` file with
+  newline translation and `int()`, so a copy ending in CR or CRLF, a size with no newline and a size after a space all
+  read as the number. 0.14.0 accepts only a decimal with no leading zeros followed by one newline. Anything else is
+  that witness's error (`note_decimal_invalid`): nothing is sent to it, and `publish` refuses with
+  `feed_not_published` when the policy is not met without it. The feed's `checkpoint` file is also read without
+  newline translation: where 0.13.0 read a CRLF copy, `witnessed_size` and `LagGate` now raise
+  `note_control_character`. The witness's `<SHA-256 of origin>.checkpoint` files, new in 0.14.0, are read the same way:
+  a CR in one is refused with 500 `witness_state_unreadable`. A witness `.state` file from an earlier release is still
+  split on whitespace, so a CR in it is still read. Before upgrading a feed whose directory was converted to CRLF line
+  endings (by a copy or a checkout tool), restore LF line endings.
+
+- **Shared vectors.** The two files added since 0.13.0, `authority_registry.json` and `c2sp-conformance.json`, are read
+  by the Python package only; the TypeScript twin needs no change and is not released with this version.
+
+- **The conformance registry's proof format** (`authority_registry`, [docs/authority-registry.md](docs/authority-registry.md)).
+  `verify` checks one bundle offline: inclusion of a listing under a cosigned C2SP checkpoint, an optional full log
+  replayed in order for withdrawal and supersession, and consistency from a checkpoint the reviewer pinned, for the
+  key and the interval of a control receipt. Keys come only from the reviewer's trust root, over the window the trust
+  root gives each key. The caller names the grade it requires (`require`, no default). A statement is named by its
+  digest, the sha256 of its RFC 8785 bytes; a registry statement this reader cannot read is judged by its signer
+  before it can make a lifecycle indeterminate. 37 vectors in `vectors/shared/authority_registry.json`, 29 refusal
+  codes under check `authority.registry`.
 
 - **`url_safe` refuses every address literal under `denyPrivate`, and no reader asks which addresses are private.**
   Python asked the running interpreter (`ipaddress.is_global`, whose table differs between CPython 3.12.2 and 3.12.4
@@ -38,7 +125,8 @@
   ML-DSA-44 line dated 0 is a subtree cosignature and is never made or counted as a checkpoint cosignature, so
   `sign_checkpoint(..., pq=...)` now needs a `timestamp`; a size-0 tree and an empty subtree carry only the empty-tree
   hash; the witness persists one fsynced `<hex SHA-256 of origin>.checkpoint` per log under a directory lock, reads a
-  0.13.0 `.state` file as its floor, and refuses to start on state it cannot read (`witness_state_unreadable`) or to
+  `.state` file from 0.13.0 or earlier as its floor, and refuses to start on state it cannot read
+  (`witness_state_unreadable`) or to
   cosign what it cannot persist (`witness_state_unwritable`); the monitor copy holds only lines the witness verified or
   made; `sign-subtree` answers 400 for more than one signature and signs with the key that cosigned; the feed keeps
   one verified line per asked witness and treats any transport fault as that witness's error; unknown keys of any name

@@ -35,8 +35,9 @@ for a standing grant is named by the pinned root that issues it, never by a dele
 ``holderKey`` signs the child grants its holder delegates. ``cnf`` names the key that presents the grant on a
 request (a DPoP key or a TLS client certificate, possibly the same key as ``holderKey``); the verifier accepts
 a presentation only with proof of possession of that key (``possession.check_possession``), and an allow record
-carries the proof it rested on (``grant_evidence(..., possession=...)``). A grant without ``cnf`` would be a
-bearer token, so none can be issued or verified.
+carries the proof it rested on (``grant_evidence(..., possession=...)``, required). A grant without ``cnf`` would be
+a bearer token, so none can be issued or verified; an allow whose evidence carries no proof would be the same bearer
+presentation, so the verifier refuses it (``possession_record_missing``).
 
 Every axis narrows down a chain: tools, arguments, constraints, window, review date, sponsor, depth, context, budget,
 ``when`` conditions (a child keeps every parent condition and may add more) and the approval
@@ -52,7 +53,7 @@ authorize, intent and effect records, so an outsider walks grant to permit to ef
 from __future__ import annotations
 
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta, timezone
 from typing import Any
 
@@ -262,6 +263,19 @@ def body_problem(body: Any) -> str | None:
     return None
 
 
+def tools_problem(tools: Any) -> str | None:
+    """None for a well-formed grant ``tools`` member; otherwise the code ``body_problem`` names for a body that is
+    well formed on every other axis (the same check, not a copy of it). A reader that carries a grant's tool map
+    without a grant around it, such as a token minted for one, validates it here instead of wrapping it in a
+    placeholder body. Verifier semantics, as ``body_problem``: the issuer's CEL type check (``issue_grant``) is not
+    part of it."""
+    try:
+        _validate_tools(tools)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
 def _typecheck_conditions(body: Mapping[str, Any]) -> None:
     """The issuer's own check, beyond what a verifier runs: every CEL expression the grant signs type-checks under
     cel-cpp, so an issuer never signs a condition that can never hold. ValueError ``<where>:cel_type_check_failed``."""
@@ -398,7 +412,7 @@ _STRUCTURE: dict[tuple[str, frozenset[str]], tuple[tuple[str, ...], tuple[str, .
 _STRUCTURE_MAX = 4096
 
 
-def _structure(chain: list[Mapping[str, Any]], root_key_ids: frozenset[str]) -> tuple[tuple[str, ...], tuple[str, ...], str]:
+def _structure(chain: Sequence[Mapping[str, Any]], root_key_ids: frozenset[str]) -> tuple[tuple[str, ...], tuple[str, ...], str]:
     """The time-independent half of a chain check: shapes, signatures, root trust, parent links and
     the narrowing proof. Returns (issuer key ids, grant digests, "ok" or the refusal). Memoised on
     the exact chain content and the pinned roots, so an altered byte anywhere misses the cache."""
@@ -451,7 +465,7 @@ def _structure(chain: list[Mapping[str, Any]], root_key_ids: frozenset[str]) -> 
     return out
 
 
-def verify_chain(chain: list[Mapping[str, Any]], root_key_ids: set[str], at: str,
+def verify_chain(chain: Sequence[Mapping[str, Any]], root_key_ids: set[str], at: str,
                  revoked_grants: set[str] | None = None,
                  key_revoked: Any = None) -> tuple[dict[str, Any] | None, str]:
     """Verify a root-to-leaf grant chain at time ``at``.
@@ -484,7 +498,7 @@ def verify_chain(chain: list[Mapping[str, Any]], root_key_ids: set[str], at: str
     return dict(chain[-1]["body"]), "ok"
 
 
-def chain_problem(chain: list[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> str | None:
+def chain_problem(chain: Sequence[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> str | None:
     """None when ``chain`` is a well-formed chain rooted in a pinned issuer whose every link verifies and narrows
     its parent; otherwise the first defect. Time-independent: the window, the review date and revocation are
     judged per use (``verify_chain``)."""
@@ -494,7 +508,7 @@ def chain_problem(chain: list[Mapping[str, Any]], root_key_ids: set[str] | froze
     return None if result == "ok" else result
 
 
-def chain_digests(chain: list[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> dict[str, dict[str, Any]]:
+def chain_digests(chain: Sequence[Mapping[str, Any]], root_key_ids: set[str] | frozenset[str]) -> dict[str, dict[str, Any]]:
     """Every grant body of a structurally verified chain, by digest; empty when the chain does not verify."""
     if not chain:
         return {}
@@ -532,7 +546,7 @@ def verify_call_under_grant(leaf: Mapping[str, Any], tool: str, args: Any, ctx: 
     return "approval_required" if spec.get("approval", "none") == "required" else "ok"
 
 
-def verify_grant_allow(chain: list[Mapping[str, Any]], tool: str, args: Any, at: str, root_key_ids: set[str],
+def verify_grant_allow(chain: Sequence[Mapping[str, Any]], tool: str, args: Any, at: str, root_key_ids: set[str],
               revoked_grants: set[str] | None = None, key_revoked: Any = None,
               ctx: Mapping[str, Any] | None = None) -> dict[str, Any]:
     """Re-derive, offline, what a grant chain allows for one recorded call: ``{"decision", "reason", "grantDigest", "chain"}``.
@@ -549,16 +563,18 @@ def verify_grant_allow(chain: list[Mapping[str, Any]], tool: str, args: Any, at:
             "chain": [grant_digest(g["body"]) for g in chain]}
 
 
-def grant_evidence(chain: list[Mapping[str, Any]], args: Any, ctx: Mapping[str, Any] | None = None,
-                   possession: Mapping[str, Any] | None = None) -> dict[str, Any]:
+def grant_evidence(chain: Sequence[Mapping[str, Any]], args: Any, ctx: Mapping[str, Any] | None = None, *,
+                   possession: Mapping[str, Any]) -> dict[str, Any]:
     """What a tool-call record carries so an outsider re-runs the grant check offline. ``possession`` is the
-    record of the proof the presenter gave (``possession.possession_record``): the verifier checks it names the
-    leaf grant's ``cnf`` and that no other permit spent the same DPoP proof inside its lifetime."""
-    evidence = {"argsB64": _b64(canonical(args)), "chain": [dict(g) for g in chain], "kind": "grant",
-                "ctx": dict(ctx or {}), "grantDigest": grant_digest(chain[-1]["body"])}
-    if possession is not None:
-        evidence["possession"] = dict(possession)
-    return evidence
+    record of the proof the presenter gave (``possession.possession_record``), and it is required: every grant
+    names a ``cnf`` key, so an allow without a proof by that key is a bearer presentation. The verifier checks the
+    record names the leaf grant's ``cnf``, that no other permit spent the same DPoP proof inside its lifetime, and
+    refuses evidence that carries none (``possession_record_missing``). ValueError("possession_record_missing")
+    when ``possession`` is not a record."""
+    if not isinstance(possession, Mapping):
+        raise ValueError("possession_record_missing")
+    return {"argsB64": _b64(canonical(args)), "chain": [dict(g) for g in chain], "kind": "grant",
+            "ctx": dict(ctx or {}), "grantDigest": grant_digest(chain[-1]["body"]), "possession": dict(possession)}
 
 
 def spend_of(budget: Mapping[str, Any] | None, args: Any) -> float:

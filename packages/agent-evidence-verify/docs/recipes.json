@@ -25,7 +25,7 @@
         "build-backend": "setuptools.build_meta"
       },
       "project.name": "agent-evidence-verify",
-      "project.version": "0.10.0",
+      "project.version": "0.11.0",
       "project.requires-python": ">=3.11",
       "project.dependencies": [
         "cryptography>=50.0.0",
@@ -63,7 +63,7 @@
         }
       }
     },
-    "sha256": "fd2018443a987070ba40103ad32aa75297d35815a6a9b9b467fd5b200f328701"
+    "sha256": "a8f970a34955028df29e20af3c0950471fe9953799e874d88ba3d7672ce66c7c"
   },
   "implementation": [
     {
@@ -98,8 +98,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/_audit_record_reader.py",
-      "bytes": 109061,
-      "sha256": "5c62db72883ad1f9b84aa1bb90df7fe95831927abb29ae71771432a7aeaad28e"
+      "bytes": 122371,
+      "sha256": "cf6c4d0adbbc82a93acc9b21edef956031d23d422c3e244b525391602dbbc920"
     },
     {
       "path": "src/agent_evidence_verify/adapters/a2a_signed_card.py",
@@ -128,13 +128,13 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_principal.py",
-      "bytes": 13943,
-      "sha256": "04a6edfb58ee43e4c3ea50d9043b10ebd712a8fc96d6f6cf9c6fbf5b49a6511f"
+      "bytes": 11057,
+      "sha256": "6bbc398c560028582311d53785a30961ad1d54aae9443ffb6823681b461812af"
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_record.py",
-      "bytes": 8682,
-      "sha256": "19062d8cf7b278474bc29f8a24796ebd8495a41297a1a8d3bc2d8a513b3f47ce"
+      "bytes": 10074,
+      "sha256": "0e44a9435c8850073b3411030352665651488f3f29ad094530c7f8dc3db7167a"
     },
     {
       "path": "src/agent_evidence_verify/adapters/authority_anchor.py",
@@ -233,8 +233,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/idp_log_witness.py",
-      "bytes": 15117,
-      "sha256": "c39f1cae5116475f3840f505d51115e8780dee2048090103878818c1e90af8a8"
+      "bytes": 33862,
+      "sha256": "aeb079b217477bb45c2421109de2501e85085e519295ba71a0c026e0177e898b"
     },
     {
       "path": "src/agent_evidence_verify/adapters/jcs_canonical.py",
@@ -327,6 +327,11 @@
       "sha256": "66f3139503a46af9a04cff5c030c842795535bf6ab40ef1fa35547c1fa8ec0eb"
     },
     {
+      "path": "src/agent_evidence_verify/authority_dispatch.py",
+      "bytes": 48074,
+      "sha256": "b8ea46e4b4247d0ba0bfb744d2afc76f50d6f72d594963a79e6f8bcd4716763b"
+    },
+    {
       "path": "src/agent_evidence_verify/broker_records.py",
       "bytes": 21413,
       "sha256": "26eb2232cb0c29b0c7ad309d8cf97482699b1e879e1e20b383d478e4906582d3"
@@ -338,8 +343,8 @@
     },
     {
       "path": "src/agent_evidence_verify/cli.py",
-      "bytes": 5376,
-      "sha256": "c66037cd0d0f5625f2180da73557668ed8086ecd41366de8e3160f3ad85a893a"
+      "bytes": 5637,
+      "sha256": "8022febd202aa52cd9c1d7f43ff375419f5750c8393d2d2d34482064e89de101"
     },
     {
       "path": "src/agent_evidence_verify/common.py",
@@ -353,13 +358,13 @@
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
-      "bytes": 7740,
-      "sha256": "aface4cf6ccfeedf1f082bd54c4347bc457df15b198b2835f21b95c6a5e62693"
+      "bytes": 8072,
+      "sha256": "6b53faf9c62e6bf843ab5199950d2e84a45e0d4b41db706e7241c58b697809ee"
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
-      "bytes": 101188,
-      "sha256": "7254a0f6fb805f972527051c9a9b593afaace04dc9f08121457caaa81f83d427"
+      "bytes": 101191,
+      "sha256": "4b378074460cbbc744f1a31fa17cbd00c5192ddd86a9be4d304c5c3e32e9708a"
     },
     {
       "path": "src/agent_evidence_verify/dnssec.py",
@@ -378,8 +383,8 @@
     },
     {
       "path": "src/agent_evidence_verify/execution_evidence.py",
-      "bytes": 71607,
-      "sha256": "1a565c61d7c187a4e9936b93290b22b200c4870c9332d035107093ee0c27971c"
+      "bytes": 71824,
+      "sha256": "5c2955e10ef61525d157c73851b45ae4ef3e979e17c98dadaaa0f714a31421fd"
     },
     {
       "path": "src/agent_evidence_verify/identifiers.py",
@@ -420,6 +425,11 @@
       "path": "src/agent_evidence_verify/ocsf_decision.py",
       "bytes": 50377,
       "sha256": "a2a4aa71df9ca93a20fea91ef732764c1e0dc0aacf95ba59a505af78506de466"
+    },
+    {
+      "path": "src/agent_evidence_verify/portable_proof.py",
+      "bytes": 9301,
+      "sha256": "d97645746ea54b1a8be77a6e8525f3f7982c32c8fbdbfeffe00f668be2532a91"
     },
     {
       "path": "src/agent_evidence_verify/strictb64.py",

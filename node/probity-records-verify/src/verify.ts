@@ -531,8 +531,13 @@ function shapeOk(kind: string, v: J): boolean {
     default: return Array.isArray(v) && (kind === "list" || v.length > 0);
   }
 }
-/** constraints.problem: null for a well-formed constraint, else the code both verifiers report. */
-export function constraintProblem(c: J): string | null {
+/** constraints.MAX_DEPTH: the deepest a constraint may sit inside all, any and not constraints (the outermost is at
+ *  depth 1). A composite at this depth that nests another is constraint_member_invalid:<type>.of, refused before
+ *  anything recurses, so constraintProblem, check and bodyProblem answer in bounded stack for any JSON value. */
+export const CONSTRAINT_MAX_DEPTH = 32;
+/** constraints.problem: null for a well-formed constraint, else the code both verifiers report. depth is where c
+ *  sits (1 for the outermost). */
+export function constraintProblem(c: J, depth: number = 1): string | null {
   if (!isObj(c) || typeof c.type !== "string" || !Object.hasOwn(CHECKS, c.type)) return "constraint_unknown";
   const t: string = c.type;
   const missing = (REQUIRED[t] ?? []).find((k) => !own(c, k));
@@ -540,8 +545,9 @@ export function constraintProblem(c: J): string | null {
   if (t === "range" && !own(c, "min") && !own(c, "max")) return "constraint_range_unbounded";
   for (const [member, kind, required] of MEMBER_SHAPES[t] ?? [])
     if ((required || own(c, member)) && !shapeOk(kind, c[member])) return `constraint_member_invalid:${t}.${member}`;
+  if ((t === "all" || t === "any" || t === "not") && depth >= CONSTRAINT_MAX_DEPTH) return `constraint_member_invalid:${t}.of`;
   for (const nested of t === "all" || t === "any" ? c.of : t === "not" ? [c.of] : []) {
-    const found = constraintProblem(nested);
+    const found = constraintProblem(nested, depth + 1);
     if (found) return found;
   }
   if (t === "regex") { try { new RegExp(c.regex); } catch { return "constraint_regex_invalid"; } }
@@ -1188,9 +1194,14 @@ function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], whe
     if (o !== "ok") problems.push(`${where}:grant_approval_failed:${o}`);
   } else if (v.decision !== "allow") problems.push(`${where}:grant_${v.decision}:${v.reason}`);
   if (v.grantDigest && v.grantDigest !== pred.grantDigest) problems.push(`${where}:grant_digest_differs_from_record`);
-  if ("possession" in ev && v.grantDigest) {
-    const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf);
-    if (p) problems.push(`${where}:${p}`);
+  if (v.grantDigest) {
+    // Every grant names a cnf key, so an allow under it rests on a proof by that key: a record that leaves the proof
+    // out is a bearer presentation, never a clean one (authority._check_grant).
+    if (!Object.hasOwn(ev, "possession")) problems.push(`${where}:possession_record_missing`);
+    else {
+      const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf);
+      if (p) problems.push(`${where}:${p}`);
+    }
   }
   return true;
 }
