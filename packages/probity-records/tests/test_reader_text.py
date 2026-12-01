@@ -23,7 +23,7 @@ SRC = PACKAGE / "src" / "probity_records"
 TS_SRC = PACKAGE.parents[1] / "node" / "probity-records-verify" / "src"
 
 #: The Python request readers: no finding of any kind.
-PY_STRICT = ("authority_registry", "certificate", "possession", "stamp", "trust_bundle", "verified_identities")
+PY_STRICT = ("addresses", "authority_registry", "certificate", "constraints", "possession", "stamp", "trust_bundle", "verified_identities")
 #: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of codes.
 PY_NOT_READERS = ("__init__", "__main__", "authority_registry_vectors", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
                   "delegation_vectors", "digests_vectors", "erasure_vectors", "grant_body_vectors", "identity_vectors",
@@ -38,7 +38,6 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'canonical_identity': {'int()': 1},
     'celexpr': {'int()': 2, 'str()': 1},
     'clock': {},
-    'constraints': {},
     'core': {'int()': 1, 'str()': 2},
     'digests': {'int()': 1, 'str()': 1},
     'erasure': {'int()': 2, 'lower()': 2},
@@ -61,7 +60,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'witness': {'int()': 2, 'isdigit()': 2, 'strip()': 1},
 }
 #: The TypeScript request readers: no finding of any kind.
-TS_STRICT = ("verified.ts", "x509.ts")
+TS_STRICT = ("addresses.ts", "verified.ts", "x509.ts")
 #: Every other TypeScript file, with the findings it has today. ``sf.ts`` reads a number from digits its own pattern
 #: matched and writes one back; ``verify.ts`` holds the older record readers.
 TS_PINNED: dict[str, dict[str, int]] = {
@@ -72,15 +71,27 @@ TS_PINNED: dict[str, dict[str, int]] = {
     'identity.ts': {'parseInt()': 1, 'toLowerCase()': 1},
     'revocation.ts': {'Date': 1},
     'sf.ts': {'Number()': 1, 'String()': 1},
-    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 36, 'trim()': 1},
-    'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'parseInt()': 1, 'toLowerCase()': 11, 'trim()': 1},
+    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 35, 'trim()': 1},
+    'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'net address parser': 1, 'parseInt()': 1,
+                      'toLowerCase()': 11, 'trim()': 1},
 }
 
 STRIP = frozenset({"strip", "lstrip", "rstrip"})
 CASE = frozenset({"lower", "upper", "casefold", "title", "swapcase", "capitalize"})
 CLASSIFY = frozenset({"isdigit", "isdecimal", "isnumeric", "isalnum", "isalpha", "isspace"})
 PARSERS = frozenset({"fromisoformat", "strptime", "urlsplit", "urlparse", "load_der_x509_certificate",
-                     "load_pem_x509_certificate", "timestamp", "parsedate_to_datetime"})  # fmt: skip
+                     "load_pem_x509_certificate", "timestamp", "parsedate_to_datetime", "ip_address", "ip_network",
+                     "ip_interface", "IPv4Address", "IPv6Address", "IPv4Network", "IPv6Network", "IPv4Interface",
+                     "IPv6Interface"})  # fmt: skip
+#: ``ipaddress`` reads address text by its own release's rules, and its ``is_global``-style answers come from a table
+#: that changes between releases: a reader imports none of it and asks none of them (grammar/ip-address.json reads
+#: the text, and url_safe refuses every address literal rather than ask which class it is in).
+ADDRESS_CLASSES = frozenset({"is_global", "is_private", "is_reserved", "is_loopback", "is_link_local",
+                             "is_multicast", "is_unspecified", "is_site_local", "ipv4_mapped", "sixtofour", "teredo"})  # fmt: skip
+#: A name that says a reader judges whether an address is public: a table of address classes kept by hand or generated
+#: (``PRIVATE_V4``, ``isGlobalIp``, ``globally_reachable``). Neither reader holds one; url_safe refuses every literal.
+REACHABILITY = re.compile(r"(?i)(?:private|global|public|reserved|special)_?(?:v[46]|ip|addr|address|addresses|net|"
+                          r"networks?|ranges?|reachab\w*)|(?:is_?)?globally_?reachable|is_?(?:global|private)_?ip")
 REGEX_CALLS = frozenset({"compile", "match", "fullmatch", "search", "sub", "findall", "split", "finditer"})
 REGEX_CLASS = re.compile(r"\\[dDwWsSb]")
 
@@ -91,6 +102,15 @@ def py_findings(source: str) -> Counter[str]:
     caught = {h.name for h in ast.walk(tree) if isinstance(h, ast.ExceptHandler) and h.name}
     found: Counter[str] = Counter()
     for node in ast.walk(tree):
+        if isinstance(node, ast.Import | ast.ImportFrom):
+            names = [node.module or ""] if isinstance(node, ast.ImportFrom) else [a.name for a in node.names]
+            found["platform parser"] += sum(name.split(".")[0] == "ipaddress" for name in names)
+        if isinstance(node, ast.Attribute) and node.attr in ADDRESS_CLASSES:
+            found["platform parser"] += 1
+        named = (node.id if isinstance(node, ast.Name) else node.attr if isinstance(node, ast.Attribute)
+                 else node.name if isinstance(node, ast.FunctionDef | ast.ClassDef) else None)  # fmt: skip
+        if named is not None and REACHABILITY.fullmatch(named):
+            found["reachability table"] += 1
         if not isinstance(node, ast.Call):
             continue
         f = node.func
@@ -128,6 +148,8 @@ TS_RULES = {
     "X509Certificate": re.compile(r"\bX509Certificate\b"),
     "toLowerCase()": re.compile(r"\.to(?:Locale)?(?:Lower|Upper)Case\(\)"),
     r"\d in a pattern": re.compile(r"\\[dDwWsS]"),
+    "net address parser": re.compile(r"\bisIP(?:v4|v6)?\(|\bBlockList\b|\bSocketAddress\b"),
+    "reachability table": re.compile(r"\b(?:" + REACHABILITY.pattern.removeprefix("(?i)") + r")\b", re.IGNORECASE),
 }
 
 
@@ -147,14 +169,20 @@ def test_the_scans_find_what_they_look_for() -> None:
     """A scan that finds nothing in code that has it is a broken scan."""
     sample = ("import re\ntry:\n    pass\nexcept ValueError as exc:\n    a = str(exc)\n"
               "b = str(x)\nc = list(map(str, y))\nd = int(z)\ne = t.strip()\nf = t.strip(' ')\ng = t.lower()\n"
-              "h = t.isdigit()\ni = re.compile(r'\\d+')\nj = when.timestamp()\nk = urlsplit(u)\n")  # fmt: skip
+              "h = t.isdigit()\ni = re.compile(r'\\d+')\nj = when.timestamp()\nk = urlsplit(u)\n"
+              "import ipaddress\nfrom ipaddress import ip_address\nm = ip_address(h).is_global\nn = a.is_private\n"
+              "PRIVATE_V4 = ()\ndef globally_reachable(a): pass\no = special_addresses.GLOBAL_NETWORKS\n")  # fmt: skip
     assert py_findings(sample) == {"str()": 2, "int()": 1, "strip()": 1, "lower()": 1, "isdigit()": 1,
-                                   r"\d in a pattern": 1, "platform parser": 2}  # fmt: skip
+                                   r"\d in a pattern": 1, "platform parser": 7,
+                                   "reachability table": 4}  # fmt: skip
     twin = ('const a = String(x); // String(y)\n// String(z)\nconst b = s.trim(), c = parseInt(s, 10), d = Number(s);\n'
             'const e = Date.parse(s), f = new Date(0), g = new X509Certificate(der), h = s.toLowerCase();\n'
-            'const i = /^\\d+$/, j = String.fromCharCode(65), k = n.toString(10);\n')  # fmt: skip
+            'const i = /^\\d+$/, j = String.fromCharCode(65), k = n.toString(10);\n'
+            'const l = isIP(h), m = net.isIPv6(h), o = new BlockList();\n'
+            'const PRIVATE_V6 = [], p = isGlobalIp(ip) || globallyReachable(ip);\n')  # fmt: skip
     assert ts_findings(twin) == {"String()": 1, "trim()": 1, "parseInt()": 1, "Number()": 1, "Date": 2,
-                                 "X509Certificate": 1, "toLowerCase()": 1, r"\d in a pattern": 1}  # fmt: skip
+                                 "X509Certificate": 1, "toLowerCase()": 1, r"\d in a pattern": 1,
+                                 "net address parser": 3, "reachability table": 3}  # fmt: skip
 
 
 def test_every_python_file_is_a_request_reader_pinned_or_not_a_reader() -> None:
