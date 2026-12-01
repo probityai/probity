@@ -233,8 +233,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/idp_log_witness.py",
-      "bytes": 14918,
-      "sha256": "7511aec94cfc5a628f182b061e5027c0bfc3df7730c9cb1c68f2d85f345ba43d"
+      "bytes": 33862,
+      "sha256": "aeb079b217477bb45c2421109de2501e85085e519295ba71a0c026e0177e898b"
     },
     {
       "path": "src/agent_evidence_verify/adapters/jcs_canonical.py",

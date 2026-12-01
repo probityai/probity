@@ -30,6 +30,26 @@
   needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve
   against this extra.
 
+### Microsoft Entra in `idp_log_witness/v1`
+
+- The provider `entra` reconciles records with Microsoft Graph beta `signIn` objects. Its assessment also takes
+  `export_sign_in_types`, the sign-in event types the export was queried for. A missing sign-in is a finding only
+  when all four types are declared and the window reaches 300 seconds on each side of the issuance; otherwise the
+  record is `not_established` (`sign-in-types-uncovered`, `issuance-outside-window`). The log carries object ids and
+  never a token's pairwise `sub`, so a record whose subject is not an object id is `subject-not-comparable`, never
+  `issuance-principal-mismatch`. The subject of a service principal or managed identity sign-in is its
+  `servicePrincipalId` alone, never its `appId`, and a row that names no subject leaves the record open. A row whose
+  `resourceTenantId` names another tenant than the issuer's, or that leaves it out, neither backs a record nor rules
+  one out: where it may be the record's own sign-in, the record is `tenant-not-comparable`. `unobserved_issuances`
+  reads `pass` only when every unaccounted success says, in both `agent` members, that it is not an agent's. A response
+  that carries `@odata.nextLink`, a response without the beta `@odata.context` or with other members, a v1.0
+  export or any row without `signInEventTypes`, a `signInEventTypes` that is
+  empty, null or holds a value the beta resource does not define, a repeated sign-in id, an id member that is neither a GUID nor absent (missing,
+  `null`, `""` or the nil GUID), an absent `id` or `appId` and an `errorCode` that is not an integer are invalid
+  input. The `auth0` and `okta` rules for a record are unchanged.
+- An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.11.0 raised
+  `TypeError` on it. A number or a boolean there is invalid input too, where 0.11.0 read it as some other value.
+
 ## 0.11.0 (2026-11-30)
 
 A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for
