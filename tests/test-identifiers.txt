@@ -18,3 +18,8 @@ https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v0
 https://probityai.github.io/agent-evidence-vectors/contract/v0/uncertain-effect
 https://probityai.github.io/agent-evidence-vectors/predicate/v1/actor-marker-survivax
 https://probityai.github.io/agent-evidence-vectors/predicate/v1/other
+
+# Negative vector in the vendored authority-at-dispatch corpus (cases/contract-id-unknown): a v0 contract id the
+# verifier refuses as unknown, because the contract is registered at v1 only. The corpus is a checksummed copy of the
+# vectors wheel, so the name cannot be moved under example.invalid.
+https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v0
