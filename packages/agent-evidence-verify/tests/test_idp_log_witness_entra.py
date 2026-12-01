@@ -152,6 +152,28 @@ def test_both_records_reconcile_against_the_export_with_every_type(tmp_path: Pat
     assert "records an authentication request" in result["scope"]["limit"]
 
 
+def test_the_documented_three_queries_merge_into_one_export(tmp_path: Path) -> None:
+    """Graph does not take one filter for user and app sign-in types together, so the documented
+    export is the user query, the servicePrincipal query and the managedIdentity query, each run
+    to its last page, with their value arrays concatenated."""
+    def query(types: set[str]) -> list[dict]:
+        return [r for r in FULL["value"] if set(r["signInEventTypes"]) <= types]
+    managed = copy.deepcopy(FULL["value"][SERVICE_ROW]) | {
+        "id": OTHER, "signInEventTypes": ["managedIdentity"], "servicePrincipalId": OTHER}
+    merged = (query({"interactiveUser", "nonInteractiveUser"}) + query({"servicePrincipal"})
+              + [managed])
+    records = [record("user"), record("service"), record("service", subject=OTHER)]
+    assert outcome(judge(tmp_path, records, merged)) == SUPPORTED
+    # The service query left out of the merge while the declaration still names its type: the
+    # reader cannot see the gap, which is why the declaration must name only queries that ran.
+    without = query({"interactiveUser", "nonInteractiveUser"}) + [managed]
+    assert outcome(judge(tmp_path, [record("service")], without)) == contradicted(
+        "issuance-unlogged")
+    assert outcome(judge(tmp_path, [record("service")], without, export_sign_in_types=[
+        "interactiveUser", "nonInteractiveUser", "managedIdentity"])) == left_open(
+        "sign-in-types-uncovered")
+
+
 def test_a_bare_array_is_the_same_export(tmp_path: Path) -> None:
     assert outcome(judge(tmp_path, [record()], FULL["value"])) == SUPPORTED
 

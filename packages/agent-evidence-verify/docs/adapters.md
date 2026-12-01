@@ -137,15 +137,25 @@ holds one sign-in id twice.
 
 The [list request](https://learn.microsoft.com/en-us/graph/api/signin-list) returns interactive
 sign-ins only unless it filters on `signInEventTypes`, and the v1.0 resource does not have that
-member. To witness every kind of issuance, query the beta endpoint for all four types over a
-bounded time, for example:
+member. The beta resource page says one filter can ask for both user types, but that a filter for
+user and service principal sign-in types together is not supported. To witness every kind of
+issuance, run three beta queries over the same `createdDateTime` bounds, follow each one's
+`@odata.nextLink` to its last page, and concatenate the `value` arrays of all of them into one
+array:
 
 ```text
-GET https://graph.microsoft.com/beta/auditLogs/signIns?$filter=createdDateTime ge <start> and createdDateTime le <end> and signInEventTypes/any(t: t eq 'interactiveUser' or t eq 'nonInteractiveUser' or t eq 'servicePrincipal' or t eq 'managedIdentity')
+GET https://graph.microsoft.com/beta/auditLogs/signIns?$filter=createdDateTime ge <start> and createdDateTime le <end> and signInEventTypes/any(t: t eq 'interactiveUser' or t eq 'nonInteractiveUser')
+GET https://graph.microsoft.com/beta/auditLogs/signIns?$filter=createdDateTime ge <start> and createdDateTime le <end> and signInEventTypes/any(t: t eq 'servicePrincipal')
+GET https://graph.microsoft.com/beta/auditLogs/signIns?$filter=createdDateTime ge <start> and createdDateTime le <end> and signInEventTypes/any(t: t eq 'managedIdentity')
 ```
 
-State what you queried in the assessment's `export_sign_in_types`, which `entra` requires and no
-other provider reads. An export with a row that has no `signInEventTypes`, such as a v1.0 export,
+State the union of what you queried in the assessment's `export_sign_in_types`, which `entra`
+requires and no other provider reads; declare a type only when its query ran to its last page. A
+sign-in that two of the queries return is refused as a repeated id, so merge the results as they
+came back. The reader cannot tell a type whose query was never run from a type with no sign-ins
+in the window, so a wrong declaration turns a gap in the export into a contradiction. The
+provider writes its log some time after each sign-in, so take the export only after the window's
+end plus that delay, or a sign-in not yet written reads as absent. An export with a row that has no `signInEventTypes`, such as a v1.0 export,
 can declare `["interactiveUser"]` only; any wider declaration is refused. The `issuer` must be an
 Entra issuer that names a tenant id (`https://login.microsoftonline.com/<tenant>/v2.0` or
 `https://sts.windows.net/<tenant>/`). A beta row is tied to that tenant when its
