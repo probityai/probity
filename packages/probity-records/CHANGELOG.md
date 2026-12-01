@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- **Fixed: an allow that names a grant key but carries no possession record is now refused.** Both readers, Python and
+  TypeScript, refuse such an allow with the registered code `possession_record_missing`, where before the missing
+  record passed unchecked. The shared vectors gain GV16 to GV18 for the case, the vector generator gives each grant
+  allow its own proof, and the two readers agree on the 163 shared vectors.
 - **`grants.tools_problem` validates a grant's `tools` member on its own.** It returns the refusal code
   `body_problem` names for a body that is well formed on every other axis, from the same check, and never raises.
   A reader that carries a tool map without a grant around it (a token minted for one) no longer builds a

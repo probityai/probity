@@ -20,3 +20,5 @@ packages/agent-evidence-observer/interop/inspect-current-host-2026-10-03/bootstr
 packages/agent-evidence-observer/interop/model-consumer-2026-10-02/HOST-WORKFLOW.yml  # its sha256 is recorded in the eight-component host's SOURCE-SELECTION.json
 scripts/archived-repo-gate.py  # the gate itself
 scripts/archived-repo-gate-test.py  # the gate's tests
+packages/agent-evidence-verify/tests/data/authority-dispatch/proofable-2026-11-23/manifest.json  # recorded fixture bytes that name the repository at capture time; the proofable set is digest-pinned
+packages/agent-evidence-verify/tests/data/authority-dispatch/vectors/MANIFEST.json  # recorded fixture bytes that name the repository at capture time; vector digests pin this set

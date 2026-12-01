@@ -35,8 +35,9 @@ for a standing grant is named by the pinned root that issues it, never by a dele
 ``holderKey`` signs the child grants its holder delegates. ``cnf`` names the key that presents the grant on a
 request (a DPoP key or a TLS client certificate, possibly the same key as ``holderKey``); the verifier accepts
 a presentation only with proof of possession of that key (``possession.check_possession``), and an allow record
-carries the proof it rested on (``grant_evidence(..., possession=...)``). A grant without ``cnf`` would be a
-bearer token, so none can be issued or verified.
+carries the proof it rested on (``grant_evidence(..., possession=...)``, required). A grant without ``cnf`` would be
+a bearer token, so none can be issued or verified; an allow whose evidence carries no proof would be the same bearer
+presentation, so the verifier refuses it (``possession_record_missing``).
 
 Every axis narrows down a chain: tools, arguments, constraints, window, review date, sponsor, depth, context, budget,
 ``when`` conditions (a child keeps every parent condition and may add more) and the approval
@@ -562,16 +563,18 @@ def verify_grant_allow(chain: Sequence[Mapping[str, Any]], tool: str, args: Any,
             "chain": [grant_digest(g["body"]) for g in chain]}
 
 
-def grant_evidence(chain: Sequence[Mapping[str, Any]], args: Any, ctx: Mapping[str, Any] | None = None,
-                   possession: Mapping[str, Any] | None = None) -> dict[str, Any]:
+def grant_evidence(chain: Sequence[Mapping[str, Any]], args: Any, ctx: Mapping[str, Any] | None = None, *,
+                   possession: Mapping[str, Any]) -> dict[str, Any]:
     """What a tool-call record carries so an outsider re-runs the grant check offline. ``possession`` is the
-    record of the proof the presenter gave (``possession.possession_record``): the verifier checks it names the
-    leaf grant's ``cnf`` and that no other permit spent the same DPoP proof inside its lifetime."""
-    evidence = {"argsB64": _b64(canonical(args)), "chain": [dict(g) for g in chain], "kind": "grant",
-                "ctx": dict(ctx or {}), "grantDigest": grant_digest(chain[-1]["body"])}
-    if possession is not None:
-        evidence["possession"] = dict(possession)
-    return evidence
+    record of the proof the presenter gave (``possession.possession_record``), and it is required: every grant
+    names a ``cnf`` key, so an allow without a proof by that key is a bearer presentation. The verifier checks the
+    record names the leaf grant's ``cnf``, that no other permit spent the same DPoP proof inside its lifetime, and
+    refuses evidence that carries none (``possession_record_missing``). ValueError("possession_record_missing")
+    when ``possession`` is not a record."""
+    if not isinstance(possession, Mapping):
+        raise ValueError("possession_record_missing")
+    return {"argsB64": _b64(canonical(args)), "chain": [dict(g) for g in chain], "kind": "grant",
+            "ctx": dict(ctx or {}), "grantDigest": grant_digest(chain[-1]["body"]), "possession": dict(possession)}
 
 
 def spend_of(budget: Mapping[str, Any] | None, args: Any) -> float:
