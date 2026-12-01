@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .authority import GRANT_ALLOW, Trust, check_authority
+from .authority import GRANT_ALLOW, Trust, check_authority, signer_problems
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
     admitted_loads,
@@ -367,16 +367,6 @@ def _check_effect(pred: dict[str, Any], problems: list[str], where: str) -> str 
     return verdict.get("reported_outcome")
 
 
-def _check_revocations(pred: dict[str, Any], signer_id: str, trust: Trust, problems: list[str], where: str) -> None:
-    """A record signed by a key revoked before the record's time, a permit used after its revocation,
-    and an approval whose approver key was revoked before the decision all fail."""
-    at = str(pred.get("at"))
-    if trust.key_revoked(signer_id, at):
-        problems.append(f"{where}:signer_key_revoked")
-    if pred.get("permitId") and trust.permit_revoked(str(pred["permitId"]), at):
-        problems.append(f"{where}:permit_revoked")
-
-
 def _vote_signers(pred: dict[str, Any]) -> set[str]:
     """The approving voters of the quorum an allow's authority carries (a deputy votes on behalf of its delegator).
     Called only once that quorum held, and a quorum with an invalid vote does not hold, so each was counted."""
@@ -488,21 +478,28 @@ def _remember_standing(pred: Mapping[str, Any], trust: Trust | None, seen: dict[
 def _check_line(i: int, line: str, keys: list[Any], prev: str, trust: Trust | None,
                 delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
                 counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, list[str]]:  # fmt: skip
-    problems: list[str] = []
+    """One line's verdict. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out
+    of the verifier: whoever holds a signing key writes any JSON into a record."""
     where = f"line_{i}"
     try:
         payload, signer_id = open_envelope(admitted_loads(line), keys)
         body = admitted_loads(payload)
     except (ValueError, KeyError, TypeError) as exc:
         return None, [f"{where}:{exc}"]
+    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict):
+        return None, [f"{where}:record_statement_malformed"]
+    try:
+        return body, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
+    except Exception as exc:  # noqa: BLE001 - fail closed: the line is refused, and the run reports it
+        return body, [f"{where}:record_check_raised:{type(exc).__name__}"]
+
+
+def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trust: Trust | None,
+                   delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
+                   counted: dict[str, Approvers]) -> list[str]:  # fmt: skip
+    where = f"line_{i}"
     pred = body.get("predicate", {})
-    delegation = delegations.get(signer_id)
-    if delegation is not None and not delegation.covers(str(pred.get("at"))):
-        problems.append(f"{where}:session_key_used_outside_its_certified_window")
-    if trust is not None:
-        _check_revocations(pred, signer_id, trust, problems, where)
-        if delegation is not None and trust.key_revoked(delegation.root_key_id, str(pred.get("at"))):
-            problems.append(f"{where}:signer_root_key_revoked")
+    problems = [f"{where}:{p}" for p in signer_problems(pred, signer_id, delegations.get(signer_id), trust)]
     if pred.get("seq") != i:
         problems.append(f"{where}:seq_mismatch:{pred.get('seq')}:{i}")
     if pred.get("prev") != prev:
@@ -535,7 +532,7 @@ def _check_line(i: int, line: str, keys: list[Any], prev: str, trust: Trust | No
         policies = trust.quorum_policies if trust else None
         revoked = trust.key_revoked if trust else None
         problems.extend(f"{where}:{p}" for p in check_step(pred, policies, str(pred.get("at")), revoked))
-    return body, problems
+    return problems
 
 
 def _count(value: Any, low: int) -> bool:
@@ -768,6 +765,15 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     A record is a whole line, up to its newline, as the writer and the witness tree count it. Bytes after the last
     newline are an append a writer killed mid-write never finished: not a record, reported as ``tornTail`` and
     ``tornTailBytes``, and they keep the verdict from ``PASS``. ``run`` pins the run the checkpoint must name.
+
+    Revocation is never skipped in silence: ``revocation`` is ``checked`` (``trust.revocations`` is pinned),
+    ``waived`` (the auditor set ``trust.waive_revocation``) or ``not_pinned`` (neither, or no trust at all), and a
+    run whose revocation is ``not_pinned`` is never ``PASS``. With a chain pinned, a line whose ``at`` is later than the
+    chain head's ``issuedAt`` is listed in ``notEstablished`` as ``revocation_not_current`` and keeps the verdict from
+    ``PASS``: no list issued before ``at`` can hold a revocation in force at ``at``. ``revocationHead`` names the head
+    every revocation verdict is relative to.
+
+    Nothing a record holds makes this raise: a check that raises refuses its line (``record_check_raised``).
     """
     roots = _keys(public_pems)
     p = Path(path)
@@ -784,6 +790,8 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     policy_allows = 0
     seen: dict[str, dict[str, Any]] = {}  # grant bodies of the authority chains verified so far, by digest
     counted: dict[str, Approvers] = {}  # permit id -> the approvers its first allow counted
+    not_established: list[str] = []
+    revocation = trust.revocation_status if trust is not None else "not_pinned"
     for i, line in enumerate(lines, 1):
         body, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
         prev = _line_hash(line.encode())
@@ -794,12 +802,17 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
         if not problems:
             verified += 1
         pred = body.get("predicate", {})
+        if trust is not None and revocation == "checked" and not trust.revocation_current(pred.get("at")):
+            not_established.append(f"line_{i}:revocation_not_current")
         if (pred.get("phase") == "authorize" and pred.get("decision") == "allow"
                 and pred.get("reason") == NO_APPROVAL_REQUIRED):
             policy_allows += 1
-        if pred.get("phase") == "effect" and pred.get("outcome"):
+        if pred.get("phase") == "effect" and isinstance(pred.get("outcome"), str) and pred["outcome"]:
             outcomes[pred["outcome"]] = outcomes.get(pred["outcome"], 0) + 1
-    failures.extend(_cross_checks(bodies, trust.possession_skew_seconds if trust is not None else DEFAULT_SKEW))
+    try:
+        failures.extend(_cross_checks(bodies, trust.possession_skew_seconds if trust is not None else DEFAULT_SKEW))
+    except Exception as exc:  # noqa: BLE001 - fail closed: a run-level rule that raised refuses the run
+        failures.append(f"record_check_raised:{type(exc).__name__}")
     checkpoint = "not_supplied"
     if checkpoint_env is not None:
         try:
@@ -828,6 +841,8 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     torn_tail = {"afterSeq": len(lines), "bytes": torn} if torn else None
     if failures:
         verdict = "FAIL"
+    elif revocation == "not_pinned" or not_established:
+        verdict = "NOT_ESTABLISHED"  # no revocation was checked, or the pinned chain is older than a line it judges
     elif torn_tail is not None:
         verdict = "NOT_ESTABLISHED"  # a writer died mid-line: what it was writing is not in the journal
     elif witnessed is not None and witnessed["status"] != "verified":
@@ -839,4 +854,6 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     return {"verdict": verdict, "records": len(lines), "verified": verified, "failures": failures,
             "checkpoint": checkpoint, "witnessed": witnessed, "outcomes": outcomes, "policyAllows": policy_allows,
             "dropped": sum(g["dropped"] for g in gaps), "gaps": gaps, "tornTails": torn_lines, "tornTail": torn_tail,
-            "tornTailBytes": torn, "statements": [body for _, body in bodies]}
+            "tornTailBytes": torn, "statements": [body for _, body in bodies], "revocation": revocation,
+            "revocationHead": trust.revocation_head() if trust is not None else None,
+            "notEstablished": not_established}

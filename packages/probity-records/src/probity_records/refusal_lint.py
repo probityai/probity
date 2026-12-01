@@ -375,8 +375,8 @@ PACKAGE_CONFIG = Config(
                        "AnchorRefused@0", "AuthorityRegistryError@0", "BundleRefused@0", "RenewalError@0", "RegistryError@0",
                        "grants.py::ValueError", "NoteError", "WitnessRefused@1"}),
     refusal_calls=frozenset({"witness.py::_refuse@1"}),  # the witness server's coded answers
-    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state"}),  # grades and a
-    # state-file path, never refusals
+    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state", "revocation_status"}),
+    # grades, a state-file path and the revocation status a trust reports, never refusals
     located_lists=frozenset({"problems", "found", "ignored", "failures"}),
     assigned=frozenset({"result", "problem", "verdict", "outcome"}))
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.
