@@ -7,7 +7,7 @@ import { unb64 } from "../src/verify.ts";
 test("unb64 reads only the canonical padded spelling", () => {
   for (const text of ["AB==", "AA=", "AA", "AA===", "A\nA==", "_-==", "AB=\n", "", 7, null, undefined]) {
     if (text === "") continue; // the empty text is the empty bytes
-    assert.throws(() => unb64(text as never), undefined, String(text));
+    assert.throws(() => unb64(text as never), /^Error: expected (base64 text|canonical base64)$/, String(text));
   }
   assert.deepEqual(unb64("AA=="), Buffer.from([0]));
   assert.deepEqual(unb64(""), Buffer.alloc(0));

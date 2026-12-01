@@ -90,7 +90,7 @@ function parseAnchors(entries: J): Anchor[] {
     const jwk = a.jwk;
     if (!isObj(jwk) || hasPrivateMember(jwk)) bad("an anchor key is a public JWK");
     if (!isStampKey(jwk)) bad("an anchor key is an Ed25519 OKP key");
-    let x = Buffer.alloc(0);
+    let x: Buffer = Buffer.alloc(0);
     try { x = rawOf(jwk); } catch { bad("an anchor key's x is 32 base64url bytes"); }
     if (x.length !== 32) bad("an anchor key's x is 32 base64url bytes");
     if (a.thumbprint !== jwkThumbprint(jwk)) bad("an anchor's thumbprint is the RFC 7638 thumbprint of its key");

@@ -869,7 +869,7 @@ function quorumWidening(ch: J, p: J): string | null {
 export interface ChainRevocations { keyRevoked?: (kid: string, at: string) => boolean; grantRevoked?: (digest: string) => boolean }
 function verifyChain(chain: J[], roots: Set<string>, at: string, revocations: ChainRevocations = {}): [J | null, string] {
   if (!chain.length) return [null, "grant_chain_empty"];
-  let when: number;
+  let when: bigint;
   try { when = ts(at); } catch { return [null, "grant_use_time_invalid"]; }
   const issuers: string[] = [], digests: string[] = [];
   let result = "ok", prev: J = null;
@@ -1014,7 +1014,7 @@ function checkPrincipal(p: J, at: string, pins: Record<string, string[]>): strin
   try { thumb = jwkThumbprint(p.key); } catch { return "principal_key_invalid"; }
   if (thumb !== p.keyThumbprint) return "principal_thumbprint_mismatch";
   if (p.key.kid !== p.kid) return "principal_kid_mismatch";
-  let i: number, e: number, w: number;
+  let i: bigint, e: bigint, w: bigint;
   try { i = ts(p.issuedAt); e = ts(p.expiresAt); w = ts(at); } catch { return "principal_malformed"; }
   if (e <= i) return "principal_malformed";
   if (w < i) return "principal_not_yet_valid";
@@ -1057,7 +1057,7 @@ export function sponsorId(issuer: J, subject: J): string {
 export interface AutonomousTrust { sponsors?: Record<string, [string, string][]> | null; standingGrants?: Record<string, J> | null }
 function sessionProblem(s: J, at: string): string | null {
   if (!isObj(s) || Object.keys(s).sort().join(",") !== "id,startedAt" || typeof s.id !== "string" || !s.id.length || s.id.length > SESSION_ID_MAX || !PRINTABLE.test(s.id)) return "principals_session_malformed";
-  let started: number;
+  let started: bigint;
   try { started = ts(s.startedAt); } catch { return "principals_session_malformed"; }
   return started > ts(at) ? "principals_session_not_started" : null;
 }
