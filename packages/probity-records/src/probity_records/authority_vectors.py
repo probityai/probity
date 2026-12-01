@@ -337,9 +337,9 @@ def _signed_rows() -> list[dict[str, Any]]:
 def _current_rows() -> list[dict[str, Any]]:
     """T-CURRENT: the pinned chain's head against the record's time, and the retroactive revocation."""
     pred = grant_predicate(one_grant(), AT)
-    january = [("2026-01-01T00:00:00Z", []), ("2026-01-10T00:00:00Z", []), ("2026-01-20T00:00:00Z", [])]
+    january: list[tuple[str, list[dict[str, Any]]]] = [("2026-01-01T00:00:00Z", []), ("2026-01-10T00:00:00Z", []), ("2026-01-20T00:00:00Z", [])]
     revoke_issuer = [entry("key", GROOT.key_id, "2026-05-01T00:00:00Z")]
-    retro = [("2026-01-01T00:00:00Z", []), ("2026-02-01T00:00:00Z", []), ("2026-03-01T00:00:00Z", []),
+    retro: list[tuple[str, list[dict[str, Any]]]] = [("2026-01-01T00:00:00Z", []), ("2026-02-01T00:00:00Z", []), ("2026-03-01T00:00:00Z", []),
              ("2026-07-01T00:00:00Z", [])]
     same = "2026-06-01T00:00:00.000000Z"
     offset = "2026-06-01T02:00:00+02:00"

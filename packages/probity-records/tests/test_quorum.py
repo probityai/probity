@@ -207,6 +207,7 @@ def test_grant_that_requires_approval_is_satisfied_by_a_quorum(tmp_path) -> None
     trust = Trust(
         grant_root_key_ids=frozenset({root.key_id}),
         quorum_policies={"refund-large": policy},
+        waive_revocation=True,
     )
     assert (
         verify_journal(

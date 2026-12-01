@@ -209,3 +209,13 @@ def test_the_pre_fix_url_safe_changes_named_fuzz_cases(tmp_path) -> None:  # typ
     # an address literal under url_safe: the pre-fix reader allowed it; the committed file says deny
     assert moved["AF0005"] == (ALLOW, DENY)
     assert all(clean_decision == DENY for _, clean_decision in moved.values())
+
+
+def test_many_threads_judging_the_vectors_at_once_give_each_its_verdict() -> None:
+    """The chain structure cache is a module dict shared by every thread: a race there must never turn a verdict."""
+    from concurrent.futures import ThreadPoolExecutor
+
+    cases = [c for name in ("authority.json", "exceptions.json") for c in CASES[name]] * 4
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        got = list(pool.map(lambda c: judge(c["record"], c["delegations"], c["trust"]), cases))
+    assert [g for g, c in zip(got, cases, strict=True) if g != c["expected"]] == []

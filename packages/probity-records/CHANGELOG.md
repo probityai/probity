@@ -2,6 +2,30 @@
 
 ## Unreleased
 
+- **Changed: revocation is never skipped in silence.** `verify_journal` reports `revocation` as `checked` (a chain is
+  pinned in `Trust.revocations`), `waived` (the new `Trust.waive_revocation`) or `not_pinned`, and a run that is
+  `not_pinned` (no chain, no waiver, or no trust at all) is `NOT_ESTABLISHED`, never `PASS`. A pinned chain whose head
+  was issued before a line's `at` cannot hold a revocation in force at that time: the line is listed in
+  `notEstablished` as `revocation_not_current` and the run is `NOT_ESTABLISHED`. `revocationHead` names the head every
+  revocation verdict is relative to. A trust that both pins and waives is refused.
+- **Fixed: a malformed exception no longer makes the verifier raise.** The exception body, its scope, its times and
+  its quorum are type-checked before any check reads them and refused as `exception_malformed:<member>`. A journal
+  line whose check raises anyway is refused as `record_check_raised`, and a statement or predicate that is not an
+  object as `record_statement_malformed`.
+- **Fixed: a grant-carried quorum policy can no longer replace the policy the auditor pinned under its id.** It must
+  equal the pinned policy by digest (`quorum_policy_differs_from_pinned`); under an id the auditor did not pin it is
+  still trusted through the verified chain.
+- **Added: `possession_iat_outside_skew`.** A DPoP possession record whose `iat` is further than the pinned
+  `possession_skew_seconds` from the record's `at` is refused.
+- **Added: `authority.check_signed_record`**, the per-record judge: the DSSE envelope under pinned record signers or
+  certified session keys, the signer checks every journal line gets (one shared function), then the authority check.
+  It returns `allow`, `allow_revocation_waived`, `deny` or `not_established`. The shared vectors gain
+  `exceptions.json`, `authority.json` and the seeded `authority_fuzz.json`, which hold a second reader to it.
+- **Registry:** new codes `exception_malformed`, `record_signature_unverified`, `record_delegation_invalid`,
+  `record_statement_malformed`, `record_check_raised`, `possession_iat_outside_skew`, `phase_out_of_scope`,
+  `decision_out_of_scope`, `reason_out_of_scope`, `revocation_not_pinned`, `revocation_not_current`;
+  `authority_args_are_not_the_call_arguments` is retagged `authority.record`, since grant records report it too.
+
 - **Fixed: an allow that names a grant key but carries no possession record is now refused.** Both readers, Python and
   TypeScript, refuse such an allow with the registered code `possession_record_missing`, where before the missing
   record passed unchecked. The shared vectors gain GV16 to GV18 for the case, the vector generator gives each grant
