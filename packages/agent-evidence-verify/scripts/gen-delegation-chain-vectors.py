@@ -452,6 +452,11 @@ def main() -> int:
             return 1
         print(f"delegation-chain vectors current: {len(written)} files")
         return 0
+    for path in sorted({path for path in (DATA / "cases").rglob("*") if path.is_file()} - set(written)):
+        path.unlink()
+    for directory in sorted((DATA / "cases").glob("*/"), reverse=True):
+        if not any(directory.iterdir()):
+            directory.rmdir()
     for path, data in written.items():
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(data)

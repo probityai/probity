@@ -8,7 +8,7 @@
   child's scopes, audience and expiry lie within that parent's. A widening hop is `contradicted`; an absent, unbound
   or different parent is `not_established` with its own reason, and a record whose own delegation names no parent is
   `supported` only against a pinned root uid. `parent_fingerprint` is an attribute this claim
-  version defines on the OCSF `delegation` object, which OCSF does not have. 48 authored vectors
+  version defines on the OCSF `delegation` object, which OCSF does not have. 47 authored vectors
   (`tests/data/delegation-chain-binding`, `scripts/gen-delegation-chain-vectors.py`). Doc:
   `docs/delegation-chain-binding.md`.
 - `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
