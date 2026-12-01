@@ -37,7 +37,7 @@ class World:
     def request(self, counter: int, previous: str, at: int, **kw: Any) -> dict[str, Any]:
         args: dict[str, Any] = {"instance": "i1", "counter": counter, "previous": previous, "issued_at": at,
                                 "signing_key_id": self.cert.key_id, "successor": None, "audience": self.root.key_id,
-                                **kw}
+                                "epoch": 0, **kw}
         return renewal.request(_Signer(self.key), **args)
 
     def line(self, n: int) -> list[dict[str, Any]]:
@@ -117,7 +117,7 @@ def test_fork_proven_refuses_a_request_no_certified_key_signed() -> None:
     stranger = Ed25519PrivateKey.generate()
     b = renewal.request(_Signer(stranger), instance="i1", counter=1, previous=world.cert.digest,
                         signing_key_id=world.cert.key_id, successor=None, issued_at=T0 + 2000,
-                        audience=world.root.key_id)
+                        audience=world.root.key_id, epoch=0)
     assert code_of(renewal.fork_proven, a, b, [world.signed_cert], [world.root.public]) == "renewal_signature_unverified"
 
 
@@ -189,7 +189,7 @@ def test_every_malformed_record_is_refused_with_its_own_code() -> None:
     req = world.request(1, world.cert.digest, T0 + 1000)
     keys = [world.key.public_key()]
     grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest, lease=LEASE,
-                          certificate_signed=None, issued_at=T0)
+                          certificate_signed=None, issued_at=T0, epoch=0)
     roots = [world.root.public]
     cases: list[tuple[str, Any, Any]] = [
         ("renewal_record_malformed", renewal.open_request, ({"body": req["body"]}, keys)),
@@ -202,7 +202,11 @@ def test_every_malformed_record_is_refused_with_its_own_code() -> None:
         ("renewal_base64_invalid", renewal.open_request, ({"body": req["body"], "sig": _padded(req["sig"])}, keys)),
         ("renewal_request_members_invalid", renewal.open_request,
          ({"body": {**req["body"], "extra": 1}, "sig": req["sig"]}, keys)),
-        ("renewal_request_type_invalid", renewal.open_request, (_tampered(req, type="instance-renewal/v2"), keys)),
+        ("renewal_request_type_invalid", renewal.open_request, (_tampered(req, type="instance-renewal/v1"), keys)),
+        ("renewal_request_type_invalid", renewal.open_request, (_tampered(req, type=["instance-renewal/v2"]), keys)),
+        ("renewal_request_members_invalid", renewal.check_request_body, (5,)),
+        ("renewal_request_members_invalid", renewal.check_request_body,
+         ({k: v for k, v in req["body"].items() if k != "type"},)),
         ("renewal_counter_invalid", renewal.open_request, (_tampered(req, counter=0), keys)),
         ("renewal_integer_invalid", renewal.open_request, (_tampered(req, counter=True), keys)),
         ("renewal_integer_invalid", renewal.open_request, (_tampered(req, counter=1.0), keys)),
@@ -235,6 +239,13 @@ def test_every_malformed_record_is_refused_with_its_own_code() -> None:
          (_tampered(world.signed_cert, notAfter=T0)["body"],)),
         ("renewal_grant_members_invalid", renewal.check_grant_body, ({**grant["body"], "extra": 1},)),
         ("renewal_grant_type_invalid", renewal.check_grant_body, (_tampered(grant, type="x")["body"],)),
+        ("renewal_grant_type_invalid", renewal.check_grant_body, (_tampered(grant, type="instance-renewal-grant/v1")["body"],)),
+        ("renewal_grant_members_invalid", renewal.check_grant_body, ([],)),
+        ("renewal_grant_members_invalid", renewal.check_grant_body,
+         ({k: v for k, v in grant["body"].items() if k != "type"},)),
+        ("renewal_certificate_members_invalid", renewal.check_certificate_body, ("text",)),
+        ("renewal_certificate_members_invalid", renewal.check_certificate_body,
+         ({k: v for k, v in world.signed_cert["body"].items() if k != "type"},)),
         ("renewal_lease_members_invalid", renewal.check_grant_body, (_tampered(grant, lease=5)["body"],)),
         ("renewal_lease_members_invalid", renewal.check_grant_body,
          (_tampered(grant, lease={**LEASE, "extra": 1})["body"],)),
@@ -254,7 +265,7 @@ def test_a_certificate_or_grant_whose_authority_names_another_key_is_refused() -
     forged = renewal.sign(world.root, renewal.CERTIFICATE_DOMAIN, body)
     assert code_of(renewal.open_certificate, forged, [world.root.public]) == "renewal_authority_mismatch"
     grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=BUILD, lease=LEASE,
-                          certificate_signed=None, issued_at=T0)
+                          certificate_signed=None, issued_at=T0, epoch=0)
     wrong = renewal.sign(world.root, renewal.GRANT_DOMAIN, {**grant["body"], "authority": other.key_id})
     assert code_of(renewal.open_grant, wrong, [world.root.public]) == "renewal_authority_mismatch"
 
@@ -280,7 +291,7 @@ def test_domains_do_not_cross() -> None:
 def test_grant_round_trip() -> None:
     world = World()
     grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest, lease=LEASE,
-                          certificate_signed=None, issued_at=T0)
+                          certificate_signed=None, issued_at=T0, epoch=0)
     assert renewal.open_grant(grant, [world.root.public])["lease"] == LEASE
 
 
@@ -291,7 +302,7 @@ def _readers(world: World) -> dict[str, tuple[Any, dict[str, Any], tuple[Any, ..
     """Each record kind: its reader, a genuine signed record, and the reader's other arguments."""
     req = world.request(1, world.cert.digest, T0 + 1000)
     grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest, lease=LEASE,
-                          certificate_signed=None, issued_at=T0)
+                          certificate_signed=None, issued_at=T0, epoch=0)
     roots = [world.root.public]
     return {"request": (renewal.open_request, req, ([world.key.public_key()],)),
             "grant": (renewal.open_grant, grant, (roots,)),
@@ -322,11 +333,12 @@ def test_a_writer_refuses_a_non_string_member_name_before_it_signs(name: Any) ->
     assert code_of(lambda: world.request(1, world.cert.digest, T0 + 1, instance={name: "a"})) == (
         "renewal_record_malformed")
     for lease in ({**LEASE, name: 1}, {**LEASE, "source": {name: 1}}):
-        assert code_of(lambda: renewal.grant(world.root, instance="i1", counter=1, request_digest=BUILD, lease=lease,
-                                             certificate_signed=None, issued_at=T0)) == "renewal_record_malformed"
+        assert code_of(lambda bad=lease: renewal.grant(world.root, instance="i1", counter=1, request_digest=BUILD,
+                                                       lease=bad, certificate_signed=None, issued_at=T0,
+                                                       epoch=0)) == "renewal_record_malformed"
     nested_cert = {"body": {**world.signed_cert["body"], "key": {name: key.hex()}}, "sig": world.signed_cert["sig"]}
     assert code_of(lambda: renewal.grant(world.root, instance="i1", counter=1, request_digest=BUILD, lease=LEASE,
-                                         certificate_signed=nested_cert, issued_at=T0)) == "renewal_record_malformed"
+                                         certificate_signed=nested_cert, issued_at=T0, epoch=0)) == "renewal_record_malformed"
     assert code_of(renewal.sign, world.root, renewal.GRANT_DOMAIN, {"a": {name: 1}}) == "renewal_record_malformed"
     assert code_of(renewal.body_digest, {"a": [{name: 1}]}) == "renewal_record_malformed"
 

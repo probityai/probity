@@ -46,11 +46,11 @@ from .core import canonical, key_id, sha256_hex
 from .core import unb64 as core_unb64
 
 CERTIFICATE_TYPE = "instance-certificate/v1"
-REQUEST_TYPE = "instance-renewal/v1"
-GRANT_TYPE = "instance-renewal-grant/v1"
+REQUEST_TYPE = "instance-renewal/v2"
+GRANT_TYPE = "instance-renewal-grant/v2"
 CERTIFICATE_DOMAIN = b"probity-instance-certificate-v1\x00"
-REQUEST_DOMAIN = b"probity-instance-renewal-v1\x00"
-GRANT_DOMAIN = b"probity-instance-renewal-grant-v1\x00"
+REQUEST_DOMAIN = b"probity-instance-renewal-v2\x00"
+GRANT_DOMAIN = b"probity-instance-renewal-grant-v2\x00"
 
 _CERTIFICATE = frozenset({"agent", "authority", "build", "counter", "instance", "key", "keyId", "model", "notAfter",
                           "notBefore", "scope", "session", "type"})  # fmt: skip
@@ -58,20 +58,10 @@ _CERTIFICATE = frozenset({"agent", "authority", "build", "counter", "instance", 
 IDENTITY = ("agent", "build", "model", "session")
 #: The model of a deployment that declares none: stated, never left out.
 UNDECLARED = "undeclared"
-_REQUEST = frozenset({"attestation", "audience", "counter", "instance", "issuedAt", "keyId", "previous", "successor",
-                      "type"})  # fmt: skip
-_GRANT = frozenset(
-    {
-        "authority",
-        "certificate",
-        "counter",
-        "instance",
-        "issuedAt",
-        "lease",
-        "requestDigest",
-        "type",
-    }
-)
+_REQUEST = frozenset({"attestation", "audience", "counter", "epoch", "instance", "issuedAt", "keyId", "previous",
+                      "successor", "type"})  # fmt: skip
+_GRANT = frozenset({"authority", "certificate", "counter", "epoch", "instance", "issuedAt", "lease", "requestDigest",
+                    "type"})  # fmt: skip
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
 _LEASE = frozenset({"epoch", "leaseId", "notAfter", "notBefore", "source"})
 
@@ -181,6 +171,19 @@ def open_signed(signed: Any, domain: bytes, public: Ed25519PublicKey) -> dict[st
     return body
 
 
+def _type_of(body: Any) -> Any:
+    """The ``type`` member of a received body, read before its member set: the type string names the grammar, so a
+    record of another version is refused as the wrong type, never as tampered members. ``None`` when ``body`` is no
+    mapping or has no ``type``, which the caller refuses as its members code."""
+    if not isinstance(body, Mapping) or "type" not in body:
+        return None
+    return body["type"]
+
+
+def _is(value: Any, record_type: str) -> bool:
+    return isinstance(value, str) and value == record_type
+
+
 def _int(value: Any, what: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or not 0 <= value < 2**53:
         raise RenewalError("renewal_integer_invalid", f"{what} is a non-negative integer")
@@ -261,11 +264,14 @@ def certificate(authority: SignerLike, *, instance: str, agent: str, session: st
     return sign(authority, CERTIFICATE_DOMAIN, body)
 
 
-def check_certificate_body(body: Mapping[str, Any]) -> Certificate:
+def check_certificate_body(body: Any) -> Certificate:
+    kind = _type_of(body)
+    if kind is None:
+        raise RenewalError("renewal_certificate_members_invalid", "a certificate is an object with a type member")
+    if not _is(kind, CERTIFICATE_TYPE):
+        raise RenewalError("renewal_certificate_type_invalid", "not an instance certificate")
     if set(body) != _CERTIFICATE:
         raise RenewalError("renewal_certificate_members_invalid", f"members are exactly {sorted(_CERTIFICATE)}")
-    if body["type"] != CERTIFICATE_TYPE:
-        raise RenewalError("renewal_certificate_type_invalid", "not an instance certificate")
     for name in ("agent", "instance", "scope", "session"):
         _text(body[name], name)
     check_build(body["build"])
@@ -285,14 +291,17 @@ def check_certificate_body(body: Mapping[str, Any]) -> Certificate:
 
 
 def open_certificate(signed: Any, roots: Sequence[Ed25519PublicKey]) -> Certificate:
-    """The certificate when a pinned root signed it. Nothing in the record selects the root: every one is tried."""
+    """The certificate when a pinned root signed it. Nothing in the record selects the root: every one is tried. The
+    body is read before any signature, as every reader here does, so a record of another type or version is refused
+    as such, never as a signature no root made."""
     body, sig = _parts(signed)
+    cert = check_certificate_body(body)
+    message = _signed_bytes(CERTIFICATE_DOMAIN, body)
     for root in roots:
         try:
-            root.verify(sig, _signed_bytes(CERTIFICATE_DOMAIN, body))
+            root.verify(sig, message)
         except InvalidSignature:
             continue
-        cert = check_certificate_body(body)
         if body["authority"] != key_id(root):
             raise RenewalError("renewal_authority_mismatch", "authority names another key")
         return cert
@@ -305,9 +314,12 @@ def open_certificate(signed: Any, roots: Sequence[Ed25519PublicKey]) -> Certific
 
 
 def request(key: SignerLike, *, instance: str, counter: int, previous: str, signing_key_id: str,
-            successor: bytes | None, issued_at: int, audience: str, attestation: str | None = None) -> dict[str, Any]:  # fmt: skip
-    """A renewal request signed by the instance key named ``signing_key_id``."""
-    body = {"attestation": attestation, "audience": audience, "counter": counter, "instance": instance,
+            successor: bytes | None, issued_at: int, audience: str, epoch: int,
+            attestation: str | None = None) -> dict[str, Any]:  # fmt: skip
+    """A renewal request signed by the instance key named ``signing_key_id``. ``epoch`` is the acknowledgement epoch
+    the authority last named to the holder, in a grant or a signed refusal; a request of a closed epoch is never
+    accepted."""
+    body = {"attestation": attestation, "audience": audience, "counter": counter, "epoch": epoch, "instance": instance,
             "issuedAt": issued_at, "keyId": signing_key_id, "previous": previous,
             "successor": None if successor is None else b64(successor), "type": REQUEST_TYPE}  # fmt: skip
     _string_names(body)
@@ -326,17 +338,21 @@ class Request:
     audience: str
     successor: bytes | None
     attestation: str | None
+    epoch: int
 
     @property
     def digest(self) -> str:
         return body_digest(self.body)
 
 
-def check_request_body(body: Mapping[str, Any]) -> Request:
+def check_request_body(body: Any) -> Request:
+    kind = _type_of(body)
+    if kind is None:
+        raise RenewalError("renewal_request_members_invalid", "a renewal request is an object with a type member")
+    if not _is(kind, REQUEST_TYPE):
+        raise RenewalError("renewal_request_type_invalid", "not a renewal request")
     if set(body) != _REQUEST:
         raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")
-    if body["type"] != REQUEST_TYPE:
-        raise RenewalError("renewal_request_type_invalid", "not a renewal request")
     counter = _int(body["counter"], "counter")
     if counter < 1:
         raise RenewalError("renewal_counter_invalid", "the first renewal is counter 1")
@@ -352,7 +368,7 @@ def check_request_body(body: Mapping[str, Any]) -> Request:
     )
     return Request(dict(body), _text(body["instance"], "instance"), counter, _digest(body["previous"], "previous"),
                    _text(body["keyId"], "keyId"), _int(body["issuedAt"], "issuedAt"), _text(body["audience"], "audience"),
-                   successor, attestation)  # fmt: skip
+                   successor, attestation, _int(body["epoch"], "epoch"))  # fmt: skip
 
 
 def open_request(
@@ -382,22 +398,26 @@ def open_request(
 
 
 def grant(authority: SignerLike, *, instance: str, counter: int, request_digest: str, lease: Mapping[str, Any],
-          certificate_signed: Mapping[str, Any] | None, issued_at: int) -> dict[str, Any]:  # fmt: skip
-    """The authority's signed answer to a renewal: a lease, and the successor's certificate on a rotation."""
+          certificate_signed: Mapping[str, Any] | None, issued_at: int, epoch: int) -> dict[str, Any]:  # fmt: skip
+    """The authority's signed answer to a renewal: a lease, the successor's certificate on a rotation, and the
+    acknowledgement epoch the holder's next request names."""
     body = {"authority": authority.key_id, "certificate": None if certificate_signed is None else dict(certificate_signed),
-            "counter": counter, "instance": instance, "issuedAt": issued_at, "lease": dict(lease),
+            "counter": counter, "epoch": epoch, "instance": instance, "issuedAt": issued_at, "lease": dict(lease),
             "requestDigest": request_digest, "type": GRANT_TYPE}  # fmt: skip
     _string_names(body)
     check_grant_body(body)
     return sign(authority, GRANT_DOMAIN, body)
 
 
-def check_grant_body(body: Mapping[str, Any]) -> dict[str, Any]:
+def check_grant_body(body: Any) -> dict[str, Any]:
+    kind = _type_of(body)
+    if kind is None:
+        raise RenewalError("renewal_grant_members_invalid", "a renewal grant is an object with a type member")
+    if not _is(kind, GRANT_TYPE):
+        raise RenewalError("renewal_grant_type_invalid", "not a renewal grant")
     if set(body) != _GRANT:
         raise RenewalError("renewal_grant_members_invalid", f"members are exactly {sorted(_GRANT)}")
-    if body["type"] != GRANT_TYPE:
-        raise RenewalError("renewal_grant_type_invalid", "not a renewal grant")
-    _int(body["counter"], "counter"), _int(body["issuedAt"], "issuedAt")
+    _int(body["counter"], "counter"), _int(body["issuedAt"], "issuedAt"), _int(body["epoch"], "epoch")
     _text(body["instance"], "instance"), _digest(body["requestDigest"], "requestDigest")
     lease = body["lease"]
     if not isinstance(lease, Mapping) or set(lease) != _LEASE:
@@ -413,14 +433,15 @@ def check_grant_body(body: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def open_grant(signed: Any, roots: Sequence[Ed25519PublicKey]) -> dict[str, Any]:
-    """The grant body when a pinned root signed it."""
+    """The grant body when a pinned root signed it; the body is read before any signature."""
     body, sig = _parts(signed)
+    check_grant_body(body)
+    message = _signed_bytes(GRANT_DOMAIN, body)
     for root in roots:
         try:
-            root.verify(sig, _signed_bytes(GRANT_DOMAIN, body))
+            root.verify(sig, message)
         except InvalidSignature:
             continue
-        check_grant_body(body)
         if body["authority"] != key_id(root):
             raise RenewalError("renewal_authority_mismatch", "authority names another key")
         return body
