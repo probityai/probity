@@ -343,14 +343,21 @@ def _entra_types(value: Any, label: str) -> frozenset[str] | None:
 
 
 def _entra_agent(value: Any, label: str) -> tuple[bool, bool]:
-    """Whether the entry marks an agent, and whether it says either way."""
+    """Whether the entry marks an agent, and whether it says either way.
+
+    Either member alone can mark an agent: ``agentType`` is the identity's kind and
+    ``agentSubjectType`` the kind of the subject that requested the token. So an entry says it is
+    not an agent's only when both members are present and both are ``notAgentic``. An absent
+    member, or a value the enum does not define, leaves the entry unclassified unless the other
+    member marks an agent."""
     if value is None:
         return False, False
     if not isinstance(value, dict):
         raise CaseError(f"{label}: expected an object or null")
     kinds = [_optional(value.get(name), f"{label}.{name}")
              for name in ("agentType", "agentSubjectType")]
-    return any(k in ENTRA_AGENT_TYPES for k in kinds), kinds[0] is not None
+    agent = any(k in ENTRA_AGENT_TYPES for k in kinds)
+    return agent, agent or all(k == "notAgentic" for k in kinds)
 
 
 def _entra_event(item: Any, label: str, tenant: str) -> tuple[_Event, frozenset[str] | None]:

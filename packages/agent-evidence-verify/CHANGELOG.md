@@ -12,7 +12,8 @@
   `issuance-principal-mismatch`. The subject of a service principal or managed identity sign-in is its
   `servicePrincipalId` alone, never its `appId`, and a row that names no subject leaves the record open. A row whose
   `resourceTenantId` names another tenant than the issuer's, or that leaves it out, neither backs a record nor rules
-  one out: where it may be the record's own sign-in, the record is `tenant-not-comparable`. A response
+  one out: where it may be the record's own sign-in, the record is `tenant-not-comparable`. `unobserved_issuances`
+  reads `pass` only when every unaccounted success says, in both `agent` members, that it is not an agent's. A response
   that carries `@odata.nextLink`, a repeated sign-in id, an absent or nil `appId` and an `errorCode` that is not an
   integer are invalid input. The `auth0` and `okta` rules for a record are unchanged.
 - An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.10.0 raised

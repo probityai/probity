@@ -556,6 +556,8 @@ def test_a_contradiction_outranks_an_open_record(tmp_path: Path) -> None:
     {"agentType": "unknownFutureValue"},
     {"agentType": "notAgentic", "agentSubjectType": "agentIDuser"},
     {"agentType": "notAgentic", "agentSubjectType": "agentIdentityBlueprintPrincipal"},
+    {"agentSubjectType": "agenticApp"},
+    {"agentType": "bogus", "agentSubjectType": "agenticAppInstance"},
 ])
 def test_an_agent_sign_in_no_record_accounts_for_is_reported(tmp_path: Path,
                                                              agent: dict) -> None:
@@ -594,7 +596,18 @@ def test_a_service_principal_is_not_by_that_alone_an_agent(tmp_path: Path) -> No
     assert result["checks"][-1]["status"] == "pass"
 
 
-@pytest.mark.parametrize("agent", [None, KeyError, {}])
+@pytest.mark.parametrize("agent", [
+    None, KeyError, {},
+    # agentSubjectType alone can mark an agent, so one member saying notAgentic is not enough.
+    {"agentType": "notAgentic"},
+    {"agentSubjectType": "notAgentic"},
+    {"agentType": "notAgentic", "agentSubjectType": None},
+    # A value the enum does not define says nothing either way.
+    {"agentType": "bogus"},
+    {"agentType": "bogus", "agentSubjectType": "notAgentic"},
+    {"agentType": "notAgentic", "agentSubjectType": "bogus"},
+    {"agentType": "NotAgentic", "agentSubjectType": "notAgentic"},
+])
 def test_a_success_that_does_not_say_what_it_is_leaves_the_agents_unknown(
         tmp_path: Path, agent: Any) -> None:
     result = judge(tmp_path, [record()], edited(SERVICE_ROW, agent=agent))

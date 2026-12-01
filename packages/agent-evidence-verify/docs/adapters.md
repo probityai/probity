@@ -188,7 +188,9 @@ the export could have held the row:
 
 `unobserved_issuances` lists successful sign-ins that the row's `agent` member marks as an agent's,
 rows not tied to the pinned tenant included. It reads `pass` only when all four types are declared and every unaccounted success in the window
-says what kind of identity it is.
+says what kind of identity it is. Either `agent.agentType` or `agent.agentSubjectType` alone can
+mark an agent, so a row says it is not an agent's only when both are present and both are
+`notAgentic`; an absent member or a value the enum does not define leaves it unclassified.
 
 A backing row shows a successful sign-in by that client and subject near the issuance time. The
 record carries nothing that ties the row to one token. `createdDateTime` is when the sign-in was
