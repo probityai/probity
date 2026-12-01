@@ -61,6 +61,15 @@ jobs:
         with:
           node-version: '24.19.0'
           registry-url: https://registry.npmjs.org
+      # npm normalises package.json before the prepack script runs, so a `bin` entry that names a file
+      # of dist/ is dropped from the published metadata when dist/ does not exist yet (the first run of
+      # tag records-verify-v0.2.0 printed `bin[probity-records-verify] ... was invalid and removed`).
+      # The build runs here so dist/ is on disk when npm reads the manifest.
+      - name: build dist before the manifest is read
+        run: |
+          set -euo pipefail
+          node scripts/build.mjs
+          test -f dist/cli.js
       - name: publish
         run: |
           set -euo pipefail
