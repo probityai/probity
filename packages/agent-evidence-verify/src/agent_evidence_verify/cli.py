@@ -90,6 +90,11 @@ def main(argv: list[str] | None = None) -> int:
         from .decision_record import main as decision_record_main
 
         return decision_record_main(args[1:])
+    if args[:1] == ["authority-at-dispatch"]:
+        # Delegated authority at dispatch, and the tie of each record to its signed outcome.
+        from .authority_dispatch import main as authority_dispatch_main
+
+        return authority_dispatch_main(args[1:])
     if args[:1] == ["ocsf-decision"]:
         # A stream of OCSF decision records, every dimension reported on its own.
         from .ocsf_decision import main as ocsf_decision_main

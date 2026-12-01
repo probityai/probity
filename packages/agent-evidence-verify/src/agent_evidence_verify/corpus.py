@@ -15,6 +15,7 @@ Suites answered here by this package's own implementations:
 * ``approval-binding/v1``, by the approval-binding adapter's ordered checks;
 * ``decision-record/v1``, by the decision-record reader under the profile each member names;
 * ``ocsf-decision/v1``, by the OCSF decision-record reader under the profile each member names;
+* ``authority-at-dispatch/v1``, by the authority-at-dispatch reader's ordered checks;
 * ``agent-payment-mandate/v1``, by the payment-mandate adapter (card-side and x402 records);
 * ``status-receipt-binding/v1``, by the status-receipt-binding adapter;
 * ``agent-identity-statement/v1``, by the agent-identity-statement adapter's 25 ordered checks;
@@ -35,7 +36,7 @@ from importlib import metadata
 from pathlib import Path
 from typing import Any
 
-from . import actor_marker, decision_record, ocsf_decision
+from . import actor_marker, authority_dispatch, decision_record, ocsf_decision
 from . import execution_evidence as aee
 from .adapters import (
     agent_identity_statement,
@@ -104,6 +105,9 @@ def _answer(suite: str, root: Path, entry: dict[str, Any],
         member = parse_ijson((root / entry["path"]).read_bytes())
         _, verdict, reason = ocsf_decision.read_member(member)
         return verdict, reason, None
+    if suite == authority_dispatch.SUITE:
+        decision, reason = authority_dispatch.judge(root / entry["path"] / "record.json")
+        return ("accept" if decision == authority_dispatch.ALLOW else "reject"), reason, None
     if suite == payment_mandate.SUITE:
         decision, reason = payment_mandate.judge(root / entry["path"] / "case.json")
         return ("accept" if decision == payment_mandate.ACCEPTED else "reject"), reason, None
