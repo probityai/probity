@@ -927,3 +927,9 @@ def test_the_retained_answer_is_recorded_as_the_bytes_received() -> None:
     pred = pv.predicate((o, _stamps_of(o)))
     assert base64.b64decode(pred["applied"]["bodyB64"]) == raw
     assert _verify(o) == ("deny", "passport_check_revoked")
+
+
+def test_asked_by_subject_with_no_passport_held_the_answer_must_be_about_that_subject() -> None:
+    o = pc.Observation(asked={"subject": "another"}, held=None, answered_by=pv.ISSUER, received=obs().received,
+                       applied=None, decided_at_us=T0, reused=False, irreversible=False)
+    assert outcome(o) == ("deny", "passport_check_subject_mismatch")

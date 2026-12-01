@@ -21,7 +21,7 @@ members:
 | `passport` | null, or `{"issuer", "subject", "revision", "sha256", "refetched"}`: the Passport held, its content digest, and whether it is already the one refetch section 5.6 allows |
 | `responder` | `{"issuer", "url"}`: the issuer whose configured responder answered, and the URL asked |
 | `received` | `{"outcome": "timeout"}`, `{"outcome": "unreachable"}`, or `{"outcome": "response", "status", "bodyB64", "cacheControl", "age", "receivedAt"}`: the body as the bytes received (base64, at most 65536 bytes), and every `Cache-Control` and `Age` field value in the order received (at most 16 lines of 1024 bytes each) |
-| `applied` | null, or `{"answer", "receivedAt", "cacheControl", "age"}`: the earlier answer the caller had applied for this subject, when the caller received it, and the `Cache-Control` and `Age` field values that came with it (same bounds as `received`). Whether it is past its directive is derived from these, never recorded as a flag |
+| `applied` | null, or `{"bodyB64", "cacheControl", "age", "receivedAt"}`: the earlier answer the caller had applied for this subject, as it received it: the body bytes of that 200, the `Cache-Control` and `Age` field values that came with it, and when (same bounds as `received`). It is read by the same parser and judged by the same freshness rule as the new answer; whether it is past its directive is derived, never recorded as a flag |
 | `use` | `{"decidedAt", "reused", "irreversible", "irreversibleLimitS"}` |
 | `decision` | `{"outcome", "code"}`: `proceed`, `deny` or `refetch`, and the code of the rule that decided it (`ok` for proceed) |
 
@@ -36,35 +36,53 @@ answer is fresh at decision time, and the held revision is at least `min_require
 floor gives `refetch`, once. Every other case denies with a registered code (`refusal_codes.json`, check
 `passport.check`).
 
-Freshness follows RFC 9111 as section 5.3 reads it: the first `max-age` is the lifetime; `no-store`, `no-cache`, a
-lifetime of 0 or no parseable lifetime make the answer single-use; current age is `Age` plus the time since receipt;
-`evaluated_at` may be no older than the lifetime plus 300 seconds of clock skew, and no more than 300 seconds ahead of
-the caller's clock; an answer applied more than 300 seconds after it arrived counts as reused. A reused answer for an
-irreversible action may be no older than the organisation's limit (5 seconds by default; with a limit of 0 no reuse
-passes). Its age is the larger of `now - evaluated_at` (the responder's clock) and `Age` plus the time since the caller
-received it (the caller's own), so a responder clock set ahead or an `Age` it reports never makes an answer younger.
-A first use is not a reuse: an answer an intermediary served with an `Age` is bound by its lifetime, not by the limit.
-Equal and lower `state_version` answers follow section 5.4. A lower one is replaced by the retained earlier answer
-unless that is past its directive (no parseable lifetime, `no-store`, `no-cache`, a lifetime of 0, an unreadable `Age`,
-or a current age that has reached the lifetime: a retained answer is a second use); the retained answer that decides is
-a reuse, so for an irreversible action it meets the same age limit, and it is never dated more than 300 seconds ahead.
+Freshness follows RFC 9111 as section 5.3 reads it, and one judgment applies it to whichever answer is about to be
+applied, the new one or a retained one:
 
-`Cache-Control` is read by its grammar (RFC 9110 sections 5.3 and 5.6): the field lines join into one list, a comma
-inside a quoted-string does not separate, and one directive outside `token [ "=" ( token / quoted-string ) ]` makes the
-field one the caller cannot parse: no lifetime, so the answer is applied once and only with an `Age` of 0.
+1. `Age` is absent or one value of 1 to 15 digits; anything else denies (`passport_check_age_invalid`).
+2. The lifetime is the first `max-age`. An answer with none, with an unparseable `Cache-Control`, with `max-age=0`, or
+   with `no-store` or `no-cache` is single-use: a reuse denies (`passport_check_not_reusable`), and so does any `Age`,
+   since an `Age` says a cache served it (RFC 9111 section 5.1).
+3. Otherwise current age, `Age` plus the time since the caller received it, must stay below the lifetime.
+4. `evaluated_at` may be no older than the lifetime plus 300 seconds of clock skew, and no more than 300 seconds ahead
+   of the caller's clock.
+5. A reused answer for an irreversible action may be no older than the organisation's limit (5 seconds by default;
+   with a limit of 0 no reuse passes). Its age is the larger of `now - evaluated_at` (the responder's clock) and `Age`
+   plus the time since the caller received it (the caller's own), so a responder clock set ahead, an `Age` or the
+   caller's own holding never makes an answer younger.
 
-`decide` reads an observation a caller built by hand with the same bounds `verify_receipt` puts on a receipt (exact
-integers, a limit of 0 to 86400, booleans, field lines of at most 1024 bytes, the earlier answer a section 5.1 answer)
-and denies with `passport_check_observation_invalid` before it reads anything else. `observation_ok` is that check.
+A first use is not a reuse: section 5.3 says that with a limit of 0 the caller obtains an answer for the action, which
+it could never act on if a first use were held to the limit. An answer applied more than one second after the caller
+received it is a reuse, whatever the record says: holding is read on the caller's one clock, so the bound is the
+limit's resolution (whole seconds), not the 300-second skew between two clocks.
+
+Equal and lower `state_version` answers follow section 5.4, for the same non-null subject. A retained answer is within
+its directive when the judgment above passes for it as a reuse. A lower new answer is discarded: the retained answer
+decides, held as a reuse to the irreversible limit, or the caller denies (`passport_check_superseded`) when it is past
+its directive. Equal versions within the directive merge to the more restrictive (revoked if either is, the higher
+floor, the union of scopes); in a merge the retained answer only restricts, so the limit is not applied to it.
+
+`Cache-Control` is read by its grammar (RFC 9110 sections 5.3 and 5.6). Each field line is a list of its own, a comma
+inside a quoted-string does not separate, and one member outside `token [ "=" ( token / quoted-string ) ]` (a
+quoted-string left open or spanning two lines included) makes the field one the caller cannot parse: no lifetime, so
+the answer is applied once.
+
+Every fact is checked in one place. `observation_ok` (`_admit` inside the module) is the only check of an
+observation's types and bounds: exact integers, a status of 100 to 599, a limit of 0 to 86400, booleans, text of 1 to
+2048 characters, bodies of at most 65536 bytes, field lines of at most 1024 bytes, no answer received after the
+decision, and the earlier answer a section 5.1 answer. `decide` denies with `passport_check_observation_invalid` when
+it fails, and a receipt whose recorded observation fails it is malformed. `answer_of` is the only reader of an
+answer's bytes, for the new answer and the retained one.
 
 ## Reading a receipt
 
 `verify_receipt(envelope, keys, action_sha256=None)` opens the envelope under the given keys, reads the predicate in
 exactly the shape above, runs `decide` over the recorded observation and refuses a receipt whose recorded decision is
 not the one the rule gives (`passport_receipt_proceed_unsupported` when the receipt says proceed and the rule does not,
-`passport_receipt_decision_mismatch` otherwise). The envelope carries exactly `payload`, `payloadType` and `signatures`,
-and each signature entry exactly `sig` and optionally `keyid` (`passport_receipt_signature_unverified` otherwise): the
-shared DSSE reader checks only that the members it needs are present, so this module checks that there are no others.
+`passport_receipt_decision_mismatch` otherwise). The envelope carries no member beyond `payload`, `payloadType` and
+`signatures`, and each signature entry is an object with none beyond `sig` and a text `keyid`
+(`passport_receipt_signature_unverified` otherwise): the shared DSSE reader checks that the members it needs are
+present, so this module checks only that there are no others.
 Refusals are registered under check `passport.receipt`.
 
 What a receipt proves: that its signer recorded a check, and that the decision follows from what it recorded. What it
@@ -73,7 +91,7 @@ does not prove: that the responder said it. Revocation answers are unsigned in v
 
 ## Conformance
 
-`vectors/shared/passport_check.json` (written by `python -m probity_records.passport_check_vectors <path>`) holds 43
+`vectors/shared/passport_check.json` (written by `python -m probity_records.passport_check_vectors <path>`) holds 47
 receipts with their declared verdicts. `interop/servicenow-ai-passport/adapter.py` answers the caller role of the AI
 Passport conformance suite with `decide`: `python3 run.py --role caller --adapter "python3 <adapter>"` passes all 74
 caller cases (41 caller vectors and 33 responder answers seen by a caller). The suite's vector file is vendored beside
