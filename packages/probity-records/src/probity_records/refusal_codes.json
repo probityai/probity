@@ -711,6 +711,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/cosignature_timestamp_range"
   },
   {
+   "code": "credential_header_repeated",
+   "check": "gateway.request",
+   "meaning": "a header the gateway reads a credential, proof or stamp from appears more than once in the request",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/credential_header_repeated"
+  },
+  {
    "code": "credential_names_only_user",
    "check": "gateway.stamp",
    "meaning": "a credential names only the user and so cannot carry the agent",
@@ -2821,6 +2827,12 @@
    "check": "peer.forwarded",
    "meaning": "the forwarded certificate header verifies under no pinned proxy key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/peer_forwarded_unpinned"
+  },
+  {
+   "code": "peer_forwarded_wrong_credentials",
+   "check": "peer.forwarded",
+   "meaning": "the forwarded certificate header was signed for other credential header lines than the request carries",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/peer_forwarded_wrong_credentials"
   },
   {
    "code": "peer_forwarded_wrong_request",
