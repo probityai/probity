@@ -15,6 +15,7 @@ message text.
 from __future__ import annotations
 
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -202,6 +203,12 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
 ]
 
 
+#: Crash sentinels: each makes one function raise ``KeyError("crash")`` on entry. Every distinct killer is run under
+#: every sentinel, and none may count as killed. _root_pin (a policy refusal) and _fingerprint (read directly by the
+#: Base64URL spelling killer) are reached by killers no other sentinel reaches.
+SENTINELS = ("_admit", "identity_key", "_delegation", "walk", "_root_bindings", "_root_pin", "_fingerprint")
+
+
 def _apply(tree: Path, edits: list[tuple[str, str]]) -> None:
     path = tree / SOURCE
     text = path.read_text(encoding="utf-8")
@@ -228,6 +235,66 @@ def _run(tree: Path, test: str) -> tuple[int, str]:
     return status, next((failure.get("message", "") for failure in failures), "")
 
 
+def _sentinel_edits(text: str, function: str) -> list[tuple[str, str]]:
+    """The edit that makes ``function`` raise ``KeyError("crash")`` on entry: a crash, never a decision."""
+    found = re.findall(rf"^def {re.escape(function)}\(.*\n", text, flags=re.MULTILINE)
+    if len(found) != 1:
+        raise SystemExit(f"sentinel function is not defined exactly once on one line: {function}")
+    return [(found[0], found[0] + '    raise KeyError("crash")\n')]
+
+
+def _run_many(tree: Path, tests: list[str]) -> dict[str, tuple[str, str]]:
+    """Each test's outcome in one pytest run against ``tree``: ('passed' | 'killed' | 'crashed', failure message)."""
+    env = {**os.environ, "PYTHONPATH": str(tree / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
+    report = tree / "junit.xml"
+    command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", f"--junitxml={report}",
+               *(f"{TESTS}::{test}" for test in tests)]
+    subprocess.run(command, cwd=ROOT, env=env, capture_output=True, check=False)
+    outcomes: dict[str, tuple[str, str]] = {}
+    for case in ET.parse(report).getroot().iter("testcase") if report.is_file() else ():
+        failure, error = case.find("failure"), case.find("error")
+        if failure is not None:
+            message = failure.get("message", "")
+            outcomes[case.get("name", "")] = ("killed" if killed_by_assertion(message) else "crashed", message)
+        elif error is not None:
+            outcomes[case.get("name", "")] = ("crashed", error.get("message", ""))
+        elif case.find("skipped") is None:
+            outcomes[case.get("name", "")] = ("passed", "")
+    missing = [test for test in tests if test not in outcomes]
+    if missing:
+        raise SystemExit(f"no outcome recorded for {len(missing)} killer(s): {missing[:3]}")
+    return outcomes
+
+
+def sentinel_check(scratch: Path) -> tuple[list[tuple[str, str]], list[str]]:
+    """Run every distinct killer against every crash sentinel; return the (sentinel, killer) pairs counted as killed
+    and the killers that no sentinel crashed. Both must be empty: a crash never counts as a kill (invariant 1), and
+    every killer reaches at least one sentinel, so the sentinels cover the code each killer tests (invariant 2)."""
+    killers = sorted({killer for _, killer, _ in MUTATIONS})
+    text = (ROOT / SOURCE).read_text(encoding="utf-8")
+    crashed_under: dict[str, list[str]] = {killer: [] for killer in killers}
+    killed: list[tuple[str, str]] = []
+    for function in SENTINELS:
+        tree = scratch / f"sentinel-{function}"
+        shutil.copytree(ROOT / "src", tree / "src")
+        _apply(tree, _sentinel_edits(text, function))
+        outcomes = _run_many(tree, killers)
+        for killer in killers:
+            outcome, message = outcomes[killer]
+            if outcome == "killed":
+                killed.append((function, killer))
+                print(f"SENTINEL_KILLED {function} {killer} failure={message.splitlines()[0] if message else ''!r}")
+            elif outcome == "crashed":
+                crashed_under[killer].append(function)
+        counts = {kind: sum(outcomes[k][0] == kind for k in killers) for kind in ("crashed", "passed", "killed")}
+        print(f"SENTINEL {function} crashed={counts['crashed']} passed={counts['passed']} killed={counts['killed']}")
+    unreached = [killer for killer in killers if not crashed_under[killer]]
+    for killer in unreached:
+        print(f"SENTINEL_UNREACHED {killer}")
+    print(f"SENTINELS total={len(SENTINELS)} killers={len(killers)} killed={len(killed)} unreached={len(unreached)}")
+    return killed, unreached
+
+
 def main() -> int:
     with tempfile.TemporaryDirectory() as scratch:
         base = Path(scratch) / "base"
@@ -249,7 +316,8 @@ def main() -> int:
             if not killed:
                 survived.append(name)
         print(f"MUTATIONS total={len(MUTATIONS)} survived={len(survived)}")
-        return 1 if survived else 0
+        sentinel_killed, unreached = sentinel_check(Path(scratch) / "sentinels")
+        return 1 if survived or sentinel_killed or unreached else 0
 
 
 if __name__ == "__main__":

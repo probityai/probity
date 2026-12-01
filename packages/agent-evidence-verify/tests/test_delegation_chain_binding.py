@@ -857,6 +857,12 @@ def _mutation_script() -> Any:
     return module
 
 
+def test_no_killer_is_killed_by_a_crash_sentinel(tmp_path: Path) -> None:
+    # Slow: every distinct killer runs once under each crash sentinel (one pytest run per sentinel).
+    killed, unreached = _mutation_script().sentinel_check(tmp_path)
+    assert (killed, unreached) == ([], [])
+
+
 @pytest.mark.parametrize(("message", "killed"), [
     ("assert ('supported', 'x') == ('not_established', 'parent_unbound')", True),
     ("AssertionError: assert 1 == 2", True),
