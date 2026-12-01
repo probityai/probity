@@ -1966,12 +1966,17 @@ export function verifyJournalText(text: string, publicPems: string[], checkpoint
   return { ...report, verdict: report.verdict === "PASS" && tornTailBytes > 0 ? "NOT_ESTABLISHED" : report.verdict, tornTailBytes };
 }
 
+// A line is blank only when it holds ASCII whitespace (space, tab, CR, LF, VT, FF), as Python's bytes.strip() reads it
+// (probity_records.journal.verify_journal): any other character, a no-break space or a BOM included, makes it a line,
+// which is counted and checked. String.trim() would skip those, so a junk line the writer never wrote would vanish.
+const BLANK_LINE = /^[ \t\n\r\x0b\x0c]*$/;
+
 export function verifyJournal(lines: string[], publicPems: string[], checkpointEnv: J | null, trust: TrustDoc | null): Report {
   const keys = publicPems.map((p) => createPublicKey(p));
   if (!keys.length) throw new Error("verify_journal needs at least one trusted public key");
   let prev = GENESIS, verified = 0;
   const failures: string[] = [], bodies: [number, J][] = [];
-  lines = lines.filter((l) => l.trim());
+  lines = lines.filter((l) => !BLANK_LINE.test(l));
   const seen: Record<string, J> = {}; // grant bodies of the authority chains verified so far, by digest
   const counted = new Map<string, Approvers>(); // permit id -> the approvers its first allow counted
   lines.forEach((line, n) => {

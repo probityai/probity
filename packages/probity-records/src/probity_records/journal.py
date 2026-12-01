@@ -16,7 +16,8 @@ import hashlib
 import json
 import os
 import threading
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
@@ -479,7 +480,7 @@ def _remember_standing(pred: Mapping[str, Any], trust: Trust | None, seen: dict[
         seen.update(chain_digests(chain, set(trust.grant_root_key_ids)))
 
 
-def _check_line(i: int, line: str, keys: list[Any], prev: str, trust: Trust | None,
+def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | None,
                 delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
                 counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, list[str]]:  # fmt: skip
     """One line's verdict. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out
@@ -706,13 +707,16 @@ def _cross_checks(bodies: list[tuple[int, dict[str, Any]]], skew: int) -> list[s
     return problems
 
 
-def _check_witnessed(note: str | None, lines: list[str], trust: Trust, failures: list[str]) -> dict[str, Any]:
+def _check_witnessed(note: str | None, lines: list[bytes], trust: Trust, failures: list[str]) -> dict[str, Any]:
     """The witnessed checkpoint against the auditor's pinned tlog-policy and the journal's own lines."""
     from . import witness
 
     if note is None:
         failures.append("witnessed_checkpoint_missing")
         return {"status": "missing"}
+    if not isinstance(note, str):  # a note is text; anything else is no note anyone cosigned
+        failures.append("witnessed_checkpoint_invalid:note_not_text")
+        return {"status": "refused"}
     try:
         verified = witness.verify_note(note, witness.parse_policy(str(trust.witness_policy)))
     except witness.NoteError as exc:
@@ -725,7 +729,7 @@ def _check_witnessed(note: str | None, lines: list[str], trust: Trust, failures:
         failures.append(f"witnessed_checkpoint_beyond_journal:{cp.size}:{len(lines)}")
         out["status"] = "journal_truncated"
         return out
-    leaves = [witness.leaf_hash(line.encode()) for line in lines[:cp.size]]
+    leaves = [witness.leaf_hash(line) for line in lines[:cp.size]]
     if witness.root(leaves) != cp.root:
         failures.append("witnessed_checkpoint_root_mismatch")
         out["status"] = "root_mismatch"
@@ -734,22 +738,39 @@ def _check_witnessed(note: str | None, lines: list[str], trust: Trust, failures:
     return out
 
 
-def _check_custody(checkpoint_env: Mapping[str, Any] | None, signer_ids: set[str],
+def _check_custody(checkpoint: Mapping[str, Any] | None, supplied: bool, signer_ids: set[str],
                    delegations: Mapping[str, Delegation], trust: Trust, failures: list[str]) -> None:
-    """Each signing key the auditor pinned a custody for must name that custody in the checkpoint."""
-    if checkpoint_env is None:
+    """Each signing key the auditor pinned a custody for must name that custody in the checkpoint. ``checkpoint`` is the
+    predicate of the checkpoint ``verify_journal`` verified, None when it did not (the checkpoint check reports why).
+    A ``keyProvenance`` that is not an object, or a delegated one whose ``root`` is not, states no custody."""
+    if not supplied:
         failures.append("key_custody_checkpoint_missing")
         return
-    try:
-        provenance = admitted_loads(unb64(checkpoint_env["payload"]))["predicate"].get("keyProvenance") or {}
-    except (KeyError, TypeError, ValueError):
-        return  # the checkpoint check reports the malformed envelope
+    if checkpoint is None:
+        return
     roots = {delegations[k].root_key_id if k in delegations else k for k in signer_ids}
-    stated = provenance.get("root", provenance) if provenance.get("backend") == "delegated" else provenance
-    for kid in sorted(roots):
-        want = trust.key_custody.get(kid)
-        if want is not None and stated.get("backend") != want:
+    pinned = [(kid, trust.key_custody[kid]) for kid in sorted(roots) if kid in trust.key_custody]
+    if not pinned:
+        return
+    provenance = checkpoint.get("keyProvenance") or {}
+    stated = provenance.get("root") if isinstance(provenance, dict) and provenance.get("backend") == "delegated" \
+        else provenance
+    if not isinstance(stated, dict):
+        failures.append("key_custody_provenance_malformed")
+        return
+    for kid, want in pinned:
+        if stated.get("backend") != want:
             failures.append(f"key_custody_differs:{kid[:12]}:{stated.get('backend')}:{want}")
+
+
+@contextmanager
+def _run_stage(failures: list[str]) -> Iterator[None]:
+    """A stage of the run outside the per-line guard: one that raises refuses the run (``record_check_raised``), never a
+    traceback out of the verifier, whatever a record, a checkpoint or a note holds."""
+    try:
+        yield
+    except Exception as exc:  # noqa: BLE001 - fail closed: the run is refused and reports why
+        failures.append(f"record_check_raised:{type(exc).__name__}")
 
 
 def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
@@ -782,9 +803,12 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     roots = _keys(public_pems)
     p = Path(path)
     p = p / JOURNAL_FILE if p.is_dir() else p
-    # the lines a writer and the witness tree count: up to the last newline (a torn tail is reported, not read)
+    # The lines a writer and the witness tree count: up to the last newline (a torn tail is reported, not read).
+    # A line stays bytes, as the writer hashed it and the witness tree counts it: a line that is not UTF-8 is a line
+    # ``admitted_loads`` refuses (a failure of that line), never a decoding error out of the verifier. A line is blank
+    # when it holds only ASCII whitespace; any other byte makes it a line, so it counts and is checked.
     raw, torn = _whole_lines(p)
-    lines = [line.decode() for line in raw if line.strip()]
+    lines = [line for line in raw if line.strip()]
     failures: list[str] = []
     delegations = _delegations(p.parent, roots, failures)
     keys = [*roots, *(d.session for d in delegations.values())]
@@ -798,7 +822,7 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     revocation = trust.revocation_status if trust is not None else "not_pinned"
     for i, line in enumerate(lines, 1):
         body, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
-        prev = _line_hash(line.encode())
+        prev = _line_hash(line)
         failures.extend(problems)
         if body is None:
             continue
@@ -813,35 +837,46 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
             policy_allows += 1
         if pred.get("phase") == "effect" and isinstance(pred.get("outcome"), str) and pred["outcome"]:
             outcomes[pred["outcome"]] = outcomes.get(pred["outcome"], 0) + 1
-    try:
+    with _run_stage(failures):
         failures.extend(_cross_checks(bodies, trust.possession_skew_seconds if trust is not None else DEFAULT_SKEW))
-    except Exception as exc:  # noqa: BLE001 - fail closed: a run-level rule that raised refuses the run
-        failures.append(f"record_check_raised:{type(exc).__name__}")
     checkpoint = "not_supplied"
+    cp: dict[str, Any] | None = None
     if checkpoint_env is not None:
-        try:
-            payload, cp_signer = open_envelope(dict(checkpoint_env), keys)
-            signer_ids.add(cp_signer)
-            cp = admitted_loads(payload)["predicate"]
-            if cp["count"] != len(lines):
-                failures.append(f"checkpoint_count_mismatch:{cp['count']}:{len(lines)}")
-                checkpoint = "mismatch"
-            elif cp["head"] != prev:
-                failures.append("checkpoint_head_mismatch")
-                checkpoint = "mismatch"
-            else:
-                checkpoint = "matches"
-            if run is not None and cp.get("run") != run:
-                failures.append(f"checkpoint_run_mismatch:{cp.get('run')}:{run}")
-        except (ValueError, KeyError, TypeError) as exc:
-            failures.append(f"checkpoint_invalid:{exc}")
-            checkpoint = "invalid"
+        checkpoint = "invalid"
+        with _run_stage(failures):
+            try:
+                payload, cp_signer = open_envelope(dict(checkpoint_env), keys)
+                signer_ids.add(cp_signer)
+                signed = admitted_loads(payload)
+                cp = signed["predicate"] if isinstance(signed, dict) else None
+                if not isinstance(cp, dict):
+                    cp = None
+                    raise ValueError("record_statement_malformed")
+                if cp["count"] != len(lines):
+                    failures.append(f"checkpoint_count_mismatch:{cp['count']}:{len(lines)}")
+                    checkpoint = "mismatch"
+                elif cp["head"] != prev:
+                    failures.append("checkpoint_head_mismatch")
+                    checkpoint = "mismatch"
+                else:
+                    checkpoint = "matches"
+                if run is not None and cp.get("run") != run:
+                    failures.append(f"checkpoint_run_mismatch:{cp.get('run')}:{run}")
+            except (ValueError, KeyError, TypeError) as exc:
+                failures.append(f"checkpoint_invalid:{exc}")
+                checkpoint = "invalid"
     witnessed = None
     if trust is not None and trust.witness_policy is not None:
-        witnessed = _check_witnessed(witnessed_checkpoint, lines, trust, failures)
+        witnessed = {"status": "refused"}
+        with _run_stage(failures):
+            witnessed = _check_witnessed(witnessed_checkpoint, lines, trust, failures)
     if trust is not None and trust.key_custody:
-        _check_custody(checkpoint_env, signer_ids, delegations, trust, failures)
-    gaps, torn_lines = _loss_report(bodies)
+        with _run_stage(failures):
+            _check_custody(cp, checkpoint_env is not None, signer_ids, delegations, trust, failures)
+    gaps: list[dict[str, Any]] = []
+    torn_lines: list[dict[str, Any]] = []
+    with _run_stage(failures):
+        gaps, torn_lines = _loss_report(bodies)
     torn_tail = {"afterSeq": len(lines), "bytes": torn} if torn else None
     if failures:
         verdict = "FAIL"

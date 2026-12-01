@@ -37,3 +37,16 @@ test("torn bytes still on disk keep a journal from PASS, as the Python verifier 
     assert.deepEqual(torn, { ...v.expected, verdict, tornTailBytes: 15 }, v.id);
   }
 });
+
+test("only ASCII whitespace makes a journal line blank, as the Python reader reads it", () => {
+  const v = load("grants.json")[0];
+  const base = verifyJournal(v.journal, v.keys, v.checkpoint, v.trust);
+  for (const blank of ["", "   ", "\t", "\r", "\x0b\x0c"]) {
+    assert.deepEqual(verifyJournal([...v.journal, blank], v.keys, v.checkpoint, v.trust), base, JSON.stringify(blank));
+  }
+  for (const other of ["\u00a0", "\u2028", "\u3000", "\u0085", "\ufeff", "\x1c"]) {
+    const out = verifyJournal([...v.journal, other], v.keys, v.checkpoint, v.trust);
+    assert.equal(out.records, base.records + 1, JSON.stringify(other));
+    assert.equal(out.verdict, "FAIL", JSON.stringify(other));
+  }
+});

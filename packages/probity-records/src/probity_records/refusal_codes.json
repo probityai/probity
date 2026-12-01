@@ -2175,6 +2175,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_custody_differs"
   },
   {
+   "code": "key_custody_provenance_malformed",
+   "check": "journal.verify",
+   "meaning": "a key custody is pinned and the checkpoint's keyProvenance, or the root a delegated one names, is not an object",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_custody_provenance_malformed"
+  },
+  {
    "code": "key_id_mismatch",
    "check": "key.pin",
    "meaning": "the signing key is pinned or published, but under another key id than the record names",
