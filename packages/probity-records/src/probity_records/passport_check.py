@@ -134,9 +134,9 @@ class Response:
 @dataclass(frozen=True)
 class Unanswered:
     """No response: ``timeout`` (the caller's bound on waiting ran out) or ``unreachable`` (no HTTP response at all,
-    a refused redirect to another origin included)."""
+    a refused redirect to another origin included), the value the record carries as ``received.outcome``."""
 
-    reason: str
+    outcome: str
 
 
 @dataclass(frozen=True)
@@ -345,7 +345,7 @@ def _held_ok(held: Any) -> bool:
 
 def _received_ok(received: Any, decided_at_us: int) -> bool:
     if isinstance(received, Unanswered):
-        return received.reason in UNANSWERED
+        return received.outcome in UNANSWERED
     return (isinstance(received, Response) and exact_int(received.status) and 100 <= received.status <= 599
             and _got_ok(received, decided_at_us))  # fmt: skip
 
@@ -611,7 +611,7 @@ def predicate_of(obs: Observation, *, action_name: str, action_sha256: str, resp
     applied = obs.applied
     got: dict[str, Any]
     if isinstance(received, Unanswered):
-        got = {"outcome": received.reason}
+        got = {"outcome": received.outcome}
     else:
         got = {"outcome": "response", "status": received.status, "bodyB64": _b64(received.body),
                "cacheControl": list(received.cache_control), "age": list(received.age),
