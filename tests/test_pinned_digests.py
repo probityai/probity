@@ -59,6 +59,29 @@ class PinnedDigests(unittest.TestCase):
         self.assertEqual(CHECK.update(CHECK.stale({})), 0)
         self.assertEqual(CHECK.stale({}), [])
 
+    def test_update_runs_the_recorder_of_a_file_that_has_one_and_rewrites_no_digest_in_it(self):
+        """A recorder writes more than the digest (the release manifest also lists a workflow's actions)."""
+        (self.root / "pkg" / "interop" / "profile" / "requirements.lock").write_bytes(b"a==2\n")
+        marker = self.root / "recorded"
+        script = self.root / "record.py"
+        script.write_text(f"from pathlib import Path\nPath({str(marker)!r}).write_text('ran')\n")
+        recorder = [{"files": "pkg/interop/*/pins.json", "command": f"{sys.executable} {script}"}]
+        before = self.pins.read_text()
+        self.assertEqual(CHECK.update(CHECK.stale({}), recorder), 0)
+        self.assertEqual(marker.read_text(), "ran")
+        self.assertEqual(self.pins.read_text(), before)
+
+    def test_a_failed_recorder_counts_its_pins_as_left_alone(self):
+        (self.root / "pkg" / "interop" / "profile" / "requirements.lock").write_bytes(b"a==2\n")
+        recorder = [{"files": "*/pins.json", "command": f"{sys.executable} -c 'raise SystemExit(3)'"}]
+        self.assertEqual(CHECK.update(CHECK.stale({}), recorder), 1)
+
+    def test_the_release_manifest_is_recorded_by_its_builder(self):
+        config = CHECK.tomllib.loads((ROOT / "scripts/pinned-digests.toml").read_text(encoding="utf-8"))
+        pin = CHECK.Pin("packages/agent-evidence-verify/docs/release-manifest.json", ".github/workflows/release.yml",
+                        "sha256", "0" * 64, ())
+        self.assertIn("build-release-manifest.py", CHECK.recorder(pin, config["generators"]))
+
     def test_historical_and_alias_rules(self):
         (self.root / "pkg" / "pyproject.toml").write_bytes(b"changed\n")
         rule = {"historical": [{"file": "pkg/interop/profile/pins.json", "name": "pyproject.toml"}]}
