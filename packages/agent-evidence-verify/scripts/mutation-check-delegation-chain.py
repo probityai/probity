@@ -9,6 +9,12 @@ unmutated copy, or the script exits 2 without a result. A mutation not killed is
 script exits 1 naming it. What is protected is the decision and the refusal (a CaseError against a verdict), never
 message text.
 
+That a crash is not a kill is measured, not assumed. Each crash sentinel (``SENTINELS``) makes one function raise
+``KeyError("crash")`` on entry, and every distinct killer runs under every sentinel. A killer that counts as killed
+under a sentinel (a catch-all that turns the crash into an assertion failure) prints ``SENTINEL_KILLED``; a killer
+that crashes under no sentinel prints ``SENTINEL_UNREACHED``, because the sentinels then do not cover the code it
+tests. Either exits 1. A killer that passes under a sentinel never reached that function, which is allowed.
+
     python scripts/mutation-check-delegation-chain.py
 """
 
@@ -59,16 +65,16 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("float-admitted", MEMBER.format("parent-outside-the-identity-domain"),
      [('    if isinstance(value, float):\n        raise OutOfDomain("float")\n',
        '    if isinstance(value, float):\n        return\n')]),
-    ("integer-range-open", "test_the_fingerprint_refuses_what_the_identity_digests_refuse[PD7]",
+    ("integer-range-open", "test_admission_refuses_what_the_identity_digests_refuse[PD7]",
      [("        if not -MAX_SAFE_INT <= value <= MAX_SAFE_INT:\n", "        if False:\n")]),
-    ("member-names-open", "test_the_fingerprint_refuses_what_the_identity_digests_refuse[PD5]",
+    ("member-names-open", "test_admission_refuses_what_the_identity_digests_refuse[PD5]",
      [('if not all(" " <= ch <= "~" for ch in name):', "if False:")]),
-    ("lone-surrogate-admitted", "test_the_fingerprint_refuses_what_the_identity_digests_refuse[PD13]",
+    ("lone-surrogate-admitted", "test_admission_refuses_what_the_identity_digests_refuse[PD13]",
      [("        if any(0xD800 <= ord(ch) <= 0xDFFF for ch in value):\n", "        if False:\n")]),
     ("depth-off-by-one", "test_an_array_64_deep_is_admitted_and_65_deep_is_not",
      [("    if isinstance(value, list):\n        if depth >= MAX_DEPTH:",
        "    if isinstance(value, list):\n        if depth > MAX_DEPTH:")]),
-    ("object-depth-open", "test_the_fingerprint_refuses_what_the_identity_digests_refuse[PD15]",
+    ("object-depth-open", "test_admission_refuses_what_the_identity_digests_refuse[PD15]",
      [("    if isinstance(value, Mapping):\n        if depth >= MAX_DEPTH:",
        "    if isinstance(value, Mapping):\n        if False:")]),
     # Reading the fingerprint.

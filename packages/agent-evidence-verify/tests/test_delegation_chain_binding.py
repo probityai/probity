@@ -159,16 +159,23 @@ def test_the_fingerprint_is_the_identity_digest(vector: dict) -> None:
 @pytest.mark.parametrize("vector", [v for v in IDENTITY["cases"] if "reason" in v["expected"]],
                          ids=lambda v: v["id"])
 def test_the_fingerprint_refuses_what_the_identity_digests_refuse(vector: dict) -> None:
-    # Any exception is caught and named, so a refusal of the wrong kind (the serializer's own, say) fails this
-    # assertion instead of escaping the test as a crash.
+    # Only OutOfDomain is expected: any other exception escapes as a crash, which the mutation script never counts as
+    # a kill.
     value = json.loads(vector["input"])[0]
-    try:
+    with pytest.raises(dcb.OutOfDomain) as refused:
         dcb.identity_sha256(value)
-    except Exception as exc:  # noqa: BLE001 - the assertion below names what was raised
-        refused = (type(exc).__name__, getattr(exc, "reason", str(exc)))
-    else:
-        refused = ("nothing", "")
-    assert refused == ("OutOfDomain", vector["expected"]["reason"])
+    assert refused.value.reason == vector["expected"]["reason"]
+
+
+@pytest.mark.parametrize("vector", [v for v in IDENTITY["cases"] if "reason" in v["expected"]],
+                         ids=lambda v: v["id"])
+def test_admission_refuses_what_the_identity_digests_refuse(vector: dict) -> None:
+    # The admission itself, with no serializer behind it: a mutant that opens a guard is refused by nothing, so the
+    # killer fails on DID NOT RAISE, never on the serializer's own refusal.
+    value = json.loads(vector["input"])[0]
+    with pytest.raises(dcb.OutOfDomain) as caught:
+        dcb._admit(value, 0)
+    assert caught.value.reason == vector["expected"]["reason"]
 
 
 def test_the_identity_subset_covers_every_refusal_reason_but_the_unreachable_ones() -> None:
