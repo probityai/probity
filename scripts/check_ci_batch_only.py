@@ -1,164 +1,595 @@
 #!/usr/bin/env python3
-"""Check that no workflow job takes a runner on a plain pull request.
+"""Check that CI runs once per batch: nothing on a plain pull request, everything in the merge queue.
 
-CI runs once per batch: on a merge-train/* pull request, in the merge queue, on main,
-on a schedule or by hand. A plain pull request run must start no job. So in every
-workflow that a pull request triggers, each job must either carry the batch gate in its
-`if:`, or need (directly or through other jobs) a job that does and use no status
-function (always(), failure(), cancelled()) that would make it run after a skipped need.
-Skipped jobs count as passed for a required check, so the required aggregator stays
-satisfied on a plain pull request.
+CI runs once per batch: on a merge-train/* pull request, in the merge queue, on main, on a
+schedule or by hand. This check reads every workflow with a YAML parser and evaluates each
+condition with workflow_expr.py, which implements GitHub's expression language over contexts
+that hold what is known about one event and an unknown value for the rest.
 
-The same one batch run is the proof of a change, so in a workflow the merge queue
-triggers, no job's `if:` may leave `merge_group` out. A job that runs on a push and not
-in the queue first fails on main, after the change it should have held has landed. A
-job `if:` that names github.event_name must therefore either list
-`github.event_name == 'merge_group'` beside its other equalities, or use only `!=`
-comparisons with events other than merge_group. Any other use of the name, and a block
-scalar `if:` this reader cannot see into, is refused.
+A plain pull request must start no job. For each pull request event a workflow triggers on
+(pull_request, pull_request_target, pull_request_review, pull_request_review_comment), with
+head_ref known only not to start with merge-train/, every job's condition must evaluate to
+false, either by itself or through the implicit success() GitHub adds to a condition that
+calls no status function, once a job it needs is shown to be skipped. A job whose condition
+cannot be shown false is refused. Skipped jobs count as passed for a required check, so the
+required aggregator stays satisfied on a plain pull request.
 
-Usage: check_ci_batch_only.py [WORKFLOW_DIR]   (default .github/workflows)
-Exit 0 clean, 1 with findings printed one per line.
-Dependency-free: it reads the small subset of YAML that workflow files use for the
-top-level `on:` and `jobs:` keys.
+The merge queue run is the one proof of a batch, so in a workflow the queue triggers, no job
+may be skipped there for a reason tied to the event. A job that runs on a push and not in the
+queue first fails on main, after the change it should have held has landed. The queue context
+is event_name merge_group, ref refs/heads/gh-readonly-queue/..., empty head_ref and base_ref,
+a null event.pull_request and an empty inputs context; every other value is unknown. A job's
+if: is read as its chain of && operands, and each operand must either:
+
+- evaluate to true in that context, or
+- read only values that do not change with the event (needs.<job>.result, an output of a
+  needed job computed only from such values, steps, matrix, strategy, job, runner, vars,
+  and the status functions) and not evaluate to false.
+
+Then, for any value of those event-independent parts, the queue runs the job whenever any
+other event would. Anything else is refused with its reason: an operand that is false in the
+queue, one that reads github, env or another value this check cannot pin, one it cannot
+parse. The same holds for the if: of every step, for every continue-on-error (which must not
+be able to turn true in the queue, because a job that may fail green is a skipped check), for
+the strategy that decides which matrix jobs start, and for each job of a workflow called with
+uses: ./.github/workflows/..., whose inputs are bound from the caller's with:. A workflow
+called from another repository is refused, because this check cannot read it.
+
+What the check does not read: the programs a step runs. A run: script or an action that exits
+early on some event, and a step output computed from the event, are outside the workflow
+text; scripts/ci_select.py, which computes the selection outputs, has its own tests that the
+merge queue selects at least what a push or a pull request selects.
+
+A file that is not a workflow this check can read (YAML it rejects, a duplicate key, a merge
+key, a tag, no on:, no jobs) is a finding too, never a pass.
+
+Usage: uv run --frozen --only-group dev python scripts/check_ci_batch_only.py [WORKFLOW_DIR]
+(default .github/workflows). Exit 0 clean, 1 with findings printed one per line.
 """
 from __future__ import annotations
 
-import re
 import sys
 from pathlib import Path
+from typing import Any
 
-GATE = "github.event_name != 'pull_request' || startsWith(github.head_ref, 'merge-train/')"
-# GitHub reads context names and compares strings without regard to case.
-EVENT_USE = re.compile(r"github\.event_name\s*(==|!=)\s*'([a-z_]+)'", re.IGNORECASE)
-STATUS_FN = re.compile(r"\b(always|failure|cancelled)\s*\(")
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import workflow_expr as wx  # noqa: E402
+
+PULL_REQUEST_EVENTS = frozenset({
+    "pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment",
+})
+QUEUE_EVENT = "merge_group"
+TRAIN_PREFIX = "merge-train/"
+MAX_CALL_DEPTH = 10
 # Workflows that must run on every pull request, with the reason.
 EXEMPT = {
     "dco.yml": "posts the required dco/sign-off commit status, which a skipped job never posts",
 }
+# Contexts whose values do not change with the event that started the run.
+EVENT_INDEPENDENT = frozenset({"matrix", "strategy", "job", "runner", "steps", "vars"})
+_PLAIN_TAGS = {
+    yaml.ScalarNode: "tag:yaml.org,2002:str",
+    yaml.SequenceNode: "tag:yaml.org,2002:seq",
+    yaml.MappingNode: "tag:yaml.org,2002:map",
+}
 
 
-def _top_block(lines: list[str], names: tuple[str, ...]) -> list[str]:
-    out: list[str] = []
-    inside = False
-    for line in lines:
-        if line and not line[0].isspace() and not line.startswith("#"):
-            key = line.split(":", 1)[0].strip().strip("'\"")
-            inside = key in names
+class WorkflowError(ValueError):
+    """A file this check cannot read as a workflow."""
+
+
+# --- reading ------------------------------------------------------------------------------------
+
+
+class _Loader(yaml.BaseLoader):
+    """YAML with every scalar kept as its text, so `on` stays a key and `if:` stays an expression."""
+
+
+def _vet(root: yaml.Node) -> None:
+    seen: set[int] = set()
+    stack = [root]
+    while stack:
+        node = stack.pop()
+        if id(node) in seen:
             continue
-        if inside:
-            out.append(line)
+        seen.add(id(node))
+        if node.tag != _PLAIN_TAGS[type(node)]:
+            raise WorkflowError(f"line {node.start_mark.line + 1} carries the YAML tag {node.tag}")
+        if isinstance(node, yaml.MappingNode):
+            keys: set[str] = set()
+            for key, value in node.value:
+                if not isinstance(key, yaml.ScalarNode):
+                    raise WorkflowError(f"line {key.start_mark.line + 1} has a key that is not text")
+                if key.value == "<<" and key.style is None:
+                    raise WorkflowError(f"line {key.start_mark.line + 1} uses a YAML merge key")
+                if key.value in keys:
+                    raise WorkflowError(f"line {key.start_mark.line + 1} repeats the key {key.value!r}")
+                keys.add(key.value)
+                stack += [key, value]
+        elif isinstance(node, yaml.SequenceNode):
+            stack += node.value
+
+
+def load(text: str) -> dict:
+    loader = _Loader(text)
+    try:
+        node = loader.get_single_node()
+        if node is None:
+            raise WorkflowError("is empty")
+        _vet(node)
+        doc = loader.construct_document(node)
+    except yaml.YAMLError as e:
+        raise WorkflowError(f"is not YAML this check reads: {str(e).splitlines()[0]}") from None
+    except RecursionError:
+        raise WorkflowError("nests too deeply to read") from None
+    finally:
+        loader.dispose()
+    if not isinstance(doc, dict):
+        raise WorkflowError("is not a mapping")
+    return doc
+
+
+class Workflow:
+    def __init__(self, name: str, on: dict[str, Any], jobs: dict[str, dict]):
+        self.name, self.on, self.jobs = name, on, jobs
+
+
+def read_workflow(name: str, text: str) -> Workflow:
+    doc = load(text)
+    if "on" not in doc:
+        raise WorkflowError("has no on: key")
+    on = doc["on"]
+    if isinstance(on, str):
+        on = {on: ""}
+    elif isinstance(on, list) and all(isinstance(e, str) for e in on):
+        on = {e: "" for e in on}
+    elif not isinstance(on, dict):
+        raise WorkflowError("has an on: this check cannot read")
+    jobs = doc.get("jobs")
+    if not isinstance(jobs, dict) or not jobs:
+        raise WorkflowError("has no jobs")
+    for job_id, job in jobs.items():
+        if not isinstance(job, dict):
+            raise WorkflowError(f"job {job_id} is not a mapping")
+        _needs(job, job_id)
+    return Workflow(name, {k.casefold(): v for k, v in on.items()}, jobs)
+
+
+def _needs(job: dict, job_id: str = "") -> list[str]:
+    needs = job.get("needs", [])
+    if isinstance(needs, str):
+        return [needs]
+    if isinstance(needs, list) and all(isinstance(n, str) for n in needs):
+        return needs
+    raise WorkflowError(f"job {job_id} has a needs: that is not a job id or a list of them")
+
+
+def _strings(value: Any) -> list[str]:
+    out, stack, seen = [], [value], set()
+    while stack:
+        v = stack.pop()
+        if isinstance(v, str):
+            out.append(v)
+        elif isinstance(v, (dict, list)) and id(v) not in seen:
+            seen.add(id(v))
+            stack += list(v.items()) if isinstance(v, dict) else v
+        elif isinstance(v, tuple):
+            stack += v
     return out
 
 
-def triggers(text: str) -> set[str]:
-    lines = text.splitlines()
-    for line in lines:
-        m = re.match(r"""^['"]?on['"]?:\s*(\S.*)?$""", line)
-        if m and m.group(1):
-            value = m.group(1).split("#", 1)[0].strip()
-            return {v.strip() for v in value.strip("[]").split(",") if v.strip()}
-    keys = set()
-    for line in _top_block(lines, ("on",)):
-        m = re.match(r"^  ([A-Za-z_]+):", line)
-        if m:
-            keys.add(m.group(1))
-    return keys
+# --- the plain pull request ---------------------------------------------------------------------
 
 
-def jobs(text: str) -> dict[str, dict]:
-    """Map job id -> {"needs": [ids], "if": str}."""
-    out: dict[str, dict] = {}
-    cur = None
-    in_needs = False
-    for line in _top_block(text.splitlines(), ("jobs",)):
-        if not line.strip() or line.lstrip().startswith("#"):
-            continue
-        m = re.match(r"^  ([A-Za-z0-9_.-]+):\s*$", line)
-        if m:
-            cur = out.setdefault(m.group(1), {"needs": [], "if": ""})
-            in_needs = False
-            continue
-        if cur is None:
-            continue
-        m = re.match(r"^    (needs|if):\s*(.*)$", line)
-        if m:
-            key, val = m.group(1), m.group(2).split(" #", 1)[0].strip()
-            in_needs = key == "needs" and val == ""
-            if key == "needs" and val:
-                cur["needs"] = [v.strip().strip("'\"") for v in val.strip("[]").split(",") if v.strip()]
-            elif key == "if":
-                cur["if"] = val
-            continue
-        if in_needs:
-            m = re.match(r"^    \s*- \s*(\S+)", line)
-            if m:
-                cur["needs"].append(m.group(1).strip("'\""))
-                continue
-        if re.match(r"^    \S", line):
-            in_needs = False
-    return out
+def _plain_pull_request(event: str, status: dict) -> wx.Context:
+    github = wx.Obj({
+        "event_name": event,
+        "head_ref": wx.Unknown("github.head_ref", None, not_prefix=TRAIN_PREFIX),
+    }, name="github")
+    return wx.Context({"github": github, "inputs": wx.Obj(closed=True, name="inputs")}, status)
 
 
-def leaves_out_merge_group(condition: str) -> str | None:
-    """Why a job `if:` may skip the job in the merge queue, or None when it cannot."""
-    if condition.startswith((">", "|")):
-        return "its if: is a block scalar this check cannot read (write it on one line)"
-    uses = [(op, event.lower()) for op, event in EVENT_USE.findall(condition)]
-    if len(uses) != condition.lower().count("event_name"):
-        return "its if: uses github.event_name other than in a == or != comparison"
-    if ("!=", "merge_group") in uses:
-        return "its if: excludes merge_group"
-    named = {event for op, event in uses if op == "=="}
-    if named and "merge_group" not in named:
-        return "its if: lists events by name without merge_group"
-    return None
+def check_pull_request(name: str, text: str) -> list[str]:
+    """Findings for one workflow: each job a plain pull request could start."""
+    try:
+        return _pull_request_findings(read_workflow(name, text))
+    except WorkflowError as e:
+        return [f"{name}: {e}"]
 
 
-def check_queue(name: str, text: str) -> list[str]:
-    if "merge_group" not in triggers(text):
+def _pull_request_findings(wf: Workflow) -> list[str]:
+    events = sorted(e for e in wf.on if e in PULL_REQUEST_EVENTS)
+    if not events or wf.name in EXEMPT:
         return []
-    return [f"{name}: job {job} can be skipped in the merge queue: {why}"
-            for job, value in jobs(text).items()
-            if (why := leaves_out_merge_group(value["if"]))]
+    findings: list[str] = []
+    for event in events:
+        skipped: dict[str, bool] = {}
+        reasons: dict[str, str] = {}
 
+        def proven(job_id: str, stack: frozenset[str]) -> bool:
+            if job_id in skipped:
+                return skipped[job_id]
+            if job_id in stack or job_id not in wf.jobs:
+                return False
+            job = wf.jobs[job_id]
+            needs = _needs(job)
+            try:
+                node = _condition(job)
+            except wx.ExprError as e:
+                reasons[job_id] = str(e)
+                skipped[job_id] = False
+                return False
+            need_skipped = any(proven(n, stack | {job_id}) for n in needs)
+            # A skipped need fails success(); failure() and cancelled() can still turn true.
+            status = {"always": True, "success": False} if need_skipped else {"always": True}
+            if not wx.calls_status_function(node):
+                node = ("and", ("call", "success", ()), node)
+            ok = wx.truth(wx.evaluate(node, _plain_pull_request(event, status))) is False
+            skipped[job_id] = ok
+            return ok
 
-def check_text(name: str, text: str) -> list[str]:
-    on = triggers(text)
-    if not on & {"pull_request", "pull_request_target"} or name in EXEMPT:
-        return []
-    js = jobs(text)
-    gated = {j for j, v in js.items() if GATE in v["if"]}
-    findings = []
-    if not any(not js[j]["needs"] for j in gated):
-        findings.append(f"{name}: no job without needs carries the batch gate")
-
-    reach: dict[str, bool] = {}
-
-    def reaches(j: str, seen: frozenset = frozenset()) -> bool:
-        if j in reach:
-            return reach[j]
-        if j in gated:
-            return True
-        if j in seen or j not in js:
-            return False
-        ok = (not STATUS_FN.search(js[j]["if"])
-              and any(reaches(n, seen | {j}) for n in js[j]["needs"]))
-        reach[j] = ok
-        return ok
-
-    for j in js:
-        if not reaches(j):
-            findings.append(f"{name}: job {j} can run on a plain pull request "
-                            "(add the batch gate or need the gated select job)")
+        for job_id in wf.jobs:
+            if not proven(job_id, frozenset()):
+                why = reasons.get(job_id, "its if: is not provably false there, and no job it needs is")
+                findings.append(f"{wf.name}: job {job_id} can run on a plain {event}: {why}")
     return findings
 
 
+def _condition(holder: dict) -> tuple:
+    if "if" not in holder:
+        return ("lit", True)
+    raw = holder["if"]
+    if not isinstance(raw, str) or raw.strip() == "":
+        raise wx.ExprError("its if: is not an expression")
+    return wx.parse_if(raw)
+
+
+# --- the merge queue ----------------------------------------------------------------------------
+
+
+class Scope:
+    """One workflow as the queue runs it: its inputs, and which of them do not change with the event."""
+
+    def __init__(self, wf: Workflow, label: str, inputs: dict[str, Any] | None = None,
+                 inputs_independent: dict[str, bool] | None = None):
+        self.wf, self.label = wf, label
+        self.inputs = inputs or {}
+        self.inputs_independent = inputs_independent or {}
+
+
+def _queue_github() -> wx.Obj:
+    event = wx.Obj({
+        "action": "checks_requested",
+        "pull_request": None,
+        "merge_group": wx.Unknown("github.event.merge_group", True),
+    }, name="github.event")
+    return wx.Obj({
+        "event_name": QUEUE_EVENT,
+        "event": event,
+        "ref": wx.Unknown("github.ref", True, prefix="refs/heads/gh-readonly-queue/"),
+        "ref_name": wx.Unknown("github.ref_name", True, prefix="gh-readonly-queue/"),
+        "ref_type": "branch",
+        "head_ref": "",
+        "base_ref": "",
+    }, name="github")
+
+
+class _Queue:
+    def __init__(self, files: dict[str, str], root: Path | None):
+        self.files = files
+        self.root = root
+        self.findings: list[str] = []
+
+    # values -------------------------------------------------------------------------------
+
+    def context(self, scope: Scope, job_id: str) -> wx.Context:
+        needs = {}
+        for n in _needs(scope.wf.jobs[job_id]):
+            if n in scope.wf.jobs:
+                needs[n] = wx.Obj({"outputs": self._outputs(scope, n)}, name=f"needs.{n}")
+        return wx.Context({
+            "github": _queue_github(),
+            "inputs": wx.Obj(dict(scope.inputs), closed=True, name="inputs"),
+            "needs": wx.Obj(needs, closed=True, name="needs"),
+        })
+
+    def _outputs(self, scope: Scope, job_id: str) -> wx.Obj:
+        job = scope.wf.jobs[job_id]
+        outputs = job.get("outputs")
+        values: dict[str, Any] = {}
+        if isinstance(outputs, dict) and "uses" not in job:
+            producer = wx.Context({"github": _queue_github(),
+                                   "inputs": wx.Obj(dict(scope.inputs), closed=True, name="inputs")})
+            for key, raw in outputs.items():
+                values[key] = self._output_value(raw, producer, f"needs.{job_id}.outputs.{key}")
+        return wx.Obj(values, closed=False, name=f"needs.{job_id}.outputs")
+
+    @staticmethod
+    def _output_value(raw: Any, ctx: wx.Context, why: str) -> Any:
+        if not isinstance(raw, str):
+            return wx.Unknown(why)
+        text = raw.strip()
+        if "${{" not in text:
+            return raw
+        try:
+            if text.startswith("${{") and text.endswith("}}") and text.count("${{") == 1:
+                v = wx.evaluate(wx.parse(text[3:-2]), ctx)
+                return v if isinstance(v, wx.Unknown) else wx.to_string(v)
+        except wx.ExprError:
+            pass
+        return wx.Unknown(why)
+
+    def independent(self, path: tuple[str, ...], scope: Scope, job_id: str,
+                    seen: frozenset = frozenset()) -> bool:
+        root = path[0]
+        if root == "()":
+            return path[1] in wx.STATUS_FUNCTIONS
+        if root in EVENT_INDEPENDENT:
+            return True
+        if root == "inputs":
+            return len(path) >= 2 and scope.inputs_independent.get(path[1], False)
+        if root != "needs" or len(path) < 3:
+            return False
+        need = next((n for n in _needs(scope.wf.jobs[job_id]) if n.casefold() == path[1]), None)
+        if need is None or need not in scope.wf.jobs:
+            return False
+        if path[2] == "result":
+            return True
+        if path[2] != "outputs" or len(path) < 4 or (need, path[3]) in seen:
+            return False
+        producer = scope.wf.jobs[need]
+        outputs = producer.get("outputs")
+        if "uses" in producer or not isinstance(outputs, dict):
+            return False
+        raw = next((v for k, v in outputs.items() if k.casefold() == path[3]), None)
+        if not isinstance(raw, str):
+            return False
+        try:
+            parts = wx.template_parts(raw)
+        except wx.ExprError:
+            return False
+        seen = seen | {(need, path[3])}
+        return all(self.independent(p, scope, need, seen) for part in parts for p in wx.references(part))
+
+    # rules --------------------------------------------------------------------------------
+
+    def runs(self, node: tuple, scope: Scope, job_id: str, ctx: wx.Context) -> str | None:
+        """Why a condition may skip its job or step in the queue, or None when it cannot."""
+        for operand in wx.conjuncts(node):
+            t = wx.truth(wx.evaluate(operand, ctx))
+            if t is True:
+                continue
+            if t is False:
+                return f"{wx.render(operand)} is false in the merge queue"
+            refs = wx.references(operand)
+            reads = sorted({".".join(p) for p in refs if not self.independent(p, scope, job_id)})
+            if reads:
+                return (f"{wx.render(operand)} cannot be proved true in the merge queue "
+                        f"(it reads {', '.join(reads)})")
+            if not refs:
+                return f"{wx.render(operand)} cannot be evaluated"
+        return None
+
+    def never_fails_green(self, raw: Any, scope: Scope, job_id: str, ctx: wx.Context) -> str | None:
+        if raw is None:
+            return None
+        if not isinstance(raw, str):
+            return "its continue-on-error is not an expression"
+        try:
+            node = wx.parse_if(raw)
+        except wx.ExprError as e:
+            return f"its continue-on-error cannot be read ({e})"
+        refs = wx.references(node)
+        if all(self.independent(p, scope, job_id) for p in refs):
+            return None
+        if wx.truth(wx.evaluate(node, ctx)) is False:
+            return None
+        reads = sorted({".".join(p) for p in refs if not self.independent(p, scope, job_id)})
+        return (f"its continue-on-error {wx.render(node)} may be true in the merge queue "
+                f"(it reads {', '.join(reads)}), so it may fail green")
+
+    def check_condition(self, holder: dict, scope: Scope, job_id: str, ctx: wx.Context) -> str | None:
+        try:
+            node = _condition(holder)
+        except wx.ExprError as e:
+            return f"its if: cannot be read ({e})"
+        return self.runs(node, scope, job_id, ctx)
+
+    def workflow(self, scope: Scope, stack: tuple[str, ...]) -> None:
+        for job_id, job in scope.wf.jobs.items():
+            where = f"{scope.label}: job {job_id}"
+            for n in _needs(job):
+                if n not in scope.wf.jobs:
+                    self.findings.append(f"{where} needs {n}, which this workflow does not define")
+            if _cycle(scope.wf, job_id):
+                self.findings.append(f"{where} needs itself through a cycle")
+                continue
+            ctx = self.context(scope, job_id)
+            for why in (self.check_condition(job, scope, job_id, ctx),
+                        self.never_fails_green(job.get("continue-on-error"), scope, job_id, ctx),
+                        self.strategy(job.get("strategy"), scope, job_id)):
+                if why:
+                    self.findings.append(f"{where} can be skipped in the merge queue: {why}")
+            if "uses" in job:
+                self.call(job, scope, job_id, ctx, stack)
+            self.steps(job.get("steps"), f"{where}", scope, job_id, ctx, stack)
+
+    def strategy(self, value: Any, scope: Scope, job_id: str) -> str | None:
+        for text in _strings(value):
+            try:
+                parts = wx.template_parts(text)
+            except wx.ExprError as e:
+                return f"its strategy cannot be read ({e})"
+            reads = sorted({".".join(p) for part in parts for p in wx.references(part)
+                            if not self.independent(p, scope, job_id)})
+            if reads:
+                return f"its strategy reads {', '.join(reads)}, so the jobs it starts can change with the event"
+        return None
+
+    def steps(self, steps: Any, where: str, scope: Scope, job_id: str, ctx: wx.Context,
+              stack: tuple[str, ...]) -> None:
+        if steps is None:
+            return
+        if not isinstance(steps, list):
+            self.findings.append(f"{where} has steps: that is not a list")
+            return
+        for i, step in enumerate(steps, 1):
+            if not isinstance(step, dict):
+                self.findings.append(f"{where} step {i} is not a mapping")
+                continue
+            label = f"{where} step {i}" + (f" ({step['name']})" if isinstance(step.get("name"), str) else "")
+            for why in (self.check_condition(step, scope, job_id, ctx),
+                        self.never_fails_green(step.get("continue-on-error"), scope, job_id, ctx)):
+                if why:
+                    self.findings.append(f"{label} can be skipped in the merge queue: {why}")
+            uses = step.get("uses")
+            if isinstance(uses, str) and uses.startswith("./"):
+                self.action(uses, step, label, scope, job_id, ctx, stack)
+
+    def action(self, uses: str, step: dict, label: str, scope: Scope, job_id: str,
+               ctx: wx.Context, stack: tuple[str, ...]) -> None:
+        if uses in stack or len(stack) > MAX_CALL_DEPTH:
+            self.findings.append(f"{label} uses {uses} in a cycle or deeper than {MAX_CALL_DEPTH} calls")
+            return
+        base = self.root / uses[2:] if self.root and ".." not in Path(uses).parts else None
+        found = [p for p in ((base / "action.yml"), (base / "action.yaml")) if base and p.is_file()]
+        if not found:
+            self.findings.append(f"{label} uses the local action {uses}, which this check cannot find")
+            return
+        try:
+            doc = load(found[0].read_text())
+        except WorkflowError as e:
+            self.findings.append(f"{label} uses the local action {uses}, which {e}")
+            return
+        runs = doc.get("runs")
+        if not isinstance(runs, dict) or runs.get("using") != "composite":
+            return
+        declared = doc.get("inputs") if isinstance(doc.get("inputs"), dict) else {}
+        values, independent = self.bind(declared, step.get("with"), scope, job_id, ctx, typed=False)
+        inner = Scope(scope.wf, f"{label} -> {uses}", values, independent)
+        inner_ctx = wx.Context({**ctx.contexts, "inputs": wx.Obj(values, closed=True, name="inputs")})
+        self.steps(runs.get("steps"), f"{label} -> {uses}", inner, job_id, inner_ctx, (*stack, uses))
+
+    def call(self, job: dict, scope: Scope, job_id: str, ctx: wx.Context, stack: tuple[str, ...]) -> None:
+        where = f"{scope.label}: job {job_id}"
+        uses = job["uses"]
+        prefix = "./.github/workflows/"
+        if not isinstance(uses, str) or not uses.startswith(prefix) or "/" in uses[len(prefix):]:
+            self.findings.append(f"{where} can be skipped in the merge queue: it calls {uses}, "
+                                 "a workflow outside this repository's .github/workflows that this check cannot read")
+            return
+        target = uses[len(prefix):]
+        if target in stack or len(stack) > MAX_CALL_DEPTH:
+            self.findings.append(f"{where} calls {target} in a cycle or deeper than {MAX_CALL_DEPTH} calls")
+            return
+        if target not in self.files:
+            self.findings.append(f"{where} calls {target}, which this check cannot find")
+            return
+        try:
+            callee = read_workflow(target, self.files[target])
+        except WorkflowError as e:
+            self.findings.append(f"{where} calls {target}, which {e}")
+            return
+        if "workflow_call" not in callee.on:
+            self.findings.append(f"{where} calls {target}, which has no workflow_call trigger")
+            return
+        trigger = callee.on["workflow_call"]
+        declared = trigger.get("inputs") if isinstance(trigger, dict) and isinstance(trigger.get("inputs"), dict) else {}
+        values, independent = self.bind(declared, job.get("with"), scope, job_id, ctx, typed=True)
+        self.workflow(Scope(callee, f"{target} (called by {scope.label} job {job_id})", values, independent),
+                      (*stack, target))
+
+    def bind(self, declared: dict, given: Any, scope: Scope, job_id: str, ctx: wx.Context,
+             typed: bool) -> tuple[dict[str, Any], dict[str, bool]]:
+        """The inputs context a called workflow or action sees, and which inputs do not change with the event."""
+        given = given if isinstance(given, dict) else {}
+        values: dict[str, Any] = {}
+        independent: dict[str, bool] = {}
+        for name, spec in declared.items():
+            spec = spec if isinstance(spec, dict) else {}
+            kind = spec.get("type", "string") if typed else "string"
+            raw = next((v for k, v in given.items() if k.casefold() == name.casefold()), None)
+            if raw is None:
+                raw = spec.get("default")
+            key = name.casefold()
+            if raw is None:
+                values[key] = {"boolean": False, "number": 0.0}.get(kind, "")
+                independent[key] = True
+                continue
+            if not isinstance(raw, str):
+                values[key], independent[key] = wx.Unknown(f"inputs.{name}"), False
+                continue
+            try:
+                parts = wx.template_parts(raw)
+            except wx.ExprError:
+                values[key], independent[key] = wx.Unknown(f"inputs.{name}"), False
+                continue
+            independent[key] = all(self.independent(p, scope, job_id) for part in parts for p in wx.references(part))
+            text = raw.strip()
+            if not parts:
+                values[key] = _typed(raw, kind)
+                independent[key] = not isinstance(values[key], wx.Unknown)
+            elif text.startswith("${{") and text.endswith("}}") and text.count("${{") == 1:
+                values[key] = wx.evaluate(parts[0], ctx)
+            else:
+                values[key] = wx.Unknown(f"inputs.{name}")
+        return values, independent
+
+
+def _typed(raw: str, kind: str) -> Any:
+    if kind == "boolean":
+        return {"true": True, "false": False}.get(raw.strip(), wx.Unknown("a boolean input that is not true or false"))
+    if kind == "number":
+        n = wx.to_number(raw)
+        return wx.Unknown("a number input that is not a number") if n != n else n
+    return raw
+
+
+def _cycle(wf: Workflow, start: str) -> bool:
+    stack, seen = [start], set()
+    while stack:
+        j = stack.pop()
+        for n in _needs(wf.jobs.get(j, {})) if j in wf.jobs else []:
+            if n == start:
+                return True
+            if n not in seen:
+                seen.add(n)
+                stack.append(n)
+    return False
+
+
+def _queue_findings(wf: Workflow, files: dict[str, str], root: Path | None) -> list[str]:
+    if QUEUE_EVENT not in wf.on:
+        return []
+    queue = _Queue(files, root)
+    queue.workflow(Scope(wf, wf.name), (wf.name,))
+    return queue.findings
+
+
+def check_queue(name: str, text: str, files: dict[str, str] | None = None, root: Path | None = None) -> list[str]:
+    """Findings for one workflow: each job or step the merge queue could skip. `files` holds the
+    workflows it may call, by file name; `root` is the repository, for local actions."""
+    try:
+        wf = read_workflow(name, text)
+    except WorkflowError as e:
+        return [f"{name}: {e}"]
+    return _queue_findings(wf, {name: text, **(files or {})}, root)
+
+
 def check_dir(path: Path) -> list[str]:
+    files = {wf.name: wf.read_text() for wf in sorted(path.iterdir())
+             if wf.is_file() and wf.suffix.lower() in (".yml", ".yaml")}
+    root = path.resolve().parent.parent
     findings: list[str] = []
-    for wf in sorted([*path.glob("*.yml"), *path.glob("*.yaml")]):
-        text = wf.read_text()
-        findings += check_text(wf.name, text) + check_queue(wf.name, text)
+    for name, text in files.items():
+        try:
+            wf = read_workflow(name, text)
+        except WorkflowError as e:
+            findings.append(f"{name}: {e}")
+            continue
+        findings += _pull_request_findings(wf) + _queue_findings(wf, files, root)
     return findings
 
 
