@@ -52,7 +52,6 @@ Usage: uv run --frozen --only-group dev python scripts/check_ci_batch_only.py [W
 """
 from __future__ import annotations
 
-import math
 import re
 import sys
 from pathlib import Path
@@ -340,8 +339,7 @@ class _Queue:
             return raw
         try:
             if text.startswith("${{") and text.endswith("}}") and text.count("${{") == 1:
-                v = wx.evaluate(wx.parse(text[3:-2]), ctx)
-                return v if isinstance(v, wx.Unknown) else wx.to_string(v)
+                return wx.text(wx.evaluate(wx.parse(text[3:-2]), ctx))
         except wx.ExprError:
             pass
         return wx.Unknown(why)
@@ -625,8 +623,7 @@ def _typed(raw: str, kind: str) -> Any:
     if kind == "boolean":
         return {"true": True, "false": False}.get(raw.strip(), wx.Unknown("a boolean input that is not true or false"))
     if kind == "number":
-        n = wx.to_number(raw)
-        return wx.Unknown("a number input that is not a number") if math.isnan(n) else n
+        return wx.Unknown("a number input, whose value this check does not read")
     return raw
 
 

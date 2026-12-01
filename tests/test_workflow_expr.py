@@ -1,9 +1,14 @@
-"""The GitHub expression evaluator the CI batch check proves conditions with (scripts/workflow_expr.py)."""
+"""The GitHub expression subset the CI batch check proves conditions with (scripts/workflow_expr.py).
+
+One differential table: each row is an expression, the value GitHub gives it or UNKNOWN where the
+evaluator leaves the subset, and the runner source that fixes GitHub's value (actions/runner at
+ff017d18, src/Sdk/DTExpressions2). Rows A1 to A12 and B1 to B3 are the payloads that broke the
+previous evaluator; each must now be UNKNOWN, never a value GitHub would not give.
+"""
 
 from __future__ import annotations
 
 import importlib.util
-import math
 import sys
 from pathlib import Path
 
@@ -17,130 +22,224 @@ wx = importlib.util.module_from_spec(_spec)
 sys.modules["workflow_expr"] = wx
 _spec.loader.exec_module(wx)
 
-
-def run(text: str, **contexts):
-    return wx.evaluate(wx.parse(text), wx.Context({k: v for k, v in contexts.items()}))
+UNKNOWN = object()
 
 
-@pytest.mark.parametrize("text,value", [
-    ("null", None), ("true", True), ("false", False), ("'it''s'", "it's"), ("0x1F", 31.0),
-    ("-2.5e1", -25.0), (".5", 0.5), ("1e400", math.inf),
-])
-def test_literals(text, value):
-    assert run(text) == value
+def contexts() -> wx.Context:
+    event = wx.Obj({"action": "checks_requested", "pull_request": None}, closed=True, name="github.event")
+    github = wx.Obj({"event_name": "merge_group", "event": event, "ref_type": "branch"}, closed=True, name="github")
+    return wx.Context({
+        "github": github,
+        "open": wx.Obj({"a": "x"}, name="open"),
+        "cased": wx.Obj({"k": "1", "K": "2"}, closed=True, name="cased"),
+        "wide": wx.Obj({"k": "1", "İ": "2"}, closed=True, name="wide"),
+        "u": wx.Unknown("u"),
+    }, {"always": True})
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("''", False), ("0", False), ("-0", False), ("null", False), ("false", False),
-    ("'0'", True), ("'false'", True), ("1", True), ("fromJSON('[]')", True), ("fromJSON('{}')", True),
-])
-def test_truthiness_follows_github(text, expected):
-    assert wx.truth(run(text)) is expected
+def run(text: str):
+    return wx.evaluate(wx.parse(text), contexts())
 
 
-@pytest.mark.parametrize("text,expected", [
-    ("'ABC' == 'abc'", True),            # strings compare without case
-    ("'1' == 1", True),                  # different types coerce to numbers
-    ("null == 0", True),
-    ("true == 1", True),
-    ("'' == 0", True),
-    ("' 0x10 ' == 16", True),
-    ("'a' == 0", False),                 # NaN equals nothing
-    ("fromJSON('[]') == fromJSON('[]')", False),  # arrays compare by identity
-    ("fromJSON('{}') == 0", False),
-    ("'b' > 'A'", True),
-    ("'a' < 1", False),
-    ("2 >= 2", True),
-    ("1 != 2", True),
-])
-def test_comparisons_follow_github(text, expected):
-    assert run(text) is expected
+TABLE = [
+    # literals: LexicalAnalyzer.ReadKeywordToken (Ordinal keywords), ReadStringToken ('' escapes a quote)
+    ("null", None, "LexicalAnalyzer: null"),
+    ("true", True, "LexicalAnalyzer: true"),
+    ("false", False, "LexicalAnalyzer: false"),
+    ("'it''s'", "it's", "ReadStringToken"),
+    ("''", "", "ReadStringToken"),
+    # numbers are read and never decided (ReadNumberToken, ExpressionUtility.ParseNumber, G15)
+    ("0x1F", UNKNOWN, "ParseNumber: hexadecimal"),
+    ("0o17", UNKNOWN, "ParseNumber: octal"),
+    ("-2.5e1", UNKNOWN, "ParseNumber: decimal"),
+    (".5", UNKNOWN, "ReadNumberToken: a point where a value is expected"),
+    ("1.", UNKNOWN, "Double.TryParse reads a trailing point"),
+    ("+1", UNKNOWN, "ReadNumberToken: a leading +"),
+    ("1e400", UNKNOWN, "ParseNumber: infinity"),
+    ("NaN", UNKNOWN, "ReadKeywordToken: NaN"),
+    ("Infinity", UNKNOWN, "ReadKeywordToken: Infinity"),
+    ("-Infinity", UNKNOWN, "ParseNumber: -Infinity"),
+    # == and != (EvaluationResult.AbstractEqual): OrdinalIgnoreCase strings, same-kind booleans and nulls
+    ("'ABC' == 'abc'", True, "AbstractEqual: OrdinalIgnoreCase on ASCII"),
+    ("'a_' == 'A_'", True, "AbstractEqual: OrdinalIgnoreCase on ASCII"),
+    ("'ab' != 'AB'", False, "AbstractEqual"),
+    ("'ab' == 'abc'", False, "AbstractEqual"),
+    ("true == true", True, "AbstractEqual: booleans"),
+    ("true != false", True, "AbstractEqual: booleans"),
+    ("null == null", True, "AbstractEqual: nulls"),
+    ("null != null", False, "AbstractEqual: nulls"),
+    ("'1' == 1", UNKNOWN, "CoerceTypes: ParseNumber"),
+    ("null == 0", UNKNOWN, "CoerceTypes"),
+    ("null == false", UNKNOWN, "CoerceTypes"),
+    ("true == 1", UNKNOWN, "CoerceTypes"),
+    ("'' == 0", UNKNOWN, "CoerceTypes"),
+    ("' 0x10 ' == 16", UNKNOWN, "ParseNumber: Trim"),
+    ("'a' == 0", UNKNOWN, "ParseNumber: NaN"),
+    ("'true' == true", UNKNOWN, "CoerceTypes"),
+    ("fromJSON('[]') == fromJSON('[]')", UNKNOWN, "objects compare by reference"),
+    ("github == github", UNKNOWN, "objects compare by reference"),
+    ("'é' == 'é'", UNKNOWN, "OrdinalIgnoreCase on text that is not ASCII is not ported"),
+    # ordering (EvaluationResult.AbstractLessThan and the rest) is left out
+    ("'b' > 'A'", UNKNOWN, "ordering"),
+    ("2 >= 2", UNKNOWN, "ordering"),
+    ("'a' <= 'a'", UNKNOWN, "ordering"),
+    ("1 != 2", UNKNOWN, "numbers"),
+    # truthiness through ! (EvaluationResult.IsFalsy): null, false, '' falsy; other text and objects truthy
+    ("!''", True, "IsFalsy: ''"),
+    ("!null", True, "IsFalsy: null"),
+    ("!false", True, "IsFalsy: false"),
+    ("!'0'", False, "IsFalsy: '0' is text"),
+    ("!'false'", False, "IsFalsy: 'false' is text"),
+    ("!github", False, "IsFalsy: an object"),
+    ("!github.event", False, "IsFalsy: an object"),
+    ("!0", UNKNOWN, "a number"),
+    ("!u", UNKNOWN, "an unknown"),
+    # && and || return the deciding operand (And.cs, Or.cs)
+    ("'' || 'x'", "x", "Or.cs"),
+    ("'a' && 'b'", "b", "And.cs"),
+    ("'a' || u", "a", "Or.cs stops at a truthy left"),
+    ("false && u", False, "And.cs stops at a falsy left"),
+    ("u && 'x'", UNKNOWN, "And.cs"),
+    # lookups (DictionaryContextData: StringComparer.OrdinalIgnoreCase; Index.cs)
+    ("GitHub.Event_Name", "merge_group", "context and property names ignore ASCII case"),
+    ("github['EVENT_NAME']", "merge_group", "an index ignores ASCII case"),
+    ("github.other", None, "a closed context has no other key"),
+    ("open.b", UNKNOWN, "an open context may hold any key"),
+    ("open.A", "x", "ASCII case"),
+    ("cased.k", UNKNOWN, "two keys that differ only by case"),
+    ("wide.k", UNKNOWN, "an object holding a key that is not ASCII"),
+    ("github['ſx']", UNKNOWN, "OrdinalIgnoreCase folds text that is not ASCII"),
+    ("github[1]", UNKNOWN, "an index that is not text"),
+    ("github[null]", UNKNOWN, "an index that is not text"),
+    ("github[u]", UNKNOWN, "an index by an unknown"),
+    ("github.*", UNKNOWN, "a filter"),
+    ("'abc'.length", None, "Index.cs: a property of text is null"),
+    ("null.a", None, "Index.cs: a property of null is null"),
+    ("true['a']", None, "Index.cs: a property of a boolean is null"),
+    ("u.a", UNKNOWN, "a property of an unknown"),
+    ("nope.a", UNKNOWN, "a context the caller does not give"),
+    # startsWith (StartsWith.cs) over two ASCII strings
+    ("startsWith('Hello', 'he')", True, "StartsWith.cs: OrdinalIgnoreCase"),
+    ("startsWith('Hello', 'lo')", False, "StartsWith.cs"),
+    ("startsWith('a', '')", True, "StartsWith.cs"),
+    ("startsWith('a', 1)", UNKNOWN, "a number"),
+    ("startsWith(null, '')", UNKNOWN, "null is not text"),
+    ("startsWith('ﬁx', 'fi')", UNKNOWN, "text that is not ASCII"),
+    ("startsWith('fix', 'ﬁ')", UNKNOWN, "text that is not ASCII"),
+    ("startsWith(u, 'a')", UNKNOWN, "an unknown"),
+    ("startsWith('a', u)", UNKNOWN, "an unknown"),
+    # every other function is left out (Contains.cs, EndsWith.cs, Format.cs, Join.cs, ToJson.cs, FromJson.cs, Case.cs)
+    ("contains('Hello', 'ELL')", UNKNOWN, "Contains.cs"),
+    ("endsWith('Hello', 'LO')", UNKNOWN, "EndsWith.cs"),
+    ("format('{0}', 'a')", UNKNOWN, "Format.cs"),
+    ("join('a')", UNKNOWN, "Join.cs"),
+    ("toJSON('a')", UNKNOWN, "ToJson.cs"),
+    ("fromJSON('true')", UNKNOWN, "FromJson.cs"),
+    ("hashFiles('x')", UNKNOWN, "hashFiles reads the workspace"),
+    ("case(true, 'a', 'b')", UNKNOWN, "Case.cs (F4)"),
+    # status functions: as the caller gives them
+    ("always()", True, "given"),
+    ("success()", UNKNOWN, "not given"),
+    # the payloads that broke the previous evaluator, each in the merge queue context
+    ("startsWith(github.event, '')", UNKNOWN, "A1: StartsWith.cs is false for an object"),
+    ("startsWith(github, 'obj')", UNKNOWN, "A2"),
+    ("endsWith(fromJSON('[]'), 'ray')", UNKNOWN, "A3: EndsWith.cs"),
+    ("contains('Object', github.event)", UNKNOWN, "A4: Contains.cs"),
+    ("github.event_name < 'mergea'", UNKNOWN, "A5: OrdinalIgnoreCase ordering upper-cases"),
+    ("'STRASSE' == 'straße'", UNKNOWN, "A6: no multi-character folding"),
+    ("contains('profile', 'ﬁ')", UNKNOWN, "A7"),
+    ("format('{0}', 1000000000000000) == '1000000000000000'", UNKNOWN, "A8: G15 gives 1E+15"),
+    ("format('{0}', 0.30000000000000004) == '0.30000000000000004'", UNKNOWN, "A9: G15 gives 0.3"),
+    ("'0X10' == 16", UNKNOWN, "A10: ParseNumber reads only a lower-case 0x"),
+    ("'0x80000000' == 2147483648", UNKNOWN, "A11: Int32 two's complement"),
+    ("format('{0}', -0) == '0'", UNKNOWN, "A12: G15 prints -0"),
+    ("github.event_name == 'merge_group' && '0o20' == 16", UNKNOWN, "B1: ParseNumber reads 0o octal"),
+    ("github.event_name > 'mergea' && github.event_name < 'n'", UNKNOWN, "B2: ordering"),
+    ("github.event_name == 'merge_group' && '16 ' == 16", UNKNOWN, "B3: .NET Trim removes a no-break space"),
+    ("toJSON(github.event) != ''", UNKNOWN, "C13: never serialised"),
+    ("contains(toJSON(github), 'merge_group')", UNKNOWN, "C14"),
+    ("fromJSON('" + "[" * 1500 + "]" * 1500 + "')", UNKNOWN, "C15: never parsed"),
+]
 
 
-def test_and_or_return_an_operand_and_short_circuit():
-    assert run("'' || 'x'") == "x"
-    assert run("'a' && 'b'") == "b"
-    assert run("0 && fromJSON('not json')") == 0.0
-    assert run("'a' || fromJSON('not json')") == "a"
+@pytest.mark.parametrize("text,expected,source", TABLE, ids=[row[0][:60] for row in TABLE])
+def test_the_subset_agrees_with_github_and_leaves_the_rest_unknown(text, expected, source):
+    got = run(text)
+    if expected is UNKNOWN:
+        assert isinstance(got, wx.Unknown), source
+        assert got.truth is None, source
+    else:
+        assert got == expected and type(got) is type(expected), source
 
 
 def test_unknown_values_combine_in_three_valued_logic():
     u = wx.Unknown("u")
-    assert wx.truth(run("x || true", x=u)) is True
-    assert wx.truth(run("x && false", x=u)) is False
-    assert wx.truth(run("x || false", x=u)) is None
-    assert wx.truth(run("!x", x=u)) is None
-    assert wx.truth(run("x == 'a'", x=u)) is None
+    ctx = wx.Context({"x": u, "t": wx.Unknown("t", True)})
+    assert wx.truth(wx.evaluate(wx.parse("x || true"), ctx)) is True
+    assert wx.truth(wx.evaluate(wx.parse("x && false"), ctx)) is False
+    assert wx.truth(wx.evaluate(wx.parse("x || false"), ctx)) is None
+    assert wx.truth(wx.evaluate(wx.parse("x && true"), ctx)) is None
+    assert wx.truth(wx.evaluate(wx.parse("t && 'a'"), ctx)) is True
+    assert wx.truth(wx.evaluate(wx.parse("!t"), ctx)) is False
+    assert wx.truth(wx.evaluate(wx.parse("x == 'a'"), ctx)) is None
+
+
+def test_truth_and_text_of_each_kind():
+    assert [wx.truth(v) for v in (None, False, True, "", "0", wx.Obj())] == [False, False, True, False, True, True]
+    assert wx.truth(1.0) is None
+    assert [wx.text(v) for v in (None, True, False, "x")] == ["", "true", "false", "x"]
+    assert isinstance(wx.text(wx.Obj()), wx.Unknown)
+    u = wx.Unknown("u")
+    assert wx.text(u) is u
 
 
 def test_a_known_prefix_decides_comparisons():
     ref = wx.Unknown("ref", True, prefix="refs/heads/gh-readonly-queue/")
-    assert run("x == 'refs/heads/main'", x=ref) is False
-    assert run("startsWith(x, 'refs/heads/')", x=ref) is True
-    assert run("startsWith(x, 'REFS/HEADS/GH-READONLY-QUEUE/main')", x=ref) is not False
-    assert run("startsWith(x, 'refs/tags/')", x=ref) is False
-    head = wx.Unknown("head", None, not_prefix="merge-train/")
-    assert run("startsWith(x, 'Merge-Train/')", x=head) is False
-    assert run("startsWith(x, 'merge-train/a')", x=head) is False
-    assert run("x == 'merge-train/a'", x=head) is False
-    assert isinstance(run("startsWith(x, 'merge')", x=head), wx.Unknown)
-    assert isinstance(run("x == 'feature'", x=head), wx.Unknown)
-
-
-def test_contexts_and_properties_ignore_case():
-    gh = wx.Obj({"event_name": "push"}, closed=True, name="github")
-    assert run("GitHub.Event_Name", github=gh) == "push"
-    assert run("github['EVENT_NAME']", github=gh) == "push"
-    assert run("github.other", github=gh) is None
-    assert isinstance(run("github.other", github=wx.Obj({}, name="github")), wx.Unknown)
-    assert run("fromJSON('{\"A\": 1}').a") == 1.0
-    assert isinstance(run("fromJSON('{\"a\": 1, \"A\": 2}').a"), wx.Unknown)
-
-
-@pytest.mark.parametrize("text,value", [
-    ("contains('Hello', 'ELL')", True),
-    ("contains(fromJSON('[\"push\",\"merge_group\"]'), 'MERGE_GROUP')", True),
-    ("contains(fromJSON('[1, 2]'), '2')", True),
-    ("contains(fromJSON('{}'), 'a')", False),
-    ("startsWith('Hello', 'he')", True),
-    ("endsWith('Hello', 'LO')", True),
-    ("format('{0}-{{x}}-{1}', 'a', 1)", "a-{x}-1"),
-    ("join(fromJSON('[\"a\",\"b\"]'), '+')", "a+b"),
-    ("join('a')", "a"),
-    ("fromJSON('true')", True),
-    ("fromJSON('[1]')[0]", 1.0),
-    ("fromJSON('[1]')[5]", None),
-    ("fromJSON('[1]')['a']", None),
-    ("'abc'.length", None),
-    ("toJSON(1)", "1"),
-])
-def test_functions(text, value):
-    assert run(text) == value
+    ctx = wx.Context({"x": ref})
+    assert wx.evaluate(wx.parse("x == 'refs/heads/main'"), ctx) is False
+    assert wx.evaluate(wx.parse("x != 'refs/heads/main'"), ctx) is True
+    assert wx.evaluate(wx.parse("startsWith(x, 'refs/heads/')"), ctx) is True
+    assert wx.evaluate(wx.parse("startsWith(x, 'REFS/HEADS/GH-READONLY-QUEUE/')"), ctx) is True
+    assert isinstance(wx.evaluate(wx.parse("startsWith(x, 'REFS/HEADS/GH-READONLY-QUEUE/main')"), ctx), wx.Unknown)
+    assert isinstance(wx.evaluate(wx.parse("x == 'refs/heads/gh-readonly-queue/main'"), ctx), wx.Unknown)
+    assert wx.evaluate(wx.parse("startsWith(x, 'refs/tags/')"), ctx) is False
+    assert isinstance(wx.evaluate(wx.parse("startsWith(x, 'é')"), ctx), wx.Unknown)
+    assert isinstance(wx.evaluate(wx.parse("x == 'é'"), ctx), wx.Unknown)
+    head = wx.Context({"x": wx.Unknown("head", None, not_prefix="merge-train/")})
+    assert wx.evaluate(wx.parse("startsWith(x, 'Merge-Train/')"), head) is False
+    assert wx.evaluate(wx.parse("startsWith(x, 'merge-train/a')"), head) is False
+    assert wx.evaluate(wx.parse("x == 'merge-train/a'"), head) is False
+    assert wx.evaluate(wx.parse("'MERGE-TRAIN/a' == x"), head) is False
+    assert isinstance(wx.evaluate(wx.parse("startsWith(x, 'merge')"), head), wx.Unknown)
+    assert isinstance(wx.evaluate(wx.parse("x == 'feature'"), head), wx.Unknown)
 
 
 @pytest.mark.parametrize("text", [
-    "fromJSON('NaN')", "fromJSON('Infinity')", "fromJSON('nope')", "hashFiles('x')",
-    "format('{3}', 'a')", "format('}')", "format('{x}')", "fromJSON('{}').*", "contains(x, 'a')",
-    "contains(fromJSON('[\"a\"]'), x)", "startsWith('a', x)", "join(x)", "x[y]", "x < 1",
-])
-def test_what_it_cannot_know_is_unknown(text):
-    u = wx.Unknown("u")
-    assert isinstance(run(text, x=u, y=u), wx.Unknown)
-
-
-def test_status_functions_read_the_given_status():
-    ctx = wx.Context({}, {"always": True})
-    assert wx.evaluate(wx.parse("always()"), ctx) is True
-    assert isinstance(wx.evaluate(wx.parse("success()"), ctx), wx.Unknown)
-
-
-@pytest.mark.parametrize("text", [
-    "'open", "1x", "0o0", "1.2.3", "a ?? b", "a +", "nope(1)", "contains(1)", "always(1)",
-    "(a", "a)", "a.", " a", "a[*", "",
+    "'open", "1x", "1.2.3", "0X10", "-0x10", "1e", "--1", "+", "a ?? b", "a +", "a=b", "a&b", "a|b", "a$",
+    "nope(1)", "contains(1)", "always(1)", "case(true, 1)", "(a", "a)", "a.", "a.5", " a", "a[*", "",
+    "'a' 'b'", "!", "a == ", "1-2", "x.1",
 ])
 def test_text_it_cannot_read_is_an_error(text):
     with pytest.raises(wx.ExprError):
         wx.parse(text)
+
+
+@pytest.mark.parametrize("text,tree", [
+    ("x.true", ("prop", ("ctx", "x"), "true")),
+    ("x.NaN", ("prop", ("ctx", "x"), "NaN")),
+    ("a-b", ("ctx", "a-b")),
+    ("(.5)", ("num", ".5")),
+    ("x[.5]", ("index", ("ctx", "x"), ("num", ".5"))),
+    ("!.5", ("not", ("num", ".5"))),
+    ("contains(.5, -1)", ("call", "contains", (("num", ".5"), ("num", "-1")))),
+    ("a == +1.5e-3", ("cmp", "==", ("ctx", "a"), ("num", "+1.5e-3"))),
+    ("case(true, 'a', 'b', 'c', 'd')", ("call", "case", (("lit", True), ("lit", "a"), ("lit", "b"), ("lit", "c"),
+                                                           ("lit", "d")))),
+    ("StartsWith ( a , 'b' )", ("call", "startswith", (("ctx", "a"), ("lit", "b")))),
+    ("x.*['a']", ("index", ("filter", ("ctx", "x")), ("lit", "a"))),
+])
+def test_the_lexer_reads_what_github_reads(text, tree):
+    assert wx.parse(text) == tree
 
 
 def test_nesting_has_a_limit():
@@ -169,8 +268,8 @@ def test_template_parts_and_references():
     assert refs == [("needs", "a", "outputs", "b"), ("github", "ref")]
     with pytest.raises(wx.ExprError):
         wx.template_parts("${{ a")
-    assert wx.references(wx.parse("x[y.z] || success() || hashFiles('a') || x.*")) == [
-        ("y", "z"), ("x",), ("()", "success"), ("()", "hashfiles"), ("x",)]
+    assert wx.references(wx.parse("x[y.z] || success() || hashFiles('a') || x.* || 1 || n['é'].k")) == [
+        ("y", "z"), ("x",), ("()", "success"), ("()", "hashfiles"), ("x",), ("n",)]
 
 
 def test_conjuncts_split_only_the_top_level_and():
@@ -185,19 +284,22 @@ def test_render_keeps_negated_comparisons_negated():
 
 
 _leaf = st.one_of(
-    st.builds(lambda v: ("lit", v), st.one_of(st.none(), st.booleans(), st.text(max_size=5),
-                                               st.integers(0, 99).map(float))),
+    st.builds(lambda v: ("lit", v), st.one_of(st.none(), st.booleans(), st.text(max_size=5))),
+    st.sampled_from(["0", "-1", "+2", ".5", "1e3", "0x1F", "0o7", "NaN", "Infinity", "-Infinity"]).map(
+        lambda n: ("num", n)),
     st.sampled_from(["github", "needs", "x"]).map(lambda n: ("ctx", n)),
 )
 
 
 def _grow(children):
     return st.one_of(
-        st.builds(lambda c, n: ("prop", c, n), children, st.sampled_from(["a", "event_name", "b-c"])),
+        st.builds(lambda c, n: ("prop", c, n), children, st.sampled_from(["a", "event_name", "b-c", "true", "NaN"])),
+        st.builds(lambda c, k: ("index", c, k), children, children),
+        st.builds(lambda c: ("filter", c), children),
         st.builds(lambda c: ("not", c), children),
         st.builds(lambda a, b: ("and", a, b), children, children),
         st.builds(lambda a, b: ("or", a, b), children, children),
-        st.builds(lambda o, a, b: ("cmp", o, a, b), st.sampled_from(["==", "!="]), children, children),
+        st.builds(lambda o, a, b: ("cmp", o, a, b), st.sampled_from(["==", "!=", "<", ">="]), children, children),
         st.builds(lambda a, b: ("call", "contains", (a, b)), children, children),
     )
 
