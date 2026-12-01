@@ -21,18 +21,21 @@ Three exports are read, each in its published shape:
   ``app.oauth2.as.token.grant.access_token`` (or ``.id_token``) with ``outcome.result`` ``SUCCESS``;
   any other result is a refusal. The client and subject of an event are read from the ids and
   alternate ids of its ``actor`` and ``target`` entries.
-* ``entra``: Microsoft Graph ``signIn`` objects, as a JSON array or as one response object with
-  ``@odata.context`` and ``value``. A response that still carries ``@odata.nextLink`` is one page
-  of several and is refused. An issuance is an entry whose ``status.errorCode`` is the integer 0;
+* ``entra``: Microsoft Graph beta ``signIn`` objects, as a JSON array or as one response object
+  with ``@odata.context`` and ``value``. A response that still carries ``@odata.nextLink`` is one
+  page of several and is refused. Only the beta resource is read: an entry without the
+  ``signInEventTypes`` member, which every v1.0 entry lacks, refuses the export, and so does a
+  ``signInEventTypes`` that is not a nonempty array of distinct values the beta resource defines.
+  An issuance is an entry whose ``status.errorCode`` is the integer 0;
   any other code, an interrupted sign-in's included, is a refusal. Every id member is a GUID, read
   in lower case, or absent: missing, null, empty or the nil GUID. Any other value refuses the
   export, and so does an absent ``id`` or ``appId``. The client is ``appId`` and
   nothing else. The subject of a user sign-in is ``userId``. The subject of a service principal or
   managed identity sign-in is ``servicePrincipalId`` and nothing else: a token's ``oid`` and
   ``sub`` name the service principal object, never the application id, so ``appId`` is never a
-  subject. An entry of a type the resource does not define, or of both kinds at once, names no
-  subject. An entry is tied to the pinned issuer's tenant when its ``resourceTenantId`` names that
-  tenant, or when it is a v1.0 entry, which has no such member. Any other entry, one whose
+  subject. An entry of both kinds at once, or one whose types include ``unknownFutureValue``,
+  names no subject. An entry is tied to the pinned issuer's tenant when its ``resourceTenantId``
+  names that tenant. Any other entry, one whose
   ``resourceTenantId`` names another tenant or that leaves it out, is never evidence for or
   against a record: no captured definition says that tenant issued the token, so it can neither
   back a record nor rule one out. When such an entry could be the record's own issuance, the
@@ -40,10 +43,10 @@ Three exports are read, each in its published shape:
 
 Entra differs from the other two in what its log can say, so its assessment also takes
 ``export_sign_in_types``, the ``signInEventTypes`` the consumer queried. The log never carries a
-token's ``sub`` claim, which for a user is a pairwise value per application, and the v1.0 list
-returns interactive sign-ins only. So, for Entra, a missing entry is a finding only when the
-export could have held it, and a record subject that is not an object id is never called a
-mismatch.
+token's ``sub`` claim, which for a user is a pairwise value per application, and a list request
+returns interactive sign-ins only unless it filters on the types. So, for Entra, a missing entry
+is a finding only when the export could have held it, and a record subject that is not an object
+id is never called a mismatch.
 
 Findings, in the order they are tested for each record:
 
@@ -71,9 +74,9 @@ For ``entra``, an entry that backs the record ends the search. Without one:
     a successful sign-in by that client is near, and either the record's subject is not an object
     id or that entry names no subject, so the log cannot say whose it was (``not_established``);
 ``tenant-not-comparable``
-    a successful sign-in by that client, for the record's subject or naming none, is near, and the
-    entry is not tied to the pinned tenant, so the log cannot say whether that tenant issued the
-    token (``not_established``);
+    a successful sign-in by that client is near in an entry not tied to the pinned tenant, and it
+    names the record's subject, or names none, or the record's subject is not an object id, so the
+    log cannot say whether that tenant issued the token (``not_established``);
 ``issuance-refused``
     a refusal of that client and subject is near. Where the record's subject is not an object id,
     no success is near here, and any refusal of that client counts;
@@ -124,9 +127,10 @@ ENTRA_LIMIT = (
     "the record can be matched to one token by, so a backing entry shows a successful sign-in by "
     "that client and subject near the issuance time, not that it issued this token. A record "
     "subject in GUID form is read as an object id. createdDateTime is when the sign-in was "
-    "initiated. A v1.0 entry has no resourceTenantId, so it is not tied to the tenant by its own "
-    "bytes; it is read as the pinned tenant's. export_sign_in_types is the consumer's word for "
-    "the query behind the export."
+    "initiated. An entry is read as the pinned tenant's when its resourceTenantId names that "
+    "tenant; Microsoft documents it as the tenant of the resource, and the issuer as the tenant "
+    "signed in to. export_sign_in_types is the consumer's word for the query behind the export, "
+    "and a bare array's version and coverage are the consumer's word too."
 )
 
 PROVIDERS = frozenset({"auth0", "entra", "okta"})
@@ -150,6 +154,9 @@ OKTA_GRANTS = frozenset({
 ENTRA_SIGN_IN_TYPES = frozenset({
     "interactiveUser", "nonInteractiveUser", "servicePrincipal", "managedIdentity",
 })
+#: Every value of ``signInEventTypes`` the beta resource defines: the four and the evolvable
+#: enum's sentinel, which names no kind.
+ENTRA_EVENT_TYPES = ENTRA_SIGN_IN_TYPES | {"unknownFutureValue"}
 ENTRA_USER_TYPES = frozenset({"interactiveUser", "nonInteractiveUser"})
 ENTRA_APP_TYPES = frozenset({"servicePrincipal", "managedIdentity"})
 #: ``agent.agentType`` and ``agent.agentSubjectType`` values that mark an agent. The last is what
@@ -341,13 +348,28 @@ def _entra_items(raw: bytes) -> list[Any]:
     return document
 
 
-def _entra_types(value: Any, label: str) -> frozenset[str] | None:
-    """The entry's ``signInEventTypes``, or ``None`` where it has none."""
-    if value is None or value == []:
-        return None
-    if not isinstance(value, list) or not all(isinstance(v, str) and v for v in value):
-        raise CaseError(f"{label}: expected an array of strings")
-    return frozenset(value)
+def _entra_kind(item: dict[str, Any], label: str) -> str | None:
+    """Whose sign-in a beta entry is: ``"user"``, ``"app"``, or ``None`` when its types are of
+    both kinds or include ``unknownFutureValue``, so that it names no subject.
+
+    An entry without the ``signInEventTypes`` member is a v1.0 entry, or one a ``$select`` cut
+    down; it names no tenant and no kind, and is refused. So is a value that is not a nonempty
+    array of distinct values the resource defines: the empty array is refused before the subset
+    tests below, to which it would be a subset of every kind."""
+    if "signInEventTypes" not in item:
+        raise CaseError(f"{label}: has no signInEventTypes, so it is not a beta signIn entry; "
+                        "export the beta resource with the three documented queries")
+    value = item["signInEventTypes"]
+    if not (isinstance(value, list) and value and len(set(map(repr, value))) == len(value)
+            and all(isinstance(v, str) and v in ENTRA_EVENT_TYPES for v in value)):
+        raise CaseError(f"{label}.signInEventTypes: expected distinct values of "
+                        f"{sorted(ENTRA_EVENT_TYPES)}")
+    types = frozenset(value)
+    if types <= ENTRA_USER_TYPES:
+        return "user"
+    if types <= ENTRA_APP_TYPES:
+        return "app"
+    return None
 
 
 def _entra_agent(value: Any, label: str) -> tuple[bool, bool]:
@@ -368,7 +390,7 @@ def _entra_agent(value: Any, label: str) -> tuple[bool, bool]:
     return agent, agent or all(k == "notAgentic" for k in kinds)
 
 
-def _entra_event(item: Any, label: str, tenant: str) -> tuple[_Event, frozenset[str] | None]:
+def _entra_event(item: Any, label: str, tenant: str) -> _Event:
     if not isinstance(item, dict):
         raise CaseError(f"{label}: expected an object")
     event_id = cast("str", _entra_guid(item, "id", label, required=True))
@@ -378,40 +400,34 @@ def _entra_event(item: Any, label: str, tenant: str) -> tuple[_Event, frozenset[
     # bool is a subclass of int: ``false`` must not read as the success code 0.
     if type(code) is not int:
         raise CaseError(f"{label}.status.errorCode: expected an integer")
-    types = _entra_types(item.get("signInEventTypes"), f"{label}.signInEventTypes")
+    kind = _entra_kind(item, label)
     user = _entra_guid(item, "userId", label, required=False)
     service = _entra_guid(item, "servicePrincipalId", label, required=False)
-    # The member that names the token's principal, by the kind of sign-in. An entry whose kind
-    # is unknown or mixed names none, so it can neither back a record nor name another subject.
+    # The member that names the token's principal, by the kind of sign-in. An entry of mixed or
+    # future kind names none, so it can neither back a record nor name another subject.
     subjects: set[str] = set()
-    if types is not None and types <= ENTRA_APP_TYPES:
+    if kind == "app":
         subjects = _ids(service)
-    elif types is None or types <= ENTRA_USER_TYPES:
+    elif kind == "user":
         subjects = _ids(user)
     agent, classified = _entra_agent(item.get("agent"), f"{label}.agent")
-    # A v1.0 entry (no signInEventTypes) has no resourceTenantId to name; a beta entry that leaves
-    # it out names no tenant, and its absence is not read as the pinned one.
+    # An entry that leaves resourceTenantId out names no tenant, and its absence is not read as
+    # the pinned one.
     own = _entra_guid(item, "resourceTenantId", label, required=False)
-    foreign = own != tenant and not (own is None and types is None)
-    event = _Event(event_id, _instant(item.get("createdDateTime"), f"{label}.createdDateTime"),
-                   {client}, subjects, code == 0, agent, classified=classified, foreign=foreign)
-    return event, types
+    foreign = own is None or own != tenant
+    return _Event(event_id, _instant(item.get("createdDateTime"), f"{label}.createdDateTime"),
+                  {client}, subjects, code == 0, agent, classified=classified, foreign=foreign)
 
 
-def _entra_events(raw: bytes, declared: frozenset[str], tenant: str) -> list[_Event]:
+def _entra_events(raw: bytes, tenant: str) -> list[_Event]:
     events: list[_Event] = []
     seen: set[str] = set()
     for index, item in enumerate(_entra_items(raw)):
         label = f"idp export[{index}]"
-        event, types = _entra_event(item, label, tenant)
+        event = _entra_event(item, label, tenant)
         if event.event_id in seen:
             raise CaseError(f"{label}.id: the export holds this sign-in twice")
         seen.add(event.event_id)
-        # The v1.0 signIn has no signInEventTypes, and its list returns interactive sign-ins
-        # only. An entry without them cannot come from a query for any other type.
-        if types is None and declared - {"interactiveUser"}:
-            raise CaseError(f"{label}: has no signInEventTypes, so the export cannot be one that "
-                            "assessment.export_sign_in_types declares")
         events.append(event)
     return events
 
@@ -541,7 +557,7 @@ def adjudicate(case: Any, policy: Any, artifact_root: Path) -> dict:
     if export_raw is None:
         return decision(case_id, CLAIM_TYPE, scope, "not_established", "export_unavailable")
     try:
-        events = (_entra_events(export_raw, declared, tenant) if entra
+        events = (_entra_events(export_raw, tenant) if entra
                   else READERS[provider](export_raw))
     except UnicodeDecodeError as error:
         raise CaseError("idp export: not UTF-8") from error

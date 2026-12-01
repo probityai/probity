@@ -1,8 +1,9 @@
 """idp_log_witness/v1 with provider ``entra``, over Microsoft Graph signIn exports.
 
 The two exports in tests/data/idp-log-witness-entra are authored. Their member names follow the
-Graph signIn resource (beta for the export with every sign-in type, v1.0 for the interactive one);
-every id in them is made up. No tenant produced them.
+Graph signIn resource: the beta export with every sign-in type is the one the reader reads, and the
+v1.0 interactive export is kept as an input it must refuse. Every id in them is made up. No tenant
+produced them.
 
 The records are members PR1 (a user delegation) and PR2 (a system delegation) of the agent audit
 record corpus with the principal's issuer, client and subject replaced by Entra-shaped values, and
@@ -55,6 +56,9 @@ WINDOW = {"start": "2026-09-19T10:00:00Z", "end": "2026-09-19T12:00:00Z"}
 SERVICE_ROW, USER_ROW = 0, 1
 USER_ID = "66ea54eb-0000-4ee5-be62-000000000001"
 SERVICE_ID = "2d9b1f40-0000-4a11-9c00-000000000002"
+NIL = "00000000-0000-0000-0000-000000000000"
+#: The four forms in which an id is not there: the member missing, null, empty and the nil GUID.
+ABSENT_FORMS = [KeyError, None, "", NIL]
 
 
 def record(kind: str = "user", subject: str | None = None, client: str | None = None,
@@ -178,29 +182,93 @@ def test_the_documented_three_queries_merge_into_one_export(tmp_path: Path) -> N
 
 
 def test_a_bare_array_is_the_same_export(tmp_path: Path) -> None:
+    """A bare array names no version; its coverage is the declaration's, so an empty one declared
+    with every type says nothing was logged."""
     assert outcome(judge(tmp_path, [record()], FULL["value"])) == SUPPORTED
+    assert outcome(judge(tmp_path, [record()], [])) == contradicted("issuance-unlogged")
 
 
-def test_the_v1_interactive_export_backs_a_user_record(tmp_path: Path) -> None:
-    result = judge(tmp_path, [record()], V1, export_sign_in_types=["interactiveUser"])
-    assert outcome(result) == SUPPORTED
-    # No empty list may read as "none unobserved": this export could not have shown one.
-    assert result["checks"][-1] == {"id": "unobserved_issuances", "status": "unknown",
-                                    "events": []}
+# --------------------------------------------------------------------------
+# Only the beta resource is read: a v1.0 entry names no tenant and no kind.
+# --------------------------------------------------------------------------
+
+DECLARATIONS = [["interactiveUser"], ["interactiveUser", "nonInteractiveUser"],
+                ["interactiveUser", "nonInteractiveUser", "servicePrincipal"], ALL_TYPES]
 
 
-def test_the_v1_export_cannot_say_a_service_sign_in_is_missing(tmp_path: Path) -> None:
-    result = judge(tmp_path, [record("service")], V1, export_sign_in_types=["interactiveUser"])
-    assert outcome(result) == left_open("sign-in-types-uncovered")
-    assert result["checks"][0]["status"] == "unknown"
+@pytest.mark.parametrize("declared", DECLARATIONS)
+@pytest.mark.parametrize("export", [lambda: V1, lambda: V1["value"]], ids=["response", "array"])
+def test_a_v1_export_refuses_under_every_declaration(
+        tmp_path: Path, export: Callable[[], Any], declared: list[str]) -> None:
+    with pytest.raises(CaseError):
+        judge(tmp_path, [record()], export(), export_sign_in_types=declared)
 
 
-@pytest.mark.parametrize("declared", [ALL_TYPES, ["nonInteractiveUser"],
-                                      ["interactiveUser", "servicePrincipal"]])
-def test_a_v1_export_cannot_be_declared_to_hold_other_types(tmp_path: Path,
-                                                            declared: list[str]) -> None:
+@pytest.mark.parametrize("declared", [["interactiveUser"], ALL_TYPES])
+@pytest.mark.parametrize("user", [USER, KeyError])
+@pytest.mark.parametrize("tenant", [TENANT, KeyError, OTHER])
+@pytest.mark.parametrize("bare", [False, True])
+def test_a_row_without_types_refuses_whatever_else_it_carries(
+        tmp_path: Path, tenant: Any, user: Any, declared: list[str], bare: bool) -> None:
+    export = edited(USER_ROW, signInEventTypes=KeyError, resourceTenantId=tenant, userId=user)
     with pytest.raises(CaseError, match="has no signInEventTypes"):
-        judge(tmp_path, [record()], V1, export_sign_in_types=declared)
+        judge(tmp_path, [record()], export["value"] if bare else export,
+              export_sign_in_types=declared)
+
+
+@pytest.mark.parametrize("declared", DECLARATIONS)
+@pytest.mark.parametrize("tenant", [None, "", NIL, KeyError, TENANT, OTHER])
+@pytest.mark.parametrize("types", [[], None])
+@pytest.mark.parametrize(("kind", "row"), [("user", USER_ROW), ("service", SERVICE_ROW)])
+def test_a_beta_row_that_names_no_tenant_never_backs_a_record(
+        tmp_path: Path, kind: str, row: int, types: Any, tenant: Any,
+        declared: list[str]) -> None:
+    """A row that carries signInEventTypes is a beta row by its own bytes, whatever the value; an
+    empty or null value names no kind and is refused, never read as a v1.0 row."""
+    export = edited(row, signInEventTypes=types, resourceTenantId=tenant)
+    with pytest.raises(CaseError, match="signInEventTypes"):
+        judge(tmp_path, [record(kind)], export, export_sign_in_types=declared)
+
+
+@pytest.mark.parametrize("declared", [["interactiveUser"], ALL_TYPES])
+@pytest.mark.parametrize("types", [
+    [], None, [""], ["", "interactiveUser"], ["interactiveUser", None], "interactiveUser", {}, 5,
+    ["interactiveUser", "interactiveUser"], [None], ["bogus"], ["noninteractiveUser"],
+    ["InteractiveUser"], ["interactiveUser", "bogus"],
+])
+@pytest.mark.parametrize(("kind", "row"), [("user", USER_ROW), ("service", SERVICE_ROW)])
+def test_signin_event_types_that_are_no_category_list_refuse(
+        tmp_path: Path, kind: str, row: int, types: Any, declared: list[str]) -> None:
+    with pytest.raises(CaseError, match="signInEventTypes"):
+        judge(tmp_path, [record(kind)], edited(row, signInEventTypes=types),
+              export_sign_in_types=declared)
+
+
+def test_the_empty_set_is_no_user_kind(tmp_path: Path) -> None:
+    """Every kind holds the empty set, so an empty list must be refused before the kinds are
+    tested, or the row would back the record."""
+    export = edited(USER_ROW, signInEventTypes=[])
+    with pytest.raises(CaseError, match="signInEventTypes"):
+        judge(tmp_path, [record("user")], export, export_sign_in_types=["interactiveUser"])
+
+
+def test_an_app_row_of_both_app_types_is_an_app_row(tmp_path: Path) -> None:
+    export = edited(SERVICE_ROW, signInEventTypes=["servicePrincipal", "managedIdentity"])
+    assert outcome(judge(tmp_path, [record("service")], export)) == SUPPORTED
+
+
+def test_a_row_returned_by_two_queries_refuses_the_merge(tmp_path: Path) -> None:
+    """A row of both kinds is returned by the user query and by the servicePrincipal query, so
+    the merge of the documented queries holds its id twice and is refused."""
+    mixed = copy.deepcopy(FULL)
+    mixed["value"][USER_ROW]["signInEventTypes"] = ["interactiveUser", "servicePrincipal"]
+
+    def query(types: set[str]) -> list[dict]:
+        return [r for r in mixed["value"] if set(r["signInEventTypes"]) & types]
+    merged = query({"interactiveUser", "nonInteractiveUser"}) + query({"servicePrincipal"})
+    assert len(merged) == 3
+    with pytest.raises(CaseError, match="twice"):
+        judge(tmp_path, [record()], merged)
 
 
 @pytest.mark.parametrize("issuer", [
@@ -260,7 +328,7 @@ TAMPERED: list[tuple[str, str, Callable[[], dict], tuple[str, str]]] = [
     ("user row relabelled as another service principal's sign-in", "user",
      lambda: edited(USER_ROW, signInEventTypes=["servicePrincipal"], servicePrincipalId=OTHER),
      contradicted("issuance-principal-mismatch")),
-    ("a type the resource does not define", "user",
+    ("a type of no known kind yet", "user",
      lambda: edited(USER_ROW, signInEventTypes=["unknownFutureValue"]),
      left_open("subject-not-comparable")),
     ("another service principal", "service",
@@ -444,12 +512,13 @@ def test_an_app_only_row_that_names_no_service_principal_names_no_subject(
 
 @pytest.mark.parametrize("types", [["servicePrincipal", "interactiveUser"],
                                    ["nonInteractiveUser", "managedIdentity"],
-                                   ["interactiveUser", "unknownFutureValue"]])
+                                   ["interactiveUser", "unknownFutureValue"],
+                                   ["unknownFutureValue"]])
 @pytest.mark.parametrize(("kind", "row", "member"), [
     ("user", USER_ROW, "servicePrincipalId"), ("service", SERVICE_ROW, "userId")])
-def test_a_row_of_both_kinds_names_no_subject(tmp_path: Path, types: list[str], kind: str,
-                                              row: int, member: str) -> None:
-    """Which member names the principal of a row of mixed or unknown kind is not known, so the
+def test_a_row_of_both_kinds_or_a_future_kind_names_no_subject(
+        tmp_path: Path, types: list[str], kind: str, row: int, member: str) -> None:
+    """Which member names the principal of a row of mixed or future kind is not known, so the
     other member is never read as another subject of the record."""
     export = edited(row, signInEventTypes=types, **{member: OTHER})
     result = judge(tmp_path, [record(kind)], export)
@@ -474,11 +543,6 @@ def test_a_refusal_of_the_subject_beside_another_users_success_is_refused(
 # --------------------------------------------------------------------------
 # Every id member is a GUID, one of the four absent forms, or a refusal.
 # --------------------------------------------------------------------------
-
-NIL = "00000000-0000-0000-0000-000000000000"
-#: The four forms in which an id is not there: the member missing, null, empty and the nil GUID.
-ABSENT_FORMS = [KeyError, None, "", NIL]
-
 
 def unreadable(guid: str) -> list[Any]:
     """Values of an id member that are neither a GUID nor an absent form."""

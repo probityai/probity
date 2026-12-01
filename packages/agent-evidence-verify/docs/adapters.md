@@ -136,8 +136,13 @@ array first. A response that still carries `@odata.nextLink` is refused, and so 
 holds one sign-in id twice.
 
 The [list request](https://learn.microsoft.com/en-us/graph/api/signin-list) returns interactive
-sign-ins only unless it filters on `signInEventTypes`, and the v1.0 resource does not have that
-member. The beta resource page says one filter can ask for both user types, but that a filter for
+sign-ins only unless it filters on `signInEventTypes`. The reader reads the beta resource only: a
+v1.0 row has neither `signInEventTypes` nor `resourceTenantId`, so it names no kind of sign-in and
+no tenant, and a row without `signInEventTypes` refuses the export. Each row's `signInEventTypes`
+must be a nonempty array of distinct values from the five the beta resource defines
+(`interactiveUser`, `nonInteractiveUser`, `servicePrincipal`, `managedIdentity` and
+`unknownFutureValue`), written as the resource writes them; an empty, null or other value refuses
+the export. The beta resource page says one filter can ask for both user types, but that a filter for
 user and service principal sign-in types together is not supported. To witness every kind of
 issuance, run three beta queries over the same `createdDateTime` bounds, follow each one's
 `@odata.nextLink` to its last page, and concatenate the `value` arrays of all of them into one
@@ -150,20 +155,22 @@ GET https://graph.microsoft.com/beta/auditLogs/signIns?$filter=createdDateTime g
 ```
 
 State the union of what you queried in the assessment's `export_sign_in_types`, which `entra`
-requires and no other provider reads; declare a type only when its query ran to its last page. A
-sign-in that two of the queries return is refused as a repeated id, so merge the results as they
-came back. The reader cannot tell a type whose query was never run from a type with no sign-ins
+requires and no other provider reads; declare a type only when its query ran to its last page.
+Merge the results as they came back. A sign-in that two of the queries return, such as a row whose
+`signInEventTypes` are of both kinds, then appears twice, and an export that holds one id twice is
+refused. The reader cannot tell a type whose query was never run from a type with no sign-ins
 in the window, so a wrong declaration turns a gap in the export into a contradiction. The
 provider writes its log some time after each sign-in, so take the export only after the window's
-end plus that delay, or a sign-in not yet written reads as absent. An export with a row that has no `signInEventTypes`, such as a v1.0 export,
-can declare `["interactiveUser"]` only; any wider declaration is refused. The `issuer` must be an
+end plus that delay, or a sign-in not yet written reads as absent. The `issuer` must be an
 Entra issuer that names a tenant id (`https://login.microsoftonline.com/<tenant>/v2.0` or
-`https://sts.windows.net/<tenant>/`). A beta row is tied to that tenant when its
-`resourceTenantId` names it. A row whose `resourceTenantId` names another tenant, or that leaves
-it out, is no evidence for or against a record: Microsoft documents `resourceTenantId` as the
-tenant of the resource and the issuer as the tenant of the authenticated user, and nothing ties
-the two together. Such a row is not dropped either. When it is a success by the record's client
-for the record's subject, or for no named subject, the record is `tenant-not-comparable`.
+`https://sts.windows.net/<tenant>/`). A row is tied to that tenant when its
+`resourceTenantId` names it. Microsoft documents `resourceTenantId` as the tenant of the resource
+and a token's issuer as the tenant signed in to; reading the two as one tenant is this reader's
+premise, which no Microsoft page states. A row whose `resourceTenantId` names another tenant, or
+that leaves it out, is no evidence for or against a record, since nothing ties it to the issuer.
+Such a row is not dropped either. When it is a success by the record's client for the record's
+subject, or for no named subject, or the record's subject is not an object id, the record is
+`tenant-not-comparable`.
 
 A sign-in succeeded when `status.errorCode` is the integer 0. Every other code, an interrupted
 sign-in's included, is a refusal. Every id member (`id`, `appId`, `userId`, `servicePrincipalId`
@@ -174,8 +181,8 @@ row must name, as it must name its `id`: a row whose `id` or `appId` is absent i
 `principal.subject` is matched with `userId` on a user sign-in, and with `servicePrincipalId` on
 a service principal or managed identity sign-in. A token's `oid` and `sub` name the service
 principal object, never the application id, so `appId` is never a subject. A row that names no
-subject, because the member is absent or because its `signInEventTypes` are of both kinds or of
-a type the resource does not define, can back no record and names no other subject.
+subject, because the member is absent or because its `signInEventTypes` are of both kinds or
+include `unknownFutureValue`, can back no record and names no other subject.
 
 The sign-in log names identities by object id. It never carries a token's `sub` claim, which for a
 user is
@@ -194,7 +201,7 @@ the export could have held the row:
 | `sign-in-types-uncovered` | `export_sign_in_types` lacks one of the four types | `not_established` |
 | `issuance-outside-window` | the window does not reach 300 seconds on each side of the issuance | `not_established` |
 | `subject-not-comparable` | a successful sign-in by the client is near, and the record's subject is not an object id or the row names no subject | `not_established` |
-| `tenant-not-comparable` | a successful sign-in by the client, for the record's subject or naming none, is near in a row not tied to the pinned tenant | `not_established` |
+| `tenant-not-comparable` | a successful sign-in by the client is near in a row not tied to the pinned tenant, and it names the record's subject, or names none, or the record's subject is not an object id | `not_established` |
 | `issuance-refused` | a refusal of the client and subject is near; for a subject that is not an object id, any refusal of the client | `contradicted` |
 | `issuance-principal-mismatch` | successful sign-ins by the client are near, each for another subject | `contradicted` |
 | `issuance-unlogged` | no successful sign-in by the client is near | `contradicted` |
@@ -207,10 +214,10 @@ mark an agent, so a row says it is not an agent's only when both are present and
 
 A backing row shows a successful sign-in by that client and subject near the issuance time. The
 record carries nothing that ties the row to one token. `createdDateTime` is when the sign-in was
-initiated. A v1.0 row has no `resourceTenantId`, so nothing in its own bytes ties it to the
-tenant; it is read as the pinned tenant's. The two exports in
+initiated. The two exports in
 [tests/data/idp-log-witness-entra](../tests/data/idp-log-witness-entra) are authored from the
-published member names; no tenant produced them. Other Entra log formats, the Azure Monitor
+published member names; no tenant produced them. The beta export is the one the reader reads, and
+the v1.0 export is kept as an input it must refuse. Other Entra log formats, the Azure Monitor
 diagnostic export among them, are not read.
 
 ## Evaluation claims
