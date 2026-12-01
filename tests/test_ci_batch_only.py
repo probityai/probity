@@ -158,11 +158,8 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             "${{ env.RUN == 'true' }}",
             "${{ hashFiles('x') != '' }}",
             "${{ inputs.run }}",
-            "false",
-            "${{ 0x0 }}",
-            "${{ -0 }}",
-            "${{ fromJSON('NaN') }}",
-            "${{ format('{5}') }}",
+            # contains and fromJSON are outside the proven subset; write == joined by || instead
+            "${{ contains(fromJSON('[\"push\",\"merge_group\"]'), github.event_name) }}",
         ):
             with self.subTest(condition=condition):
                 self.assertRefused(job_if(condition), "job a")
@@ -172,7 +169,6 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             "${{ github.event_name == 'push' || github.event_name == 'merge_group' }}",
             "${{ github.event_name != 'schedule' }}",
             "${{ GitHub.Event_Name == 'MERGE_GROUP' }}",
-            "${{ contains(fromJSON('[\"push\",\"merge_group\"]'), github.event_name) }}",
             f"${{{{ {GATE} }}}}",
             "${{ startsWith(github.ref, 'refs/heads/gh-readonly-queue/') }}",
             "${{ github.ref != 'refs/heads/main' }}",
@@ -188,6 +184,18 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         ):
             with self.subTest(condition=condition):
                 self.assertEqual(job_if(condition), [])
+
+    def test_a_condition_that_reads_no_event_value_is_the_same_on_every_event(self):
+        # A conjunct with no event-dependent reference is not evaluated: false or not, it skips the job on
+        # every event alike, so the queue still runs whatever a push runs.
+        for condition in ("false", "${{ 0x0 }}", "${{ -0 }}", "${{ fromJSON('NaN') }}", "${{ format('{5}') }}",
+                          "${{ +1 }}", "${{ case(vars.A == 'x', true, false) }}", "${{ vars.A == 'x' && false }}",
+                          "${{ always() && vars.SKIP != 'true' }}"):
+            with self.subTest(condition=condition):
+                self.assertEqual(job_if(condition), [])
+        # An event-dependent conjunct beside it is still proved on its own.
+        self.assertRefused(job_if("${{ false && github.event_name == 'push' }}"), "is false in the merge queue")
+        self.assertRefused(job_if("${{ vars.A == 'x' || github.event_name == 'push' }}"), "cannot be proved true")
 
     def test_a_selection_from_a_needed_job_passes_when_the_rest_holds_in_the_queue(self):
         select = "  select:\n    outputs:\n      run: ${{ steps.map.outputs.run }}\n"
@@ -298,11 +306,11 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
     def test_steps_are_read(self):
         def step(condition: str, key: str = "if") -> list[str]:
             return queue(f"  a:\n    steps:\n      - name: check\n        {key}: {condition}\n        run: x\n")
-        for condition in ("github.event_name == 'push'", "${{ github.ref == 'refs/heads/main' }}", "false"):
+        for condition in ("github.event_name == 'push'", "${{ github.ref == 'refs/heads/main' }}"):
             with self.subTest(condition=condition):
                 self.assertRefused(step(condition), "job a step 1 (check)")
         for condition in ("always()", "steps.oidc.outcome == 'failure'", "matrix.python == '3.12'",
-                          "${{ !cancelled() }}", "github.event_name != 'push'"):
+                          "${{ !cancelled() }}", "github.event_name != 'push'", "false"):
             with self.subTest(condition=condition):
                 self.assertEqual(step(condition), [])
         self.assertRefused(queue("  a:\n    steps: x\n"), "not a list")
@@ -357,8 +365,9 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
                     self.assertRefused(findings, "b.yml (called by ci.yml job a)")
         self.assertEqual(queue("  a:\n    uses: ./.github/workflows/b.yml\n",
                                {"b.yml": callee.replace("{cond}", "${{ !inputs.release }}")}), [])
-        self.assertRefused(queue("  a:\n    uses: ./.github/workflows/b.yml\n",
-                                 {"b.yml": callee.replace("{cond}", "${{ inputs.count == 1 }}")}), "is false")
+        # An input the caller does not give is a constant: the same on every event, so not a queue skip.
+        self.assertEqual(queue("  a:\n    uses: ./.github/workflows/b.yml\n",
+                               {"b.yml": callee.replace("{cond}", "${{ inputs.count == 1 }}")}), [])
 
     def test_a_called_workflow_that_cannot_be_read_is_refused(self):
         for label, uses, files, words in (

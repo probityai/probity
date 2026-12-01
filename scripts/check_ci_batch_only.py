@@ -428,18 +428,17 @@ class _Queue:
     def runs(self, node: tuple, scope: Scope, job_id: str, ctx: wx.Context) -> str | None:
         """Why a condition may skip its job or step in the queue, or None when it cannot."""
         for operand in wx.conjuncts(node):
-            t = wx.truth(wx.evaluate(operand, ctx))
-            if t is True:
+            reads = sorted({".".join(p) for p in wx.references(operand) if not self.independent(p, scope, job_id)})
+            if not reads:
+                # It has the same value on every event, so whatever that value is, a skip it causes is
+                # not tied to the event: the evaluator is not consulted.
                 continue
+            t = wx.truth(wx.evaluate(operand, ctx))
             if t is False:
                 return f"{wx.render(operand)} is false in the merge queue"
-            refs = wx.references(operand)
-            reads = sorted({".".join(p) for p in refs if not self.independent(p, scope, job_id)})
-            if reads:
+            if t is None:
                 return (f"{wx.render(operand)} cannot be proved true in the merge queue "
                         f"(it reads {', '.join(reads)})")
-            if not refs:
-                return f"{wx.render(operand)} cannot be evaluated"
         return None
 
     def never_fails_green(self, raw: Any, scope: Scope, job_id: str, ctx: wx.Context) -> str | None:
