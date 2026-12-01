@@ -57,13 +57,18 @@ From the record's delegation to a root (a delegation with no `parent_uid`), for 
    delegation (OCSF: issuers that mint unscoped delegations omit it), so any child audience passes.
 4. **Expiry.** The child's `expiration_time` is no later than the parent's.
 
-At the root, its `issuer_uid` (and its `uid`, when pinned) must be the consumer's pin.
+At the root, its `issuer_uid` (and its `uid`, when pinned) must be the consumer's pin. When the record's own
+delegation names no parent, no hop is walked. Nothing binds the record's delegation, so a record whose `parent_uid`
+was removed looks exactly like one issued directly under the root issuer; only a pinned root `uid` tells them apart.
+Such a record is `supported` with its own reason, `record_delegation_is_pinned_root`, and only when `root.uid` is
+pinned and is the record's delegation.
 
 ## Decisions
 
 | decision | reason | when |
 |---|---|---|
 | `supported` | `chain_bound_and_narrowing` | every hop bound and narrowing; the root is pinned |
+| `supported` | `record_delegation_is_pinned_root` | the record's delegation names no parent and is the root pinned by `uid` |
 | `contradicted` | `scope_widened` | a bound hop's child holds a scope its parent lacks |
 | `contradicted` | `audience_outside_parent` | a bound hop's child names another audience than its parent |
 | `contradicted` | `expiry_extended` | a bound hop's child expires after its parent |
@@ -82,6 +87,7 @@ At the root, its `issuer_uid` (and its `uid`, when pinned) must be the consumer'
 | `not_established` | `expiry_not_comparable` | the child or its bound parent has no `expiration_time` |
 | `not_established` | `chain_uid_repeated` | the walk reaches a `uid` it already passed |
 | `not_established` | `root_unpinned` | the root's `issuer_uid` or `uid` is not the pin |
+| `not_established` | `record_is_root_unpinned` | the record's delegation names no parent and the pin names no root `uid` |
 
 The walk stops at the first hop whose parent is not bound: nothing above an unbound parent is fixed by the record.
 The first contradicting check is the reason, even above a hop that left a comparison open; when none contradicts,
@@ -101,8 +107,8 @@ ones the record's chain never reaches.
 A fingerprint shows which parent content a child named, not who computed it. Whoever can rewrite the events can
 rewrite a whole chain and recompute every fingerprint, so the binding is as strong as the integrity protection of
 the events (for example a signature over each event), which this claim does not verify. Nothing binds the record's
-own delegation: a record whose `parent_uid` was removed reads as a root, and is `supported` when its own issuer is
-the pinned one. The claim does not compare the record's time with the delegation's expiry, check revocation, or
+own delegation: a record whose `parent_uid` was removed reads as a root, which is why a record with no parent is
+`supported` only against a pinned root `uid`. The claim does not compare the record's time with the delegation's expiry, check revocation, or
 judge whether the issuer was entitled to issue the root.
 
 Worked example: `examples/delegation-chain-binding/` (the `bound-chain` vector). Vectors:

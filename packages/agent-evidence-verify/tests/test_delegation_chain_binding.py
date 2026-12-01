@@ -31,7 +31,8 @@ REASONS = {"chain_bound_and_narrowing", "scope_widened", "audience_outside_paren
            "record_absent", "record_uid_reused", "record_without_delegation", "parent_unbound",
            "fingerprint_algorithm_unsupported", "fingerprint_serialization_unsupported",
            "fingerprint_encoding_unsupported", "parent_absent", "parent_differs", "scopes_not_comparable",
-           "audience_not_comparable", "expiry_not_comparable", "chain_uid_repeated", "root_unpinned"}
+           "audience_not_comparable", "expiry_not_comparable", "chain_uid_repeated", "root_unpinned",
+           "record_delegation_is_pinned_root", "record_is_root_unpinned"}
 
 
 def _load(member: str) -> tuple[dict, dict, Path]:

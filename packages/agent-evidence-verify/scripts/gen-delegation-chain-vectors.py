@@ -181,7 +181,11 @@ def cases() -> list[Case]:
     def single(nodes):
         root = nodes["root"]
         return [event(RECORD_UID, root, 1795000010000)]
-    add("record-under-the-root", "the record's delegation is itself a root of the pinned issuer", ok, _edit(single))
+    add("record-under-the-pinned-root", "the record's delegation is itself the root the consumer pins by uid",
+        ("supported", "record_delegation_is_pinned_root"), _edit(single), {"issuer_uid": ISSUER, "uid": "dl-root-1"})
+    add("record-under-a-root-unpinned-by-uid",
+        "the record's delegation names no parent and the consumer pins only the issuer: a record whose parent link "
+        "was removed would look the same", ("not_established", "record_is_root_unpinned"), _edit(single))
 
     # -- contradictions -------------------------------------------------------------------------------------
     add("over-scoped-leaf", "the leaf holds orders:write, which its bound parent lacks",
@@ -311,8 +315,12 @@ def cases() -> list[Case]:
         del nodes["leaf"]["parent_uid"]
         del nodes["leaf"]["parent_fingerprint"]
     add("record-whose-parent-link-was-removed",
-        "the leaf's parent_uid and fingerprint are removed and every hop shares one issuer: it reads as a root, the "
-        "limit the claim states", ok, _edit(stripped))
+        "the leaf's parent_uid and fingerprint are removed and every hop shares one issuer: it reads as a root, and "
+        "the issuer pin alone cannot tell it from one", ("not_established", "record_is_root_unpinned"),
+        _edit(stripped))
+    add("parent-link-removed-against-a-pinned-root",
+        "the same record against a pinned root uid: its delegation is not that root",
+        ("not_established", "root_unpinned"), _edit(stripped), {"issuer_uid": ISSUER, "uid": "dl-root-1"})
 
     add("record-absent", "no event carries the record's metadata.uid", ("not_established", "record_absent"),
         export(chain()), record_uid="evt-missing")
@@ -333,7 +341,7 @@ def cases() -> list[Case]:
         ("not_established", "record_without_delegation"), _edit(without))
 
     # -- refused: no verdict ---------------------------------------------------------------------------------
-    def praxis(nodes):
+    def foreign_shape(nodes):
         events = export(nodes)
         events[0]["delegation"] = {"actor_subject_uid": "agent-7", "chain": [
             {"audience": "workday-api", "scopes_granted": ["read_compensation"], "subject_uid": "agent-7",
@@ -341,7 +349,7 @@ def cases() -> list[Case]:
         return events
     add("not-an-ocsf-delegation-object",
         "one event carries a delegation block of another shape (chain, scopes_granted, ttl_seconds), not the OCSF "
-        "object", REFUSED, _edit(praxis))
+        "object", REFUSED, _edit(foreign_shape))
 
     def orphan_fingerprint(nodes):
         del nodes["leaf"]["parent_uid"]

@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2688,
+      "path": "events.json",
+      "sha256": "6149ac9f25f02625e395d86c26a3e7a3b84b39b9eccb13bab50f284e64bf6a61"
+    }
+  },
+  "case_id": "parent-link-removed-against-a-pinned-root",
+  "schema_version": "probity-case/v1"
+}

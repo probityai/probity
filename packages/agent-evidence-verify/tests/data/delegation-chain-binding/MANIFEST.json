@@ -203,29 +203,54 @@
       "id": "root-uid-pinned"
     },
     {
-      "description": "the record's delegation is itself a root of the pinned issuer",
+      "description": "the record's delegation is itself the root the consumer pins by uid",
       "expected": {
         "decision": "supported",
-        "reason": "chain_bound_and_narrowing"
+        "reason": "record_delegation_is_pinned_root"
       },
       "files": [
         {
-          "bytes": 257,
-          "path": "cases/record-under-the-root/case.json",
-          "sha256": "b1e174037c0ff2cb8d0ad32fa8ef251e0c0ecfbcbe990f4247978199bfe0148d"
+          "bytes": 264,
+          "path": "cases/record-under-the-pinned-root/case.json",
+          "sha256": "218bbe1d93f7a9b741c666666e4c49fa6043fe3998016bf6b2024ec0dc898b29"
         },
         {
-          "bytes": 288,
-          "path": "cases/record-under-the-root/policy.json",
-          "sha256": "511b9faa141405fdd81538e87198657b011ef94c9bec330522df102e953c239b"
+          "bytes": 323,
+          "path": "cases/record-under-the-pinned-root/policy.json",
+          "sha256": "2029c96abf3150153d4d99905aa40d3101e6e51a390eba84c5adfb967f2ac6d1"
         },
         {
           "bytes": 957,
-          "path": "cases/record-under-the-root/events.json",
+          "path": "cases/record-under-the-pinned-root/events.json",
           "sha256": "86d3fac0d26b579c20dffc914c880776913dcf132778f28cc58645dec10864f3"
         }
       ],
-      "id": "record-under-the-root"
+      "id": "record-under-the-pinned-root"
+    },
+    {
+      "description": "the record's delegation names no parent and the consumer pins only the issuer: a record whose parent link was removed would look the same",
+      "expected": {
+        "decision": "not_established",
+        "reason": "record_is_root_unpinned"
+      },
+      "files": [
+        {
+          "bytes": 271,
+          "path": "cases/record-under-a-root-unpinned-by-uid/case.json",
+          "sha256": "d8c19207051e4d7aad69e8d6f805314187d9e5e3a895a345c67d14d49bc611ed"
+        },
+        {
+          "bytes": 302,
+          "path": "cases/record-under-a-root-unpinned-by-uid/policy.json",
+          "sha256": "0785eb93f6ac7073b76d2923ccb361d7c16a44257b98f0e03894e0d31c4e780a"
+        },
+        {
+          "bytes": 957,
+          "path": "cases/record-under-a-root-unpinned-by-uid/events.json",
+          "sha256": "86d3fac0d26b579c20dffc914c880776913dcf132778f28cc58645dec10864f3"
+        }
+      ],
+      "id": "record-under-a-root-unpinned-by-uid"
     },
     {
       "description": "the leaf holds orders:write, which its bound parent lacks",
@@ -778,10 +803,10 @@
       "id": "root-uid-not-pinned"
     },
     {
-      "description": "the leaf's parent_uid and fingerprint are removed and every hop shares one issuer: it reads as a root, the limit the claim states",
+      "description": "the leaf's parent_uid and fingerprint are removed and every hop shares one issuer: it reads as a root, and the issuer pin alone cannot tell it from one",
       "expected": {
-        "decision": "supported",
-        "reason": "chain_bound_and_narrowing"
+        "decision": "not_established",
+        "reason": "record_is_root_unpinned"
       },
       "files": [
         {
@@ -801,6 +826,31 @@
         }
       ],
       "id": "record-whose-parent-link-was-removed"
+    },
+    {
+      "description": "the same record against a pinned root uid: its delegation is not that root",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_unpinned"
+      },
+      "files": [
+        {
+          "bytes": 278,
+          "path": "cases/parent-link-removed-against-a-pinned-root/case.json",
+          "sha256": "00338599d426034322c69cdd43f3a8f1db0d3f8f4d27ad265f0fdbaa37659e9c"
+        },
+        {
+          "bytes": 336,
+          "path": "cases/parent-link-removed-against-a-pinned-root/policy.json",
+          "sha256": "64357e5089c941d0dd49333bc43eb01aad9abbd7469a36decca6b83b4c624af2"
+        },
+        {
+          "bytes": 2688,
+          "path": "cases/parent-link-removed-against-a-pinned-root/events.json",
+          "sha256": "6149ac9f25f02625e395d86c26a3e7a3b84b39b9eccb13bab50f284e64bf6a61"
+        }
+      ],
+      "id": "parent-link-removed-against-a-pinned-root"
     },
     {
       "description": "no event carries the record's metadata.uid",

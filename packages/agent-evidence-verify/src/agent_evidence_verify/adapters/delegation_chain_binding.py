@@ -11,7 +11,10 @@ walks from the record's delegation to a root, a delegation with no ``parent_uid`
 2. compares the child's ``scopes`` (a subset of the parent's), ``audience`` (the parent's, when the parent names
    one) and ``expiration_time`` (no later than the parent's) with that bound parent.
 
-At the root, the root's ``issuer_uid`` (and its ``uid``, when the consumer pins one) must be the consumer's pin.
+At the root, the root's ``issuer_uid`` (and its ``uid``, when the consumer pins one) must be the consumer's pin. When
+the record's own delegation names no parent, no hop is walked and nothing binds that delegation, so a record whose
+parent link was removed looks the same: it is ``supported`` (``record_delegation_is_pinned_root``) only when the
+consumer pins the root's ``uid``, and ``not_established`` (``record_is_root_unpinned``) otherwise.
 
 The fingerprint is SHA-256 over the RFC 8785 bytes of the parent delegation object as the export carries it, minus
 the Date/Time profile's ``created_time_dt`` and ``expiration_time_dt``. Every other attribute is covered, array
@@ -31,7 +34,8 @@ Anything that leaves the chain open is ``not_established`` with its own reason (
 ``record_absent``, ``record_uid_reused``, ``record_without_delegation``, ``parent_unbound``,
 ``fingerprint_algorithm_unsupported``, ``fingerprint_serialization_unsupported``,
 ``fingerprint_encoding_unsupported``, ``parent_absent``, ``parent_differs``, ``scopes_not_comparable``,
-``audience_not_comparable``, ``expiry_not_comparable``, ``chain_uid_repeated``, ``root_unpinned``). The walk stops at the first parent that is not bound; the first
+``audience_not_comparable``, ``expiry_not_comparable``, ``chain_uid_repeated``, ``root_unpinned``,
+``record_is_root_unpinned``). The walk stops at the first parent that is not bound; the first
 contradicting check is the reason, and when none contradicts, the first check that leaves the claim open is. A
 delegation anywhere in the export that is not an OCSF delegation object, a fingerprint that is malformed or that
 contradicts its own captions, and a fingerprint without ``parent_uid`` refuse the input with no verdict.
@@ -53,11 +57,14 @@ from .jcs_canonical import serialize
 
 CLAIM_TYPE = "delegation_chain_binding/v1"
 SUPPORTED_REASON = "chain_bound_and_narrowing"
+#: The supported reason when no hop was walked: the record's delegation is the root the consumer pinned by uid.
+ROOT_REASON = "record_delegation_is_pinned_root"
 LIMIT = ("Recomputes each parent's fingerprint and compares scopes, audience and expiry with the bound parent, up "
          "to a root issued by the pinned issuer. A fingerprint shows which parent content a child named, not who "
          "computed it: whoever can rewrite the events can rewrite a whole chain, so the binding is as strong as "
          "the integrity protection of the events, which this claim does not verify. Nothing binds the record's own "
-         "delegation, so a record whose parent_uid was removed reads as a root. parent_fingerprint is not an OCSF "
+         "delegation, so a record whose parent_uid was removed reads as a root; it is supported only against a pinned "
+         "root uid. parent_fingerprint is not an OCSF "
          "attribute; producers that do not write it leave every hop unbound.")
 
 #: The Date/Time profile's string siblings of the two timestamps; derived from them, so outside the fingerprint.
@@ -333,11 +340,16 @@ def walk(leaf: dict, pool: dict[str, list[dict]], root_pin: dict) -> list[dict]:
         seen.add(parent["uid"])
         current = parent
         hop += 1
-    pinned = (current.get("issuer_uid") == root_pin["issuer_uid"]
-              and root_pin.get("uid", current["uid"]) == current["uid"])
     root = {"id": "root", "uid": current["uid"], "issuer_uid": current.get("issuer_uid"), "hops": hop}
-    checks.append({**root, "status": "pass"} if pinned
-                  else {**root, "status": "unavailable", "reason": "root_unpinned"})
+    if (current.get("issuer_uid") != root_pin["issuer_uid"]
+            or root_pin.get("uid", current["uid"]) != current["uid"]):
+        checks.append({**root, "status": "unavailable", "reason": "root_unpinned"})
+    elif hop == 0 and "uid" not in root_pin:
+        # No hop was walked: the record's own delegation names no parent. Nothing binds the record's delegation, so
+        # one whose parent link was removed reads the same; only a pinned root uid tells the two apart.
+        checks.append({**root, "status": "unavailable", "reason": "record_is_root_unpinned"})
+    else:
+        checks.append({**root, "status": "pass"})
     return checks
 
 
@@ -346,7 +358,7 @@ def _verdict(checks: list[dict]) -> tuple[str, str]:
         for check in checks:
             if check["status"] == status:
                 return verdict, check["reason"]
-    return "supported", SUPPORTED_REASON
+    return "supported", SUPPORTED_REASON if checks[-1]["hops"] else ROOT_REASON
 
 
 def _record(events: list[dict], record_uid: str) -> tuple[dict | None, str | None]:
