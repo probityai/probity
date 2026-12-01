@@ -440,7 +440,7 @@ def decide(obs: Observation) -> Decision:
         return _deny("passport_check_issuer_mismatch")
     if held is not None and subject != held.subject:
         return _deny("passport_check_subject_mismatch")
-    if merged["revoked"] is not False:
+    if merged["revoked"]:  # a boolean: both answers passed section 5.1
         return _deny("passport_check_revoked")
     if merged["revoked_scopes"]:
         return _deny("passport_check_scope_entry")  # section 6.2: v1 defines no entry type
