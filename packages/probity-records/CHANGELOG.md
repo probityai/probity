@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **`grants.tools_problem` validates a grant's `tools` member on its own.** It returns the refusal code
+  `body_problem` names for a body that is well formed on every other axis, from the same check, and never raises.
+  A reader that carries a tool map without a grant around it (a token minted for one) no longer builds a
+  placeholder body to reach the check. No refusal code is added or changed.
+
 ## 0.15.0 (2026-12-01)
 
 - **The refusal registry carries the peer certificate, forwarded certificate, channel and receiver request refusals.**

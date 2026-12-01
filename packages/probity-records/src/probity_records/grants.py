@@ -262,6 +262,19 @@ def body_problem(body: Any) -> str | None:
     return None
 
 
+def tools_problem(tools: Any) -> str | None:
+    """None for a well-formed grant ``tools`` member; otherwise the code ``body_problem`` names for a body that is
+    well formed on every other axis (the same check, not a copy of it). A reader that carries a grant's tool map
+    without a grant around it, such as a token minted for one, validates it here instead of wrapping it in a
+    placeholder body. Verifier semantics, as ``body_problem``: the issuer's CEL type check (``issue_grant``) is not
+    part of it."""
+    try:
+        _validate_tools(tools)
+    except ValueError as exc:
+        return str(exc)
+    return None
+
+
 def _typecheck_conditions(body: Mapping[str, Any]) -> None:
     """The issuer's own check, beyond what a verifier runs: every CEL expression the grant signs type-checks under
     cel-cpp, so an issuer never signs a condition that can never hold. ValueError ``<where>:cel_type_check_failed``."""
