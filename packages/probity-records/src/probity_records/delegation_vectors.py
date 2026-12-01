@@ -144,6 +144,8 @@ CASES: list[tuple[str, str, Any, list[Ed25519PrivateKey], str | None]] = [
     ("DG30", "signed by a root nobody pinned", signed(body(UNPINNED), UNPINNED), [ROOT], "delegation_unverified"),
     ("DG31", "the pinned root signed a body naming another root key", signed(body(rootKeyId=_id(OTHER_ROOT))),
      [ROOT], "delegation_root_key_id_mismatch"),
+    ("DG32", "a declared window of 2**53 - 1 seconds, the top of its range, longer than any timedelta holds: accepted",
+     signed(body(windowS=2**53 - 1)), [ROOT], None),
 ]
 
 

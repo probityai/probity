@@ -984,5 +984,63 @@
     "roots": [
       "nzdmq53++WPxmivHRetNJMzyexvGk8vjQnNDPZCp2zQ="
     ]
+  },
+  {
+    "certificate": {
+      "body": {
+        "custody": "ours",
+        "format": "probity-key-delegation/v2",
+        "hierarchy": "record",
+        "notAfter": "2026-11-23T12:10:00.000000Z",
+        "notBefore": "2026-11-23T12:00:00.000000Z",
+        "rootKeyId": "8d2f223ebff372e528049d60c9ba15eec1866bc0c953c3446c5b7c274786e932",
+        "rootProvenance": {
+          "backend": "local"
+        },
+        "sessionKey": "nJcTaQCYYknRp5FT2XrtQ7/TlQHeUBSQfH32pGC+/L8=",
+        "tenant": "tenant-a",
+        "windowS": 9007199254740991
+      },
+      "sig": "Sz3UEdLo187usSNN3rh2piMYqDM+DucxcwEtVSPPWLXes1+C53XW4xYv/G9I8twMUTE8Wsr4w5xP8mB5iJC3Dg=="
+    },
+    "covers": [
+      {
+        "at": "2026-11-23T12:00:00.000000Z",
+        "description": "the notBefore instant is inside",
+        "expected": true
+      },
+      {
+        "at": "2026-11-23T11:59:59.999999Z",
+        "description": "one microsecond before notBefore is outside",
+        "expected": false
+      },
+      {
+        "at": "2026-11-23T12:09:59.999999Z",
+        "description": "one microsecond before notAfter is inside",
+        "expected": true
+      },
+      {
+        "at": "2026-11-23T12:10:00.000000Z",
+        "description": "the notAfter instant is outside (half-open)",
+        "expected": false
+      }
+    ],
+    "description": "a declared window of 2**53 - 1 seconds, the top of its range, longer than any timedelta holds: accepted",
+    "expected": {
+      "delegation": {
+        "custody": "ours",
+        "hierarchy": "record",
+        "notAfter": "2026-11-23T12:10:00.000000Z",
+        "notBefore": "2026-11-23T12:00:00.000000Z",
+        "rootKeyId": "8d2f223ebff372e528049d60c9ba15eec1866bc0c953c3446c5b7c274786e932",
+        "sessionKeyId": "5d285dad22528d05329795c3a511a7f074fa15a2fafda860a5a12eff2a462406",
+        "tenant": "tenant-a",
+        "windowS": 9007199254740991
+      }
+    },
+    "id": "DG32",
+    "roots": [
+      "nzdmq53++WPxmivHRetNJMzyexvGk8vjQnNDPZCp2zQ="
+    ]
   }
 ]

@@ -31,10 +31,12 @@ from .identifiers import same_identifier
 from .possession import DEFAULT_SKEW, possession_record_problem
 from .records import TOOL_CALL_RECORD
 from .revocation import RevocationState
-from .signing import Delegation, verify_delegation
+from .signing import Delegation, verify_session_key
 
 GRANT_ALLOW = "grant"
 QUORUM_ALLOW = "quorum"
+#: The identity profiles a trust may pin (the TypeScript twin's ``PROFILES``).
+IDENTITY_PROFILES = ("basic", "strict")
 
 
 @dataclass(frozen=True)
@@ -68,6 +70,14 @@ class Trust:
     waive_revocation: bool = False
 
     def __post_init__(self) -> None:
+        # What the auditor pins is typed, never coerced: a text "false" or a 0 is not a waiver and a True is not a
+        # skew, so a pin that is not what it says is refused at construction, never read as its truthiness.
+        if type(self.waive_revocation) is not bool:
+            raise TypeError("waive_revocation is a bool: the auditor's explicit statement, never a truthy value")
+        if type(self.possession_skew_seconds) is not int or self.possession_skew_seconds < 0:
+            raise TypeError("possession_skew_seconds is a whole number of seconds, 0 or more")
+        if self.identity_profile not in IDENTITY_PROFILES:
+            raise ValueError(f"identity_profile_unknown: {IDENTITY_PROFILES}")
         if self.waive_revocation and self.revocations is not None:
             raise ValueError("revocation_waived_and_pinned: a trust either pins a revocation chain or waives it")
 
@@ -119,13 +129,14 @@ def _args(evidence: Mapping[str, Any], pred: Mapping[str, Any], problems: list[s
 
 def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
     """A DPoP proof is fresh at the call site only within ``skew`` seconds of the use: ``|iat - at| <= skew``, with the
-    record's own ``at`` as the use time (``check_dpop`` applied the same bound when the call was made)."""
+    record's own ``at`` as the use time (``check_dpop`` applied the same bound when the call was made).
+
+    Called only once ``verify_grant_allow`` returned a ``grantDigest``, which it never does for an ``at`` outside the
+    timestamp grammar (``grant_use_time_invalid``), and once ``possession_record_problem`` accepted the record, so
+    ``at`` parses and ``iat`` is an integer: nothing here is read that could refuse."""
     if record.get("method") != "dpop":
         return None
-    try:
-        apart = abs(record["iat"] * 1_000_000 - micros(at))
-    except ValueError:
-        return "possession_iat_outside_skew"
+    apart = abs(record["iat"] * 1_000_000 - micros(at))
     return "possession_iat_outside_skew" if apart > skew * 1_000_000 else None
 
 
@@ -240,6 +251,34 @@ def signer_problems(pred: Mapping[str, Any], signer_id: str, delegation: Delegat
     return problems
 
 
+class SessionKeys:
+    """The session keys a pinned record signer certified to sign records, which ``journal`` and ``check_signed_record``
+    both read through, so the two never accept a signer apart.
+
+    A certificate is accepted when a pinned root signed it and it names the ``record`` hierarchy: the three hierarchies
+    are disjoint (docs/key-delegation.md), so a key certified for ``identity`` or ``authority`` signs no record, whatever
+    its custody. Two certificates that differ for one session key make that key ambiguous: neither is accepted, in
+    whatever order they are given (two identical ones are one). ``add`` raises ``ValueError`` naming why a certificate
+    is refused; ``found`` holds the keys accepted so far."""
+
+    def __init__(self, roots: list[Any]) -> None:
+        self._roots = roots
+        self._ambiguous: set[str] = set()
+        self.found: dict[str, Delegation] = {}
+
+    def add(self, certificate: Any) -> None:
+        delegation = verify_session_key(certificate, self._roots, "record")
+        key = delegation.session_key_id
+        if key in self._ambiguous:
+            raise ValueError("delegation_session_key_ambiguous")
+        held = self.found.get(key)
+        if held is not None and held != delegation:
+            del self.found[key]
+            self._ambiguous.add(key)
+            raise ValueError("delegation_session_key_ambiguous")
+        self.found[key] = delegation
+
+
 #: What ``check_signed_record`` decides: an allow, an allow with revocation waived by the auditor, a deny, or a verdict
 #: the pinned inputs cannot establish.
 ALLOW, ALLOW_WAIVED, DENY, NOT_ESTABLISHED = "allow", "allow_revocation_waived", "deny", "not_established"
@@ -289,13 +328,13 @@ def check_signed_record(line: Any, keys: Iterable[bytes], delegations: Iterable[
 def _judge_signed(line: Any, roots: list[Any], delegations: Iterable[Any], trust: Trust,
                   verdict: Callable[[str, str | None, list[str]], dict[str, Any]],
                   deny: Callable[[list[str]], dict[str, Any]]) -> dict[str, Any]:
-    certified: dict[str, Delegation] = {}
+    keys = SessionKeys(roots)
     for certificate in delegations:
         try:
-            d = verify_delegation(certificate, roots)
+            keys.add(certificate)
         except (ValueError, TypeError):
             return deny(["record_delegation_invalid"])
-        certified[d.session_key_id] = d
+    certified = keys.found
     try:
         envelope = admitted_loads(line) if isinstance(line, (str, bytes)) else line
         payload, signer_id = open_envelope(envelope, [*roots, *(d.session for d in certified.values())])

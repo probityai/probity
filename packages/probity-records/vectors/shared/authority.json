@@ -2222,6 +2222,505 @@
     }
   },
   {
+    "delegations": [
+      {
+        "body": {
+          "custody": "ours",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "identity",
+          "notAfter": "2026-06-01T00:05:00Z",
+          "notBefore": "2026-05-31T23:55:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "2mByd+TefSt+6oQSwPP5La3OEhIdJCnKws81tW/A2M/RR8kjIECo5Di53hOvytpyPaN5ppweyeN/mRiovom7Cg=="
+      }
+    ],
+    "description": "a pinned signer certified the session key for the identity hierarchy, not record",
+    "expected": {
+      "decision": "deny",
+      "problems": [
+        "record_delegation_invalid"
+      ],
+      "reason": "record_delegation_invalid",
+      "revocation": "checked",
+      "revocationHead": {
+        "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
+        "issuedAt": "2026-07-01T00:00:00Z",
+        "seq": 2
+      }
+    },
+    "family": "signed",
+    "id": "RS08",
+    "record": "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiI1YTJlYzQwMmE1YTY3NzE5OTBmODgzOTY5MDVmNWQxNTMyNTZhOGUxZWE0YzdiMWZjNDMzNTY1NWY1NTc0YTM4IiwiYXQiOiIyMDI2LTA2LTAxVDAwOjAwOjAwWiIsImF1dGhvcml0eSI6eyJhcmdzQjY0IjoiZXlKaGJXOTFiblJmWTJWdWRITWlPakV5TURBc0ltTjFjbkpsYm1ONUlqb2lWVk5FSW4wPSIsImNoYWluIjpbeyJib2R5Ijp7ImNuZiI6eyJqa3QiOiJQMk5PVkxRWG5ybGk4M05sbzRCOFNsZEhsZDBGenVWU0gzNFVfOFNtcVBvIn0sImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLTMzZDZhNDA5IiwiaG9sZGVyS2V5IjoiS3BzYnFWNUlFN3JJM01yeWhZN09NU1JscU1GMi9jYXRPZFZKODc1M3djRT0iLCJpc3N1ZXJLZXkiOiJrd2YzZndKekRwQjhlMFArT0d1UXZQTEZTTW9RaDZaTkQ2bUQwa2k4bHlFPSIsIm1heERlcHRoIjowLCJub3RCZWZvcmUiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsInBhcmVudCI6bnVsbCwidG9vbHMiOnsicmVmdW5kIjp7ImFwcHJvdmFsIjoibm9uZSIsImFyZ3MiOnsiYW1vdW50X2NlbnRzIjp7Im1heCI6NTAwMCwibWluIjoxLCJ0eXBlIjoicmFuZ2UifSwiY3VycmVuY3kiOnsidHlwZSI6Im9uZV9vZiIsInZhbHVlcyI6WyJVU0QiLCJFVVIiXX19fX19LCJzaWciOiJnYkt0SERGNU8zSjlBRnlBcHRDTXdjdUY2UFJrWitLaDdBbDFDeWNNa01IRHVQbldoTkZWVUZqTnFGMkM4dHFwNjZIeVdhc0E3V2N3V1hpRXplVm5DZz09In1dLCJjdHgiOnt9LCJncmFudERpZ2VzdCI6IjI3MWY0MWE0MDdkZDAxODg4NjdlMjlkZjczNGRjYWVmMDRhMjcwMTQwYzUyNTA0YWQ0NzkyNWFjYWU1N2M3MWMiLCJraW5kIjoiZ3JhbnQiLCJwb3NzZXNzaW9uIjp7ImlhdCI6MTc4MDI3MjAwMCwiamt0IjoiUDJOT1ZMUVhucmxpODNObG80QjhTbGRIbGQwRnp1VlNIMzRVXzhTbXFQbyIsImp0aSI6InByb29mLTEiLCJtZXRob2QiOiJkcG9wIn19LCJjb250ZXh0Ijp7fSwiZGVjaXNpb24iOiJhbGxvdyIsImV4Y2VwdGlvbkRpZ2VzdCI6bnVsbCwiZ3JhbnREaWdlc3QiOiIyNzFmNDFhNDA3ZGQwMTg4ODY3ZTI5ZGY3MzRkY2FlZjA0YTI3MDE0MGM1MjUwNGFkNDc5MjVhY2FlNTdjNzFjIiwib3V0Y29tZSI6bnVsbCwicGVybWl0SWQiOiJlZDJiNzgzZTQ2NGRkYjVjZjExNjFmMDE2YTE2YzJmNWMwN2I4YmUxNWE0NjI2ZmNiODA3OTQ5MWRmMDhhYTI2IiwicGhhc2UiOiJhdXRob3JpemUiLCJwcmV2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsInByaW5jaXBhbHMiOm51bGwsInJlYXNvbiI6ImdyYW50IiwicmVzdWx0U2hhMjU2IjpudWxsLCJydW5JZCI6InIxIiwic2VxIjoxLCJ0aHJlc2hvbGQiOm51bGwsInRvb2wiOiJyZWZ1bmQiLCJ0b29sQ2FsbElkIjoiYzEiLCJ1bmNlcnRhaW5FZmZlY3QiOm51bGx9LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Rvb2wtY2FsbC1yZWNvcmQiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNWEyZWM0MDJhNWE2NzcxOTkwZjg4Mzk2OTA1ZjVkMTUzMjU2YThlMWVhNGM3YjFmYzQzMzU2NTVmNTU3NGEzOCJ9LCJuYW1lIjoidG9vbC1jYWxsOmMxIn1dfQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"7983f018530ce1d206ec9dee5aa6527d4fba7022a80f1d1ed70953f611fb15ad\",\"sig\":\"oPE/YxqLZeR5eksCouDs/TNnBeMHSc4vJ8xMyvJaoQ+/zRAMOUlkCBFvI9N23KLbNnSoo++mjCsB7JpQvQq3Bw==\"}]}",
+    "trust": {
+      "grantRootKeyIds": [
+        "30034dce5d5a319377deda20dec28b6027691eae655318b9ec824dbcdaf477db"
+      ],
+      "possessionSkewSeconds": 120,
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "oECJigb9Dj4skDcaYYj97ftjXWBaZVkdrtKLk/ewZBY=",
+            "bob": "vr/HiXEmCX8noRLQjlCfD+KYYSEEOFsEeAYeKsFRFDo=",
+            "carol": "OTxfGF9xADl5+nDxKsr4/HQx9msljbR4MqIh0Lqc7PU="
+          },
+          "policyId": "pay",
+          "threshold": 2
+        }
+      },
+      "recordSigners": [
+        "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVESpphDZLSe6njv2GN8TBpEFOnpsJ57Vzej0Zt93j0=\n-----END PUBLIC KEY-----\n"
+      ],
+      "revocations": {
+        "lists": [
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-01-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": null,
+              "seq": 1,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "YH0Q0n36nSJEAnWem6CivBjZsPiUXaw6evrqHDltslgStG858nIDBqpCHenWWSuV4Aq1u5cAYldPKFCEM/XvDQ=="
+          },
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-07-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": "sha256:b01aaef5fcb7d4f090da49fd93c0561becb9171e56e6b61a494f04d9c3ead8b9",
+              "seq": 2,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "yHlr9qnWR0wuBfKmTOYZS4zSvdpWJfkBR3dk0o+OK9L3qcDQpfs/b8uolIkrHGXvEO9slzWI1Rf0X9AK6M3YDA=="
+          }
+        ],
+        "rootKeyIds": [
+          "97a93424f96d42c13f8193a5e46f5a8630f8607e88c890de3b68dd947376423b"
+        ]
+      },
+      "waiveRevocation": false
+    }
+  },
+  {
+    "delegations": [
+      {
+        "body": {
+          "custody": "customer",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "authority",
+          "notAfter": "2026-06-01T00:05:00Z",
+          "notBefore": "2026-05-31T23:55:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "/60zjmtwFWVC5dIKX87yQmz4JMoWWMKEVg1L1Ar3xImBlp7+fg18ZoJvlawjXBGQahx0uS64MsUn1Vl0hCLeBg=="
+      }
+    ],
+    "description": "a pinned signer certified the session key for the authority hierarchy, customer custody",
+    "expected": {
+      "decision": "deny",
+      "problems": [
+        "record_delegation_invalid"
+      ],
+      "reason": "record_delegation_invalid",
+      "revocation": "checked",
+      "revocationHead": {
+        "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
+        "issuedAt": "2026-07-01T00:00:00Z",
+        "seq": 2
+      }
+    },
+    "family": "signed",
+    "id": "RS09",
+    "record": "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiI1YTJlYzQwMmE1YTY3NzE5OTBmODgzOTY5MDVmNWQxNTMyNTZhOGUxZWE0YzdiMWZjNDMzNTY1NWY1NTc0YTM4IiwiYXQiOiIyMDI2LTA2LTAxVDAwOjAwOjAwWiIsImF1dGhvcml0eSI6eyJhcmdzQjY0IjoiZXlKaGJXOTFiblJmWTJWdWRITWlPakV5TURBc0ltTjFjbkpsYm1ONUlqb2lWVk5FSW4wPSIsImNoYWluIjpbeyJib2R5Ijp7ImNuZiI6eyJqa3QiOiJQMk5PVkxRWG5ybGk4M05sbzRCOFNsZEhsZDBGenVWU0gzNFVfOFNtcVBvIn0sImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLTMzZDZhNDA5IiwiaG9sZGVyS2V5IjoiS3BzYnFWNUlFN3JJM01yeWhZN09NU1JscU1GMi9jYXRPZFZKODc1M3djRT0iLCJpc3N1ZXJLZXkiOiJrd2YzZndKekRwQjhlMFArT0d1UXZQTEZTTW9RaDZaTkQ2bUQwa2k4bHlFPSIsIm1heERlcHRoIjowLCJub3RCZWZvcmUiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsInBhcmVudCI6bnVsbCwidG9vbHMiOnsicmVmdW5kIjp7ImFwcHJvdmFsIjoibm9uZSIsImFyZ3MiOnsiYW1vdW50X2NlbnRzIjp7Im1heCI6NTAwMCwibWluIjoxLCJ0eXBlIjoicmFuZ2UifSwiY3VycmVuY3kiOnsidHlwZSI6Im9uZV9vZiIsInZhbHVlcyI6WyJVU0QiLCJFVVIiXX19fX19LCJzaWciOiJnYkt0SERGNU8zSjlBRnlBcHRDTXdjdUY2UFJrWitLaDdBbDFDeWNNa01IRHVQbldoTkZWVUZqTnFGMkM4dHFwNjZIeVdhc0E3V2N3V1hpRXplVm5DZz09In1dLCJjdHgiOnt9LCJncmFudERpZ2VzdCI6IjI3MWY0MWE0MDdkZDAxODg4NjdlMjlkZjczNGRjYWVmMDRhMjcwMTQwYzUyNTA0YWQ0NzkyNWFjYWU1N2M3MWMiLCJraW5kIjoiZ3JhbnQiLCJwb3NzZXNzaW9uIjp7ImlhdCI6MTc4MDI3MjAwMCwiamt0IjoiUDJOT1ZMUVhucmxpODNObG80QjhTbGRIbGQwRnp1VlNIMzRVXzhTbXFQbyIsImp0aSI6InByb29mLTEiLCJtZXRob2QiOiJkcG9wIn19LCJjb250ZXh0Ijp7fSwiZGVjaXNpb24iOiJhbGxvdyIsImV4Y2VwdGlvbkRpZ2VzdCI6bnVsbCwiZ3JhbnREaWdlc3QiOiIyNzFmNDFhNDA3ZGQwMTg4ODY3ZTI5ZGY3MzRkY2FlZjA0YTI3MDE0MGM1MjUwNGFkNDc5MjVhY2FlNTdjNzFjIiwib3V0Y29tZSI6bnVsbCwicGVybWl0SWQiOiJlZDJiNzgzZTQ2NGRkYjVjZjExNjFmMDE2YTE2YzJmNWMwN2I4YmUxNWE0NjI2ZmNiODA3OTQ5MWRmMDhhYTI2IiwicGhhc2UiOiJhdXRob3JpemUiLCJwcmV2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsInByaW5jaXBhbHMiOm51bGwsInJlYXNvbiI6ImdyYW50IiwicmVzdWx0U2hhMjU2IjpudWxsLCJydW5JZCI6InIxIiwic2VxIjoxLCJ0aHJlc2hvbGQiOm51bGwsInRvb2wiOiJyZWZ1bmQiLCJ0b29sQ2FsbElkIjoiYzEiLCJ1bmNlcnRhaW5FZmZlY3QiOm51bGx9LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Rvb2wtY2FsbC1yZWNvcmQiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNWEyZWM0MDJhNWE2NzcxOTkwZjg4Mzk2OTA1ZjVkMTUzMjU2YThlMWVhNGM3YjFmYzQzMzU2NTVmNTU3NGEzOCJ9LCJuYW1lIjoidG9vbC1jYWxsOmMxIn1dfQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"7983f018530ce1d206ec9dee5aa6527d4fba7022a80f1d1ed70953f611fb15ad\",\"sig\":\"oPE/YxqLZeR5eksCouDs/TNnBeMHSc4vJ8xMyvJaoQ+/zRAMOUlkCBFvI9N23KLbNnSoo++mjCsB7JpQvQq3Bw==\"}]}",
+    "trust": {
+      "grantRootKeyIds": [
+        "30034dce5d5a319377deda20dec28b6027691eae655318b9ec824dbcdaf477db"
+      ],
+      "possessionSkewSeconds": 120,
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "oECJigb9Dj4skDcaYYj97ftjXWBaZVkdrtKLk/ewZBY=",
+            "bob": "vr/HiXEmCX8noRLQjlCfD+KYYSEEOFsEeAYeKsFRFDo=",
+            "carol": "OTxfGF9xADl5+nDxKsr4/HQx9msljbR4MqIh0Lqc7PU="
+          },
+          "policyId": "pay",
+          "threshold": 2
+        }
+      },
+      "recordSigners": [
+        "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVESpphDZLSe6njv2GN8TBpEFOnpsJ57Vzej0Zt93j0=\n-----END PUBLIC KEY-----\n"
+      ],
+      "revocations": {
+        "lists": [
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-01-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": null,
+              "seq": 1,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "YH0Q0n36nSJEAnWem6CivBjZsPiUXaw6evrqHDltslgStG858nIDBqpCHenWWSuV4Aq1u5cAYldPKFCEM/XvDQ=="
+          },
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-07-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": "sha256:b01aaef5fcb7d4f090da49fd93c0561becb9171e56e6b61a494f04d9c3ead8b9",
+              "seq": 2,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "yHlr9qnWR0wuBfKmTOYZS4zSvdpWJfkBR3dk0o+OK9L3qcDQpfs/b8uolIkrHGXvEO9slzWI1Rf0X9AK6M3YDA=="
+          }
+        ],
+        "rootKeyIds": [
+          "97a93424f96d42c13f8193a5e46f5a8630f8607e88c890de3b68dd947376423b"
+        ]
+      },
+      "waiveRevocation": false
+    }
+  },
+  {
+    "delegations": [
+      {
+        "body": {
+          "custody": "ours",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "record",
+          "notAfter": "2026-06-01T00:05:00Z",
+          "notBefore": "2026-05-31T23:55:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "B6V0Ppd71di91jpT5Hezhp2xT1UGolgFhNzkkL+0o4gQvC3xFpMJjSKtJjfxHg1K9RFjIrWVxNIy5w8uSrBaDw=="
+      },
+      {
+        "body": {
+          "custody": "ours",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "record",
+          "notAfter": "2026-05-01T00:10:00Z",
+          "notBefore": "2026-05-01T00:00:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "kg+P32/Z7O2X8tCY+QKImMM3i+rAO5dZCQA7QmmXTlDuwHkoZkqZ0CoPvUHKDSLbdSSwnSzM/b1eDWGYfnu2CQ=="
+      }
+    ],
+    "description": "two different certificates for one session key, the one covering at first: refused",
+    "expected": {
+      "decision": "deny",
+      "problems": [
+        "record_delegation_invalid"
+      ],
+      "reason": "record_delegation_invalid",
+      "revocation": "checked",
+      "revocationHead": {
+        "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
+        "issuedAt": "2026-07-01T00:00:00Z",
+        "seq": 2
+      }
+    },
+    "family": "signed",
+    "id": "RS10",
+    "record": "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiI1YTJlYzQwMmE1YTY3NzE5OTBmODgzOTY5MDVmNWQxNTMyNTZhOGUxZWE0YzdiMWZjNDMzNTY1NWY1NTc0YTM4IiwiYXQiOiIyMDI2LTA2LTAxVDAwOjAwOjAwWiIsImF1dGhvcml0eSI6eyJhcmdzQjY0IjoiZXlKaGJXOTFiblJmWTJWdWRITWlPakV5TURBc0ltTjFjbkpsYm1ONUlqb2lWVk5FSW4wPSIsImNoYWluIjpbeyJib2R5Ijp7ImNuZiI6eyJqa3QiOiJQMk5PVkxRWG5ybGk4M05sbzRCOFNsZEhsZDBGenVWU0gzNFVfOFNtcVBvIn0sImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLTMzZDZhNDA5IiwiaG9sZGVyS2V5IjoiS3BzYnFWNUlFN3JJM01yeWhZN09NU1JscU1GMi9jYXRPZFZKODc1M3djRT0iLCJpc3N1ZXJLZXkiOiJrd2YzZndKekRwQjhlMFArT0d1UXZQTEZTTW9RaDZaTkQ2bUQwa2k4bHlFPSIsIm1heERlcHRoIjowLCJub3RCZWZvcmUiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsInBhcmVudCI6bnVsbCwidG9vbHMiOnsicmVmdW5kIjp7ImFwcHJvdmFsIjoibm9uZSIsImFyZ3MiOnsiYW1vdW50X2NlbnRzIjp7Im1heCI6NTAwMCwibWluIjoxLCJ0eXBlIjoicmFuZ2UifSwiY3VycmVuY3kiOnsidHlwZSI6Im9uZV9vZiIsInZhbHVlcyI6WyJVU0QiLCJFVVIiXX19fX19LCJzaWciOiJnYkt0SERGNU8zSjlBRnlBcHRDTXdjdUY2UFJrWitLaDdBbDFDeWNNa01IRHVQbldoTkZWVUZqTnFGMkM4dHFwNjZIeVdhc0E3V2N3V1hpRXplVm5DZz09In1dLCJjdHgiOnt9LCJncmFudERpZ2VzdCI6IjI3MWY0MWE0MDdkZDAxODg4NjdlMjlkZjczNGRjYWVmMDRhMjcwMTQwYzUyNTA0YWQ0NzkyNWFjYWU1N2M3MWMiLCJraW5kIjoiZ3JhbnQiLCJwb3NzZXNzaW9uIjp7ImlhdCI6MTc4MDI3MjAwMCwiamt0IjoiUDJOT1ZMUVhucmxpODNObG80QjhTbGRIbGQwRnp1VlNIMzRVXzhTbXFQbyIsImp0aSI6InByb29mLTEiLCJtZXRob2QiOiJkcG9wIn19LCJjb250ZXh0Ijp7fSwiZGVjaXNpb24iOiJhbGxvdyIsImV4Y2VwdGlvbkRpZ2VzdCI6bnVsbCwiZ3JhbnREaWdlc3QiOiIyNzFmNDFhNDA3ZGQwMTg4ODY3ZTI5ZGY3MzRkY2FlZjA0YTI3MDE0MGM1MjUwNGFkNDc5MjVhY2FlNTdjNzFjIiwib3V0Y29tZSI6bnVsbCwicGVybWl0SWQiOiJlZDJiNzgzZTQ2NGRkYjVjZjExNjFmMDE2YTE2YzJmNWMwN2I4YmUxNWE0NjI2ZmNiODA3OTQ5MWRmMDhhYTI2IiwicGhhc2UiOiJhdXRob3JpemUiLCJwcmV2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsInByaW5jaXBhbHMiOm51bGwsInJlYXNvbiI6ImdyYW50IiwicmVzdWx0U2hhMjU2IjpudWxsLCJydW5JZCI6InIxIiwic2VxIjoxLCJ0aHJlc2hvbGQiOm51bGwsInRvb2wiOiJyZWZ1bmQiLCJ0b29sQ2FsbElkIjoiYzEiLCJ1bmNlcnRhaW5FZmZlY3QiOm51bGx9LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Rvb2wtY2FsbC1yZWNvcmQiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNWEyZWM0MDJhNWE2NzcxOTkwZjg4Mzk2OTA1ZjVkMTUzMjU2YThlMWVhNGM3YjFmYzQzMzU2NTVmNTU3NGEzOCJ9LCJuYW1lIjoidG9vbC1jYWxsOmMxIn1dfQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"7983f018530ce1d206ec9dee5aa6527d4fba7022a80f1d1ed70953f611fb15ad\",\"sig\":\"oPE/YxqLZeR5eksCouDs/TNnBeMHSc4vJ8xMyvJaoQ+/zRAMOUlkCBFvI9N23KLbNnSoo++mjCsB7JpQvQq3Bw==\"}]}",
+    "trust": {
+      "grantRootKeyIds": [
+        "30034dce5d5a319377deda20dec28b6027691eae655318b9ec824dbcdaf477db"
+      ],
+      "possessionSkewSeconds": 120,
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "oECJigb9Dj4skDcaYYj97ftjXWBaZVkdrtKLk/ewZBY=",
+            "bob": "vr/HiXEmCX8noRLQjlCfD+KYYSEEOFsEeAYeKsFRFDo=",
+            "carol": "OTxfGF9xADl5+nDxKsr4/HQx9msljbR4MqIh0Lqc7PU="
+          },
+          "policyId": "pay",
+          "threshold": 2
+        }
+      },
+      "recordSigners": [
+        "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVESpphDZLSe6njv2GN8TBpEFOnpsJ57Vzej0Zt93j0=\n-----END PUBLIC KEY-----\n"
+      ],
+      "revocations": {
+        "lists": [
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-01-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": null,
+              "seq": 1,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "YH0Q0n36nSJEAnWem6CivBjZsPiUXaw6evrqHDltslgStG858nIDBqpCHenWWSuV4Aq1u5cAYldPKFCEM/XvDQ=="
+          },
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-07-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": "sha256:b01aaef5fcb7d4f090da49fd93c0561becb9171e56e6b61a494f04d9c3ead8b9",
+              "seq": 2,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "yHlr9qnWR0wuBfKmTOYZS4zSvdpWJfkBR3dk0o+OK9L3qcDQpfs/b8uolIkrHGXvEO9slzWI1Rf0X9AK6M3YDA=="
+          }
+        ],
+        "rootKeyIds": [
+          "97a93424f96d42c13f8193a5e46f5a8630f8607e88c890de3b68dd947376423b"
+        ]
+      },
+      "waiveRevocation": false
+    }
+  },
+  {
+    "delegations": [
+      {
+        "body": {
+          "custody": "ours",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "record",
+          "notAfter": "2026-05-01T00:10:00Z",
+          "notBefore": "2026-05-01T00:00:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "kg+P32/Z7O2X8tCY+QKImMM3i+rAO5dZCQA7QmmXTlDuwHkoZkqZ0CoPvUHKDSLbdSSwnSzM/b1eDWGYfnu2CQ=="
+      },
+      {
+        "body": {
+          "custody": "ours",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "record",
+          "notAfter": "2026-06-01T00:05:00Z",
+          "notBefore": "2026-05-31T23:55:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "B6V0Ppd71di91jpT5Hezhp2xT1UGolgFhNzkkL+0o4gQvC3xFpMJjSKtJjfxHg1K9RFjIrWVxNIy5w8uSrBaDw=="
+      }
+    ],
+    "description": "the same two certificates, the one covering at second: the same verdict",
+    "expected": {
+      "decision": "deny",
+      "problems": [
+        "record_delegation_invalid"
+      ],
+      "reason": "record_delegation_invalid",
+      "revocation": "checked",
+      "revocationHead": {
+        "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
+        "issuedAt": "2026-07-01T00:00:00Z",
+        "seq": 2
+      }
+    },
+    "family": "signed",
+    "id": "RS11",
+    "record": "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiI1YTJlYzQwMmE1YTY3NzE5OTBmODgzOTY5MDVmNWQxNTMyNTZhOGUxZWE0YzdiMWZjNDMzNTY1NWY1NTc0YTM4IiwiYXQiOiIyMDI2LTA2LTAxVDAwOjAwOjAwWiIsImF1dGhvcml0eSI6eyJhcmdzQjY0IjoiZXlKaGJXOTFiblJmWTJWdWRITWlPakV5TURBc0ltTjFjbkpsYm1ONUlqb2lWVk5FSW4wPSIsImNoYWluIjpbeyJib2R5Ijp7ImNuZiI6eyJqa3QiOiJQMk5PVkxRWG5ybGk4M05sbzRCOFNsZEhsZDBGenVWU0gzNFVfOFNtcVBvIn0sImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLTMzZDZhNDA5IiwiaG9sZGVyS2V5IjoiS3BzYnFWNUlFN3JJM01yeWhZN09NU1JscU1GMi9jYXRPZFZKODc1M3djRT0iLCJpc3N1ZXJLZXkiOiJrd2YzZndKekRwQjhlMFArT0d1UXZQTEZTTW9RaDZaTkQ2bUQwa2k4bHlFPSIsIm1heERlcHRoIjowLCJub3RCZWZvcmUiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsInBhcmVudCI6bnVsbCwidG9vbHMiOnsicmVmdW5kIjp7ImFwcHJvdmFsIjoibm9uZSIsImFyZ3MiOnsiYW1vdW50X2NlbnRzIjp7Im1heCI6NTAwMCwibWluIjoxLCJ0eXBlIjoicmFuZ2UifSwiY3VycmVuY3kiOnsidHlwZSI6Im9uZV9vZiIsInZhbHVlcyI6WyJVU0QiLCJFVVIiXX19fX19LCJzaWciOiJnYkt0SERGNU8zSjlBRnlBcHRDTXdjdUY2UFJrWitLaDdBbDFDeWNNa01IRHVQbldoTkZWVUZqTnFGMkM4dHFwNjZIeVdhc0E3V2N3V1hpRXplVm5DZz09In1dLCJjdHgiOnt9LCJncmFudERpZ2VzdCI6IjI3MWY0MWE0MDdkZDAxODg4NjdlMjlkZjczNGRjYWVmMDRhMjcwMTQwYzUyNTA0YWQ0NzkyNWFjYWU1N2M3MWMiLCJraW5kIjoiZ3JhbnQiLCJwb3NzZXNzaW9uIjp7ImlhdCI6MTc4MDI3MjAwMCwiamt0IjoiUDJOT1ZMUVhucmxpODNObG80QjhTbGRIbGQwRnp1VlNIMzRVXzhTbXFQbyIsImp0aSI6InByb29mLTEiLCJtZXRob2QiOiJkcG9wIn19LCJjb250ZXh0Ijp7fSwiZGVjaXNpb24iOiJhbGxvdyIsImV4Y2VwdGlvbkRpZ2VzdCI6bnVsbCwiZ3JhbnREaWdlc3QiOiIyNzFmNDFhNDA3ZGQwMTg4ODY3ZTI5ZGY3MzRkY2FlZjA0YTI3MDE0MGM1MjUwNGFkNDc5MjVhY2FlNTdjNzFjIiwib3V0Y29tZSI6bnVsbCwicGVybWl0SWQiOiJlZDJiNzgzZTQ2NGRkYjVjZjExNjFmMDE2YTE2YzJmNWMwN2I4YmUxNWE0NjI2ZmNiODA3OTQ5MWRmMDhhYTI2IiwicGhhc2UiOiJhdXRob3JpemUiLCJwcmV2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsInByaW5jaXBhbHMiOm51bGwsInJlYXNvbiI6ImdyYW50IiwicmVzdWx0U2hhMjU2IjpudWxsLCJydW5JZCI6InIxIiwic2VxIjoxLCJ0aHJlc2hvbGQiOm51bGwsInRvb2wiOiJyZWZ1bmQiLCJ0b29sQ2FsbElkIjoiYzEiLCJ1bmNlcnRhaW5FZmZlY3QiOm51bGx9LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Rvb2wtY2FsbC1yZWNvcmQiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNWEyZWM0MDJhNWE2NzcxOTkwZjg4Mzk2OTA1ZjVkMTUzMjU2YThlMWVhNGM3YjFmYzQzMzU2NTVmNTU3NGEzOCJ9LCJuYW1lIjoidG9vbC1jYWxsOmMxIn1dfQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"7983f018530ce1d206ec9dee5aa6527d4fba7022a80f1d1ed70953f611fb15ad\",\"sig\":\"oPE/YxqLZeR5eksCouDs/TNnBeMHSc4vJ8xMyvJaoQ+/zRAMOUlkCBFvI9N23KLbNnSoo++mjCsB7JpQvQq3Bw==\"}]}",
+    "trust": {
+      "grantRootKeyIds": [
+        "30034dce5d5a319377deda20dec28b6027691eae655318b9ec824dbcdaf477db"
+      ],
+      "possessionSkewSeconds": 120,
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "oECJigb9Dj4skDcaYYj97ftjXWBaZVkdrtKLk/ewZBY=",
+            "bob": "vr/HiXEmCX8noRLQjlCfD+KYYSEEOFsEeAYeKsFRFDo=",
+            "carol": "OTxfGF9xADl5+nDxKsr4/HQx9msljbR4MqIh0Lqc7PU="
+          },
+          "policyId": "pay",
+          "threshold": 2
+        }
+      },
+      "recordSigners": [
+        "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVESpphDZLSe6njv2GN8TBpEFOnpsJ57Vzej0Zt93j0=\n-----END PUBLIC KEY-----\n"
+      ],
+      "revocations": {
+        "lists": [
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-01-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": null,
+              "seq": 1,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "YH0Q0n36nSJEAnWem6CivBjZsPiUXaw6evrqHDltslgStG858nIDBqpCHenWWSuV4Aq1u5cAYldPKFCEM/XvDQ=="
+          },
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-07-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": "sha256:b01aaef5fcb7d4f090da49fd93c0561becb9171e56e6b61a494f04d9c3ead8b9",
+              "seq": 2,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "yHlr9qnWR0wuBfKmTOYZS4zSvdpWJfkBR3dk0o+OK9L3qcDQpfs/b8uolIkrHGXvEO9slzWI1Rf0X9AK6M3YDA=="
+          }
+        ],
+        "rootKeyIds": [
+          "97a93424f96d42c13f8193a5e46f5a8630f8607e88c890de3b68dd947376423b"
+        ]
+      },
+      "waiveRevocation": false
+    }
+  },
+  {
+    "delegations": [
+      {
+        "body": {
+          "custody": "ours",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "record",
+          "notAfter": "2026-06-01T00:05:00Z",
+          "notBefore": "2026-05-31T23:55:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "B6V0Ppd71di91jpT5Hezhp2xT1UGolgFhNzkkL+0o4gQvC3xFpMJjSKtJjfxHg1K9RFjIrWVxNIy5w8uSrBaDw=="
+      },
+      {
+        "body": {
+          "custody": "ours",
+          "format": "probity-key-delegation/v2",
+          "hierarchy": "record",
+          "notAfter": "2026-06-01T00:05:00Z",
+          "notBefore": "2026-05-31T23:55:00Z",
+          "rootKeyId": "323a2bbfdb5017cd9617a97294039a988b4060b8fe5d79372f0d84c7034be95d",
+          "rootProvenance": {
+            "backend": "local"
+          },
+          "sessionKey": "cjJ8c3PyXoOECAu2PR/9m01Qmc4OTr+z/9Jp4EX684Q=",
+          "tenant": "tenant-a",
+          "windowS": 600
+        },
+        "sig": "B6V0Ppd71di91jpT5Hezhp2xT1UGolgFhNzkkL+0o4gQvC3xFpMJjSKtJjfxHg1K9RFjIrWVxNIy5w8uSrBaDw=="
+      }
+    ],
+    "description": "one certificate given twice is one certificate: allow",
+    "expected": {
+      "decision": "allow",
+      "problems": [],
+      "reason": null,
+      "revocation": "checked",
+      "revocationHead": {
+        "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
+        "issuedAt": "2026-07-01T00:00:00Z",
+        "seq": 2
+      }
+    },
+    "family": "signed",
+    "id": "RS12",
+    "record": "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiI1YTJlYzQwMmE1YTY3NzE5OTBmODgzOTY5MDVmNWQxNTMyNTZhOGUxZWE0YzdiMWZjNDMzNTY1NWY1NTc0YTM4IiwiYXQiOiIyMDI2LTA2LTAxVDAwOjAwOjAwWiIsImF1dGhvcml0eSI6eyJhcmdzQjY0IjoiZXlKaGJXOTFiblJmWTJWdWRITWlPakV5TURBc0ltTjFjbkpsYm1ONUlqb2lWVk5FSW4wPSIsImNoYWluIjpbeyJib2R5Ijp7ImNuZiI6eyJqa3QiOiJQMk5PVkxRWG5ybGk4M05sbzRCOFNsZEhsZDBGenVWU0gzNFVfOFNtcVBvIn0sImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLTMzZDZhNDA5IiwiaG9sZGVyS2V5IjoiS3BzYnFWNUlFN3JJM01yeWhZN09NU1JscU1GMi9jYXRPZFZKODc1M3djRT0iLCJpc3N1ZXJLZXkiOiJrd2YzZndKekRwQjhlMFArT0d1UXZQTEZTTW9RaDZaTkQ2bUQwa2k4bHlFPSIsIm1heERlcHRoIjowLCJub3RCZWZvcmUiOiIyMDI2LTAxLTAxVDAwOjAwOjAwWiIsInBhcmVudCI6bnVsbCwidG9vbHMiOnsicmVmdW5kIjp7ImFwcHJvdmFsIjoibm9uZSIsImFyZ3MiOnsiYW1vdW50X2NlbnRzIjp7Im1heCI6NTAwMCwibWluIjoxLCJ0eXBlIjoicmFuZ2UifSwiY3VycmVuY3kiOnsidHlwZSI6Im9uZV9vZiIsInZhbHVlcyI6WyJVU0QiLCJFVVIiXX19fX19LCJzaWciOiJnYkt0SERGNU8zSjlBRnlBcHRDTXdjdUY2UFJrWitLaDdBbDFDeWNNa01IRHVQbldoTkZWVUZqTnFGMkM4dHFwNjZIeVdhc0E3V2N3V1hpRXplVm5DZz09In1dLCJjdHgiOnt9LCJncmFudERpZ2VzdCI6IjI3MWY0MWE0MDdkZDAxODg4NjdlMjlkZjczNGRjYWVmMDRhMjcwMTQwYzUyNTA0YWQ0NzkyNWFjYWU1N2M3MWMiLCJraW5kIjoiZ3JhbnQiLCJwb3NzZXNzaW9uIjp7ImlhdCI6MTc4MDI3MjAwMCwiamt0IjoiUDJOT1ZMUVhucmxpODNObG80QjhTbGRIbGQwRnp1VlNIMzRVXzhTbXFQbyIsImp0aSI6InByb29mLTEiLCJtZXRob2QiOiJkcG9wIn19LCJjb250ZXh0Ijp7fSwiZGVjaXNpb24iOiJhbGxvdyIsImV4Y2VwdGlvbkRpZ2VzdCI6bnVsbCwiZ3JhbnREaWdlc3QiOiIyNzFmNDFhNDA3ZGQwMTg4ODY3ZTI5ZGY3MzRkY2FlZjA0YTI3MDE0MGM1MjUwNGFkNDc5MjVhY2FlNTdjNzFjIiwib3V0Y29tZSI6bnVsbCwicGVybWl0SWQiOiJlZDJiNzgzZTQ2NGRkYjVjZjExNjFmMDE2YTE2YzJmNWMwN2I4YmUxNWE0NjI2ZmNiODA3OTQ5MWRmMDhhYTI2IiwicGhhc2UiOiJhdXRob3JpemUiLCJwcmV2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsInByaW5jaXBhbHMiOm51bGwsInJlYXNvbiI6ImdyYW50IiwicmVzdWx0U2hhMjU2IjpudWxsLCJydW5JZCI6InIxIiwic2VxIjoxLCJ0aHJlc2hvbGQiOm51bGwsInRvb2wiOiJyZWZ1bmQiLCJ0b29sQ2FsbElkIjoiYzEiLCJ1bmNlcnRhaW5FZmZlY3QiOm51bGx9LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Rvb2wtY2FsbC1yZWNvcmQiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiNWEyZWM0MDJhNWE2NzcxOTkwZjg4Mzk2OTA1ZjVkMTUzMjU2YThlMWVhNGM3YjFmYzQzMzU2NTVmNTU3NGEzOCJ9LCJuYW1lIjoidG9vbC1jYWxsOmMxIn1dfQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"7983f018530ce1d206ec9dee5aa6527d4fba7022a80f1d1ed70953f611fb15ad\",\"sig\":\"oPE/YxqLZeR5eksCouDs/TNnBeMHSc4vJ8xMyvJaoQ+/zRAMOUlkCBFvI9N23KLbNnSoo++mjCsB7JpQvQq3Bw==\"}]}",
+    "trust": {
+      "grantRootKeyIds": [
+        "30034dce5d5a319377deda20dec28b6027691eae655318b9ec824dbcdaf477db"
+      ],
+      "possessionSkewSeconds": 120,
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "oECJigb9Dj4skDcaYYj97ftjXWBaZVkdrtKLk/ewZBY=",
+            "bob": "vr/HiXEmCX8noRLQjlCfD+KYYSEEOFsEeAYeKsFRFDo=",
+            "carol": "OTxfGF9xADl5+nDxKsr4/HQx9msljbR4MqIh0Lqc7PU="
+          },
+          "policyId": "pay",
+          "threshold": 2
+        }
+      },
+      "recordSigners": [
+        "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAXVESpphDZLSe6njv2GN8TBpEFOnpsJ57Vzej0Zt93j0=\n-----END PUBLIC KEY-----\n"
+      ],
+      "revocations": {
+        "lists": [
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-01-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": null,
+              "seq": 1,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "YH0Q0n36nSJEAnWem6CivBjZsPiUXaw6evrqHDltslgStG858nIDBqpCHenWWSuV4Aq1u5cAYldPKFCEM/XvDQ=="
+          },
+          {
+            "body": {
+              "entries": [],
+              "issuedAt": "2026-07-01T00:00:00Z",
+              "issuerKey": "lEkvq9Rkpl2k6XQ4bgd8s1EsmKLLJP568s/AjcTiZFk=",
+              "listId": "rl",
+              "previous": "sha256:b01aaef5fcb7d4f090da49fd93c0561becb9171e56e6b61a494f04d9c3ead8b9",
+              "seq": 2,
+              "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+            },
+            "sig": "yHlr9qnWR0wuBfKmTOYZS4zSvdpWJfkBR3dk0o+OK9L3qcDQpfs/b8uolIkrHGXvEO9slzWI1Rf0X9AK6M3YDA=="
+          }
+        ],
+        "rootKeyIds": [
+          "97a93424f96d42c13f8193a5e46f5a8630f8607e88c890de3b68dd947376423b"
+        ]
+      },
+      "waiveRevocation": false
+    }
+  },
+  {
     "delegations": [],
     "description": "the signer key revoked",
     "expected": {

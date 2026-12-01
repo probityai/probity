@@ -3503,7 +3503,7 @@
   {
    "code": "record_delegation_invalid",
    "check": "authority.record",
-   "meaning": "a session key certificate supplied with the record was not signed by a pinned record signer",
+   "meaning": "a session key certificate supplied with the record is refused: not signed by a pinned record signer, not a record-hierarchy certificate, or one of two that differ for one session key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_delegation_invalid"
   },
   {
@@ -4001,7 +4001,7 @@
   {
    "code": "session_key_delegation_invalid",
    "check": "journal.verify",
-   "meaning": "a session key certificate in the journal does not verify under a pinned root",
+   "meaning": "a session key certificate in the journal is refused: not signed by a pinned root, not a record-hierarchy certificate, or one of two that differ for one session key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/session_key_delegation_invalid"
   },
   {

@@ -9,7 +9,9 @@ the same decision, reason and problems in the same order.
 
 The trust document is ``{"recordSigners": [PEM], "grantRootKeyIds": [id], "quorumPolicies": {id: policy},
 "revocations": {"rootKeyIds": [id], "lists": [signed list]} (absent: none pinned), "waiveRevocation": bool,
-"possessionSkewSeconds": int}``. Every chain these vectors pin has a head issued at or after the record's ``at``,
+"possessionSkewSeconds": int}``. ``waiveRevocation`` is a JSON boolean and ``possessionSkewSeconds`` a whole number of
+seconds, 0 or more: a reader that finds anything else (a text ``"false"``, a ``0``, a ``true`` skew) refuses the trust
+document rather than reading its truthiness, because a value that only looks like a waiver must never waive. Every chain these vectors pin has a head issued at or after the record's ``at``,
 except the cases that test exactly that.
 
 ``exception_vectors()`` writes ``vectors/shared/exceptions.json`` (the exception check, every refusal and every
@@ -143,9 +145,10 @@ def line(pred: Mapping[str, Any], at: str, signer: Any = GATE) -> str:
     return json.dumps(sign_envelope(signer, payload), sort_keys=True, separators=(",", ":"))
 
 
-def certificate(session: Signer, root: Signer, not_before: str, not_after: str) -> dict[str, Any]:
+def certificate(session: Signer, root: Signer, not_before: str, not_after: str, *, hierarchy: str = "record",
+                custody: str = "ours") -> dict[str, Any]:
     """A ``probity-key-delegation/v2`` certificate, built as ``signing.delegate`` builds one, for a fixed key."""
-    content = {"custody": "ours", "format": DELEGATION_FORMAT, "hierarchy": "record", "notAfter": not_after,
+    content = {"custody": custody, "format": DELEGATION_FORMAT, "hierarchy": hierarchy, "notAfter": not_after,
                "notBefore": not_before, "rootKeyId": root.key_id, "rootProvenance": {"backend": "local"},
                "sessionKey": raw_public(session), "tenant": "tenant-a", "windowS": 600}
     return {"body": content, "sig": _b64(root.sign(DELEGATION_DOMAIN + canonical(content)))}
@@ -191,7 +194,7 @@ def trust_from_doc(doc: Mapping[str, Any]) -> Trust:
     if "revocations" in doc:
         revocations = RevocationState.from_lists(doc["revocations"]["lists"], doc["revocations"]["rootKeyIds"])
     return Trust(grant_root_key_ids=frozenset(doc["grantRootKeyIds"]), quorum_policies=dict(doc["quorumPolicies"]),
-                 revocations=revocations, waive_revocation=bool(doc.get("waiveRevocation", False)),
+                 revocations=revocations, waive_revocation=doc.get("waiveRevocation", False),
                  possession_skew_seconds=doc["possessionSkewSeconds"])
 
 
@@ -307,6 +310,10 @@ def _signed_rows() -> list[dict[str, Any]]:
     cert = certificate(SESSION, GATE, "2026-05-31T23:55:00Z", "2026-06-01T00:05:00Z")
     stranger = certificate(SESSION, DELEGATOR, "2026-05-31T23:55:00Z", "2026-06-01T00:05:00Z")
     late = "2026-06-01T00:05:00Z"
+    other_hierarchy = certificate(SESSION, GATE, "2026-05-31T23:55:00Z", "2026-06-01T00:05:00Z", hierarchy="identity")
+    customer_authority = certificate(SESSION, GATE, "2026-05-31T23:55:00Z", "2026-06-01T00:05:00Z",
+                                     hierarchy="authority", custody="customer")
+    elsewhere = certificate(SESSION, GATE, "2026-05-01T00:00:00Z", "2026-05-01T00:10:00Z")
     rows = [
         case("RS01", "signed", "a pinned record signer signed the record: allow", line(pred, AT), doc),
         case("RS02", "signed", "a bare statement, no envelope", json.dumps(body_of(pred, AT), sort_keys=True), doc),
@@ -318,6 +325,16 @@ def _signed_rows() -> list[dict[str, Any]]:
              line(grant_predicate(chain, late), late, SESSION), doc, [cert]),
         case("RS07", "signed", "a certificate signed by a key that is not a pinned record signer",
              line(pred, AT, SESSION), doc, [stranger]),
+        case("RS08", "signed", "a pinned signer certified the session key for the identity hierarchy, not record",
+             line(pred, AT, SESSION), doc, [other_hierarchy]),
+        case("RS09", "signed", "a pinned signer certified the session key for the authority hierarchy, customer custody",
+             line(pred, AT, SESSION), doc, [customer_authority]),
+        case("RS10", "signed", "two different certificates for one session key, the one covering at first: refused",
+             line(pred, AT, SESSION), doc, [cert, elsewhere]),
+        case("RS11", "signed", "the same two certificates, the one covering at second: the same verdict",
+             line(pred, AT, SESSION), doc, [elsewhere, cert]),
+        case("RS12", "signed", "one certificate given twice is one certificate: allow", line(pred, AT, SESSION), doc,
+             [cert, copy.deepcopy(cert)]),
     ]
     for kind, ident, what in (("key", GATE.key_id, "the signer key"), ("permit", str(pred["permitId"]), "the permit")):
         for n, (offset, verdict) in enumerate(((-3600, "revoked"), (0, "revoked at exactly at"),

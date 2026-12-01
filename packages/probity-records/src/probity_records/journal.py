@@ -21,7 +21,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .authority import GRANT_ALLOW, Trust, check_authority, signer_problems
+from .authority import GRANT_ALLOW, SessionKeys, Trust, check_authority, signer_problems
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
     admitted_loads,
@@ -40,7 +40,7 @@ from .identity import AUTONOMOUS, check_principals, sponsor_id, strict_shortfall
 from .possession import DEFAULT_SKEW, duplicate_proofs
 from .quorum import count_bindings
 from .records import TOOL_CALL_RECORD, judge_approval_binding, judge_uncertain_effect
-from .signing import Delegation, verify_delegation
+from .signing import Delegation, SigningError
 
 GENESIS = "0" * 64
 CHECKPOINT_TYPE = identifier("agent-evidence-vectors/predicate/v1/tool-call-journal-checkpoint")
@@ -126,6 +126,11 @@ class Journal:
         certificate = getattr(signer, "certificate", None)
         if certificate is None:
             return
+        body = certificate.get("body") if isinstance(certificate, Mapping) else None
+        if not isinstance(body, Mapping) or body.get("hierarchy") != "record":
+            # every reader refuses a line signed by a key certified for another hierarchy (authority.SessionKeys), so
+            # such a key never writes one
+            raise SigningError("a journal is signed by a record session key: the certificate names another hierarchy")
         keys = self.directory / KEYS_FILE
         line = json.dumps(certificate, sort_keys=True, separators=(",", ":"))
         lock = self.directory / (JOURNAL_FILE + ".lock")
@@ -266,18 +271,17 @@ def _keys(public_pems: Iterable[bytes]) -> list[Any]:
 
 
 def _delegations(directory: Path, roots: list[Any], failures: list[str]) -> dict[str, Delegation]:
-    """Session keys certified by a pinned root; a certificate no pinned root signed is a failure."""
-    found: dict[str, Delegation] = {}
+    """The record session keys a pinned root certified (``authority.SessionKeys``, the rule ``check_signed_record``
+    reads too); a certificate that rule refuses is a failure."""
+    keys = SessionKeys(roots)
     for n, line in enumerate(_whole_lines(directory / KEYS_FILE)[0], 1):
         if not line.strip():
             continue
         try:
-            d = verify_delegation(admitted_loads(line), roots)
+            keys.add(admitted_loads(line))
         except (ValueError, TypeError) as exc:
             failures.append(f"keys_line_{n}:session_key_delegation_invalid:{exc}")
-            continue
-        found[d.session_key_id] = d
-    return found
+    return keys.found
 
 
 NO_APPROVAL_REQUIRED = "no_approval_required"
