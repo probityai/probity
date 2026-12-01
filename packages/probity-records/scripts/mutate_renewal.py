@@ -1,0 +1,165 @@
+"""Mutation check of the renewal records: switch off each guard in turn; the renewal tests must turn red every time.
+
+Run from packages/probity-records: ``uv run python scripts/mutate_renewal.py``. Exit 0 when every mutant is killed, 1
+when one survives (the tests do not hold that guard) or its target text is not in the module exactly once, 2 when
+the unmutated tests are not green. A mutant whose tests do not finish within the time bound (a walk that no longer
+stops on a cyclic body) counts as killed: the tests did not pass.
+"""
+
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+MODULE = Path("src/probity_records/renewal.py")
+TESTS = ["tests/test_renewal.py", "tests/test_renewal_epoch.py", "tests/test_renewal_refusal.py"]
+BOUND_S = 300
+MUTANTS = {
+    # the log's facts
+    "facts-keep-closed-epoch": (
+        "        return req.epoch < self.epoch or (req.epoch == self.epoch and",
+        "        return (req.epoch == self.epoch and",
+    ),
+    "facts-keep-behind-log": (
+        "        return req.epoch < self.epoch or (req.epoch == self.epoch and req.issued_at < self.newest_ms - self.skew_ms)",
+        "        return req.epoch < self.epoch",
+    ),
+    "facts-hide-judged": (
+        "        if req.digest in self.judged:\n            return False",
+        "        if False:\n            return False",
+    ),
+    "facts-unvalidated": (
+        '        _int(self.epoch, "epoch"), _int(self.newest_ms, "newest_ms"), _int(self.skew_ms, "skew_ms")\n'
+        "        if not isinstance(self.judged, frozenset):\n"
+        '            raise RenewalError("renewal_digest_invalid", "judged is a set of digests")\n'
+        "        for digest in self.judged:\n"
+        '            _digest(digest, "a judged request")\n',
+        "        pass\n",
+    ),
+    # dead requests
+    "chain-keeps-dead": ("        if not dead(shaped):\n", "        if True:\n"),
+    "fork-keeps-dead": ("    if dead(a) or dead(b):\n", "    if False:\n"),
+    "dead-any-code": (
+        '        if body["instance"] == instance and body["code"] in DEAD_CODES:',
+        '        if body["instance"] == instance:',
+    ),
+    "refusal-instance-ignored": (
+        '        if body["instance"] == instance and body["code"] in DEAD_CODES:',
+        '        if body["code"] in DEAD_CODES:',
+    ),
+    # the refusal record
+    "refusal-code-open": (
+        '    if not isinstance(body["code"], str) or body["code"] not in REFUSAL_CODES:',
+        '    if not isinstance(body["code"], str):',
+    ),
+    "writer-code-open": (
+        '            "requestDigest": request_digest, "type": REFUSAL_TYPE}  # fmt: skip\n'
+        "    _string_names(body)\n    check_refusal_body(body)\n",
+        '            "requestDigest": request_digest, "type": REFUSAL_TYPE}  # fmt: skip\n'
+        "    _string_names(body)\n",
+    ),
+    "refusal-root-unchecked": (
+        "            root.verify(sig, message)\n"
+        "        except InvalidSignature:\n"
+        "            continue\n"
+        '        if body["authority"] != key_id(root):\n'
+        '            raise RenewalError("renewal_authority_mismatch", "authority names another key")\n'
+        "        return body\n"
+        '    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")',
+        "            pass\n"
+        "        except InvalidSignature:\n"
+        "            continue\n"
+        '        if body["authority"] != key_id(root):\n'
+        '            raise RenewalError("renewal_authority_mismatch", "authority names another key")\n'
+        "        return body\n"
+        '    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")',
+    ),
+    # type before members, version 2
+    "type-before-members": (
+        "    if not _is(kind, REQUEST_TYPE):\n"
+        '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n'
+        "    if set(body) != _REQUEST:\n"
+        '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n',
+        "    if set(body) != _REQUEST:\n"
+        '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n'
+        "    if not _is(kind, REQUEST_TYPE):\n"
+        '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n',
+    ),
+    "request-domain-v1": (
+        'REQUEST_DOMAIN = b"probity-instance-renewal-v2\\x00"',
+        'REQUEST_DOMAIN = b"probity-instance-renewal-v1\\x00"',
+    ),
+    "grant-epoch-unchecked": (
+        '_int(body["issuedAt"], "issuedAt"), _int(body["epoch"], "epoch")\n    _text(body["instance"], "instance"), '
+        '_digest(body["requestDigest"], "requestDigest")\n    lease',
+        '_int(body["issuedAt"], "issuedAt")\n    _text(body["instance"], "instance"), '
+        '_digest(body["requestDigest"], "requestDigest")\n    lease',
+    ),
+    # the successor a grant certifies
+    "successor-unchecked": (
+        "    if req.successor is None or raw_public(cert.key) != req.successor:",
+        "    if req.successor is None:",
+    ),
+    "successor-counter-unchecked": (
+        "    if cert.counter != req.counter or cert.instance != req.instance:",
+        "    if cert.instance != req.instance:",
+    ),
+    "successor-instance-unchecked": (
+        "    if cert.counter != req.counter or cert.instance != req.instance:",
+        "    if cert.counter != req.counter:",
+    ),
+    "successor-missing-accepted": (
+        "        if req.successor is not None:\n"
+        '            raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant',
+        "        if False:\n"
+        '            raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant',
+    ),
+    # member names JCS would print as strings
+    "renewal-keys-open": ("                if not isinstance(name, str):\n", "                if False:\n"),
+    "names-depth-unbounded": (
+        "        if isinstance(item, (Mapping, list, tuple)) and level > _MAX_DEPTH:",
+        "        if False:",
+    ),
+}
+
+
+def green() -> bool:
+    try:
+        done = subprocess.run(
+            [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *TESTS],
+            capture_output=True,
+            text=True,
+            check=False,
+            timeout=BOUND_S,
+        )
+    except subprocess.TimeoutExpired:
+        return False
+    return done.returncode == 0
+
+
+def main() -> int:
+    original = MODULE.read_text(encoding="utf-8")
+    if not green():
+        print("CONTROL red: the unmutated tests fail")
+        return 2
+    survived = []
+    try:
+        for name, (old, new) in MUTANTS.items():
+            if original.count(old) != 1:
+                print(f"MUTANT {name}: the target text is not in the module exactly once")
+                survived.append(name)
+                continue
+            MODULE.write_text(original.replace(old, new), encoding="utf-8")
+            killed = not green()
+            print(f"MUTANT {name}: {'killed' if killed else 'SURVIVED'}")
+            if not killed:
+                survived.append(name)
+    finally:
+        MODULE.write_text(original, encoding="utf-8")
+    print(f"MUTATION {len(MUTANTS) - len(survived)} of {len(MUTANTS)} killed; survived={survived}")
+    return 1 if survived else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
