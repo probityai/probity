@@ -2,6 +2,7 @@
 (scripts/check_ci_batch_only.py)."""
 
 import importlib.util
+import os
 import sys
 import tempfile
 import unittest
@@ -625,6 +626,129 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             self.assertEqual(CHECK.main(["x", str(wf)]), 1)
             (wf / "ci.yaml").write_text(QUEUE_HEAD + "  pins:\n    if: github.event_name != 'schedule'\n")
             (wf / "broken.yml").unlink()
+            self.assertEqual(CHECK.main(["x", str(wf)]), 0)
+
+
+PUSH_OR = "${{{{ github.event_name == 'push' || {} }}}}"  # skipped in the queue exactly when the operand is false
+
+
+class TheQueueProofHasNoSlack(unittest.TestCase):
+    """One case for each place where a wrong answer would pass an event-tied skip (the mutation survivors)."""
+
+    def assertRefused(self, findings, *words):
+        self.assertTrue(findings, "accepted")
+        for w in words:
+            self.assertIn(w, " ".join(findings))
+
+    def test_only_needed_results_and_constant_outputs_are_event_independent(self):
+        source = ("  s:\n    outputs:\n      const: ${{ steps.x.outputs.v }}\n      ev: ${{ github.event_name }}\n"
+                  "      typed: 1.10\n      listed: [a]\n      bad: ${{ ( }}\n      loop: ${{ needs.s.outputs.loop }}\n")
+        for condition, ok in (
+            ("needs.s.result == 'success'", True),
+            ("needs.s.outputs.const == 'x'", True),
+            ("needs.s.outputs.typed == 'x'", True),       # a typed constant
+            ("needs.s.outputs['CONST'] == 'x'", True),    # keys match without regard to case
+            ("needs.s.outputs.undeclared == 'x'", True),  # null on every event
+            ("needs.s.outputs.ev == 'push'", False),
+            ("needs.s.outputs.listed == 'x'", False),     # a value this check cannot read
+            ("needs.s.outputs.bad == 'x'", False),
+            ("needs.s.outputs.loop == 'x'", False),
+            ("needs.s.outputs == 'x'", False),            # every output, one of which reads the event
+            ("needs.s.foo == 'x'", False),
+            ("needs.other.result == 'success'", False),   # not a need of this job
+            ("needs.s == 'x'", False),
+            ("toJSON(needs) == 'x'", False),
+        ):
+            with self.subTest(condition=condition):
+                findings = queue(source + f"  a:\n    needs: s\n    if: ${{{{ {condition} }}}}\n")
+                (self.assertEqual if ok else self.assertRefused)(findings, *([[]] if ok else ["job a"]))
+
+    def test_a_called_workflow_need_is_independent_only_when_it_declares_no_outputs(self):
+        call = "  s:\n    uses: ./.github/workflows/b.yml\n  a:\n    needs: s\n    if: needs.s.outputs.x == 'y'\n"
+        quiet = "on: workflow_call\njobs:\n  j:\n    runs-on: x\n"
+        loud = "on:\n  workflow_call:\n    outputs:\n      x:\n        value: ${{ jobs.j.outputs.x }}\njobs:\n  j:\n    runs-on: x\n"
+        self.assertEqual(queue(call, {"b.yml": quiet}), [])
+        self.assertRefused(queue(call, {"b.yml": loud}), "job a")
+
+    def test_inputs_are_independent_only_where_a_caller_binds_them_to_constants(self):
+        self.assertRefused(queue("  a:\n    if: inputs.x\n"), "job a")
+        callee = ("on:\n  workflow_call:\n    inputs:\n      x:\n        type: string\n"
+                  "jobs:\n  j:\n    if: ${{ inputs.x == 'run' }}\n")
+        self.assertEqual(queue("  a:\n    uses: ./.github/workflows/b.yml\n    with:\n      x: skip\n", {"b.yml": callee}), [])
+        self.assertRefused(queue("  a:\n    uses: ./.github/workflows/b.yml\n    with:\n      x: ${{ github.ref_name }}\n",
+                                 {"b.yml": callee}), "inputs.x")
+
+    def test_the_queue_context_holds_what_is_known_in_the_queue(self):
+        for condition in ("${{ github.event.merge_group && github.ref && github.ref_name }}",
+                          "${{ !inputs.x && github.event_name == 'merge_group' }}",
+                          "${{ !needs.nope && github.event_name == 'merge_group' }}",
+                          "${{ github.ref_type == 'branch' && github.event.action == 'checks_requested' }}"):
+            with self.subTest(condition=condition):
+                self.assertEqual(job_if(condition), [])
+        source = "  s:\n    outputs:\n      v: ${{ steps.x.outputs.v }}\n"
+        self.assertRefused(queue(source + f"  a:\n    needs: s\n    if: {PUSH_OR.format('!needs.s.outputs.undeclared')}\n"),
+                           "job a")
+
+    def test_an_output_value_is_read_only_when_its_text_is_exact(self):
+        for value, compare, ok in (
+            ("plain", "plain", True), ("${{ 'x' }}", "x", True), ("${{ github.event_name }}", "merge_group", True),
+            ("x-${{ vars.a }}", "x-", False), ("${{ ( }}", "", False), ("${{ fromJSON('1') }}", "1", False),
+        ):
+            with self.subTest(value=value):
+                block = (f"  p:\n    outputs:\n      v: {value}\n  q:\n    needs: p\n"
+                         f"    if: {PUSH_OR.format(f'needs.p.outputs.v == {compare!r}')}\n")
+                (self.assertEqual if ok else self.assertRefused)(queue(block), *([[]] if ok else ["job q"]))
+
+    def test_bound_inputs_take_github_defaults_and_values(self):
+        callee = ("on:\n  workflow_call:\n    inputs:\n      name:\n        type: string\n      flag:\n        type: boolean\n"
+                  "      count:\n        type: number\njobs:\n  j:\n    if: {}\n")
+        call = "  a:\n    uses: ./.github/workflows/b.yml\n{}"
+        for given, operand, ok in (
+            ("", "inputs.name == ''", True), ("", "!inputs.flag", True), ("", "inputs.count == ''", False),
+            ("    with:\n      name: plain\n", "inputs.name == 'plain'", True),
+            ("    with:\n      name: ${{ 'w' }}\n", "inputs.name == 'w'", True),
+            ("    with:\n      name: ${{ github.event_name }}\n", "inputs.name == 'merge_group'", True),
+            ("    with:\n      name: x-${{ vars.a }}\n", "inputs.name == 'x-'", False),
+            ("    with:\n      NAME: plain\n", "inputs.name == 'plain'", True),
+            ("    with:\n      flag: ${{ vars.a == 'x' }}\n", "inputs.flag", False),
+        ):
+            with self.subTest(given=given, operand=operand):
+                findings = queue(call.format(given), {"b.yml": callee.format(PUSH_OR.format(operand))})
+                (self.assertEqual if ok else self.assertRefused)(findings, *([[]] if ok else ["job j"]))
+
+    def test_call_depth_has_a_limit(self):
+        def chain(n: int) -> dict:
+            files = {f"w{i}.yml": f"on: workflow_call\njobs:\n  j:\n    uses: ./.github/workflows/w{i + 1}.yml\n"
+                     for i in range(1, n)}
+            files[f"w{n}.yml"] = "on: workflow_call\njobs:\n  j:\n    runs-on: x\n"
+            return files
+        top = "  a:\n    uses: ./.github/workflows/w1.yml\n"
+        self.assertEqual(queue(top, chain(CHECK.MAX_CALL_DEPTH)), [])
+        self.assertRefused(queue(top, chain(CHECK.MAX_CALL_DEPTH + 1)), "deeper than")
+
+    def test_the_plain_pull_request_proof_follows_needs_and_inputs(self):
+        gate = f"${{{{ {GATE} }}}}"
+        base = f"on: pull_request\njobs:\n  g:\n    if: {gate}\n"
+        self.assertEqual(pr_findings(base + f"  a:\n    if: ${{{{ !inputs.force && ({GATE}) }}}}\n"), [])
+        self.assertIn("job b", " ".join(pr_findings(base + "  a:\n    if: ${{ ( }}\n  b:\n    needs: a\n")))
+        self.assertIn("job r", " ".join(pr_findings(base + "  r:\n    if: always()\n")))
+        self.assertEqual(pr_findings(base + "  c:\n    needs: g\n"), [])
+        self.assertIn("job c", " ".join(pr_findings(base + "  c:\n    needs: g\n    if: always()\n")))
+
+    def test_main_reads_the_default_directory_or_the_one_given(self):
+        with tempfile.TemporaryDirectory() as d:
+            wf = Path(d, ".github/workflows")
+            wf.mkdir(parents=True)
+            (wf / "ci.yml").write_text(QUEUE_HEAD + "  a:\n    if: github.event_name == 'push'\n")
+            with mock.patch.object(CHECK, "check_dir", wraps=CHECK.check_dir) as seen:
+                old = Path.cwd()
+                try:
+                    os.chdir(d)
+                    self.assertEqual(CHECK.main(["x"]), 1)
+                finally:
+                    os.chdir(old)
+                self.assertEqual(seen.call_args.args[0], Path(".github/workflows"))
+            (wf / "ci.yml").write_text(QUEUE_HEAD + "  a:\n    if: github.event_name != 'schedule'\n")
             self.assertEqual(CHECK.main(["x", str(wf)]), 0)
 
 

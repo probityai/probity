@@ -242,12 +242,22 @@ def test_the_lexer_reads_what_github_reads(text, tree):
     assert wx.parse(text) == tree
 
 
-def test_nesting_has_a_limit():
-    wx.parse("(" * 30 + "a" + ")" * 30)
-    with pytest.raises(wx.ExprError):
-        wx.parse("(" * 200 + "a" + ")" * 200)
-    with pytest.raises(wx.ExprError):
-        wx.parse("!" * 200 + "a")
+@pytest.mark.parametrize("build,deepest", [
+    (lambda k: "(" * k + "a" + ")" * k, 99),        # each group adds an expression level below the top one
+    (lambda k: "!" * k + "a", 99),
+    (lambda k: "a" + ".b" * k, 99),                 # counted by depth() after parsing
+    (lambda k: " && ".join(["a"] * k), 100),
+])
+def test_nesting_has_an_exact_limit(build, deepest):
+    wx.parse(build(deepest))
+    with pytest.raises(wx.ExprError, match="nests deeper than 100"):
+        wx.parse(build(deepest + 1))
+
+
+def test_numbers_end_at_a_boundary():
+    assert wx.parse("1==1") == ("cmp", "==", ("num", "1"), ("num", "1"))
+    assert wx.parse("a[1.]") == ("index", ("ctx", "a"), ("num", "1."))
+    assert wx.parse("1.e5") == ("num", "1.e5")
 
 
 SUCCESS = ("call", "success", ())
