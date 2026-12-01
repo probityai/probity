@@ -8,6 +8,29 @@
   was issued before a line's `at` cannot hold a revocation in force at that time: the line is listed in
   `notEstablished` as `revocation_not_current` and the run is `NOT_ESTABLISHED`. `revocationHead` names the head every
   revocation verdict is relative to. A trust that both pins and waives is refused.
+- **Fixed: a session key certified for another hierarchy signed records.** The three hierarchies of
+  `probity-key-delegation/v2` are disjoint, but both record readers took any session key a pinned root certified, so a
+  key certified for `identity`, or for `authority` under customer custody (which gets round "a record root is never
+  customer"), signed records that verified. `verify_journal` and `check_signed_record` now read session keys through
+  one rule, `authority.SessionKeys`: a pinned root signed the certificate and it names `record`. Two certificates that
+  differ for one session key refuse that key whatever order they are given, so a verdict never turns on the order of
+  `keys.jsonl` (`delegation_session_key_ambiguous`; two identical ones are one). `verify_permit` takes only an
+  `authority` session key (`signing.verify_session_key(certificate, roots, hierarchy)`), and a `Journal` refuses to be
+  signed by a key of another hierarchy. A journal or a record that relied on the old reading now fails with
+  `session_key_delegation_invalid:delegation_hierarchy_not_record` or `record_delegation_invalid`.
+- **Fixed: `verify_journal` raised on a line that is not UTF-8, on a checkpoint whose key provenance is not an
+  object, and on a certificate whose declared window is near 2**53 seconds.** A journal line stays bytes, as the writer
+  hashed it, so a line that is not UTF-8 fails as that line and the chain goes on over its bytes; only ASCII
+  whitespace makes a line blank (the TypeScript reader agrees). The custody check reads the predicate of the verified
+  checkpoint and, when a custody is pinned and the checkpoint states none that can be compared, reports
+  `key_custody_provenance_malformed`. `windowS` is compared in whole microseconds, so a window past what a
+  `timedelta` holds is read (shared vector DG32) instead of raising `OverflowError` in `verify_delegation` and
+  `delegate`. The checkpoint, witness, custody and loss-report stages each refuse the run as `record_check_raised`
+  when they raise. Only the auditor's own mistakes (no key pinned, a trust of the wrong type) still raise.
+- **Changed: a `Trust` is typed.** `waive_revocation` must be a bool (the text `"false"` or a `0` is refused with
+  `TypeError`, in `Trust` and in a trust document), `possession_skew_seconds` a whole number of seconds, 0 or more,
+  and `identity_profile` one of `basic` or `strict`. A second reader reads a trust document's `waiveRevocation` the
+  same way: a value that only looks like a waiver never waives.
 - **Fixed: a malformed exception no longer makes the verifier raise.** The exception body, its scope, its times and
   its quorum are type-checked before any check reads them and refused as `exception_malformed:<member>`. A journal
   line whose check raises anyway is refused as `record_check_raised`, and a statement or predicate that is not an
@@ -23,7 +46,8 @@
   `exceptions.json`, `authority.json` and the seeded `authority_fuzz.json`, which hold a second reader to it.
 - **Registry:** new codes `exception_malformed`, `record_signature_unverified`, `record_delegation_invalid`,
   `record_statement_malformed`, `record_check_raised`, `possession_iat_outside_skew`, `phase_out_of_scope`,
-  `decision_out_of_scope`, `reason_out_of_scope`, `revocation_not_pinned`, `revocation_not_current`;
+  `decision_out_of_scope`, `reason_out_of_scope`, `revocation_not_pinned`, `revocation_not_current`,
+  `key_custody_provenance_malformed`;
   `authority_args_are_not_the_call_arguments` is retagged `authority.record`, since grant records report it too.
 
 - **Fixed: an allow that names a grant key but carries no possession record is now refused.** Both readers, Python and

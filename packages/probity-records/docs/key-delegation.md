@@ -23,6 +23,11 @@ certificate is `{"body": {...}, "sig": "<base64>"}` and carries no other member.
 | `rootProvenance` | a JSON object naming the root's backend (`{"backend": "aws-kms", "key": "arn:..."}`); it describes custody for people and selects nothing |
 | `sessionKey` | the session key's raw 32-byte Ed25519 public key, canonical base64 |
 
+Every reader that accepts a session key as a signer states the hierarchy it needs: a journal line and a record are
+signed by a `record` key (`authority.SessionKeys`), a permit by an `authority` key (`signing.verify_session_key`). A
+certificate that names another hierarchy is refused, whatever its custody. Two different certificates for one session
+key refuse that key, in whatever order they are read.
+
 The scope (hierarchy, custody, tenant, window) is in the signed body, so a verifier compares it with the scope its
 own pin for that root gives. Nothing in the certificate selects a key, a hierarchy or a root: every pinned root is
 tried, and the root that verifies must be the one `rootKeyId` names.

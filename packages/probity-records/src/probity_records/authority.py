@@ -302,7 +302,8 @@ def check_signed_record(line: Any, keys: Iterable[bytes], delegations: Iterable[
 
     ``keys`` are the public keys (PEM or raw) of the record signers the auditor pins. ``delegations`` are session key
     certificates (``signing.delegate``) the auditor supplies; each must be signed by a pinned record signer
-    (``record_delegation_invalid`` otherwise), and the session keys they certify may sign the record. ``trust`` is
+    and name the ``record`` hierarchy, with no second certificate for the same session key that differs
+    (``record_delegation_invalid`` otherwise); the session keys they certify may sign the record. ``trust`` is
     mandatory. Returns ``{"decision", "reason", "problems", "revocation", "revocationHead"}``: ``problems`` are the deny
     codes in the order the checks append them (the journal's own order), ``reason`` is the first, or the reason the
     verdict is not established. Never raises on any record: a check that raises fails the record closed

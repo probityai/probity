@@ -798,7 +798,9 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     ``PASS``: no list issued before ``at`` can hold a revocation in force at ``at``. ``revocationHead`` names the head
     every revocation verdict is relative to.
 
-    Nothing a record holds makes this raise: a check that raises refuses its line (``record_check_raised``).
+    Nothing a record holds makes this raise: a line that is not UTF-8, a checkpoint or note of any shape, a certificate
+    of any content, a check that raises (its line, or the run when the stage is not a line, is refused as
+    ``record_check_raised``). Only the auditor's own mistakes raise: no key pinned, a ``trust`` of the wrong type.
     """
     roots = _keys(public_pems)
     p = Path(path)
