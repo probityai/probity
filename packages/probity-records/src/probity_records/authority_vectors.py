@@ -295,6 +295,8 @@ def exception_vectors() -> list[dict[str, Any]]:
         ("EX19", "malformed: a text member is a number",
          _with_evidence(valid, lambda e: e["exception"].__setitem__("owner", 7))),
         ("EX20", "the exception is absent", _with_evidence(valid, lambda e: e.pop("exception"))),
+        ("EX21", "malformed: a scope constraint holds an integer canonical JSON cannot print, so no digest exists",
+         _with_evidence(valid, lambda e: e["exception"]["scope"]["args"]["amount_cents"].__setitem__("max", 2**60))),
     ]
     return [case(vid, "exception", description, line(pred, AT), doc) for vid, description, pred in rows]
 
