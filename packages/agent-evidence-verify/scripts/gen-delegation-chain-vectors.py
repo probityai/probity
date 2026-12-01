@@ -57,8 +57,8 @@ def fingerprint(parent: dict[str, Any], encoding: str = "absent") -> dict[str, A
     elif encoding == "base64":
         record.update(encoding_id=2, encoding="Base64", value=base64.b64encode(digest).decode("ascii"))
     elif encoding == "base64url":
-        record.update(encoding_id=3, encoding="Base64URL",
-                      value=base64.urlsafe_b64encode(digest).decode("ascii").rstrip("="))
+        # RFC 4648 section 5 with the section 3.2 padding: OCSF cites RFC 4648 and states no exception.
+        record.update(encoding_id=3, encoding="Base64URL", value=base64.urlsafe_b64encode(digest).decode("ascii"))
     return record
 
 
@@ -162,8 +162,33 @@ def cases() -> list[Case]:
 
     add("hex-upper-case", "the leaf names its parent in upper-case hex with encoding_id Hex", ok,
         _edit(lambda nodes: relink(nodes, {"leaf": "hex-upper"})))
-    add("base64-encodings", "the middle names the root in Base64 and the leaf names the middle in Base64URL", ok,
+    add("base64-encodings", "the middle names the root in Base64 and the leaf names the middle in Base64URL, each "
+        "padded as RFC 4648 section 3.2 requires", ok,
         _edit(lambda nodes: relink(nodes, {"middle": "base64", "leaf": "base64url"})))
+
+    def float_twin(over_scoped):
+        def change(nodes):
+            nodes["middle"]["approvers"] = [{"uid": "u-2001", "name": "approver-mid", "type_id": 1}]
+            relink(nodes)
+            if over_scoped:
+                _over_scoped(nodes)
+            twin = copy.deepcopy(nodes["middle"])
+            twin["approvers"][0]["type_id"] = 1.0
+            return [event("evt-mid-0", twin, 1795000065000), *export(nodes)]
+        return change
+    add("float-twin-before-the-bound-parent",
+        "a copy of the middle that writes an approver's type_id 1 as 1.0 comes first; RFC 8785 writes both alike, "
+        "but they are two objects, and the leaf's fingerprint still selects the real middle", ok,
+        _edit(float_twin(False)))
+
+    def dt_twin(nodes):
+        twin = copy.deepcopy(nodes["root"])
+        twin["expiration_time_dt"] = "2026-11-19T08:26:40.000Z"
+        return [event("evt-root-0", twin, 1795000005000), event(RECORD_UID, nodes["root"], 1795000010000)]
+    add("record-delegation-beside-its-own-copy",
+        "the record's delegation is the pinned root, and another event carries the same root with a Date/Time "
+        "sibling added: one delegation", ("supported", "record_delegation_is_pinned_root"), _edit(dt_twin),
+        {"issuer_uid": ISSUER, "uid": "dl-root-1"})
 
     def unscoped_root(nodes):
         del nodes["root"]["audience"]
@@ -190,6 +215,10 @@ def cases() -> list[Case]:
     # -- contradictions -------------------------------------------------------------------------------------
     add("over-scoped-leaf", "the leaf holds orders:write, which its bound parent lacks",
         ("contradicted", "scope_widened"), _edit(_over_scoped))
+    add("float-twin-hides-no-contradiction",
+        "the over-scoped leaf, with a copy of its middle that writes an approver's type_id 1 as 1.0 first in the "
+        "export: the copy is another object, so the real middle is still bound and the leaf still widens",
+        ("contradicted", "scope_widened"), _edit(float_twin(True)))
 
     def beside(nodes):
         _over_scoped(nodes)
@@ -306,6 +335,28 @@ def cases() -> list[Case]:
     add("chain-uid-repeated", "the middle's parent carries the leaf's uid: the walk would pass one uid twice",
         ("not_established", "chain_uid_repeated"), _edit(repeated_uid))
 
+    def impostor_root(nodes):
+        widened = copy.deepcopy(nodes["root"])
+        widened["scopes"] = [*widened["scopes"], "admin:*"]
+        widened["expiration_time"] += 10**9
+        del widened["audience"]
+        return [event("evt-root-1", nodes["root"], 1795000010000), event(RECORD_UID, widened, 1795000130000)]
+    add("record-delegation-differs-from-the-pinned-root",
+        "the record's delegation names no parent and carries the pinned root's uid with wider scopes, no audience and "
+        "a later expiry, while the real root rides on another event: the uid names two delegations",
+        ("not_established", "record_delegation_uid_reused"), _edit(impostor_root),
+        {"issuer_uid": ISSUER, "uid": "dl-root-1"})
+
+    def number_type_twin(nodes):
+        nodes["root"]["approvers"][0]["type_id"] = 1
+        twin = copy.deepcopy(nodes["root"])
+        twin["approvers"][0]["type_id"] = 1.0
+        return [event("evt-root-1", twin, 1795000010000), event(RECORD_UID, nodes["root"], 1795000130000)]
+    add("record-delegation-differs-from-the-pinned-root-by-number-type",
+        "another event carries the pinned root's uid with an approver's type_id 1 written as 1.0: RFC 8785 writes "
+        "both alike, but they are two objects", ("not_established", "record_delegation_uid_reused"),
+        _edit(number_type_twin), {"issuer_uid": ISSUER, "uid": "dl-root-1"})
+
     add("root-of-another-issuer", "the consumer pins another issuer than the root's",
         ("not_established", "root_unpinned"), export(chain()), {"issuer_uid": "https://other-sts.example.com"})
     add("root-uid-not-pinned", "the consumer pins the issuer and another root uid",
@@ -332,6 +383,20 @@ def cases() -> list[Case]:
         return [*events, twin]
     add("record-uid-reused", "two different events carry the record's metadata.uid",
         ("not_established", "record_uid_reused"), _edit(reused))
+
+    def reused_by_number_type(nodes):
+        events = export(nodes)
+        twin = copy.deepcopy(events[-1])
+        twin["severity_id"] = 1.0
+        return [*events, twin]
+    add("record-uid-reused-by-number-type",
+        "two events carry the record's metadata.uid and differ only in severity_id 1 against 1.0, which RFC 8785 "
+        "writes alike: they are two events", ("not_established", "record_uid_reused"), _edit(reused_by_number_type))
+
+    def exported_twice(nodes):
+        events = export(nodes)
+        return [*events, copy.deepcopy(events[-1])]
+    add("record-exported-twice", "the record event appears twice, identical: one event", ok, _edit(exported_twice))
 
     def without(nodes):
         events = export(nodes)
@@ -372,6 +437,42 @@ def cases() -> list[Case]:
     add("malformed-fingerprint-off-the-walk",
         "a delegation the record's chain never reaches declares Hex and holds no hex value", REFUSED,
         _edit(off_the_walk))
+
+    def prefixed_hex(nodes):
+        fingerprint = nodes["leaf"]["parent_fingerprint"]
+        fingerprint.update(encoding_id=1, encoding="Hex", value="sha256:" + fingerprint["value"])
+    add("prefixed-value-declared-hex",
+        "the leaf's fingerprint declares Hex and its value carries a sha256: prefix, which Hex cannot hold", REFUSED,
+        _edit(prefixed_hex))
+
+    def unpadded_url(nodes):
+        fingerprint = nodes["leaf"]["parent_fingerprint"]
+        fingerprint.update(encoding_id=3, encoding="Base64URL",
+                           value=base64.urlsafe_b64encode(bytes.fromhex(fingerprint["value"])).decode().rstrip("="))
+    add("base64url-without-padding",
+        "the leaf's fingerprint declares Base64URL and drops the padding RFC 4648 section 3.2 requires", REFUSED,
+        _edit(unpadded_url))
+
+    def null_delegation(nodes):
+        events = export(nodes)
+        events[0]["delegation"] = None
+        return events
+    add("delegation-null-on-another-event",
+        "an event the chain never reaches carries delegation null: OCSF has no null value, so it is no delegation "
+        "object", REFUSED, _edit(null_delegation))
+
+    def empty_scope(nodes):
+        nodes["root"]["scopes"] = [*nodes["root"]["scopes"], ""]
+        relink(nodes)
+    add("empty-scope-label-in-the-root",
+        "the root lists an empty scope label: the claim reads every string it types as nonempty, so the export is "
+        "refused, as an empty uid or audience is", REFUSED, _edit(empty_scope))
+
+    def datetime_not_a_datetime(nodes):
+        nodes["middle"]["expiration_time_dt"] = "2026-11-19T08:26:40.000Z\n"
+    add("datetime-sibling-not-a-datetime",
+        "the middle's expiration_time_dt ends in a newline, which OCSF datetime_t does not match", REFUSED,
+        _edit(datetime_not_a_datetime))
 
     def short_base64(nodes):
         nodes["leaf"]["parent_fingerprint"].update(encoding_id=2, encoding="Base64",

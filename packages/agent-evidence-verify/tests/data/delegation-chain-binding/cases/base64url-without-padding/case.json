@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 3003,
+      "path": "events.json",
+      "sha256": "5664fc2a2af1a42cd477b70c4622d7185dc0470ba4cbfb88261ed9dcffe3ca6d"
+    }
+  },
+  "case_id": "base64url-without-padding",
+  "schema_version": "probity-case/v1"
+}

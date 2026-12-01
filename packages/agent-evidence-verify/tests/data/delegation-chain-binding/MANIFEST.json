@@ -103,7 +103,7 @@
       "id": "hex-upper-case"
     },
     {
-      "description": "the middle names the root in Base64 and the leaf names the middle in Base64URL",
+      "description": "the middle names the root in Base64 and the leaf names the middle in Base64URL, each padded as RFC 4648 section 3.2 requires",
       "expected": {
         "decision": "supported",
         "reason": "chain_bound_and_narrowing"
@@ -112,7 +112,7 @@
         {
           "bytes": 253,
           "path": "cases/base64-encodings/case.json",
-          "sha256": "250f5d5d51ce1c5c25ee48ba2e4cfe4d74e8ba3ece82ac620345d179fc4b0c84"
+          "sha256": "a20112ddeefbef186dd039d948e6de97c725b2e192f8f19cec84c1f1fcf38ff8"
         },
         {
           "bytes": 283,
@@ -120,12 +120,62 @@
           "sha256": "4a77177592b03e9690fb48b6b1f34c078d169e5916a03d54e870c38336c5d476"
         },
         {
-          "bytes": 3039,
+          "bytes": 3040,
           "path": "cases/base64-encodings/events.json",
-          "sha256": "db9e9ae1d75ef7658fb512dad176fce9e066fd8291b7d0306f838a73681551ea"
+          "sha256": "1cdbaae72b79fd83f01e01f2d23648a11a3e4069926aa8bf8693d0f71866ba85"
         }
       ],
       "id": "base64-encodings"
+    },
+    {
+      "description": "a copy of the middle that writes an approver's type_id 1 as 1.0 comes first; RFC 8785 writes both alike, but they are two objects, and the leaf's fingerprint still selects the real middle",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 271,
+          "path": "cases/float-twin-before-the-bound-parent/case.json",
+          "sha256": "1c0f8da26c3a32df381694f17e569861ab9ef808c2ab325509b859aa95eb89fc"
+        },
+        {
+          "bytes": 301,
+          "path": "cases/float-twin-before-the-bound-parent/policy.json",
+          "sha256": "f1f2e874d6bde3999bad9701d0779274fcad0ab76d71a42ddb480bc10fb119a5"
+        },
+        {
+          "bytes": 4250,
+          "path": "cases/float-twin-before-the-bound-parent/events.json",
+          "sha256": "0820627a1d570ca544c1544d66459328dc3c6cd7b35f1213d67c8a025a2cd140"
+        }
+      ],
+      "id": "float-twin-before-the-bound-parent"
+    },
+    {
+      "description": "the record's delegation is the pinned root, and another event carries the same root with a Date/Time sibling added: one delegation",
+      "expected": {
+        "decision": "supported",
+        "reason": "record_delegation_is_pinned_root"
+      },
+      "files": [
+        {
+          "bytes": 274,
+          "path": "cases/record-delegation-beside-its-own-copy/case.json",
+          "sha256": "83a6f0e6e8f4a3c0be50a527d9ff2e7a3e8261cd5a28fc681657a3350f1b1813"
+        },
+        {
+          "bytes": 332,
+          "path": "cases/record-delegation-beside-its-own-copy/policy.json",
+          "sha256": "df2b0d1e81156c325862a6b271c5b37f240c0559d482718251e90dcc3dc762da"
+        },
+        {
+          "bytes": 1967,
+          "path": "cases/record-delegation-beside-its-own-copy/events.json",
+          "sha256": "98fc0ae0cb9ad3aa5a013e821cf0ea99b030f73af56e640c80104a49362a772c"
+        }
+      ],
+      "id": "record-delegation-beside-its-own-copy"
     },
     {
       "description": "the root names no audience (an unscoped delegation); its children may name one",
@@ -276,6 +326,31 @@
         }
       ],
       "id": "over-scoped-leaf"
+    },
+    {
+      "description": "the over-scoped leaf, with a copy of its middle that writes an approver's type_id 1 as 1.0 first in the export: the copy is another object, so the real middle is still bound and the leaf still widens",
+      "expected": {
+        "decision": "contradicted",
+        "reason": "scope_widened"
+      },
+      "files": [
+        {
+          "bytes": 270,
+          "path": "cases/float-twin-hides-no-contradiction/case.json",
+          "sha256": "daccd874414aac07e26a5095b51c59f32e5c3f8f712673f658f921284bd61fb1"
+        },
+        {
+          "bytes": 300,
+          "path": "cases/float-twin-hides-no-contradiction/policy.json",
+          "sha256": "34a9dce5e8443e1d44340ce1f0a0663f7bac1dac6bc7acd4013bdb19ad2e7de1"
+        },
+        {
+          "bytes": 4274,
+          "path": "cases/float-twin-hides-no-contradiction/events.json",
+          "sha256": "68bf5b3cbf40663f947307cb3ad22023e7fa0664040a0343a24375299747643c"
+        }
+      ],
+      "id": "float-twin-hides-no-contradiction"
     },
     {
       "description": "a widened copy of the middle (same uid) comes first in the export; the leaf's fingerprint selects the real middle, against which the leaf is over-scoped",
@@ -753,6 +828,56 @@
       "id": "chain-uid-repeated"
     },
     {
+      "description": "the record's delegation names no parent and carries the pinned root's uid with wider scopes, no audience and a later expiry, while the real root rides on another event: the uid names two delegations",
+      "expected": {
+        "decision": "not_established",
+        "reason": "record_delegation_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 283,
+          "path": "cases/record-delegation-differs-from-the-pinned-root/case.json",
+          "sha256": "a83454e862198fd94814cac97b15bf04bbc130dfa4c760e10643e137858b24a6"
+        },
+        {
+          "bytes": 341,
+          "path": "cases/record-delegation-differs-from-the-pinned-root/policy.json",
+          "sha256": "576c2063d139624182bfb3513f1c2bea73b28949bb1e8ccb692095e0452911da"
+        },
+        {
+          "bytes": 1876,
+          "path": "cases/record-delegation-differs-from-the-pinned-root/events.json",
+          "sha256": "74c8d38781debcca8ee87c1eb7ee22b64a41ccf2eba8703461a01718b4f4a557"
+        }
+      ],
+      "id": "record-delegation-differs-from-the-pinned-root"
+    },
+    {
+      "description": "another event carries the pinned root's uid with an approver's type_id 1 written as 1.0: RFC 8785 writes both alike, but they are two objects",
+      "expected": {
+        "decision": "not_established",
+        "reason": "record_delegation_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 298,
+          "path": "cases/record-delegation-differs-from-the-pinned-root-by-number-type/case.json",
+          "sha256": "8f291761e0c2fdc396b5c4075214dee5b034635c56523953ad3cf01f3f3a9956"
+        },
+        {
+          "bytes": 356,
+          "path": "cases/record-delegation-differs-from-the-pinned-root-by-number-type/policy.json",
+          "sha256": "5501288a5c52475d29d607e698ff2a74b7aee09bf01b968f54f00089a05764e1"
+        },
+        {
+          "bytes": 1961,
+          "path": "cases/record-delegation-differs-from-the-pinned-root-by-number-type/events.json",
+          "sha256": "cd89150a410cd09e815a07f5d7bd83637f672a2772346b66a1f95315c72f9b76"
+        }
+      ],
+      "id": "record-delegation-differs-from-the-pinned-root-by-number-type"
+    },
+    {
       "description": "the consumer pins another issuer than the root's",
       "expected": {
         "decision": "not_established",
@@ -903,6 +1028,56 @@
       "id": "record-uid-reused"
     },
     {
+      "description": "two events carry the record's metadata.uid and differ only in severity_id 1 against 1.0, which RFC 8785 writes alike: they are two events",
+      "expected": {
+        "decision": "not_established",
+        "reason": "record_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 269,
+          "path": "cases/record-uid-reused-by-number-type/case.json",
+          "sha256": "5178c61d0ab723759b2411c56b8a838d886fcb815a6be7434eeb5dc4f0adb12a"
+        },
+        {
+          "bytes": 299,
+          "path": "cases/record-uid-reused-by-number-type/policy.json",
+          "sha256": "f050fa31692ffad2550c55ffe440de2fdb4106b173c4886a29b16b7d0eb7e636"
+        },
+        {
+          "bytes": 3960,
+          "path": "cases/record-uid-reused-by-number-type/events.json",
+          "sha256": "ff6394d6f50072cf090f88f82ef0c0d38c6092148dc50d5c0ac70f98fef9cc6c"
+        }
+      ],
+      "id": "record-uid-reused-by-number-type"
+    },
+    {
+      "description": "the record event appears twice, identical: one event",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 258,
+          "path": "cases/record-exported-twice/case.json",
+          "sha256": "2d75c2fd20a2b5221ca78189d54a05afb28911b7a6f3c1f196c563716202b169"
+        },
+        {
+          "bytes": 288,
+          "path": "cases/record-exported-twice/policy.json",
+          "sha256": "502c4fff75dfc5c9c894a2ac43dee0b028bba65614890c90f7d63c97e29c3ad8"
+        },
+        {
+          "bytes": 3958,
+          "path": "cases/record-exported-twice/events.json",
+          "sha256": "1c85ccea7dc901fe9aa76038a1e85dbb6c3115e4465cdcc75172b0d957af78fc"
+        }
+      ],
+      "id": "record-exported-twice"
+    },
+    {
       "description": "the record carries no delegation",
       "expected": {
         "decision": "not_established",
@@ -1046,6 +1221,126 @@
         }
       ],
       "id": "malformed-fingerprint-off-the-walk"
+    },
+    {
+      "description": "the leaf's fingerprint declares Hex and its value carries a sha256: prefix, which Hex cannot hold",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 264,
+          "path": "cases/prefixed-value-declared-hex/case.json",
+          "sha256": "325f7d450d330689f7e7f54637758ee0f5d3bb093689823b06cee3889e865f7d"
+        },
+        {
+          "bytes": 294,
+          "path": "cases/prefixed-value-declared-hex/policy.json",
+          "sha256": "31ce6bc6da337281af55029433474a9e25da953bc82366e3651b8dc2a50c0b9c"
+        },
+        {
+          "bytes": 3025,
+          "path": "cases/prefixed-value-declared-hex/events.json",
+          "sha256": "56aaf205eec4ce261bfe0ddf2981c5fa8be9e157ac97a3b4ed6d066b8ddcec0b"
+        }
+      ],
+      "id": "prefixed-value-declared-hex"
+    },
+    {
+      "description": "the leaf's fingerprint declares Base64URL and drops the padding RFC 4648 section 3.2 requires",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 262,
+          "path": "cases/base64url-without-padding/case.json",
+          "sha256": "f68a7cde6906171c255e7bfe87661f29b3334a9465e3fb1dd81667aa7b47be81"
+        },
+        {
+          "bytes": 292,
+          "path": "cases/base64url-without-padding/policy.json",
+          "sha256": "cf0a9aeddcb80a7a3a10f0e5e4dfb707b279dfe321c84b6fae44d8ef6b6d8196"
+        },
+        {
+          "bytes": 3003,
+          "path": "cases/base64url-without-padding/events.json",
+          "sha256": "5664fc2a2af1a42cd477b70c4622d7185dc0470ba4cbfb88261ed9dcffe3ca6d"
+        }
+      ],
+      "id": "base64url-without-padding"
+    },
+    {
+      "description": "an event the chain never reaches carries delegation null: OCSF has no null value, so it is no delegation object",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 269,
+          "path": "cases/delegation-null-on-another-event/case.json",
+          "sha256": "17575e308b2619649124eee02ab09415bd42d8959deb7067acb8445684e3fc24"
+        },
+        {
+          "bytes": 299,
+          "path": "cases/delegation-null-on-another-event/policy.json",
+          "sha256": "be9000d152fe2715a5c39cc98f90953b5c49fe6d233adbe408f2bb6d38658d10"
+        },
+        {
+          "bytes": 2469,
+          "path": "cases/delegation-null-on-another-event/events.json",
+          "sha256": "18d595c8f52304e45ecfb1dab95ea94fba05a3b49c992b4ee481b29083cd6809"
+        }
+      ],
+      "id": "delegation-null-on-another-event"
+    },
+    {
+      "description": "the root lists an empty scope label: the claim reads every string it types as nonempty, so the export is refused, as an empty uid or audience is",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 266,
+          "path": "cases/empty-scope-label-in-the-root/case.json",
+          "sha256": "092dced2fe89d284d7af9ac3b8a51a5cce413b6c4b5edd5f2ea93140af6e0039"
+        },
+        {
+          "bytes": 296,
+          "path": "cases/empty-scope-label-in-the-root/policy.json",
+          "sha256": "83ba0e338e62c1a6c8e0f5b01ceceb3cb190dcbb508094bb4edec396a1902f63"
+        },
+        {
+          "bytes": 2977,
+          "path": "cases/empty-scope-label-in-the-root/events.json",
+          "sha256": "5c129fa6d49b4012cc56e8fca010d702abb6722e25928e567ece093ca6ab3fe1"
+        }
+      ],
+      "id": "empty-scope-label-in-the-root"
+    },
+    {
+      "description": "the middle's expiration_time_dt ends in a newline, which OCSF datetime_t does not match",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 268,
+          "path": "cases/datetime-sibling-not-a-datetime/case.json",
+          "sha256": "1df50f43e15886dfe74b16e196a40cce49ce8cf44e70ee9f7a12fbcac9817c42"
+        },
+        {
+          "bytes": 298,
+          "path": "cases/datetime-sibling-not-a-datetime/policy.json",
+          "sha256": "d1b6ceccdb7222e8c8a3570b2f98d11ee9c40c5297f8d9b69c9088685aff61e6"
+        },
+        {
+          "bytes": 3023,
+          "path": "cases/datetime-sibling-not-a-datetime/events.json",
+          "sha256": "2763b0101b8b1d2d67ea85c06539b85bc33424efe29557501ea128fceb4c83ac"
+        }
+      ],
+      "id": "datetime-sibling-not-a-datetime"
     },
     {
       "description": "the leaf's Base64 value decodes to 20 bytes",

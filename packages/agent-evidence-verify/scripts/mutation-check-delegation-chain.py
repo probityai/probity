@@ -1,10 +1,13 @@
 """Break each guard of delegation_chain_binding in a copy of the source; its named test must fail.
 
 Each mutation replaces exact snippets (each must occur once) in a copy of src/ and runs one test, the mutation's
-named killer, against that copy. The mutation counts as killed only when that one test fails (pytest exit 1). Every
-killer must first pass on the unmutated copy, or the script exits 2 without a result. A mutation its killer survives
-is a guard nothing checks, and the script exits 1 naming it. What is protected is the decision and the refusal (a
-CaseError against a verdict), never message text.
+named killer, against that copy. The mutation counts as killed only when that one test fails on an assertion: an
+``assert`` (or ``pytest.raises`` that saw no refusal) that states the decision or refusal the guard protects. A killer
+that fails because the mutant crashed (a KeyError, a TypeError, a refusal where a decision was asserted) has not
+shown the guard is checked, so that mutation counts as crashed, not killed. Every killer must first pass on the
+unmutated copy, or the script exits 2 without a result. A mutation not killed is a guard nothing checks, and the
+script exits 1 naming it. What is protected is the decision and the refusal (a CaseError against a verdict), never
+message text.
 
     python scripts/mutation-check-delegation-chain.py
 """
@@ -16,6 +19,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,12 +34,20 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("any-candidate-binds", "test_the_widened_copy_is_never_supported",
      [("        if digest == named:\n", "        if True:\n")]),
     ("first-object-per-uid", MEMBER.format("widened-copy-beside-the-real-parent"),
-     [("pool.setdefault(delegation[\"uid\"], {}).setdefault(serialize(delegation), delegation)",
-       "pool.setdefault(delegation[\"uid\"], {serialize(delegation): delegation})")]),
-    ("unbound-hop-passes", MEMBER.format("parent-unbound"),
+     [("pool.setdefault(delegation[\"uid\"], {}).setdefault(identity_key(delegation), delegation)",
+       "pool.setdefault(delegation[\"uid\"], {identity_key(delegation): delegation})")]),
+    ("pool-keyed-by-canonical-bytes", MEMBER.format("float-twin-hides-no-contradiction"),
+     [("pool.setdefault(delegation[\"uid\"], {}).setdefault(identity_key(delegation), delegation)",
+       "pool.setdefault(delegation[\"uid\"], {}).setdefault(serialize(delegation), delegation)")]),
+    ("identity-key-folds-integral-floats", "test_the_identity_key_tells_types_apart[1-1.0]",
+     [('        return ("float", value.hex())\n',
+       '        return ("int", int(value)) if value.is_integer() else ("float", value.hex())\n')]),
+    ("identity-key-folds-booleans", "test_the_identity_key_tells_types_apart[true-1]",
+     [('        return ("bool", value)\n', '        return ("int", int(value))\n')]),
+    ("unbound-hop-passes", "test_a_hop_whose_parent_is_not_bound_leaves_the_walk_open[parent-unbound-parent_unbound]",
      [('        return {**check, "status": "unavailable", "reason": "parent_unbound"}, None\n',
        '        return {**check, "status": "pass"}, None\n')]),
-    ("absent-parent-passes", MEMBER.format("parent-absent"),
+    ("absent-parent-passes", "test_a_hop_whose_parent_is_not_bound_leaves_the_walk_open[parent-absent-parent_absent]",
      [('return {**check, "status": "unavailable", "reason": "parent_absent"}, None',
        'return {**check, "status": "pass"}, None')]),
     # The fingerprint input and the identity domain.
@@ -63,6 +75,15 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
      [('    if fingerprint["algorithm_id"] != SHA256_ID:\n', "    if False:\n")]),
     ("any-serialization", MEMBER.format("serialization-unstated"),
      [('    if fingerprint.get("serialization_id") != JCS_ID:\n', "    if False:\n")]),
+    ("base64url-read-unpadded", MEMBER.format("base64-encodings"),
+     [("return strictb64.std(value) if encoding == 2 else _base64url(value)",
+       "return strictb64.std(value) if encoding == 2 else strictb64.url(value)")]),
+    ("base64url-padding-optional", REFUSE.format("base64url-without-padding"),
+     [("return strictb64.std(value) if encoding == 2 else _base64url(value)",
+       'return strictb64.std(value) if encoding == 2 else _base64url(value + "=" * (-len(value) % 4))')]),
+    ("base64url-spelling-open",
+     "test_a_base64url_value_with_any_byte_outside_its_spelling_is_refused[unused-bits-set]",
+     [('    if base64.urlsafe_b64encode(out).decode("ascii") != text:\n', "    if False:\n")]),
     ("other-encoding-read-as-hex", MEMBER.format("encoding-other"),
      [('    if "encoding_id" not in fingerprint:\n', '    if fingerprint.get("encoding_id") in (None, 0, 99):\n')]),
     ("value-not-decoded-at-read", REFUSE.format("malformed-fingerprint-off-the-walk"),
@@ -77,8 +98,15 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("unknown-fingerprint-member", REFUSE.format("fingerprint-member-unknown"),
      [('_object(value, label, {"algorithm_id", "value"}, _FINGERPRINT_MEMBERS - {"algorithm_id", "value"})',
        'dict(value)')]),
-    ("non-ocsf-delegation-read", REFUSE.format("not-an-ocsf-delegation-object"),
+    ("non-ocsf-delegation-read", "test_a_delegation_that_is_not_the_ocsf_object_is_refused[delegation1]",
      [('    _string(value.get("uid"), f"{label}.uid")\n', "")]),
+    ("datetime-sibling-any-string", REFUSE.format("datetime-sibling-not-a-datetime"),
+     [("if name in value and not (isinstance(value[name], str) and _DATETIME.fullmatch(value[name])):",
+       "if name in value and not isinstance(value[name], str):")]),
+    ("datetime-sibling-prefix-match", REFUSE.format("datetime-sibling-not-a-datetime"),
+     [("_DATETIME.fullmatch(value[name])", "_DATETIME.match(value[name])")]),
+    ("empty-scope-label-admitted", REFUSE.format("empty-scope-label-in-the-root"),
+     [('all(isinstance(s, str) and s for s in value["scopes"])', 'all(isinstance(s, str) for s in value["scopes"])')]),
     # Narrowing against the bound parent.
     ("scope-subset-reversed", MEMBER.format("bound-chain"),
      [('extra = sorted(set(child["scopes"]) - set(parent["scopes"]))',
@@ -118,6 +146,19 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
        '(("unavailable", "not_established"), ("fail", "contradicted"))')]),
     ("reused-record-taken", MEMBER.format("record-uid-reused"),
      [("    if len(matches) > 1:\n", "    if False:\n")]),
+    ("record-keyed-by-canonical-bytes", MEMBER.format("record-uid-reused-by-number-type"),
+     [("matches.setdefault(identity_key(event), event)", "matches.setdefault(serialize(event), event)")]),
+    ("zero-hop-reuse-ignored", MEMBER.format("record-delegation-differs-from-the-pinned-root"),
+     [("    elif hop == 0 and (others := _others(current, pool)):\n", "    elif False:\n")]),
+    ("zero-hop-reuse-reads-number-type-alike",
+     MEMBER.format("record-delegation-differs-from-the-pinned-root-by-number-type"),
+     [("    own = identity_key(fingerprint_input(delegation))\n",
+       "    own = serialize(fingerprint_input(delegation))\n"),
+      ("    return sum(identity_key(fingerprint_input(other)) != own",
+       "    return sum(serialize(fingerprint_input(other)) != own")]),
+    ("zero-hop-reuse-counts-datetime-siblings", MEMBER.format("record-delegation-beside-its-own-copy"),
+     [("    own = identity_key(fingerprint_input(delegation))\n", "    own = identity_key(delegation)\n"),
+      ("    return sum(identity_key(fingerprint_input(other)) != own", "    return sum(identity_key(other) != own")]),
 ]
 
 
@@ -131,10 +172,20 @@ def _apply(tree: Path, edits: list[tuple[str, str]]) -> None:
     path.write_text(text, encoding="utf-8")
 
 
-def _run(tree: Path, test: str) -> int:
+def killed_by_assertion(message: str) -> bool:
+    """Did a killer fail on its own assertion (the decision or refusal it states), rather than on a crash?"""
+    return message.startswith(("assert ", "AssertionError", "Failed: DID NOT RAISE"))
+
+
+def _run(tree: Path, test: str) -> tuple[int, str]:
+    """The killer's pytest exit status and the message of its failure ('' when it passed)."""
     env = {**os.environ, "PYTHONPATH": str(tree / "src"), "PYTHONDONTWRITEBYTECODE": "1"}
-    command = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", f"{TESTS}::{test}"]
-    return subprocess.run(command, cwd=ROOT, env=env, capture_output=True, check=False).returncode
+    report = tree / "junit.xml"
+    command = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", f"--junitxml={report}",
+               f"{TESTS}::{test}"]
+    status = subprocess.run(command, cwd=ROOT, env=env, capture_output=True, check=False).returncode
+    failures = ET.parse(report).getroot().iter("failure") if report.is_file() else iter(())
+    return status, next((failure.get("message", "") for failure in failures), "")
 
 
 def main() -> int:
@@ -142,7 +193,7 @@ def main() -> int:
         base = Path(scratch) / "base"
         shutil.copytree(ROOT / "src", base / "src")
         killers = sorted({killer for _, killer, _ in MUTATIONS})
-        unmutated = [killer for killer in killers if _run(base, killer) != 0]
+        unmutated = [killer for killer in killers if _run(base, killer)[0] != 0]
         if unmutated:
             print("killers that fail on the unmutated source:", *unmutated, sep="\n  ")
             return 2
@@ -151,9 +202,11 @@ def main() -> int:
             tree = Path(scratch) / name
             shutil.copytree(base / "src", tree / "src")
             _apply(tree, edits)
-            status = _run(tree, killer)
-            print(f"{'killed' if status == 1 else 'SURVIVED'} {name} ({killer}) exit={status}")
-            if status != 1:
+            status, message = _run(tree, killer)
+            killed = status == 1 and killed_by_assertion(message)
+            outcome = "killed" if killed else "CRASHED" if status == 1 else "SURVIVED"
+            print(f"{outcome} {name} ({killer}) exit={status} failure={message.splitlines()[0] if message else ''!r}")
+            if not killed:
                 survived.append(name)
         print(f"MUTATIONS total={len(MUTATIONS)} survived={len(survived)}")
         return 1 if survived else 0

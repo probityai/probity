@@ -14,15 +14,22 @@ walks from the record's delegation to a root, a delegation with no ``parent_uid`
 At the root, the root's ``issuer_uid`` (and its ``uid``, when the consumer pins one) must be the consumer's pin. When
 the record's own delegation names no parent, no hop is walked and nothing binds that delegation, so a record whose
 parent link was removed looks the same: it is ``supported`` (``record_delegation_is_pinned_root``) only when the
-consumer pins the root's ``uid``, and ``not_established`` (``record_is_root_unpinned``) otherwise.
+consumer pins the root's ``uid`` and no other delegation in the export carries that ``uid`` with other content
+(``record_delegation_uid_reused``), and ``not_established`` (``record_is_root_unpinned``) when the pin names no
+``uid``.
+
+Two parsed values are the same object only when they are the same value of the same type (:func:`identity_key`):
+``1``, ``1.0`` and ``true`` are three values, though RFC 8785 writes the first two as the same bytes. One delegation
+riding on many events, and one record event exported twice, are found by that key, never by canonical bytes.
 
 The fingerprint is SHA-256 over the RFC 8785 bytes of the parent delegation object as the export carries it, minus
 the Date/Time profile's ``created_time_dt`` and ``expiration_time_dt``. Every other attribute is covered, array
 order included, and the object must lie in the identity domain: null, booleans, strings of Unicode scalar values,
 integers within +-(2**53 - 1), arrays, and objects whose member names are printable ASCII, nested at most 64 deep.
 A parent outside it has no fingerprint. ``algorithm_id`` must be 3 (SHA-256) and ``serialization_id`` 2 (JCS); the
-value is read in the encoding ``encoding_id`` names (Hex in either case when it is absent, Base64, or unpadded
-Base64URL).
+value is read in the encoding ``encoding_id`` names: Hex in either case (1, or absent), or Base64 (2) or Base64URL
+(3) in the canonical RFC 4648 spelling, padding included. OCSF cites RFC 4648 sections 4 and 5 and states no
+exception, so RFC 4648 section 3.2 applies: an encoder MUST pad.
 
 ``parent_fingerprint`` is an attribute this claim version reads on the OCSF ``delegation`` object; the OCSF schema
 does not define it. A producer that does not write it gets ``parent_unbound`` for every hop. If OCSF defines the
@@ -35,14 +42,22 @@ Anything that leaves the chain open is ``not_established`` with its own reason (
 ``fingerprint_algorithm_unsupported``, ``fingerprint_serialization_unsupported``,
 ``fingerprint_encoding_unsupported``, ``parent_absent``, ``parent_differs``, ``scopes_not_comparable``,
 ``audience_not_comparable``, ``expiry_not_comparable``, ``chain_uid_repeated``, ``root_unpinned``,
-``record_is_root_unpinned``). The walk stops at the first parent that is not bound; the first
-contradicting check is the reason, and when none contradicts, the first check that leaves the claim open is. A
-delegation anywhere in the export that is not an OCSF delegation object, a fingerprint that is malformed or that
-contradicts its own captions, and a fingerprint without ``parent_uid`` refuse the input with no verdict.
+``record_is_root_unpinned``, ``record_delegation_uid_reused``). The walk stops at the first parent that is not
+bound; the first contradicting check is the reason, and when none contradicts, the first check that leaves the claim
+open is. A delegation anywhere in the export that is not an OCSF delegation object, a fingerprint that is malformed or
+that contradicts its own captions, and a fingerprint without ``parent_uid`` refuse the input with no verdict. A value
+with no ``encoding_id`` is not a declaration: one that is not 64 hex digits (a ``sha256:`` prefix, say) leaves the hop
+open (``fingerprint_encoding_unsupported``), because OCSF's ``file_hash_t`` is a value in any format; with
+``encoding_id`` 1, 2 or 3 the same value is malformed.
+
+The Date/Time siblings must be OCSF ``datetime_t`` strings and are never compared with their integers: the decision
+reads only ``created_time`` and ``expiration_time``.
 """
 
 from __future__ import annotations
 
+import base64
+import binascii
 import hashlib
 import re
 from collections.abc import Mapping
@@ -65,10 +80,15 @@ LIMIT = ("Recomputes each parent's fingerprint and compares scopes, audience and
          "the integrity protection of the events, which this claim does not verify. Nothing binds the record's own "
          "delegation, so a record whose parent_uid was removed reads as a root; it is supported only against a pinned "
          "root uid. parent_fingerprint is not an OCSF "
-         "attribute; producers that do not write it leave every hop unbound.")
+         "attribute; producers that do not write it leave every hop unbound. The created_time_dt and "
+         "expiration_time_dt strings are not compared with the integers the decision reads.")
 
 #: The Date/Time profile's string siblings of the two timestamps; derived from them, so outside the fingerprint.
 DATETIME_SIBLINGS = ("created_time_dt", "expiration_time_dt")
+#: OCSF ``datetime_t`` (dictionary.json types, schema main 5f58932c), matched whole. OCSF writes ``\d``, a JSON Schema
+#: (ECMA-262) digit, which is ``[0-9]``; Python's ``\d`` would also match the digits of other scripts.
+_DATETIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}[Tt ][0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]+)?"
+                       r"(?:[Zz]|[+-][0-9]{2}:[0-9]{2})?")
 SHA256_ID, JCS_ID = 3, 2
 MAX_SAFE_INT = 2**53 - 1
 MAX_DEPTH = 64
@@ -133,6 +153,30 @@ def _admit(value: Any, depth: int) -> None:
     raise OutOfDomain("unsupported_type")
 
 
+def identity_key(value: Any) -> tuple:
+    """A key two parsed JSON values share only when they are the same value of the same type.
+
+    RFC 8785 bytes cannot serve: they write ``1`` and ``1.0`` alike, and the identity domain refuses the float, so a
+    float twin keyed by those bytes would hide the object it copies. Here a float is its exact binary value
+    (``-0.0`` and ``0.0`` differ), ``true`` is not ``1``, and an object's member order is not part of it.
+    """
+    if value is None:
+        return ("null",)
+    if isinstance(value, bool):
+        return ("bool", value)
+    if isinstance(value, int):
+        return ("int", value)
+    if isinstance(value, float):
+        return ("float", value.hex())
+    if isinstance(value, str):
+        return ("string", value)
+    if isinstance(value, list):
+        return ("array", tuple(identity_key(item) for item in value))
+    if isinstance(value, dict):
+        return ("object", tuple(sorted((name, identity_key(item)) for name, item in value.items())))
+    raise TypeError(f"not a parsed JSON value: {type(value).__name__}")
+
+
 def identity_sha256(value: Any) -> bytes:
     """SHA-256 over the RFC 8785 bytes of a value in the identity domain; :class:`OutOfDomain` otherwise."""
     _admit(value, 0)
@@ -181,20 +225,35 @@ def _fingerprint(value: Any, label: str) -> dict:
     return record
 
 
+def _base64url(text: str) -> bytes:
+    """RFC 4648 section 5 with the section 3.2 padding, in its canonical spelling only."""
+    out = base64.b64decode(text.encode("ascii"), altchars=b"-_", validate=True)
+    if base64.urlsafe_b64encode(out).decode("ascii") != text:
+        raise binascii.Error("non-canonical base64url")
+    return out
+
+
+def _decode(value: str, encoding: int) -> bytes | None:
+    """The bytes ``value`` holds in encoding 1, 2 or 3, or None when that encoding cannot hold it."""
+    try:
+        if encoding == 1:
+            return bytes.fromhex(value) if _HEX.fullmatch(value) else None
+        return strictb64.std(value) if encoding == 2 else _base64url(value)
+    except (ValueError, TypeError):
+        return None
+
+
 def _decoded(record: dict, label: str) -> bytes | None:
     """The bytes a value holds in its declared encoding, or None when it declares none this claim reads."""
     value, encoding = record["value"], record.get("encoding_id")
     if encoding not in (1, 2, 3):
         return None
-    try:
-        if encoding == 1:
-            if not _HEX.fullmatch(value):
-                raise ValueError("not hex")
-            named = bytes.fromhex(value)
-        else:
-            named = strictb64.std(value) if encoding == 2 else strictb64.url(value)
-    except (ValueError, TypeError) as exc:
-        raise CaseError(f"{label}.value: not a value in its declared encoding") from exc
+    named = _decode(value, encoding)
+    if named is None:
+        if encoding != 1 and len(value) % 4 and _decode(value + "=" * (-len(value) % 4), encoding) is not None:
+            raise CaseError(f"{label}.value: {ENCODINGS[encoding]} without the padding RFC 4648 section 3.2 requires "
+                            "(OCSF cites RFC 4648 and states no exception)")
+        raise CaseError(f"{label}.value: not a value in its declared encoding")
     if record["algorithm_id"] == SHA256_ID and len(named) != 32:
         raise CaseError(f"{label}.value: not a SHA-256 value")
     return named
@@ -205,9 +264,12 @@ def _delegation(value: Any, label: str) -> dict:
     if not isinstance(value, dict):
         raise CaseError(f"{label}: expected an OCSF delegation object")
     _string(value.get("uid"), f"{label}.uid")
-    for name in ("parent_uid", "issuer_uid", "audience", *DATETIME_SIBLINGS):
+    for name in ("parent_uid", "issuer_uid", "audience"):
         if name in value:
             _string(value[name], f"{label}.{name}")
+    for name in DATETIME_SIBLINGS:
+        if name in value and not (isinstance(value[name], str) and _DATETIME.fullmatch(value[name])):
+            raise CaseError(f"{label}.{name}: expected an OCSF datetime_t string")
     for name in ("created_time", "expiration_time"):
         if name in value:
             _integer(value[name], f"{label}.{name}")
@@ -242,11 +304,11 @@ def _events(raw: bytes) -> list[dict]:
 
 def _pool(events: list[dict]) -> dict[str, list[dict]]:
     """Every distinct delegation object in the export, by ``uid``; one delegation rides on many events."""
-    pool: dict[str, dict[bytes, dict]] = {}
+    pool: dict[str, dict[tuple, dict]] = {}
     for event in events:
         if "delegation" in event:
             delegation = event["delegation"]
-            pool.setdefault(delegation["uid"], {}).setdefault(serialize(delegation), delegation)
+            pool.setdefault(delegation["uid"], {}).setdefault(identity_key(delegation), delegation)
     return {uid: list(objects.values()) for uid, objects in pool.items()}
 
 
@@ -348,9 +410,21 @@ def walk(leaf: dict, pool: dict[str, list[dict]], root_pin: dict) -> list[dict]:
         # No hop was walked: the record's own delegation names no parent. Nothing binds the record's delegation, so
         # one whose parent link was removed reads the same; only a pinned root uid tells the two apart.
         checks.append({**root, "status": "unavailable", "reason": "record_is_root_unpinned"})
+    elif hop == 0 and (others := _others(current, pool)):
+        # The pin names the root by uid alone, and the export holds another object under that uid: the uid does not
+        # name one delegation here, so the record's is not shown to be the pinned root (a truncated, widened leaf
+        # renamed to the root's uid reads like this). Objects equal but for the Date/Time siblings are one delegation.
+        checks.append({**root, "status": "unavailable", "reason": "record_delegation_uid_reused",
+                       "objects_with_uid": 1 + others})
     else:
         checks.append({**root, "status": "pass"})
     return checks
+
+
+def _others(delegation: dict, pool: dict[str, list[dict]]) -> int:
+    """How many delegations in the export carry ``delegation``'s uid with other content than it."""
+    own = identity_key(fingerprint_input(delegation))
+    return sum(identity_key(fingerprint_input(other)) != own for other in pool.get(delegation["uid"], []))
 
 
 def _verdict(checks: list[dict]) -> tuple[str, str]:
@@ -362,10 +436,10 @@ def _verdict(checks: list[dict]) -> tuple[str, str]:
 
 
 def _record(events: list[dict], record_uid: str) -> tuple[dict | None, str | None]:
-    matches: dict[bytes, dict] = {}
+    matches: dict[tuple, dict] = {}
     for event in events:
         if event.get("metadata", {}).get("uid") == record_uid:
-            matches.setdefault(serialize(event), event)
+            matches.setdefault(identity_key(event), event)
     if not matches:
         return None, "record_absent"
     if len(matches) > 1:
