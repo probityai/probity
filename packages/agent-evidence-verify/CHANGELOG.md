@@ -7,10 +7,12 @@
   identity-digest rule set, Date/Time siblings left out) is the `parent_fingerprint` its child names, and each
   child's scopes, audience and expiry lie within that parent's. A widening hop is `contradicted`; an absent, unbound
   or different parent is `not_established` with its own reason, and a record whose own delegation names no parent is
-  `supported` only against a pinned root uid. `parent_fingerprint` is an attribute this claim
-  version defines on the OCSF `delegation` object, which OCSF does not have. 47 authored vectors
-  (`tests/data/delegation-chain-binding`, `scripts/gen-delegation-chain-vectors.py`). Doc:
-  `docs/delegation-chain-binding.md`.
+  `supported` only against a pinned root uid that no other delegation in the export carries with other content.
+  Delegations and record events are told apart by type-exact value, never by RFC 8785 bytes, so a copy that writes
+  `1` as `1.0` cannot stand in for the object it copies. Base64 and Base64URL fingerprint values are read in the
+  padded RFC 4648 spelling OCSF cites. `parent_fingerprint` is an attribute this claim version defines on the OCSF
+  `delegation` object, which OCSF does not have. 59 authored vectors (`tests/data/delegation-chain-binding`,
+  `scripts/gen-delegation-chain-vectors.py`). Doc: `docs/delegation-chain-binding.md`.
 - `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
   `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1`): it decides allow or deny,
   names the deciding check and says why, in the contract's order. With one record it follows the external-verifier
