@@ -344,7 +344,8 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
                 "  a:\n    needs: s\n    uses: ./.github/workflows/b.yml\n    with:\n      release: {value}\n")
         for cond, value, ok in (
             ("${{ !inputs.release }}", "false", True),
-            ("${{ !inputs.release }}", "${{ github.event_name == 'push' }}", True),
+            # a boolean input bound from an expression is unknown: the service's conversion is not public
+            ("${{ !inputs.release }}", "${{ github.event_name == 'push' }}", False),
             ("${{ inputs.release }}", "${{ github.event_name == 'push' }}", False),
             ("${{ inputs.release }}", "${{ github.actor == 'x' }}", False),
             ("${{ inputs.release }}", "x-${{ github.actor }}", False),
@@ -352,7 +353,7 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             ("${{ inputs.release || inputs.name == '' }}", "${{ github.actor == 'x' }}", True),
             ("${{ inputs.release && inputs.name == '' }}", "${{ github.actor == 'x' }}", False),
             ("${{ inputs.count == 0 }}", "false", True),
-            ("${{ inputs.release }}", "maybe", False),
+            ("${{ inputs.release }}", "maybe", True),  # a constant: GitHub rejects it at start, a red run
             ("${{ inputs.release }}", "${{ ( }}", False),
             ("github.event_name == 'push'", "false", False),
         ):
@@ -368,6 +369,66 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         # An input the caller does not give is a constant: the same on every event, so not a queue skip.
         self.assertEqual(queue("  a:\n    uses: ./.github/workflows/b.yml\n",
                                {"b.yml": callee.replace("{cond}", "${{ inputs.count == 1 }}")}), [])
+
+    def test_plain_yaml_scalars_are_typed_as_github_types_them(self):
+        # GitHub reads a plain 3.10 as the number 3.1 (YAML 1.2 core schema, then G15). Each payload skips in
+        # the queue on GitHub when the number's text differs, so each is refused (A13 to A16).
+        with tempfile.TemporaryDirectory() as d:
+            root = Path(d)
+            for path, text in (
+                ("setup", ("inputs:\n  python:\n    default: '3.12'\nruns:\n  using: composite\n  steps:\n"
+                          "    - if: ${{ github.event_name == 'push' || inputs.python == '3.10' }}\n      run: x\n")),
+                ("d", ("inputs:\n  v:\n    default: 007\nruns:\n  using: composite\n  steps:\n"
+                      "    - if: ${{ github.event_name == 'push' || inputs.v == '007' }}\n      run: x\n")),
+                ("b", ("inputs:\n  v:\n    default: true\nruns:\n  using: composite\n  steps:\n"
+                      "    - if: ${{ github.event_name == 'push' || inputs.v == 'true' }}\n      run: x\n")),
+            ):
+                (root / path).mkdir()
+                (root / path / "action.yml").write_text(text)
+            use = "  a:\n    steps:\n      - uses: ./{}\n{}"
+            self.assertRefused(queue(use.format("setup", "        with:\n          python: 3.10\n"), root=root), "./setup")
+            self.assertRefused(queue(use.format("d", ""), root=root), "./d")
+            # !!str keeps the text, and a YAML boolean prints as true or false, so both are exact.
+            self.assertEqual(queue(use.format("setup", "        with:\n          python: !!str 3.10\n"), root=root), [])
+            self.assertEqual(queue(use.format("setup", "        with:\n          python: '3.10'\n"), root=root), [])
+            self.assertEqual(queue(use.format("b", ""), root=root), [])
+            self.assertEqual(queue(use.format("b", "        with:\n          v: True\n"), root=root), [])
+        called = ("on:\n  workflow_call:\n    inputs:\n      python:\n        type: string\njobs:\n  t:\n"
+                  "    if: ${{ github.event_name == 'push' || inputs.python == '3.10' }}\n")
+        self.assertRefused(queue("  c:\n    uses: ./.github/workflows/b.yml\n    with:\n      python: 3.10\n",
+                                 {"b.yml": called}), "b.yml (called by ci.yml job c)")
+        self.assertEqual(queue("  c:\n    uses: ./.github/workflows/b.yml\n    with:\n      python: '3.10'\n",
+                               {"b.yml": called}), [])
+        output = ("  p:\n    outputs:\n      v: {}\n  q:\n    needs: p\n"
+                  "    if: ${{{{ github.event_name == 'push' || needs.p.outputs.v == '{}' }}}}\n")
+        self.assertRefused(queue(output.format("1.10", "1.10")), "job q")
+        self.assertRefused(queue(output.format("~", "")), "job q")
+        self.assertEqual(queue(output.format("TRUE", "true")), [])
+        self.assertEqual(queue(output.format("'1.10'", "1.10")), [])
+        self.assertEqual(queue("  p:\n    outputs:\n      v: 1.10\n  q:\n    needs: p\n    if: needs.p.outputs.v\n"), [])
+
+    def test_a_typed_if_or_continue_on_error_is_read_as_github_reads_it(self):
+        pr = "on:\n  pull_request:\njobs:\n  a:\n    runs-on: x\n    if: {}\n"
+        for value in ("null", "~", "", "Null"):  # empty text, so success(): the job runs everywhere
+            with self.subTest(value=value):
+                self.assertEqual(job_if(value), [])
+                self.assertIn("job a can run on a plain pull_request", " ".join(pr_findings(pr.format(value))))
+        for value in ("True", "FALSE", "3.10", "!!str null", "'null'"):
+            with self.subTest(value=value):
+                self.assertEqual(job_if(value), [])
+        self.assertEqual(pr_findings(pr.format("False")), [])
+        self.assertEqual(pr_findings(pr.format("!!str null")), [])  # the expression null: skipped everywhere
+        self.assertIn("job a", " ".join(pr_findings(pr.format("True"))))
+        self.assertIn("job a", " ".join(pr_findings(pr.format("1"))))  # a number is unknown on the pull request side
+        for value, ok in (("true", True), ("TRUE", True), ("False", True), ("null", False), ("~", False), ("3", False),
+                          ("'true'", False), ("github.event_name == 'merge_group'", False), ("x-${{ vars.A }}", True),
+                          ("x-${{ github.event_name }}", False), ("${{ 'true' }}", True)):
+            with self.subTest(continue_on_error=value):
+                text = f"  a:\n    continue-on-error: {value}\n"
+                if ok:
+                    self.assertEqual(queue(text), [])
+                else:
+                    self.assertRefused(queue(text), "continue-on-error")
 
     def test_a_called_workflow_that_cannot_be_read_is_refused(self):
         for label, uses, files, words in (

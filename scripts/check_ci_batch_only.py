@@ -100,8 +100,63 @@ class WorkflowError(ValueError):
 # --- reading ------------------------------------------------------------------------------------
 
 
+class YamlValue:
+    """A plain scalar GitHub's reader types as null, a boolean or a number, not as text (YamlObjectReader:
+    MatchNull, MatchBoolean, MatchInteger and MatchFloat, the YAML 1.2 core schema). `source` is its text."""
+
+    def __init__(self, kind: str, source: str):
+        self.kind, self.source = kind, source
+
+    @property
+    def text(self) -> str | wx.Unknown:
+        """The text GitHub converts it to where text is wanted (LiteralToken.ToString), where that is exact:
+        a boolean prints as true or false; a null prints empty; a number prints by G15, which is not ported."""
+        if self.kind == "bool":
+            return "true" if self.source in ("true", "True", "TRUE") else "false"
+        if self.kind == "null":
+            return ""
+        return wx.Unknown(f"the YAML number {self.source}")
+
+    def __repr__(self) -> str:
+        return f"YamlValue({self.kind}, {self.source!r})"
+
+
+PLAIN_TAG = "tag:probityai.local,2026:plain"
+_YAML_NULL = frozenset({"", "null", "Null", "NULL", "~"})
+_YAML_BOOL = frozenset({"true", "True", "TRUE", "false", "False", "FALSE"})
+_YAML_INT = re.compile(r"[0-9]+|[-+][0-9]+|0x[0-9a-fA-F]+|0o[0-7]+")
+_YAML_FLOAT = re.compile(r"[-+]?(?:\.inf|\.Inf|\.INF)|\.nan|\.NaN|\.NAN"
+                         r"|[-+]?(?:\.[0-9]+|[0-9]+(?:\.[0-9]*)?)(?:[eE][-+]?[0-9]+)?")
+
+
+def _typed_scalar(source: str) -> str | YamlValue:
+    # GitHub's order: null, then boolean, then integer, then float (YamlObjectReader.cs lines 311 to 554).
+    if source in _YAML_NULL:
+        return YamlValue("null", source)
+    if source in _YAML_BOOL:
+        return YamlValue("bool", source)
+    if _YAML_INT.fullmatch(source) or _YAML_FLOAT.fullmatch(source):
+        return YamlValue("number", source)
+    return source
+
+
 class _Loader(yaml.BaseLoader):
-    """YAML with every scalar kept as its text, so `on` stays a key and `if:` stays an expression."""
+    """YAML read as GitHub reads it: keys as their text, quoted, block and !!str scalars as text, and plain
+    scalars typed by the YAML 1.2 core schema."""
+
+    def resolve(self, kind, value, implicit):
+        # PyYAML resolves only untagged scalars, so a plain one gets its own tag here while `!!str 007` keeps
+        # the str tag and stays text, as YamlObjectReader.AllowLiteral reads it.
+        if kind is yaml.ScalarNode and implicit[0]:
+            return PLAIN_TAG
+        return super().resolve(kind, value, implicit)
+
+    def construct_scalar(self, node):
+        return _typed_scalar(node.value) if node.tag == PLAIN_TAG else node.value
+
+    def construct_mapping(self, node, deep=False):
+        # Keys stay their source text, so `on`, `true:` and `1:` keys read as text; _vet has refused merge keys.
+        return {k.value: self.construct_object(v, deep=deep) for k, v in node.value}
 
 
 def _vet(root: yaml.Node) -> None:
@@ -112,7 +167,7 @@ def _vet(root: yaml.Node) -> None:
         if id(node) in seen:
             continue
         seen.add(id(node))
-        if node.tag != _PLAIN_TAGS[type(node)]:
+        if node.tag != _PLAIN_TAGS[type(node)] and not (isinstance(node, yaml.ScalarNode) and node.tag == PLAIN_TAG):
             raise WorkflowError(f"line {node.start_mark.line + 1} carries the YAML tag {node.tag}")
         if isinstance(node, yaml.MappingNode):
             keys: set[str] = set()
@@ -171,7 +226,7 @@ def read_workflow(name: str, text: str) -> Workflow:
         if not isinstance(job, dict):
             raise WorkflowError(f"job {job_id} is not a mapping")
         _needs(job, job_id)
-    return Workflow(name, {k.casefold(): v for k, v in on.items()}, jobs, doc.get("env"))
+    return Workflow(name, {k.lower(): v for k, v in on.items()}, jobs, doc.get("env"))
 
 
 def _needs(job: dict, job_id: str = "") -> list[str]:
@@ -264,6 +319,12 @@ def _condition(holder: dict) -> tuple:
     if "if" not in holder:
         return ("lit", True)
     raw = holder["if"]
+    if isinstance(raw, YamlValue):
+        # TemplateReader.Validate turns a typed scalar into its text, which ConvertToIfCondition reads:
+        # null is empty, so success(); a boolean is true or false; a number is a number literal.
+        if raw.kind == "null":
+            return ("call", "success", ())
+        return ("lit", raw.text == "true") if raw.kind == "bool" else ("num", raw.source)
     if not isinstance(raw, str):
         raise wx.ExprError("its if: is not an expression")
     return wx.parse_if(raw)
@@ -332,6 +393,8 @@ class _Queue:
 
     @staticmethod
     def _output_value(raw: Any, ctx: wx.Context, why: str) -> Any:
+        if isinstance(raw, YamlValue):
+            return raw.text if raw.kind == "bool" else wx.Unknown(why)
         if not isinstance(raw, str):
             return wx.Unknown(why)
         try:
@@ -353,7 +416,7 @@ class _Queue:
             return len(path) >= 2 and scope.inputs_independent.get(path[1], False)
         if root != "needs":
             return False
-        needs = [n for n in _needs(scope.wf.jobs[job_id]) if len(path) < 2 or n.casefold() == path[1]]
+        needs = [n for n in _needs(scope.wf.jobs[job_id]) if len(path) < 2 or n.lower() == path[1]]
         if not needs or any(n not in scope.wf.jobs for n in needs):
             return False
         if len(path) >= 3 and path[2] == "result":
@@ -370,8 +433,10 @@ class _Queue:
             if not isinstance(outputs, dict):
                 return False
             for key, raw in outputs.items():
-                if len(path) >= 4 and key.casefold() != path[3]:
+                if len(path) >= 4 and key.lower() != path[3]:
                     continue
+                if isinstance(raw, YamlValue):
+                    continue  # a constant
                 if (need, key) in seen or not isinstance(raw, str):
                     return False
                 try:
@@ -442,20 +507,20 @@ class _Queue:
         return None
 
     def never_fails_green(self, raw: Any, scope: Scope, job_id: str, ctx: wx.Context) -> str | None:
-        if raw is None:
-            return None
-        if not isinstance(raw, str):
-            return "its continue-on-error is not an expression"
+        """Why a continue-on-error may turn true in the queue, or None when it cannot. GitHub reads a boolean
+        or an expression there (boolean-steps-context and boolean-strategy-context); anything else is refused."""
+        if raw is None or (isinstance(raw, YamlValue) and raw.kind == "bool"):
+            return None  # absent or a constant: the same on every event
         try:
-            node = wx.parse_if(raw)
+            if not isinstance(raw, str) or wx.segments(raw) is None:
+                return "its continue-on-error is not a boolean or an expression"
+            node = wx.whole_template(raw) or wx.parse_if(raw)
         except wx.ExprError as e:
             return f"its continue-on-error cannot be read ({e})"
         refs = wx.references(node)
-        if all(self.independent(p, scope, job_id) for p in refs):
-            return None
-        if wx.truth(wx.evaluate(node, ctx)) is False:
-            return None
         reads = sorted({".".join(p) for p in refs if not self.independent(p, scope, job_id)})
+        if not reads or wx.truth(wx.evaluate(node, ctx)) is False:
+            return None
         return (f"its continue-on-error {wx.render(node)} may be true in the merge queue "
                 f"(it reads {', '.join(reads)}), so it may fail green")
 
@@ -518,7 +583,7 @@ class _Queue:
                         self.never_fails_green(step.get("continue-on-error"), scope, job_id, ctx)):
                 if why:
                     self.findings.append(f"{label} can be skipped in the merge queue: {why}")
-            name = step.get("id", step.get("name", str(i)))
+            name = next((v for v in (step.get("id"), step.get("name")) if isinstance(v, str)), str(i))
             uses = step.get("uses")
             local = isinstance(uses, str) and uses.startswith("./")
             self.reader((scope.wf.name, job_id, f"{via}{name}"),
@@ -581,20 +646,30 @@ class _Queue:
 
     def bind(self, declared: dict, given: Any, scope: Scope, job_id: str, ctx: wx.Context,
              typed: bool) -> tuple[dict[str, Any], dict[str, bool]]:
-        """The inputs context a called workflow or action sees, and which inputs do not change with the event."""
+        """The inputs context a called workflow or action sees, and which inputs do not change with the event.
+
+        A composite action's inputs are text: a YAML boolean binds as true or false, a YAML null or number
+        as an unknown text (G15 is not ported). A workflow_call input keeps its value only for type string;
+        a boolean or number input, and any typed YAML scalar given to one, is unknown, because the service's
+        conversion is not in the public source. An input given nothing is its default, else '' for a string,
+        false for a boolean and unknown for a number. Independence comes from what the value reads."""
         given = given if isinstance(given, dict) else {}
         values: dict[str, Any] = {}
         independent: dict[str, bool] = {}
         for name, spec in declared.items():
             spec = spec if isinstance(spec, dict) else {}
             kind = spec.get("type", "string") if typed else "string"
-            raw = next((v for k, v in given.items() if k.casefold() == name.casefold()), None)
+            key = name.lower()
+            raw = next((v for k, v in given.items() if k.lower() == key), None)
             if raw is None:
                 raw = spec.get("default")
-            key = name.casefold()
             if raw is None:
-                values[key] = {"boolean": False, "number": 0.0}.get(kind, "")
+                values[key] = {"string": "", "boolean": False}.get(kind, wx.Unknown(f"inputs.{name}"))
                 independent[key] = True
+                continue
+            if isinstance(raw, YamlValue):
+                exact = raw.kind == "bool" and not typed
+                values[key], independent[key] = raw.text if exact else wx.Unknown(f"inputs.{name}"), True
                 continue
             if not isinstance(raw, str):
                 values[key], independent[key] = wx.Unknown(f"inputs.{name}"), False
@@ -606,22 +681,15 @@ class _Queue:
                 values[key], independent[key] = wx.Unknown(f"inputs.{name}"), False
                 continue
             independent[key] = all(self.independent(p, scope, job_id) for part in parts for p in wx.references(part))
-            if not parts:
-                values[key] = _typed(raw, kind)
-                independent[key] = not isinstance(values[key], wx.Unknown)
+            if kind != "string":
+                values[key] = wx.Unknown(f"inputs.{name}")
+            elif not parts:
+                values[key] = raw
             elif whole is not None:
-                values[key] = wx.evaluate(whole, ctx)
+                values[key] = wx.text(wx.evaluate(whole, ctx))
             else:
                 values[key] = wx.Unknown(f"inputs.{name}")
         return values, independent
-
-
-def _typed(raw: str, kind: str) -> Any:
-    if kind == "boolean":
-        return {"true": True, "false": False}.get(raw.strip(), wx.Unknown("a boolean input that is not true or false"))
-    if kind == "number":
-        return wx.Unknown("a number input, whose value this check does not read")
-    return raw
 
 
 def _cycle(wf: Workflow, start: str) -> bool:
