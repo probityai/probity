@@ -925,6 +925,31 @@ def test_a_custody_the_checkpoint_states_is_compared_for_a_plain_and_a_delegated
         assert (out["failures"] == []) is ok, (provenance, out["failures"])
 
 
+def test_a_custody_or_a_checkpoint_spaced_otherwise_is_never_trimmed_to_a_match() -> None:
+    # whitespace-separators: a backend name is compared as written, padding and foreign spaces included; whitespace
+    # JSON allows between tokens changes nothing, and a space JSON does not allow there is the checkpoint's failure.
+    from probity_records.core import statement
+    from probity_records.journal import CHECKPOINT_TYPE, JOURNAL_SUBJECT
+
+    raw_lines = _two_good_lines()
+    d = _workdir()
+    (d / JOURNAL_FILE).write_bytes(b"\n".join(raw_lines) + b"\n")
+    pinned = _fresh_trust(key_custody={GATE.key_id: "aws-kms"})
+    for backend in ("aws-kms ", " aws-kms", "aws-kms\n", "aws-kms\t", "aws\u00a0kms", "aws-kms\u200b", "aws kms"):
+        out = verify_journal(d, PEMS, _checkpoint(raw_lines, {"backend": backend}), trust=pinned)
+        assert out["failures"] == [
+            f"key_custody_differs:{GATE.key_id[:12]}:{backend}:aws-kms"
+        ], (backend, out["failures"])
+    head = _line_hash(raw_lines[-1])
+    pred = {"at": AT, "count": 2, "head": head, "keyProvenance": {"backend": "aws-kms"}}
+    text = json.dumps(statement(JOURNAL_SUBJECT, head, CHECKPOINT_TYPE, pred), indent="\t", separators=(" ,\r\n", " :  "))
+    out = verify_journal(d, PEMS, sign_envelope(GATE, text.encode()), trust=pinned)
+    assert out["failures"] == [] and out["checkpoint"] == "matches", out["failures"]
+    foreign = text.replace(" :  ", ":\u00a0", 1).encode()
+    out = verify_journal(d, PEMS, sign_envelope(GATE, foreign), trust=pinned)
+    assert out["failures"] == ["checkpoint_invalid:jcs_refused:Syntax"], out["failures"]
+
+
 def test_a_writer_killed_after_its_checkpoint_keeps_the_custody_check_and_never_passes() -> (
     None
 ):
