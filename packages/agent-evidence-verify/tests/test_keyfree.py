@@ -702,12 +702,10 @@ def _scan(path: Path) -> tuple[list[str], set[str]]:
         assert table is not None
         return table
 
-    admitted_steps: set[int] = (
-        set()
-    )  # Attribute nodes a table admitted, which P3 does not judge again
-    resolved: dict[
-        int, str
-    ] = {}  # node -> the BINDINGS entry or ``entry.attr`` it reads, for the call guards
+    # The Attribute nodes a table admitted, which P3 does not judge again, and the node -> the BINDINGS entry or
+    # ``entry.attr`` it reads, for the call guards.
+    admitted_steps: set[int] = set()
+    resolved: dict[int, str] = {}
 
     def bare_read(node: ast.expr, key: str, kind: str) -> None:
         """A module read other than as ``.attr``: only getattr with a literal in its table, hasattr and ``is``."""
