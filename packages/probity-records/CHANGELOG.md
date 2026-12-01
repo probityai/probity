@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **Fixed: an allow that names a grant key but carries no possession record is now refused.** Both readers, Python and
+  TypeScript, refuse such an allow with the registered code `possession_record_missing`, where before the missing
+  record passed unchecked. The shared vectors gain GV16 to GV18 for the case, the vector generator gives each grant
+  allow its own proof, and the two readers agree on the 163 shared vectors.
+
 ## 0.15.0 (2026-12-01)
 
 - **The refusal registry carries the peer certificate, forwarded certificate, channel and receiver request refusals.**

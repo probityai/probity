@@ -2931,6 +2931,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_record_malformed"
   },
   {
+   "code": "possession_record_missing",
+   "check": "possession.proof",
+   "meaning": "an allow under a grant carries no record of the proof of possession of the grant's key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_record_missing"
+  },
+  {
    "code": "principal_act_malformed",
    "check": "identity.principals",
    "meaning": "the user's act claim is not a well-formed actor chain",

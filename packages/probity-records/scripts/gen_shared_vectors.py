@@ -75,6 +75,7 @@ from probity_records.grant_body_vectors import calls as grant_calls
 from probity_records.grants import GRANT_DOMAIN, grant_digest
 from probity_records.identifiers import identifier
 from probity_records.identity_vectors import (
+    AGENT_CNF,
     autonomous_record_parts,
     standing_grant_vectors,
 )
@@ -82,7 +83,7 @@ from probity_records.identity_vectors import base as identity_base
 from probity_records.identity_vectors import second_approver as identity_second_approver
 from probity_records.identity_vectors import vectors as identity_vectors
 from probity_records.journal import GAP_TYPE, JOURNAL_SUBJECT, TORN_TAIL_TYPE
-from probity_records.possession import cnf_for_signer
+from probity_records.possession import cnf_for_certificate, cnf_for_signer
 from probity_records.quorum import (
     DEPUTY_DOMAIN,
     VOTE_DOMAIN,
@@ -178,9 +179,10 @@ def grant_case(
     *,
     intent_grant: str | None = None,
     ctx: dict | None = None,
-    possession: list[dict] | None = None,
+    possession: list[dict | None] | None = None,
 ) -> Journal:
-    """One authorize and one intent record per call; ``possession`` gives each allow the proof it rested on."""
+    """One authorize and one intent record per call. Each allow carries the proof it rested on: by default a DPoP
+    proof of its own by the leaf grant's key (``SUB``), else ``possession[n]``, where None leaves the member out."""
     j = Journal(directory, GATE, clock=recording_clock())
     for n, args in enumerate(calls):
         pid = permit_id("p", f"c{n}", args_sha256(args))
@@ -203,8 +205,11 @@ def grant_case(
                 phase="authorize",
                 decision="allow",
                 reason=GRANT_ALLOW,
-                authority=grant_evidence(
-                    grants, args, ctx or CTX, possession[n] if possession else None
+                authority=evidence_with(
+                    grants,
+                    args,
+                    ctx or CTX,
+                    possession[n] if possession else dpop_use(f"proof-c{n}"),
                 ),
                 grant_digest=digest,
                 **common,
@@ -262,7 +267,7 @@ def autonomous_case(
     else:
         chain = [parts[authority]]
         allow = tool_call_predicate(phase="authorize", decision="allow", reason=GRANT_ALLOW,
-                                    authority=grant_evidence(chain, args, ctx),
+                                    authority=grant_evidence(chain, args, ctx, possession=agent_dpop_use()),
                                     grant_digest=grant_digest(chain[-1]["body"]), **common)  # fmt: skip
     j.append(TOOL_CALL_RECORD, "tool-call:c0", digest, allow)
     named = None if authority == "policy" else grant_digest(parts[intent]["body"])
@@ -354,6 +359,53 @@ def dpop_use(jti: str, holder: Signer = SUB) -> dict:
         "jti": jti,
         "method": "dpop",
     }
+
+
+def agent_dpop_use(jti: str = "proof-a0") -> dict:
+    """The possession record of a DPoP proof by the autonomous family's agent key (its grants' ``AGENT_CNF``)."""
+    return {
+        "iat": int(RECORDED_AT.timestamp()),
+        "jkt": AGENT_CNF["jkt"],
+        "jti": jti,
+        "method": "dpop",
+    }
+
+
+CLIENT_CERT = b"probity-shared-vectors/client-certificate"
+
+
+def mtls_use() -> dict:
+    """The possession record of mutual TLS with the certificate ``mtls_chain``'s grant confirms."""
+    return {"method": "mtls", "x5t#S256": cnf_for_certificate(CLIENT_CERT)["x5t#S256"]}
+
+
+def mtls_chain() -> list[dict]:
+    """One root grant presented over mutual TLS: its ``cnf`` names a client certificate's thumbprint."""
+    return [
+        issue_grant(
+            ROOT,
+            grant_id="g-mtls",
+            holder_key=raw_public(AGENT),
+            cnf=cnf_for_certificate(CLIENT_CERT),
+            tools=TOOLS,
+            not_before=NB,
+            expires_at=EXP,
+            context=WF,
+        )
+    ]
+
+
+def evidence_with(
+    grants: list[dict], args: dict, ctx: dict, possession: dict | None
+) -> dict:
+    """Grant evidence carrying ``possession``, or, when it is None, the evidence a producer wrote with the member
+    left out: the record every verifier must refuse (``possession_record_missing``)."""
+    evidence = grant_evidence(
+        grants, args, ctx, possession=possession or dpop_use("absent")
+    )
+    if possession is None:
+        del evidence["possession"]
+    return evidence
 
 
 def bearer_grant() -> list[dict]:
@@ -718,7 +770,9 @@ def solo_case(directory: Path, tools: dict, tool: str, calls: list[dict]) -> Jou
                 phase="authorize",
                 decision="allow",
                 reason=GRANT_ALLOW,
-                authority=grant_evidence(grants, args, {}),
+                authority=grant_evidence(
+                    grants, args, {}, possession=dpop_use(f"proof-s{n}", AGENT)
+                ),
                 grant_digest=verdict["grantDigest"] or "00" * 32,
                 run_id="r1",
                 tool_call_id=f"s{n}",
@@ -3151,6 +3205,21 @@ def main(out: Path) -> None:
                 "GV15",
                 "the root grant's budget names a null spend",
                 lambda d: grant_case(d, forged(0, budget={"spend": None}), [usd]),
+            ),
+            (
+                "GV16",
+                "an allow under a grant whose cnf names a DPoP key, with no possession record: a bearer presentation",
+                lambda d: grant_case(d, chain(), [usd], possession=[None]),
+            ),
+            (
+                "GV17",
+                "an allow under a grant whose cnf names a client certificate, with no possession record",
+                lambda d: grant_case(d, mtls_chain(), [usd], possession=[None]),
+            ),
+            (
+                "GV18",
+                "an allow whose mTLS possession record names the certificate the grant's cnf confirms",
+                lambda d: grant_case(d, mtls_chain(), [usd], possession=[mtls_use()]),
             ),
         ],
         "quorum": [
