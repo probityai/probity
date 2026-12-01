@@ -7,6 +7,7 @@ from __future__ import annotations
 import base64
 import copy
 import json
+import re
 from importlib import resources
 from pathlib import Path
 from typing import Any
@@ -285,7 +286,12 @@ def test_the_key_id_is_a_claim_checked_against_the_verifying_key_never_a_selecto
 
 
 def test_domains_do_not_cross() -> None:
-    assert len({renewal.REQUEST_DOMAIN, renewal.CERTIFICATE_DOMAIN, renewal.GRANT_DOMAIN}) == 3
+    domains = (renewal.REQUEST_DOMAIN, renewal.CERTIFICATE_DOMAIN, renewal.GRANT_DOMAIN, renewal.REFUSAL_DOMAIN)
+    assert len(set(domains)) == 4 and all(a == b or not a.startswith(b) for a in domains for b in domains)
+    world = World()
+    req = world.request(1, world.cert.digest, T0 + 1000)
+    for domain in (renewal.CERTIFICATE_DOMAIN, renewal.GRANT_DOMAIN, renewal.REFUSAL_DOMAIN):
+        assert code_of(renewal.open_signed, req, domain, world.key.public_key()) == "renewal_signature_unverified"
 
 
 def test_grant_round_trip() -> None:
@@ -362,12 +368,22 @@ def test_a_body_too_deep_or_cyclic_is_malformed_never_a_recursion_error() -> Non
     assert code_of(renewal.body_digest, {"a": [at_bound]}) == "renewal_record_malformed"
 
 
+#: Codes the renewal tests spell on purpose as codes no authority signs and no reader reports.
+UNREGISTERED = frozenset({"renewal_shape"})
+
+
 def test_every_registered_renewal_code_is_reached_by_a_case_above() -> None:
-    """The registry's lifecycle.renewal codes and the cases of this file are the same set."""
+    """The registry's lifecycle.renewal codes and the cases of the renewal test files are the same set: each is
+    raised in ``renewal.py`` and expected by a case, and no ``renewal_*`` code is spelled there that the registry does
+    not hold, but for the ones spelled on purpose as unregistered."""
     registry = json.loads(resources.files("probity_records").joinpath("refusal_codes.json").read_text("utf-8"))
+    every = {entry["code"] for entry in registry["codes"]}
     held = {entry["code"] for entry in registry["codes"] if entry["check"] == "lifecycle.renewal"}
     source = resources.files("probity_records").joinpath("renewal.py").read_text("utf-8")
-    here = Path(__file__).read_text("utf-8")
+    here = "".join(path.read_text("utf-8") for path in sorted(Path(__file__).parent.glob("test_renewal*.py")))
     assert held
     assert {code for code in held if f'"{code}"' not in here} == set()
     assert {code for code in held if f'"{code}"' not in source} == set()
+    spelled = set(re.findall(r'"(renewal_[a-z_]+)"', here + source))
+    assert spelled - every == UNREGISTERED
+    assert not UNREGISTERED & every

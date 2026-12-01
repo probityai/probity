@@ -48,9 +48,11 @@ from .core import unb64 as core_unb64
 CERTIFICATE_TYPE = "instance-certificate/v1"
 REQUEST_TYPE = "instance-renewal/v2"
 GRANT_TYPE = "instance-renewal-grant/v2"
+REFUSAL_TYPE = "instance-renewal-refusal/v1"
 CERTIFICATE_DOMAIN = b"probity-instance-certificate-v1\x00"
 REQUEST_DOMAIN = b"probity-instance-renewal-v2\x00"
 GRANT_DOMAIN = b"probity-instance-renewal-grant-v2\x00"
+REFUSAL_DOMAIN = b"probity-instance-renewal-refusal-v1\x00"
 
 _CERTIFICATE = frozenset({"agent", "authority", "build", "counter", "instance", "key", "keyId", "model", "notAfter",
                           "notBefore", "scope", "session", "type"})  # fmt: skip
@@ -63,6 +65,19 @@ _REQUEST = frozenset({"attestation", "audience", "counter", "epoch", "instance",
 _GRANT = frozenset({"authority", "certificate", "counter", "epoch", "instance", "issuedAt", "lease", "requestDigest",
                     "type"})  # fmt: skip
 _DIGEST = re.compile(r"sha256:[0-9a-f]{64}")
+_REFUSAL = frozenset({"authority", "code", "epoch", "instance", "issuedAt", "requestDigest", "type"})
+#: The refusal codes that make one request dead for good and let its holder build another at the same counter: the
+#: request's evidence names a challenge that can never be checked, its time is outside the skew bound, it names an
+#: acknowledgement epoch the authority has closed, or it asked to rotate too early or while a successor is pending.
+DEAD_CODES = ("attestation_nonce_unknown", "clock_skew_exceeded", "renewal_epoch_stale", "rotation_pending",
+              "rotation_too_early")  # fmt: skip
+#: The refusal codes that stop the instance itself: none of them makes a request dead, so a request one of them names
+#: still counts, and two such requests on one ``previous`` are still a fork.
+STOP_CODES = ("attestation_measurement_mismatch", "authority_revoked", "instance_draining", "instance_revoked",
+              "renewal_fork", "renewal_replayed", "renewal_wrong_audience", "rotation_key_reused", "standing_revoked",
+              "standing_unknown")  # fmt: skip
+#: Every code an authority may sign in a renewal refusal: a closed set, registered under ``lifecycle.authority``.
+REFUSAL_CODES = DEAD_CODES + STOP_CODES
 _LEASE = frozenset({"epoch", "leaseId", "notAfter", "notBefore", "source"})
 
 
@@ -448,6 +463,51 @@ def open_grant(signed: Any, roots: Sequence[Ed25519PublicKey]) -> dict[str, Any]
     raise RenewalError(
         "renewal_signature_unverified", "no pinned root signed the grant"
     )
+
+
+# ---------- refusal ----------
+
+
+def refusal(authority: SignerLike, *, instance: str, request_digest: str, code: str, issued_at: int,
+            epoch: int) -> dict[str, Any]:  # fmt: skip
+    """The authority's signed statement that it will never accept the request ``request_digest``, and why. ``code`` is
+    one of ``REFUSAL_CODES``; ``epoch`` is the acknowledgement epoch the holder's next request names."""
+    body = {"authority": authority.key_id, "code": code, "epoch": epoch, "instance": instance, "issuedAt": issued_at,
+            "requestDigest": request_digest, "type": REFUSAL_TYPE}  # fmt: skip
+    _string_names(body)
+    check_refusal_body(body)
+    return sign(authority, REFUSAL_DOMAIN, body)
+
+
+def check_refusal_body(body: Any) -> dict[str, Any]:
+    kind = _type_of(body)
+    if kind is None:
+        raise RenewalError("renewal_refusal_members_invalid", "a renewal refusal is an object with a type member")
+    if not _is(kind, REFUSAL_TYPE):
+        raise RenewalError("renewal_refusal_type_invalid", "not a renewal refusal")
+    if set(body) != _REFUSAL:
+        raise RenewalError("renewal_refusal_members_invalid", f"members are exactly {sorted(_REFUSAL)}")
+    if not isinstance(body["code"], str) or body["code"] not in REFUSAL_CODES:
+        raise RenewalError("renewal_refusal_code_invalid", "the code is one an authority signs in a renewal refusal")
+    _int(body["epoch"], "epoch"), _int(body["issuedAt"], "issuedAt")
+    _text(body["instance"], "instance"), _digest(body["requestDigest"], "requestDigest")
+    return dict(body)
+
+
+def open_refusal(signed: Any, roots: Sequence[Ed25519PublicKey]) -> dict[str, Any]:
+    """The refusal body when a pinned root signed it; the body is read before any signature."""
+    body, sig = _parts(signed)
+    check_refusal_body(body)
+    message = _signed_bytes(REFUSAL_DOMAIN, body)
+    for root in roots:
+        try:
+            root.verify(sig, message)
+        except InvalidSignature:
+            continue
+        if body["authority"] != key_id(root):
+            raise RenewalError("renewal_authority_mismatch", "authority names another key")
+        return body
+    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")
 
 
 # ---------- the offline check ----------
