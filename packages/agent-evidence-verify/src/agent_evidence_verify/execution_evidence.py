@@ -43,10 +43,7 @@ from typing import Any
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
-from cryptography.hazmat.primitives.asymmetric.ed25519 import (
-    Ed25519PrivateKey,
-    Ed25519PublicKey,
-)
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
 from .verdict_codes import verdict_for_report
 
@@ -1863,21 +1860,20 @@ def load_public_key(raw: bytes) -> Ed25519PublicKey:
     return Ed25519PublicKey.from_public_bytes(raw)
 
 
-# Roles whose Ed25519 seed the conformance corpus publishes: SHA-256("in-toto-aee-test-key/<role>/v1").
-PUBLISHED_TEST_KEY_ROLES = ("substrate-observation-test", "wrong-signer-test", "statement-test",
-                            "no-pae-verify")
+#: The raw Ed25519 public key of every role whose seed the conformance corpus publishes
+#: (seed SHA-256("in-toto-aee-test-key/<role>/v1")). Written out, not derived: deriving them needs a private-key
+#: object, and the verifier holds no signing code (tests/test_keyfree.py derives them and compares).
+PUBLISHED_TEST_KEYS: dict[str, bytes] = {
+    "substrate-observation-test": bytes.fromhex("496cbe15e391eccd3a0864f2709df0eeb4f5b6c1bad750c95cc80ee49bceae62"),
+    "wrong-signer-test": bytes.fromhex("055dbbff8861ed947c7594735ca129057919bb25ddcd9aba56a51bbf7d64a44f"),
+    "statement-test": bytes.fromhex("5802d0aae02992d13d23ae2d65dc8f135191e7eb6c8c79c4b650b3c44bccc475"),
+    "no-pae-verify": bytes.fromhex("1805b4bac764c4003b32f01873198b0f19480d9157522fc6ecb4d1c3650a7cd9"),
+}
 PUBLISHED_KEY_CODE = "observation-key-published"
 
 
 def _raw(key: Ed25519PublicKey) -> bytes:
     return key.public_bytes(serialization.Encoding.Raw, serialization.PublicFormat.Raw)
-
-
-def published_test_keys() -> set[bytes]:
-    """The raw public halves of every published test seed."""
-    return {_raw(Ed25519PrivateKey.from_private_bytes(
-        hashlib.sha256(f"in-toto-aee-test-key/{role}/v1".encode()).digest()).public_key())
-        for role in PUBLISHED_TEST_KEY_ROLES}
 
 
 def verify(statement: bytes, substrate_keys: list[Ed25519PublicKey] | None = None,
@@ -1915,6 +1911,6 @@ def verify(statement: bytes, substrate_keys: list[Ed25519PublicKey] | None = Non
             _verifies(states[index], p.records[index].signatures, keys) for index in covering)
         tiers.append(TIER_ATTESTED if attested else TIER_UNATTESTED)
     policy_codes = []
-    if not allow_published_test_keys and {_raw(k) for k in keys} & published_test_keys():
+    if not allow_published_test_keys and {_raw(k) for k in keys} & set(PUBLISHED_TEST_KEYS.values()):
         policy_codes.append(PUBLISHED_KEY_CODE)
     return Report(VALID, [], p.result, tiers, policy_codes)

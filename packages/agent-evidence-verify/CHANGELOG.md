@@ -2,6 +2,12 @@
 
 ## Unreleased
 
+- The package holds no signing code, and a test holds it there. The published test keys that
+  `adversarial_execution_evidence/v1` refuses are written out as raw public keys
+  (`execution_evidence.PUBLISHED_TEST_KEYS`) instead of being derived from their seeds at run time, which needed a
+  private-key object; `published_test_keys()` and `PUBLISHED_TEST_KEY_ROLES` are gone. `tests/test_keyfree.py` reads
+  the syntax tree of every module of the package and of agent-evidence-vocabulary and fails on a private-key name, a
+  `.sign()` call or an import of a signing library, and holds the runtime dependencies to the three it has read.
 - The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
   The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
   needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve
