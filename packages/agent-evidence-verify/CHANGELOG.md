@@ -19,8 +19,9 @@
   `resourceTenantId` names another tenant than the issuer's, or that leaves it out, neither backs a record nor rules
   one out: where it may be the record's own sign-in, the record is `tenant-not-comparable`. `unobserved_issuances`
   reads `pass` only when every unaccounted success says, in both `agent` members, that it is not an agent's. A response
-  that carries `@odata.nextLink`, a repeated sign-in id, an absent or nil `appId` and an `errorCode` that is not an
-  integer are invalid input. The `auth0` and `okta` rules for a record are unchanged.
+  that carries `@odata.nextLink`, a repeated sign-in id, an id member that is neither a GUID nor absent (missing,
+  `null`, `""` or the nil GUID), an absent `id` or `appId` and an `errorCode` that is not an integer are invalid
+  input. The `auth0` and `okta` rules for a record are unchanged.
 - An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.11.0 raised
   `TypeError` on it. A number or a boolean there is invalid input too, where 0.11.0 read it as some other value.
 

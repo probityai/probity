@@ -215,9 +215,13 @@ def test_each_entra_issuer_form_names_its_tenant(tmp_path: Path, issuer: str) ->
 
 
 def test_the_case_of_a_guid_carries_nothing(tmp_path: Path) -> None:
-    export = edited(USER_ROW, appId=USER_APP.upper(), userId=USER.upper(),
+    export = edited(USER_ROW, id=USER_ID.upper(), appId=USER_APP.upper(), userId=USER.upper(),
                     resourceTenantId=TENANT.upper())
-    assert outcome(judge(tmp_path, [record()], export)) == SUPPORTED
+    result = judge(tmp_path, [record()], export)
+    assert outcome(result) == SUPPORTED
+    assert result["checks"][0]["backing_events"] == [USER_ID]
+    export = edited(SERVICE_ROW, servicePrincipalId=SERVICE.upper())
+    assert outcome(judge(tmp_path, [record("service")], export)) == SUPPORTED
 
 
 def test_a_managed_identity_sign_in_backs_its_service_principal(tmp_path: Path) -> None:
@@ -465,6 +469,76 @@ def test_a_refusal_of_the_subject_beside_another_users_success_is_refused(
     export = second_row(USER_ROW, userId=OTHER)
     export["value"][USER_ROW]["status"] = failed()
     assert outcome(judge(tmp_path, [record()], export)) == contradicted("issuance-refused")
+
+
+# --------------------------------------------------------------------------
+# Every id member is a GUID, one of the four absent forms, or a refusal.
+# --------------------------------------------------------------------------
+
+NIL = "00000000-0000-0000-0000-000000000000"
+#: The four forms in which an id is not there: the member missing, null, empty and the nil GUID.
+ABSENT_FORMS = [KeyError, None, "", NIL]
+
+
+def unreadable(guid: str) -> list[Any]:
+    """Values of an id member that are neither a GUID nor an absent form."""
+    return [" " + guid, guid + " ", "{" + guid + "}", guid.replace("-", ""), "null", 5, []]
+
+
+@pytest.mark.parametrize("value", unreadable(SERVICE))
+def test_an_unreadable_service_principal_id_refuses(tmp_path: Path, value: Any) -> None:
+    """Text that is not a GUID is no object id: compared as written, it would name another
+    subject and contradict a genuine record."""
+    with pytest.raises(CaseError, match="servicePrincipalId"):
+        judge(tmp_path, [record("service")], edited(SERVICE_ROW, servicePrincipalId=value))
+
+
+@pytest.mark.parametrize("value", unreadable(USER))
+def test_an_unreadable_user_id_refuses(tmp_path: Path, value: Any) -> None:
+    with pytest.raises(CaseError, match="userId"):
+        judge(tmp_path, [record("user")], edited(USER_ROW, userId=value))
+
+
+@pytest.mark.parametrize("value", [*ABSENT_FORMS, " ", "0", " " + USER_APP, "{" + USER_APP + "}",
+                                   USER_APP.replace("-", ""), "null"])
+def test_an_app_id_that_is_no_application_id_is_refused(tmp_path: Path, value: Any) -> None:
+    """A row that names no readable client cannot be the record's, and dropping it silently would
+    read the gap it leaves as a sign-in the provider never logged."""
+    with pytest.raises(CaseError, match="appId"):
+        judge(tmp_path, [record("user")], edited(USER_ROW, appId=value))
+
+
+@pytest.mark.parametrize("value", [" " + TENANT, "{" + TENANT + "}", "null", 5])
+def test_an_unreadable_tenant_id_refuses(tmp_path: Path, value: Any) -> None:
+    with pytest.raises(CaseError, match="resourceTenantId"):
+        judge(tmp_path, [record("user")], edited(USER_ROW, resourceTenantId=value))
+
+
+@pytest.mark.parametrize("value", [*ABSENT_FORMS, "x", " " + USER_ID, 5])
+def test_a_sign_in_id_that_is_no_guid_or_absent_refuses(tmp_path: Path, value: Any) -> None:
+    with pytest.raises(CaseError, match=r"\.id"):
+        judge(tmp_path, [record("user")], edited(USER_ROW, id=value))
+
+
+def test_every_absent_form_of_an_optional_id_is_one_absence(tmp_path: Path) -> None:
+    """Missing, null, empty and the nil GUID are one absence: each leaves the record open the same
+    way, and none of them is read as an id."""
+    def results(kind: str, row: int, member: str) -> set[tuple[str, str]]:
+        return {outcome(judge(tmp_path, [record(kind)], edited(row, **{member: form})))
+                for form in ABSENT_FORMS}
+    assert results("user", USER_ROW, "userId") == {left_open("subject-not-comparable")}
+    assert results("service", SERVICE_ROW, "servicePrincipalId") == {
+        left_open("subject-not-comparable")}
+    for kind, row in (("user", USER_ROW), ("service", SERVICE_ROW)):
+        assert results(kind, row, "resourceTenantId") == {left_open("tenant-not-comparable")}
+
+
+@pytest.mark.parametrize("client", ["{" + USER_APP + "}", "reconciler"])
+def test_a_record_client_that_is_no_guid_is_unlogged(tmp_path: Path, client: str) -> None:
+    """An Entra token's client is an application GUID, so a record naming any other client claims
+    an issuance no row can show, and an export of every type says none was logged."""
+    result = judge(tmp_path, [record("user", client=client)], FULL)
+    assert outcome(result) == contradicted("issuance-unlogged")
 
 
 # --------------------------------------------------------------------------

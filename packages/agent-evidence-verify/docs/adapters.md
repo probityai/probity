@@ -166,8 +166,11 @@ the two together. Such a row is not dropped either. When it is a success by the 
 for the record's subject, or for no named subject, the record is `tenant-not-comparable`.
 
 A sign-in succeeded when `status.errorCode` is the integer 0. Every other code, an interrupted
-sign-in's included, is a refusal. A record's `principal.clientId` is matched with `appId`, which every row
-must name; a row whose `appId` is absent, empty or the nil id is refused. Its
+sign-in's included, is a refusal. Every id member (`id`, `appId`, `userId`, `servicePrincipalId`
+and `resourceTenantId`) must be a GUID, in any letter case, or absent, which is one of four forms:
+the member missing, `null`, `""` or the nil GUID. Any other value, a padded or braced GUID
+included, refuses the export. A record's `principal.clientId` is matched with `appId`, which every
+row must name, as it must name its `id`: a row whose `id` or `appId` is absent is refused. Its
 `principal.subject` is matched with `userId` on a user sign-in, and with `servicePrincipalId` on
 a service principal or managed identity sign-in. A token's `oid` and `sub` name the service
 principal object, never the application id, so `appId` is never a subject. A row that names no

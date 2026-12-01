@@ -24,7 +24,9 @@ Three exports are read, each in its published shape:
 * ``entra``: Microsoft Graph ``signIn`` objects, as a JSON array or as one response object with
   ``@odata.context`` and ``value``. A response that still carries ``@odata.nextLink`` is one page
   of several and is refused. An issuance is an entry whose ``status.errorCode`` is the integer 0;
-  any other code, an interrupted sign-in's included, is a refusal. The client is ``appId`` and
+  any other code, an interrupted sign-in's included, is a refusal. Every id member is a GUID, read
+  in lower case, or absent: missing, null, empty or the nil GUID. Any other value refuses the
+  export, and so does an absent ``id`` or ``appId``. The client is ``appId`` and
   nothing else. The subject of a user sign-in is ``userId``. The subject of a service principal or
   managed identity sign-in is ``servicePrincipalId`` and nothing else: a token's ``oid`` and
   ``sub`` name the service principal object, never the application id, so ``appId`` is never a
@@ -296,21 +298,27 @@ def _canonical_id(value: str) -> str:
     return value.lower() if _GUID.fullmatch(value) else value
 
 
-def _entra_id(value: Any, label: str) -> str | None:
-    """An optional id member. Graph writes an absent one as null, empty or the nil GUID."""
-    text = _optional(value, label)
-    if not text or text == _NIL_GUID:
+#: The forms in which Graph writes an id that is not there: a missing member (read here as null),
+#: null, the empty string and the nil GUID.
+_ABSENT = (None, "", _NIL_GUID)
+
+
+def _entra_guid(item: dict[str, Any], name: str, label: str, *, required: bool) -> str | None:
+    """An id member: a GUID in lower case, or ``None`` for an absent one. Every Graph object and
+    application id is a GUID, so any other text is refused, never compared as written. A required
+    id that is absent is refused: an entry that names no client or no sign-in can back no record,
+    and dropping it would read the gap it leaves as the provider's word."""
+    value = item.get(name)
+    if not (value is None or isinstance(value, str)):
+        raise CaseError(f"{label}.{name}: expected a GUID or null")
+    if value and not _GUID.fullmatch(value):
+        raise CaseError(f"{label}.{name}: expected a GUID")
+    canonical = value.lower() if value else None
+    if canonical in _ABSENT:
+        if required:
+            raise CaseError(f"{label}.{name}: expected an id, not an absent one")
         return None
-    return _canonical_id(text)
-
-
-def _entra_client(value: Any, label: str) -> str:
-    """The required ``appId``. Every absent form is refused alike: an entry that names no client
-    can back no record, and dropping it would read the gap it leaves as the provider's word."""
-    client = _entra_id(_string(value, label), label)
-    if client is None:
-        raise CaseError(f"{label}: expected an application id, not the nil id")
-    return client
+    return canonical
 
 
 def _entra_items(raw: bytes) -> list[Any]:
@@ -363,16 +371,16 @@ def _entra_agent(value: Any, label: str) -> tuple[bool, bool]:
 def _entra_event(item: Any, label: str, tenant: str) -> tuple[_Event, frozenset[str] | None]:
     if not isinstance(item, dict):
         raise CaseError(f"{label}: expected an object")
-    event_id = _canonical_id(_string(item.get("id"), f"{label}.id"))
-    client = _entra_client(item.get("appId"), f"{label}.appId")
+    event_id = cast("str", _entra_guid(item, "id", label, required=True))
+    client = cast("str", _entra_guid(item, "appId", label, required=True))
     status = item.get("status")
     code = status.get("errorCode") if isinstance(status, dict) else None
     # bool is a subclass of int: ``false`` must not read as the success code 0.
     if type(code) is not int:
         raise CaseError(f"{label}.status.errorCode: expected an integer")
     types = _entra_types(item.get("signInEventTypes"), f"{label}.signInEventTypes")
-    user = _entra_id(item.get("userId"), f"{label}.userId")
-    service = _entra_id(item.get("servicePrincipalId"), f"{label}.servicePrincipalId")
+    user = _entra_guid(item, "userId", label, required=False)
+    service = _entra_guid(item, "servicePrincipalId", label, required=False)
     # The member that names the token's principal, by the kind of sign-in. An entry whose kind
     # is unknown or mixed names none, so it can neither back a record nor name another subject.
     subjects: set[str] = set()
@@ -383,7 +391,7 @@ def _entra_event(item: Any, label: str, tenant: str) -> tuple[_Event, frozenset[
     agent, classified = _entra_agent(item.get("agent"), f"{label}.agent")
     # A v1.0 entry (no signInEventTypes) has no resourceTenantId to name; a beta entry that leaves
     # it out names no tenant, and its absence is not read as the pinned one.
-    own = _entra_id(item.get("resourceTenantId"), f"{label}.resourceTenantId")
+    own = _entra_guid(item, "resourceTenantId", label, required=False)
     foreign = own != tenant and not (own is None and types is None)
     event = _Event(event_id, _instant(item.get("createdDateTime"), f"{label}.createdDateTime"),
                    {client}, subjects, code == 0, agent, classified=classified, foreign=foreign)
