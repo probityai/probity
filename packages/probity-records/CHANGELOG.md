@@ -14,7 +14,9 @@
   (the outermost constraint is at depth 1) that nests another is refused as `constraint_member_invalid:<type>.of`
   before either reader recurses into it. A tool map or grant body nested 1000 deep used to raise `RecursionError` in
   `tools_problem`, `body_problem` and `constraints.check` (and `RangeError` in the TypeScript `bodyProblem` from about
-  3000); every depth now gets a code. The shared vectors GBN1 to GBN6 hold both twins to the bound.
+  3000); every depth of `all`, `any` and `not` nesting now gets a code: `tools_problem` and `body_problem` return it,
+  and `constraints.check` raises `ConstraintError` carrying it. The shared vectors GBN1 to GBN6 hold both twins to the
+  bound.
 
 ## 0.15.0 (2026-12-01)
 

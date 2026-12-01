@@ -34,8 +34,9 @@ The scan reads the syntax tree of every module and refuses, as ``line:what``:
 
 Verifying a signature, loading a public key and computing a MAC to compare are not signing code. A name in a string
 or a comment does not count, except as ``getattr``'s literal attribute name. The scan is a guard against a change that
-adds signing code, not a proof against an author who hides it. Its residuals: a signature computed in pure Python
-arithmetic, and a run-time route through a value an admitted call returned, which no syntax tree can follow.
+adds signing code, not a proof against an author who hides it. Its residuals, which no syntax tree can follow: a
+signature computed in pure Python arithmetic, a run-time route through a value an admitted call returned, and a private
+name a class of the package defines, read on ``self`` in a method called with another object in place of ``self``.
 """
 
 from __future__ import annotations
