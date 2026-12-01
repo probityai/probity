@@ -204,6 +204,59 @@ def test_a_v1_export_refuses_under_every_declaration(
         judge(tmp_path, [record()], export(), export_sign_in_types=declared)
 
 
+BETA_CONTEXT = "https://graph.microsoft.com/beta/$metadata#auditLogs/signIns"
+
+
+def responded(context: Any, rows: list[dict]) -> dict:
+    return {"@odata.context": context, "value": copy.deepcopy(rows)}
+
+
+def test_an_empty_v1_response_refuses(tmp_path: Path) -> None:
+    """No row is there to say its version, so the response's context must: a v1.0 response can
+    never hold all four types, and an empty one must not say every sign-in is missing."""
+    export = responded("https://graph.microsoft.com/v1.0/$metadata#auditLogs/signIns", [])
+    with pytest.raises(CaseError, match="context"):
+        judge(tmp_path, [record()], export, export_sign_in_types=ALL_TYPES)
+
+
+@pytest.mark.parametrize("context", [
+    BETA_CONTEXT, "https://graph.microsoft.us/beta/$metadata#auditLogs/signIns"])
+def test_a_beta_context_on_any_host_is_read(tmp_path: Path, context: str) -> None:
+    assert outcome(judge(tmp_path, [record()], responded(context, FULL["value"]))) == SUPPORTED
+
+
+@pytest.mark.parametrize("rows", [FULL["value"], []], ids=["full", "empty"])
+@pytest.mark.parametrize("context", [
+    "https://graph.microsoft.com/v1.0/$metadata#auditLogs/signIns",
+    "https://graph.microsoft.com/Beta/$metadata#auditLogs/signIns",
+    "https://graph.microsoft.com/beta/$metadata#users",
+    "https://graph.microsoft.com/beta/auditLogs/signIns",
+    "https://graph.microsoft.com/beta/not-metadata#auditLogs/signIns",
+    "https://graph.microsoft.com/beta/$metadata#auditLogs/signIns()",
+    "https://graph.microsoft.com/beta/$metadata#auditLogs/signIns(id,appId)",
+    "https://graph.microsoft.com/beta/$metadata#auditLogs/signIns(id)/x",
+    "http://graph.microsoft.com/beta/$metadata#auditLogs/signIns",
+    "/beta/$metadata#auditLogs/signIns",
+    "https://graph.microsoft.com/beta/$metadata?x=1#auditLogs/signIns",
+    "https://graph.microsoft.com/beta/$metadata?#auditLogs/signIns",
+    " https://graph.microsoft.com/beta/$metadata#auditLogs/signIns",
+    "https://graph.microsoft.com/beta/$meta\tdata#auditLogs/signIns",
+    "HTTPS://graph.microsoft.com/beta/$metadata#auditLogs/signIns",
+    "https://[graph/beta/$metadata#auditLogs/signIns",
+    "", 5, None,
+])
+def test_a_context_of_another_version_or_shape_refuses(tmp_path: Path, context: Any,
+                                                       rows: list[dict]) -> None:
+    with pytest.raises(CaseError, match="context"):
+        judge(tmp_path, [record()], responded(context, rows))
+
+
+@pytest.mark.parametrize("rows", [FULL["value"], []], ids=["full", "empty"])
+def test_a_response_without_its_context_refuses(tmp_path: Path, rows: list[dict]) -> None:
+    with pytest.raises(CaseError, match="context"):
+        judge(tmp_path, [record()], {"value": copy.deepcopy(rows)})
+
+
 @pytest.mark.parametrize("declared", [["interactiveUser"], ALL_TYPES])
 @pytest.mark.parametrize("user", [USER, KeyError])
 @pytest.mark.parametrize("tenant", [TENANT, KeyError, OTHER])

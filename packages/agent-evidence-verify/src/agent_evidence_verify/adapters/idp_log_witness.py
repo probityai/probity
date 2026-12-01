@@ -22,8 +22,9 @@ Three exports are read, each in its published shape:
   any other result is a refusal. The client and subject of an event are read from the ids and
   alternate ids of its ``actor`` and ``target`` entries.
 * ``entra``: Microsoft Graph beta ``signIn`` objects, as a JSON array or as one response object
-  with ``@odata.context`` and ``value``. A response that still carries ``@odata.nextLink`` is one
-  page of several and is refused. Only the beta resource is read: an entry without the
+  with exactly ``@odata.context`` and ``value``, whose context is
+  ``https://<host>/beta/$metadata#auditLogs/signIns``. A response that still carries
+  ``@odata.nextLink`` is one page of several and is refused. Only the beta resource is read: an entry without the
   ``signInEventTypes`` member, which every v1.0 entry lacks, refuses the export, and so does a
   ``signInEventTypes`` that is not a nonempty array of distinct values the beta resource defines.
   An issuance is an entry whose ``status.errorCode`` is the integer 0;
@@ -101,6 +102,7 @@ from __future__ import annotations
 
 import datetime
 import re
+import urllib.parse
 from pathlib import Path
 from typing import Any, cast
 
@@ -328,6 +330,25 @@ def _entra_guid(item: dict[str, Any], name: str, label: str, *, required: bool) 
     return canonical
 
 
+def _entra_context(value: Any) -> None:
+    """The response names the beta signIn collection. Any host is read, since national clouds
+    use other hosts; the context names the API version, not who wrote the bytes, which the
+    consumer pins. The URL must also be written as it splits, so that no character the split
+    drops or folds (a tab, a leading space, an upper-case scheme) passes unseen."""
+    label = "idp export.@odata.context"
+    if not isinstance(value, str):
+        raise CaseError(f"{label}: expected the beta signIns context URL")
+    try:
+        parts = urllib.parse.urlsplit(value)
+    except ValueError as error:
+        raise CaseError(f"{label}: not a URL") from error
+    if (parts.scheme != "https" or not parts.netloc or parts.path != "/beta/$metadata"
+            or parts.query or parts.fragment != "auditLogs/signIns"
+            or urllib.parse.urlunsplit(parts) != value):
+        raise CaseError(f"{label}: names no beta signIns collection; the reader reads the beta "
+                        "resource only")
+
+
 def _entra_items(raw: bytes) -> list[Any]:
     """The signIn objects of a bare array, or of one response that is the whole result."""
     try:
@@ -338,10 +359,11 @@ def _entra_items(raw: bytes) -> list[Any]:
         if "@odata.nextLink" in document:
             raise CaseError("idp export: carries @odata.nextLink, so it is one page of a longer "
                             "result; export every page into one array")
-        unknown = sorted(set(document) - {"@odata.context", "value"})
-        if unknown:
-            raise CaseError(f"idp export: unexpected response members {unknown}")
-        document = document.get("value")
+        if set(document) != {"@odata.context", "value"}:
+            raise CaseError("idp export: a response object has exactly the members "
+                            f"@odata.context and value, not {sorted(document)}")
+        _entra_context(document["@odata.context"])
+        document = document["value"]
     if not isinstance(document, list):
         raise CaseError("idp export: expected a JSON array of signIn objects, or one response "
                         "object with a value array")

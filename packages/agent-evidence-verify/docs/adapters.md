@@ -131,8 +131,11 @@ export exits 2 without a verdict.
 
 For `entra` the export is Microsoft Graph
 [`signIn`](https://learn.microsoft.com/en-us/graph/api/resources/signin) objects: a JSON array, or
-one response object with `@odata.context` and `value`. Collect every page of the result into one
-array first. A response that still carries `@odata.nextLink` is refused, and so is an export that
+one response object with exactly `@odata.context` and `value`. Keep the response's
+`@odata.context`: it must be `https://<host>/beta/$metadata#auditLogs/signIns`, written exactly
+so, on any host, and a response without it, or with the context of another version, collection
+or column list, is refused. A bare array names no version, so its version and coverage rest on
+your declaration. Collect every page of the result into one array first. A response that still carries `@odata.nextLink` is refused, and so is an export that
 holds one sign-in id twice.
 
 The [list request](https://learn.microsoft.com/en-us/graph/api/signin-list) returns interactive
