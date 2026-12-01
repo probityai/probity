@@ -1,32 +1,48 @@
 """The renewal ratchet: the signed records of an instance's life, and the offline check that finds a forked key.
 
-Three signed records, all JCS bodies under a domain-separated Ed25519 signature:
+Four signed records, all JCS bodies under a domain-separated Ed25519 signature
+(``docs/instance-renewal.md`` gives each member set and domain tag):
 
-- an **instance certificate** (signed by the authority): one instance key, its half-open window, and the ratchet
-  ``counter`` at which it was issued (0 for the key the instance was issued with);
-- a **renewal request** (signed by the instance's current key): ``counter`` n and ``previous``, the digest of the
-  body of renewal n - 1 (of the issuing certificate for n = 1), the key id it signs with, the successor public key
-  when it asks to rotate, and its own clock reading;
-- a **renewal grant** (signed by the authority): the lease it issues, the digest of the request it answers and, for
-  a rotation, the successor's certificate.
+- an **instance certificate** (``instance-certificate/v1``, signed by the authority): one instance key, its half-open
+  window, and the ratchet ``counter`` at which it was issued (0 for the key the instance was issued with);
+- a **renewal request** (``instance-renewal/v2``, signed by the instance's current key): ``counter`` n and
+  ``previous``, the digest of the body of renewal n - 1 (of the issuing certificate for n = 1), the key id it signs
+  with, the successor public key when it asks to rotate, its own clock reading, and the acknowledgement ``epoch`` the
+  authority last named to it;
+- a **renewal grant** (``instance-renewal-grant/v2``, signed by the authority): the lease it issues, the digest of the
+  request it answers, the epoch the next request names and, for a rotation, the successor's certificate;
+- a **renewal refusal** (``instance-renewal-refusal/v1``, signed by the authority): the digest of one request the
+  authority will never accept, and why. Only a code in ``DEAD_CODES`` makes that request dead, so that its holder may
+  build another at the same counter; a code in ``STOP_CODES`` stops the instance itself.
+
+Every reader reads a body's ``type`` before its member set, and the body before its signature, so a record of
+another type or version is refused as the wrong type (``*_type_invalid``), never as tampered members or a forged
+signature. Version 1 requests and grants (probity-records 0.13.0 to 0.16.0, with no ``epoch``) are not read here.
 
 The ratchet. Two holders of one software key can each build a request on the same ``previous``; the authority
 accepts the first and sees the second as a sibling, and the instance is revoked with the pair kept as evidence. The
 exact claim is: "a copied software key is detected within one lease period (<= 60 s) while the legitimate instance
 is alive". It says nothing about a copy that renews alone after the legitimate instance has stopped.
 
-The offline half. ``verify_chain`` reads only certificates and requests and a pinned authority root, never a key
-a record selects: each request is checked under the keys the instance's certificates certify, and it reports the
-chain's length or the fork it found. Anyone holding a journal of the records re-derives the authority's verdict.
+The offline half. ``verify_chain`` reads only certificates, requests, the authority's refusals and a pinned
+authority root, never a key a record selects: each request is checked under the keys the instance's certificates
+certify, and it reports the chain's length or the fork it found. A request a root-signed refusal with a code in
+``DEAD_CODES`` names is set aside first: its holder built another in its place, so the two are not a fork. With
+``LogFacts`` (the log's acknowledgement epoch, its newest time, the skew bound and the requests it judged live) a
+request the facts prove dead is set aside too. Facts are a trust input as strong as the pinned roots, because forged
+facts hide a fork: a verifier holding the authority's log, and deriving the facts from it, re-derives the authority's
+verdict.
 
 Every refusal is a ``RenewalError`` whose ``code`` is a registered ``lifecycle.renewal`` code: a malformed record
 (``renewal_record_malformed``, ``renewal_base64_invalid``, the ``*_members_invalid`` and ``*_type_invalid`` codes, the
 member codes ``renewal_integer_invalid``, ``renewal_text_invalid``, ``renewal_digest_invalid``,
-``renewal_model_invalid``, ``renewal_key_invalid``, ``renewal_counter_invalid``, ``renewal_successor_invalid`` and the
-two window codes), a record no pinned key signed (``renewal_signature_unverified``, ``renewal_authority_mismatch``,
-``renewal_key_id_mismatch``), and a chain that is not one line from its issuing certificate
-(``renewal_certificates_invalid``, ``renewal_identity_changed``, ``renewal_instance_mismatch``,
-``renewal_counter_gap``, ``renewal_request_orphaned``). A fork is a result, never a refusal.
+``renewal_model_invalid``, ``renewal_key_invalid``, ``renewal_counter_invalid``, ``renewal_successor_invalid``,
+``renewal_refusal_code_invalid`` and the two window codes), a record no pinned key signed
+(``renewal_signature_unverified``, ``renewal_authority_mismatch``, ``renewal_key_id_mismatch``), a grant that does not
+certify the successor its request names (``renewal_grant_successor_mismatch``), and a chain that is not one line from
+its issuing certificate (``renewal_certificates_invalid``, ``renewal_identity_changed``,
+``renewal_instance_mismatch``, ``renewal_counter_gap``, ``renewal_request_orphaned``). A fork is a result, never a
+refusal. The codes an authority signs in a refusal are registered under ``lifecycle.authority``.
 """
 
 from __future__ import annotations

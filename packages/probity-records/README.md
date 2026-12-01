@@ -49,6 +49,12 @@ governance checks from the records and the trust the auditor pins, and re-counts
 signature. An export seal is re-checked with `verify_export_seal` or `python -m probity_records
 verify-export`.
 
+## Instance renewal
+
+`renewal` writes and checks the signed records of an agent instance's life: its certificate, each renewal request and
+grant, and the authority's refusal, and it finds offline a key that two parties held. [The format](docs/instance-renewal.md)
+gives each record's members and domain tag, the refusal codes an authority signs, and why log facts are a trust input.
+
 ## Where each identity piece lives
 
 `identity`, `canonical_identity`, `grants`, `possession`, `revocation` and `quorum` each have one module, and a TypeScript twin in `node/probity-records-verify` where one exists. [The table](docs/identity-homes.md) names every file.

@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- **Instance renewal requests and grants are version 2, and the authority's refusal is a published record.** A
+  request (`instance-renewal/v2`) and a grant (`instance-renewal-grant/v2`) now carry the acknowledgement `epoch`, and
+  sign under new domain tags. Version 1, written by 0.13.0 to 0.16.0, had no `epoch`; it is not read by this release,
+  and 0.16.0 stays the reader of version 1 records. Every renewal reader reads `type` before the member set and the
+  body before its signature, so a record of another version is refused as the wrong type
+  (`renewal_request_type_invalid`, `renewal_grant_type_invalid`), never as tampered members. The new
+  `instance-renewal-refusal/v1` record carries one of a closed set of codes, registered under `lifecycle.authority`:
+  five `DEAD_CODES` that make the named request dead and ten `STOP_CODES` that stop the instance. `verify_chain` and
+  `fork_proven` take the refusals and set a dead request aside, so a holder that rebuilt a refused request is not a
+  forked key, and take `LogFacts`, which are a trust input as strong as the pinned roots. New helpers:
+  `request_body`, `request_binding`, `check_name` and `granted_successor`. Nineteen codes are registered:
+  `renewal_refusal_members_invalid`, `renewal_refusal_type_invalid`, `renewal_refusal_code_invalid` and
+  `renewal_grant_successor_mismatch` under `lifecycle.renewal`, and the fifteen refusal codes under
+  `lifecycle.authority`. A refusal whose `authority` names another key than the root that signed it is
+  `renewal_authority_mismatch`, as for certificates and grants. A renewal body with a member name that is not a string
+  is now refused at any depth as `renewal_record_malformed`, where before it was signed as the string it prints as.
+  The format is in `docs/instance-renewal.md`; `scripts/mutate_renewal.py` checks that the tests hold every guard.
+
 ## 0.16.0 (2026-12-01)
 
 - **`url_safe` refuses every address literal under `denyPrivate`, and no reader asks which addresses are private.**
