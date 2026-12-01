@@ -130,11 +130,20 @@ def test_tools_problem_is_body_problem_on_the_tools_axis_and_never_raises(
 DEEP = [32, 33, 34, 990, 1000, 1500, 3000, 10_000, 100_000]
 
 
+def test_the_bound_is_32_in_both_twins() -> None:
+    # verify.ts CONSTRAINT_MAX_DEPTH holds the same number; the shared vectors GBN1 to GBN6 pin it in both readers.
+    assert MAX_DEPTH == 32
+
+
 @pytest.mark.parametrize("kind", ["not", "all", "any"])
 @pytest.mark.parametrize("depth", DEEP)
 def test_nesting_at_any_depth_is_a_code_never_a_raise(kind: str, depth: int) -> None:
     tools = {"t": {"args": {"a": nested(kind, depth)}}}
-    want = None if depth <= MAX_DEPTH else f"grant_arg_constraint_invalid:t.a:constraint_member_invalid:{kind}.of"
+    want = (
+        None
+        if depth <= MAX_DEPTH
+        else f"grant_arg_constraint_invalid:t.a:constraint_member_invalid:{kind}.of"
+    )
     assert tools_problem(tools) == want
     assert _in_body(tools) == want
 
@@ -142,19 +151,30 @@ def test_nesting_at_any_depth_is_a_code_never_a_raise(kind: str, depth: int) -> 
 @pytest.mark.parametrize("depth", DEEP)
 def test_a_deep_context_constraint_is_a_code_never_a_raise(depth: int) -> None:
     body = {**base(), "context": {"w": nested("any", depth)}}
-    want = None if depth <= MAX_DEPTH else "grant_context_constraint_invalid:w:constraint_member_invalid:any.of"
+    want = (
+        None
+        if depth <= MAX_DEPTH
+        else "grant_context_constraint_invalid:w:constraint_member_invalid:any.of"
+    )
     assert body_problem(body) == want
 
 
 def test_the_bound_is_named_before_a_defect_under_it() -> None:
-    assert constraints.problem(nested("not", MAX_DEPTH + 1, leaf=5)) == "constraint_member_invalid:not.of"
+    assert (
+        constraints.problem(nested("not", MAX_DEPTH + 1, leaf=5))
+        == "constraint_member_invalid:not.of"
+    )
     assert constraints.problem(nested("not", MAX_DEPTH, leaf=5)) == "constraint_unknown"
 
 
 def test_mixed_composites_count_one_depth() -> None:
     c: Any = {"type": "range", "min": 1}
     for n in range(MAX_DEPTH):
-        c = [{"type": "not", "of": c}, {"type": "all", "of": [c]}, {"type": "any", "of": [c]}][n % 3]
+        c = [
+            {"type": "not", "of": c},
+            {"type": "all", "of": [c]},
+            {"type": "any", "of": [c]},
+        ][n % 3]
     # MAX_DEPTH composites put the leaf at MAX_DEPTH + 1: the innermost composite (n = 0, a not) is at the bound and
     # is the one named. The outermost (n = 31) is an all; one level in, the leaf is at MAX_DEPTH and admitted.
     assert c["type"] == "all"
@@ -163,7 +183,9 @@ def test_mixed_composites_count_one_depth() -> None:
 
 
 def test_check_on_a_deep_constraint_refuses_with_the_code() -> None:
-    with pytest.raises(constraints.ConstraintError, match=r"^constraint_member_invalid:not\.of$"):
+    with pytest.raises(
+        constraints.ConstraintError, match=r"^constraint_member_invalid:not\.of$"
+    ):
         constraints.check(nested("not", 100_000), 1)
 
 
@@ -183,7 +205,9 @@ def test_a_deep_quorum_approver_object_is_a_code_never_a_raise() -> None:
 @given(
     # The length is drawn first, so chains on both sides of the bound (and far past it) are as likely as short ones.
     st.integers(1, 3000).flatmap(
-        lambda n: st.lists(st.sampled_from(["not", "all", "any"]), min_size=n, max_size=n)
+        lambda n: st.lists(
+            st.sampled_from(["not", "all", "any"]), min_size=n, max_size=n
+        )
     ),
     CONSTRAINTS,
 )
@@ -199,4 +223,7 @@ def test_any_composite_chain_over_any_leaf_is_body_problem_and_never_raises(
     assert got == _in_body(tools)
     if len(kinds) >= MAX_DEPTH:
         outer_at_bound = kinds[len(kinds) - MAX_DEPTH]
-        assert got == f"grant_arg_constraint_invalid:t.a:constraint_member_invalid:{outer_at_bound}.of"
+        assert (
+            got
+            == f"grant_arg_constraint_invalid:t.a:constraint_member_invalid:{outer_at_bound}.of"
+        )

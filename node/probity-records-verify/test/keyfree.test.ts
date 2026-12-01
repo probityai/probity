@@ -2,7 +2,7 @@
 // refuses, as `line:what`:
 // - an import of a module outside ALLOWED_IMPORTS, a require, a dynamic import(), an `import x = require(...)`, and
 //   from node:crypto anything but the named imports in CRYPTO_IMPORTS (no namespace, default or re-export), so no
-//   signing or private-key function of node:crypto is ever bound;
+//   signing or private-key function of node:crypto is bound by an import;
 // - an identifier in REFUSED_NAMES: a node:crypto or WebCrypto name that makes a signature or makes or loads a
 //   private key, the globals that reach node:crypto or WebCrypto without an import (crypto, globalThis,
 //   process.getBuiltinModule, process.binding), and code from text (eval, Function, constructor);

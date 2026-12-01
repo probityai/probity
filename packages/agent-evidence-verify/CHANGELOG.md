@@ -7,7 +7,7 @@
   (`execution_evidence.PUBLISHED_TEST_KEYS`) instead of being derived from their seeds at run time, which needed a
   private-key object; `published_test_keys()` and `PUBLISHED_TEST_KEY_ROLES` are gone. `tests/test_keyfree.py` reads
   the syntax tree of every module of the package and of agent-evidence-vocabulary and fails on an import outside a
-  fixed list, a private-key name, any `.sign` read (called, bound or passed), and the dynamic routes it cannot follow
+  fixed list, a private-key name, a `.sign` attribute read (called, bound or passed), and the dynamic routes it cannot follow
   (`__import__`, `eval`, `exec`, `compile`, `getattr` with a computed name, `sys.modules`, frames, entry points,
   unsafe YAML loaders), and holds the runtime dependencies to the three it has read. One `__import__("json")` in
   `decision_record` is an ordinary import now.
