@@ -106,7 +106,13 @@ def translate(inp: dict[str, Any]) -> Observation:
     if previous is not None:
         if not valid_answer(previous):
             raise ValueError("previously_applied is not a valid answer")
-        applied = Applied(previous, bool(inp.get("previously_applied_expired")))
+        # The suite gives only whether the retained answer is past its directive. The record carries the headers a
+        # reader derives that from, so the case is translated into headers that give the same answer: received one
+        # second past a max-age of 60 (expired), or just now with an hour's lifetime.
+        if inp.get("previously_applied_expired"):
+            applied = Applied(previous, now - (DEFAULT_MAX_AGE + 1) * 1_000_000, (f"max-age={DEFAULT_MAX_AGE}",), ())
+        else:
+            applied = Applied(previous, now, ("max-age=3600",), ())
     return Observation(asked=asked, held=held, answered_by=answered_by, received=got, applied=applied,
                        decided_at_us=now, reused=reused, irreversible=bool(received.get("irreversible")))
 

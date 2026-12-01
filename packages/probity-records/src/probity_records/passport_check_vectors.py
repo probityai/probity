@@ -63,16 +63,26 @@ def _at(text: str) -> int:
 
 def observation(body: bytes | None = None, *, status: int = 200, cache: tuple[str, ...] = ("max-age=60",),
                 age: tuple[str, ...] = (), received: str = NOW, decided: str = NOW, reused: bool = False,
-                irreversible: bool = False, revision: int = 3, refetched: bool = False, answered_by: str = ISSUER,
-                applied: Applied | None = None, unanswered: str | None = None) -> tuple[Observation, dict[str, str]]:
+                irreversible: bool = False, limit: int = 5, revision: int = 3, refetched: bool = False, answered_by: str = ISSUER,
+                applied: Applied | None = None, applied_received: str = NOW,
+                unanswered: str | None = None) -> tuple[Observation, dict[str, str]]:
     raw = json.dumps(answer()).encode() if body is None else body
     got: Response | Unanswered = (Unanswered(unanswered) if unanswered is not None
                                   else Response(status, raw, cache, age, _at(received)))
     held = Held(ISSUER, SUBJECT, revision, PASSPORT_SHA, refetched)
     obs = Observation(asked={"subject": SUBJECT}, held=held, answered_by=answered_by, received=got, applied=applied,
-                      decided_at_us=_at(decided), reused=reused, irreversible=irreversible)
+                      decided_at_us=_at(decided), reused=reused, irreversible=irreversible,
+                      irreversible_limit_s=limit)
     stamps = {"decidedAt": decided} if unanswered is not None else {"decidedAt": decided, "receivedAt": received}
+    if applied is not None:
+        stamps["appliedReceivedAt"] = applied_received
     return obs, stamps
+
+
+def retained(earlier: dict[str, Any], *, received: str = NOW, cache: tuple[str, ...] = ("max-age=3600",),
+             age: tuple[str, ...] = ()) -> Applied:
+    """The earlier answer the caller applied, received at ``received`` with these field values."""
+    return Applied(earlier, _at(received), cache, age)
 
 
 def predicate(obs_stamps: tuple[Observation, dict[str, str]], **decision: str) -> dict[str, Any]:
@@ -85,6 +95,10 @@ def predicate(obs_stamps: tuple[Observation, dict[str, str]], **decision: str) -
 
 def envelope(pred: dict[str, Any], signer: Signer = SIGNER) -> dict[str, Any]:
     return sign_receipt(signer, pred)
+
+
+def envelope_extra(env: dict[str, Any]) -> dict[str, Any]:
+    return dict(env, extra="x")
 
 
 def raw_envelope(body: dict[str, Any], signer: Signer = SIGNER) -> dict[str, Any]:
@@ -118,6 +132,7 @@ def _with(pred: dict[str, Any], path: tuple[str, ...], value: Any) -> dict[str, 
 PROCEED_OK = ("proceed", "ok")
 LATER = "2026-10-15T14:03:41Z"  # 30 s after NOW
 TEN_MIN = "2026-10-15T14:13:11Z"
+EARLIER = "2026-10-15T13:03:11Z"  # one hour before NOW
 
 
 def vectors() -> list[dict[str, Any]]:
@@ -207,10 +222,11 @@ def vectors() -> list[dict[str, Any]]:
                       _pass("deny", "passport_check_body_invalid")),
         lambda: _case("PC-28", "equal state_version: the applied answer is revoked, the new one is not",
                       envelope(predicate(observation(json.dumps(answer(state_version=13)).encode(),
-                                                     applied=Applied(revoked13, False)))),
+                                                     applied=retained(revoked13)))),
                       _pass("deny", "passport_check_revoked")),
         lambda: _case("PC-29", "an older answer after a newer one that is past its directive",
-                      envelope(predicate(observation(applied=Applied(revoked13, True)))),
+                      envelope(predicate(observation(applied=retained(revoked13, cache=("max-age=60",),
+                                                                      received=EARLIER), applied_received=EARLIER))),
                       _pass("deny", "passport_check_superseded")),
         lambda: _case("PC-30", "another predicate type", raw_envelope(statement(
                       ACTION, ACTION_SHA, PASSPORT_CHECK.replace("passport-check", "passport-chek"), fresh)),
@@ -235,6 +251,39 @@ def vectors() -> list[dict[str, Any]]:
                       _fail("passport_receipt_action_mismatch"), action="cd" * 32),
         lambda: _case("PC-36", "an answer with no Cache-Control, just received, Age absent: applied once",
                       envelope(predicate(observation(cache=()))), _pass(*PROCEED_OK)),
+        lambda: _case("PC-37", "an irreversible action reuses an answer with a limit of 0: it obtains a new one",
+                      envelope(predicate(observation(reused=True, irreversible=True, limit=0))),
+                      _pass("deny", "passport_check_irreversible_reuse")),
+        lambda: _case("PC-38", "an irreversible action reuses an answer whose evaluated_at is 290 s ahead, held 200 s, "
+                               "limit 5 s",
+                      envelope(predicate(observation(json.dumps(answer(evaluated_at="2026-10-15T14:08:01Z")).encode(),
+                                                     cache=("max-age=600",), decided="2026-10-15T14:06:31Z",
+                                                     reused=True, irreversible=True))),
+                      _pass("deny", "passport_check_irreversible_reuse")),
+        lambda: _case("PC-39", "an irreversible action reuses an answer whose Age is 200, one second after receipt",
+                      envelope(predicate(observation(cache=("max-age=600",), age=("200",), decided="2026-10-15T14:03:12Z",
+                                                     reused=True, irreversible=True))),
+                      _pass("deny", "passport_check_irreversible_reuse")),
+        lambda: _case("PC-40", "a lower state_version answer replaced by a retained one 60 s old, irreversible, "
+                               "limit 5 s",
+                      envelope(predicate(observation(json.dumps(answer(state_version=12)).encode(), irreversible=True,
+                                                     applied=retained(answer(state_version=13,
+                                                                             evaluated_at="2026-10-15T14:02:11Z"))))),
+                      _pass("deny", "passport_check_irreversible_reuse")),
+        lambda: _case("PC-41", "a retained answer received an hour ago under max-age=60 is past its directive: its "
+                               "headers say so, so a newer one that is lower is superseded, recorded as proceed",
+                      envelope(_with(predicate(observation(applied=retained(revoked13, cache=("max-age=60",),
+                                                                            received=EARLIER),
+                                                           applied_received=EARLIER)),
+                                     ("decision",), {"outcome": "proceed", "code": "ok"})),
+                      _fail("passport_receipt_proceed_unsupported")),
+        lambda: _case("PC-42", "a Cache-Control with a quoted comma: max-age inside the quoted-string is not a "
+                               "directive and the first real max-age counts",
+                      envelope(predicate(observation(cache=('ext=", max-age=9999 ,", max-age=5',), age=("100",),
+                                                     decided=NOW))),
+                      _pass("deny", "passport_check_stale")),
+        lambda: _case("PC-43", "an envelope with a member DSSE does not define",
+                      envelope_extra(envelope(fresh)), _fail("passport_receipt_signature_unverified")),
     ]
     return [make() for make in cases]
 

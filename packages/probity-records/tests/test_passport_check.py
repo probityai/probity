@@ -124,11 +124,8 @@ def test_every_suite_case_signs_into_a_receipt_the_reader_accepts() -> None:
     adapter = _adapter()
     for cid, inp, expected in _suite_cases():
         o = adapter.translate(inp)
-        stamps = {"decidedAt": _rfc3339(o.decided_at_us)}
-        if isinstance(o.received, pc.Response):
-            stamps["receivedAt"] = _rfc3339(o.received.received_at_us)
         pred = pc.predicate_of(o, action_name=pv.ACTION, action_sha256=pv.ACTION_SHA, responder_url=pv.URL,
-                               timestamps=stamps)
+                               timestamps=_stamps_of(o))
         receipt = pc.verify_receipt(pc.sign_receipt(pv.SIGNER, pred), keys(pv.SIGNER))
         assert receipt.decision.outcome == expected, cid
 
@@ -368,44 +365,52 @@ def test_every_member_outside_its_type_or_bound_is_malformed(path: tuple[str, ..
 REVOKED13 = pv.answer(revoked=True, state_version=13, reason="withdrawn_by_operator")
 
 
+def ret(earlier: dict[str, Any], *, expired: bool = False) -> pc.Applied:
+    """The retained earlier answer, with the headers its age is derived from: received now under a lifetime of an hour,
+    or an hour ago under one of a minute."""
+    if expired:
+        return pv.retained(earlier, received=pv.EARLIER, cache=("max-age=60",))
+    return pv.retained(earlier)
+
+
 def test_a_stale_not_revoked_answer_after_a_revoked_one_is_discarded() -> None:
-    o = obs(body=body(state_version=12), applied=pc.Applied(REVOKED13, False))
+    o = obs(body=body(state_version=12), applied=ret(REVOKED13))
     assert outcome(o) == ("deny", "passport_check_revoked")
 
 
 def test_a_newer_not_revoked_answer_restores() -> None:
-    o = obs(body=body(state_version=14), applied=pc.Applied(REVOKED13, False))
+    o = obs(body=body(state_version=14), applied=ret(REVOKED13))
     assert outcome(o) == ("proceed", "ok")
 
 
 def test_equal_versions_merge_to_the_more_restrictive() -> None:
-    assert outcome(obs(body=body(state_version=13), applied=pc.Applied(REVOKED13, False)))[1] == "passport_check_revoked"
+    assert outcome(obs(body=body(state_version=13), applied=ret(REVOKED13)))[1] == "passport_check_revoked"
     floor = pv.answer(state_version=14, min_required_revision=5)
-    assert outcome(obs(body=body(state_version=14), applied=pc.Applied(floor, False)))[0] == "refetch"
+    assert outcome(obs(body=body(state_version=14), applied=ret(floor)))[0] == "refetch"
     scoped = pv.answer(state_version=14, revoked_scopes=[{"t": {}}])
-    got = outcome(obs(body=body(state_version=14), applied=pc.Applied(scoped, False)))
+    got = outcome(obs(body=body(state_version=14), applied=ret(scoped)))
     assert got == ("deny", "passport_check_scope_entry")
 
 
 def test_an_expired_applied_answer_neither_merges_nor_rescues() -> None:
-    assert outcome(obs(body=body(state_version=13), applied=pc.Applied(REVOKED13, True))) == ("proceed", "ok")
-    got = outcome(obs(body=body(state_version=12), applied=pc.Applied(REVOKED13, True)))
+    assert outcome(obs(body=body(state_version=13), applied=ret(REVOKED13, expired=True))) == ("proceed", "ok")
+    got = outcome(obs(body=body(state_version=12), applied=ret(REVOKED13, expired=True)))
     assert got == ("deny", "passport_check_superseded")
 
 
 def test_an_applied_answer_for_another_subject_is_ignored() -> None:
     other = dict(REVOKED13, subject="another")
-    assert outcome(obs(body=body(state_version=12), applied=pc.Applied(other, False))) == ("proceed", "ok")
+    assert outcome(obs(body=body(state_version=12), applied=ret(other))) == ("proceed", "ok")
 
 
 def test_the_merge_never_lifts_a_revoked_older_answer_whatever_the_order_of_arrival() -> None:
     for newer, older in ((REVOKED13, pv.answer(state_version=13)), (pv.answer(state_version=13), REVOKED13)):
-        got = outcome(obs(body=json.dumps(newer).encode(), applied=pc.Applied(older, False)))
+        got = outcome(obs(body=json.dumps(newer).encode(), applied=ret(older)))
         assert got == ("deny", "passport_check_revoked")
 
 
 def test_an_applied_answer_that_is_not_an_answer_is_malformed_in_a_receipt() -> None:
-    pred = pv.predicate(pv.observation(applied=pc.Applied(REVOKED13, False)))
+    pred = pv.predicate(pv.observation(applied=ret(REVOKED13)))
     pred["applied"]["answer"] = dict(REVOKED13, revoked="true")
     with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_malformed"):
         pc.verify_receipt(pc.sign_receipt(pv.SIGNER, pred), keys(pv.SIGNER))
@@ -427,16 +432,6 @@ def test_no_answer_denies(reason: str) -> None:
 @pytest.mark.parametrize("revoked", [True, "false", 0, None])
 def test_only_the_literal_false_proceeds(revoked: Any) -> None:
     assert outcome(obs(body=body(revoked=revoked)))[0] == "deny"
-
-
-@pytest.mark.parametrize("older_revoked", ["true", 1, "false", 0, None])
-@pytest.mark.parametrize("newer_version", [12, 13])
-def test_an_applied_older_answer_whose_revoked_is_not_false_denies_revoked(older_revoked: Any, newer_version: int) -> None:
-    """KILL: mutant 02 (`merged["revoked"] is not False` -> `is True`). A caller builds ``Applied`` by hand, so the merged
-    ``revoked`` can be a non-boolean the section 5.1 check never saw; only the literal false proceeds."""
-    older = dict(pv.answer(state_version=13), revoked=older_revoked)
-    got = outcome(obs(body=body(state_version=newer_version), applied=pc.Applied(older, False)))
-    assert got == ("deny", "passport_check_revoked")
 
 
 def test_a_null_subject_denies_whatever_the_reason() -> None:
@@ -501,3 +496,341 @@ def test_the_recorded_body_is_the_bytes_received_not_a_reparse() -> None:
     pred = pv.predicate((o, stamps))
     assert base64.b64decode(pred["received"]["bodyB64"]) == o.received.body  # type: ignore[union-attr]
     assert admitted_loads(o.received.body)["revoked"] is False  # type: ignore[union-attr]
+
+
+# --- repair r3: the age of an answer a caller reuses for an irreversible action ----------------------------------------
+
+
+def _verify(o: pc.Observation) -> tuple[str, str]:
+    """The receipt of ``o`` as signed with the decision the rule gives, read by ``verify_receipt``."""
+    pred = pc.predicate_of(o, action_name=pv.ACTION, action_sha256=pv.ACTION_SHA, responder_url=pv.URL,
+                           timestamps=_stamps_of(o))
+    got = pc.verify_receipt(pc.sign_receipt(pv.SIGNER, pred), keys(pv.SIGNER))
+    return got.decision.outcome, got.decision.code
+
+
+def _signed_as_proceed(o: pc.Observation) -> dict[str, Any]:
+    pred = pv.predicate((o, _stamps_of(o)), outcome="proceed", code="ok")
+    return pc.sign_receipt(pv.SIGNER, pred)
+
+
+def _stamps_of(o: pc.Observation) -> dict[str, str]:
+    stamps = {"decidedAt": _rfc3339(o.decided_at_us)}
+    if isinstance(o.received, pc.Response):
+        stamps["receivedAt"] = _rfc3339(o.received.received_at_us)
+    if o.applied is not None:
+        stamps["appliedReceivedAt"] = _rfc3339(o.applied.received_at_us)
+    return stamps
+
+
+def _reuse_cases() -> list[tuple[str, pc.Observation]]:
+    far = body(evaluated_at=_at(290))
+    return [
+        ("L1 limit 0 at the evaluated instant", obs(reused=True, irreversible=True, limit=0)),
+        ("L2 limit 0, evaluated_at ahead", obs(body=body(evaluated_at=_at(10)), decided=_at(1), reused=True,
+                                                 irreversible=True, limit=0)),
+        ("L3 evaluated_at 290 s ahead, held 200 s, limit 5 s", obs(body=far, cache=("max-age=600",), decided=_at(200),
+                                                                    reused=True, irreversible=True)),
+        ("L4 Age 200, held 1 s, limit 5 s", obs(cache=("max-age=600",), age=("200",), decided=_at(1), reused=True,
+                                                 irreversible=True)),
+        ("L4b Age 200, held 1 s, limit 5 s, evaluated_at ahead", obs(body=body(evaluated_at=_at(100)),
+                                                                      cache=("max-age=600",), age=("200",),
+                                                                      decided=_at(1), reused=True, irreversible=True)),
+        ("held past the skew, flag lowered", obs(cache=("max-age=3600",), decided=_at(301), irreversible=True)),
+    ]
+
+
+@pytest.mark.parametrize(("label", "o"), _reuse_cases(), ids=lambda v: v if isinstance(v, str) else "")
+def test_a_reused_answer_older_than_the_limit_by_any_clock_denies_and_its_receipt_is_refused(
+        label: str, o: pc.Observation) -> None:
+    assert outcome(o) == ("deny", "passport_check_irreversible_reuse"), label
+    assert _verify(o) == ("deny", "passport_check_irreversible_reuse")
+    with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_proceed_unsupported"):
+        pc.verify_receipt(_signed_as_proceed(o), keys(pv.SIGNER))
+
+
+@pytest.mark.parametrize("limit", [0, 1, 5, 86400])
+def test_the_limit_is_judged_on_the_larger_of_the_two_ages(limit: int) -> None:
+    for held_s, age_s, ahead_s in ((0, 0, 0), (limit, 0, 0), (0, limit, 0), (0, 0, min(limit, 300))):
+        o = obs(body=body(evaluated_at=_at(ahead_s)), cache=("max-age=999999",), age=(str(age_s),) if age_s else (),
+                decided=_at(held_s), reused=True, irreversible=True, limit=limit)
+        passes = limit != 0 and max(held_s, age_s) <= limit
+        assert (outcome(o) == ("proceed", "ok")) is passes, (limit, held_s, age_s, ahead_s)
+
+
+def test_a_first_use_of_an_answer_a_cache_aged_is_not_a_reuse_and_the_lifetime_governs_it() -> None:
+    """Section 5.3 bars REUSING an answer older than the limit. A first use is the answer to the request it answered,
+    even when an intermediary served it with an Age: only its lifetime (and the skew) bound it."""
+    o = obs(cache=("max-age=600",), age=("200",), irreversible=True)
+    assert outcome(o) == ("proceed", "ok")
+    assert outcome(obs(cache=("max-age=600",), age=("600",), irreversible=True)) == ("deny", "passport_check_stale")
+
+
+# --- repair r3: a retained answer that decides, and the headers a reader rechecks it by ----------------------------------
+
+
+def _retained_old(seconds: int, **changes: Any) -> pc.Applied:
+    return pv.retained(pv.answer(state_version=13, evaluated_at=_at(-seconds), **changes))
+
+
+def test_a_retained_answer_that_decides_is_judged_by_the_irreversible_limit() -> None:
+    held = _retained_old(60)
+    for newer in (body(state_version=12), body(state_version=12, revoked=True)):
+        assert outcome(obs(body=newer, applied=held, irreversible=True)) == ("deny", "passport_check_irreversible_reuse")
+        assert outcome(obs(body=newer, applied=held)) == ("proceed", "ok")  # reversible: the limit does not apply
+    young = _retained_old(5)
+    assert outcome(obs(body=body(state_version=12), applied=young, irreversible=True)) == ("proceed", "ok")
+    assert outcome(obs(body=body(state_version=12), applied=pv.retained(pv.answer(state_version=13,
+                                                                                   evaluated_at=_at(-5 - 1e-6))),
+                       irreversible=True)) == ("deny", "passport_check_irreversible_reuse")
+    assert outcome(obs(body=body(state_version=12), applied=young, irreversible=True, limit=0)) == (
+        "deny", "passport_check_irreversible_reuse")
+
+
+def test_a_retained_answer_held_long_or_aged_by_a_cache_is_older_than_it_says() -> None:
+    fresh_answer = pv.answer(state_version=13)
+    aged = pv.retained(fresh_answer, age=("100",))
+    assert outcome(obs(body=body(state_version=12), applied=aged, irreversible=True)) == (
+        "deny", "passport_check_irreversible_reuse")
+    held = pv.retained(fresh_answer, received=_at(-100))
+    assert outcome(obs(body=body(state_version=12), applied=held, irreversible=True)) == (
+        "deny", "passport_check_irreversible_reuse")
+
+
+def test_a_retained_answer_dated_in_the_future_never_decides() -> None:
+    ahead = pv.retained(pv.answer(state_version=13, evaluated_at=_at(301)))
+    assert outcome(obs(body=body(state_version=12), applied=ahead)) == ("deny", "passport_check_evaluated_in_future")
+    assert outcome(obs(body=body(state_version=12), applied=pv.retained(pv.answer(state_version=13,
+                                                                                    evaluated_at=_at(300))))) == (
+        "proceed", "ok")
+
+
+def test_a_retained_answer_that_decides_gives_the_same_verdict_through_a_receipt() -> None:
+    o = obs(body=body(state_version=12), applied=_retained_old(60), irreversible=True)
+    assert _verify(o) == ("deny", "passport_check_irreversible_reuse")
+
+
+@pytest.mark.parametrize(("cache", "age", "expired"), [
+    (("max-age=60",), (), False), (("max-age=0",), (), True), ((), (), True), (("no-store, max-age=60",), (), True),
+    (("max-age=60",), ("59",), True), (("max-age=60",), ("60",), True), (("max-age=3600",), ("junk",), True),
+    (("max-age=3600",), ("1", "1"), True), (("max-age=3600",), (), False),
+])
+def test_whether_a_retained_answer_is_expired_is_derived_from_its_headers(cache: tuple[str, ...], age: tuple[str, ...],
+                                                                         expired: bool) -> None:
+    """The retained answer is received one second before the decision; a lower newer answer is superseded exactly when
+    the retained one is past its directive, whatever the caller thinks."""
+    applied = pv.retained(REVOKED13, received=_at(-1), cache=cache, age=age)
+    got = outcome(obs(body=body(state_version=12), applied=applied))
+    assert got == (("deny", "passport_check_superseded") if expired else ("deny", "passport_check_revoked"))
+
+
+def test_a_receipt_records_the_retained_answers_headers_and_no_bare_expired_flag() -> None:
+    pred = pv.predicate(pv.observation(applied=ret(REVOKED13)))
+    assert set(pred["applied"]) == {"answer", "receivedAt", "cacheControl", "age"}
+    assert "expired" not in json.dumps(pred["applied"])
+
+
+@pytest.mark.parametrize(("member", "value"), [
+    ("expired", False), ("receivedAt", "yesterday"), ("receivedAt", "2026-10-15T14:03:12Z"), ("cacheControl", "max-age=60"),
+    ("cacheControl", [1]), ("age", ["1"] * 17), ("answer", None),
+])
+def test_a_retained_answer_record_outside_its_shape_is_malformed(member: str, value: Any) -> None:
+    pred = pv.predicate(pv.observation(applied=ret(REVOKED13)))
+    pred["applied"][member] = value
+    with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_malformed"):
+        pc.verify_receipt(pc.sign_receipt(pv.SIGNER, pred), keys(pv.SIGNER))
+
+
+def test_a_receipt_whose_retained_headers_make_it_expired_cannot_be_recorded_as_proceed() -> None:
+    o = obs(body=body(state_version=12), applied=ret(REVOKED13, expired=True))
+    env = pc.sign_receipt(pv.SIGNER, pc.predicate_of(
+        o, action_name=pv.ACTION, action_sha256=pv.ACTION_SHA, responder_url=pv.URL,
+        timestamps=dict(_stamps_of(o))) | {"decision": {"outcome": "proceed", "code": "ok"}})
+    with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_proceed_unsupported"):
+        pc.verify_receipt(env, keys(pv.SIGNER))
+
+
+def test_predicate_of_wants_the_retained_answers_timestamp() -> None:
+    o, stamps = pv.observation(applied=ret(REVOKED13))
+    del stamps["appliedReceivedAt"]
+    with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_malformed"):
+        pc.predicate_of(o, action_name=pv.ACTION, action_sha256=pv.ACTION_SHA, responder_url=pv.URL, timestamps=stamps)
+
+
+# --- repair r3: an observation built by hand is checked as a receipt's is --------------------------------------------------
+
+NAN, INF = float("nan"), float("inf")
+
+
+def _observation_with(**changes: Any) -> pc.Observation:
+    base = obs()
+    return pc.Observation(**{**{f: getattr(base, f) for f in pc.Observation.__dataclass_fields__}, **changes})
+
+
+def _resp(**changes: Any) -> pc.Response:
+    base = obs().received
+    assert isinstance(base, pc.Response)
+    return pc.Response(**{**{f: getattr(base, f) for f in pc.Response.__dataclass_fields__}, **changes})
+
+
+def _held(**changes: Any) -> pc.Held:
+    base = obs().held
+    assert base is not None
+    return pc.Held(**{**{f: getattr(base, f) for f in pc.Held.__dataclass_fields__}, **changes})
+
+
+_ANY = (None, "x", "13", NAN, INF, -1, 1.5, True, {}, [], 2**53)
+_BAD_APPLIED_MEMBERS = (
+    [("revoked", v) for v in _ANY if v is not True] + [("revoked", "true"), ("revoked", 1), ("revoked", 0)]
+    + [("revoked_scopes", v) for v in _ANY if v != []] + [("revoked_scopes", ""), ("revoked_scopes", 0)]
+    + [(m, v) for m in ("min_required_revision", "state_version") for v in _ANY]
+    + [("evaluated_at", v) for v in _ANY] + [("evaluated_at", "not a time"), ("evaluated_at", "2026-10-15T14:03:11")]
+    + [("subject", v) for v in (5, NAN, INF, [], {}, True, "\ud800")])  # fmt: skip
+
+
+@pytest.mark.parametrize(("member", "value"), _BAD_APPLIED_MEMBERS)
+@pytest.mark.parametrize("newer_version", [12, 13, 14])
+def test_a_retained_answer_that_is_not_a_section_5_1_answer_denies_whatever_the_order(
+        member: str, value: Any, newer_version: int) -> None:
+    older = dict(pv.answer(state_version=13), **{member: value})
+    got = outcome(obs(body=body(state_version=newer_version), applied=pv.retained(older)))
+    assert got == ("deny", "passport_check_observation_invalid")
+
+
+@pytest.mark.parametrize("member", ["subject", "revoked", "revoked_scopes", "min_required_revision", "evaluated_at",
+                                    "state_version"])
+def test_a_retained_answer_missing_a_member_denies(member: str) -> None:
+    older = {k: v for k, v in pv.answer(state_version=13).items() if k != member}
+    assert outcome(obs(applied=pv.retained(older))) == ("deny", "passport_check_observation_invalid")
+
+
+def test_the_nan_state_version_that_hid_a_revoked_answer_denies() -> None:
+    older = dict(REVOKED13, state_version=NAN)
+    assert outcome(obs(applied=pv.retained(older))) == ("deny", "passport_check_observation_invalid")
+
+
+@pytest.mark.parametrize("applied", [
+    "not applied", {"answer": REVOKED13}, pc.Applied({"revoked": True}, T0), pc.Applied(REVOKED13, NAN),  # type: ignore[arg-type]
+    pc.Applied(REVOKED13, T0 + 1), pc.Applied(REVOKED13, T0, ("max-age=60",) * 17), pc.Applied(REVOKED13, T0, (1,)),  # type: ignore[arg-type]
+    pc.Applied(REVOKED13, T0, (), (5,)),  # type: ignore[arg-type]
+    pc.Applied(REVOKED13, T0, "max-age=60"),  # type: ignore[arg-type]
+    pc.Applied(list(REVOKED13), T0),  # type: ignore[arg-type]
+])
+def test_a_hand_built_applied_of_the_wrong_shape_denies(applied: Any) -> None:
+    assert outcome(_observation_with(applied=applied)) == ("deny", "passport_check_observation_invalid")
+
+
+@pytest.mark.parametrize(("member", "value"), [
+    ("decided_at_us", NAN), ("decided_at_us", INF), ("decided_at_us", "0"), ("decided_at_us", None), ("decided_at_us", True),
+    ("decided_at_us", T0 + 1.5), ("decided_at_us", 2**53), ("reused", 1), ("reused", None), ("irreversible", 0),
+    ("irreversible_limit_s", NAN), ("irreversible_limit_s", -1), ("irreversible_limit_s", 86401),
+    ("irreversible_limit_s", 5.0), ("irreversible_limit_s", True), ("irreversible_limit_s", None),
+    ("answered_by", None), ("answered_by", ""), ("answered_by", 5), ("asked", None), ("asked", {}),
+    ("asked", {"subject": 5}), ("asked", {"subject": "a", "authority": "b", "identifier": "c"}),
+    ("asked", {"authority": "a"}), ("asked", ["subject"]), ("held", "held"), ("received", None), ("received", "x"),
+    ("received", pc.Unanswered("gone")), ("received", pc.Unanswered(5)),  # type: ignore[arg-type]
+])
+def test_every_observation_member_outside_its_type_or_bound_denies_and_never_raises(member: str, value: Any) -> None:
+    assert outcome(_observation_with(**{member: value})) == ("deny", "passport_check_observation_invalid")
+
+
+@pytest.mark.parametrize(("member", "value"), [
+    ("revision", NAN), ("revision", "3"), ("revision", -1), ("revision", True), ("revision", 3.0), ("revision", None),
+    ("issuer", None), ("issuer", ""), ("subject", 5), ("sha256", "z" * 64), ("sha256", None), ("refetched", 0),
+    ("refetched", None),
+])
+def test_every_held_member_outside_its_type_or_bound_denies(member: str, value: Any) -> None:
+    assert outcome(_observation_with(held=_held(**{member: value}))) == ("deny", "passport_check_observation_invalid")
+
+
+@pytest.mark.parametrize(("member", "value"), [
+    ("status", NAN), ("status", "200"), ("status", None), ("status", True), ("status", 200.0), ("body", "{}"),
+    ("body", None), ("body", bytearray(b"{}")), ("cache_control", "max-age=60"), ("cache_control", (5,)),
+    ("cache_control", (None,)), ("cache_control", ("max-age=60",) * 17), ("cache_control", ("x" * 1025,)),
+    ("age", (5,)), ("age", "5"), ("age", ("\ud800",)), ("received_at_us", NAN), ("received_at_us", "0"),
+    ("received_at_us", None), ("received_at_us", INF),
+])
+def test_every_response_member_outside_its_type_or_bound_denies(member: str, value: Any) -> None:
+    got = outcome(_observation_with(received=_resp(**{member: value})))
+    assert got == ("deny", "passport_check_observation_invalid")
+
+
+def test_a_nan_clock_cannot_make_an_answer_fresh() -> None:
+    assert outcome(_observation_with(decided_at_us=NAN, reused=True, irreversible=True)) == (
+        "deny", "passport_check_observation_invalid")
+
+
+def test_the_rule_given_something_that_is_not_an_observation_denies() -> None:
+    for junk in (None, "obs", {}, 5):
+        assert pc.decide(junk) == pc.Decision("deny", "passport_check_observation_invalid")  # type: ignore[arg-type]
+
+
+def test_a_valid_observation_is_valid_and_an_unanswered_one_too() -> None:
+    assert pc.observation_ok(obs()) and pc.observation_ok(obs(unanswered="timeout"))
+    assert pc.observation_ok(_observation_with(held=None))
+
+
+# --- repair r3: Cache-Control is read by its RFC 9110 grammar -----------------------------------------------------------------
+
+
+QUOTED_COMMA = 'ext=", max-age=9999 ,", max-age=5'
+
+
+def test_a_comma_inside_a_quoted_string_is_not_a_separator() -> None:
+    assert pc.freshness([QUOTED_COMMA]).lifetime_s == 5
+    assert outcome(obs(cache=(QUOTED_COMMA,), age=("100",), body=body(evaluated_at=_at(-100)))) == (
+        "deny", "passport_check_stale")
+
+
+def test_a_quoted_string_spanning_two_field_lines_is_one_member() -> None:
+    assert pc.freshness(['ext="a', 'max-age=9999", max-age=5']).lifetime_s == 5
+
+
+@pytest.mark.parametrize("line", [
+    "max-age =5, max-age=600",      # white space before "="
+    "max‐age=5, max-age=600",  # a Unicode hyphen
+    "\x0bmax-age=5, max-age=600",   # a vertical tab is not optional white space
+    "max-age=5, max-age=600, @bad",  # one directive outside the grammar spoils the field
+    'max-age=5, ext="open',          # an open quoted-string
+    'max-age=5, ext="a\x00b"',       # a control character in a quoted-string
+    "max-age=5, =x", "max-age=5, a=", "max-age=5, a=b=c", "max-age=5, a b", "max-age=5, é=1",
+    "max-age=5; max-age=600", "max-age=5\n, max-age=600",
+])
+def test_one_directive_outside_the_grammar_leaves_the_field_without_a_lifetime(line: str) -> None:
+    assert pc.freshness([line]) == pc.Freshness(None, False)
+    assert outcome(obs(cache=(line,), age=("100",), body=body(evaluated_at=_at(-100)))) == (
+        "deny", "passport_check_stale")
+    assert outcome(obs(cache=(line,), decided=_at(1), reused=True)) == ("deny", "passport_check_not_reusable")
+    assert outcome(obs(cache=(line,))) == ("proceed", "ok")  # applied once with no Age
+
+
+@pytest.mark.parametrize("line", ['ext="a, b", max-age=5', 'ext="a\\"b, max-age=9", max-age=5', 'ext="é", max-age=5',
+                                  "private,  ,max-age=5", "x-ext=token, MAX-AGE=5"])
+def test_directives_inside_the_grammar_read_as_before(line: str) -> None:
+    assert pc.freshness([line]).lifetime_s == 5
+
+
+# --- repair r3: a DSSE envelope with exactly its members --------------------------------------------------------------------
+
+
+def _signed() -> dict[str, Any]:
+    return pv.envelope(pv.predicate(pv.observation()))
+
+
+@pytest.mark.parametrize("mutate", [
+    lambda e: e.update(extra="x"), lambda e: e.update(payload_type="x"),
+    lambda e: e["signatures"][0].update(z=1), lambda e: e["signatures"][0].update(keyid=5),
+    lambda e: e["signatures"][0].pop("sig"), lambda e: e.update(signatures=[e["signatures"][0], "x"]),
+    lambda e: e.update(signatures=[]), lambda e: e.update(signatures={}),
+])
+def test_an_envelope_with_a_member_nothing_signs_is_refused(mutate: Any) -> None:
+    env = _signed()
+    mutate(env)
+    with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_signature_unverified"):
+        pc.verify_receipt(env, keys(pv.SIGNER))
+
+
+def test_an_envelope_without_a_keyid_is_accepted() -> None:
+    env = _signed()
+    del env["signatures"][0]["keyid"]
+    assert pc.verify_receipt(env, keys(pv.SIGNER)).decision.outcome == "proceed"
