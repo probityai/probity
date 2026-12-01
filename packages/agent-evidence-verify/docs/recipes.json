@@ -363,8 +363,8 @@
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
-      "bytes": 101188,
-      "sha256": "7254a0f6fb805f972527051c9a9b593afaace04dc9f08121457caaa81f83d427"
+      "bytes": 101191,
+      "sha256": "4b378074460cbbc744f1a31fa17cbd00c5192ddd86a9be4d304c5c3e32e9708a"
     },
     {
       "path": "src/agent_evidence_verify/dnssec.py",
@@ -383,8 +383,8 @@
     },
     {
       "path": "src/agent_evidence_verify/execution_evidence.py",
-      "bytes": 71607,
-      "sha256": "1a565c61d7c187a4e9936b93290b22b200c4870c9332d035107093ee0c27971c"
+      "bytes": 71824,
+      "sha256": "5c2955e10ef61525d157c73851b45ae4ef3e979e17c98dadaaa0f714a31421fd"
     },
     {
       "path": "src/agent_evidence_verify/identifiers.py",
