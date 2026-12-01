@@ -181,7 +181,10 @@ def test_a_deep_quorum_approver_object_is_a_code_never_a_raise() -> None:
 
 @settings(max_examples=300, deadline=None)
 @given(
-    st.lists(st.sampled_from(["not", "all", "any"]), min_size=1, max_size=3000),
+    # The length is drawn first, so chains on both sides of the bound (and far past it) are as likely as short ones.
+    st.integers(1, 3000).flatmap(
+        lambda n: st.lists(st.sampled_from(["not", "all", "any"]), min_size=n, max_size=n)
+    ),
     CONSTRAINTS,
 )
 def test_any_composite_chain_over_any_leaf_is_body_problem_and_never_raises(
