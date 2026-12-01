@@ -6,8 +6,11 @@
   `adversarial_execution_evidence/v1` refuses are written out as raw public keys
   (`execution_evidence.PUBLISHED_TEST_KEYS`) instead of being derived from their seeds at run time, which needed a
   private-key object; `published_test_keys()` and `PUBLISHED_TEST_KEY_ROLES` are gone. `tests/test_keyfree.py` reads
-  the syntax tree of every module of the package and of agent-evidence-vocabulary and fails on a private-key name, a
-  `.sign()` call or an import of a signing library, and holds the runtime dependencies to the three it has read.
+  the syntax tree of every module of the package and of agent-evidence-vocabulary and fails on an import outside a
+  fixed list, a private-key name, any `.sign` read (called, bound or passed), and the dynamic routes it cannot follow
+  (`__import__`, `eval`, `exec`, `compile`, `getattr` with a computed name, `sys.modules`, frames, entry points,
+  unsafe YAML loaders), and holds the runtime dependencies to the three it has read. One `__import__("json")` in
+  `decision_record` is an ordinary import now.
 - The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
   The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
   needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve
