@@ -18,6 +18,8 @@ record and the root:
 ```
 
 `record_uid` is the audit record's `metadata.uid`. `root.issuer_uid` is required; `root.uid` is optional.
+`root.sha256` is optional: 64 lowercase hex digits, the root's fingerprint (the value a child names for it). Any
+other spelling of it, upper case included, refuses the policy.
 
 The record's `delegation` (the OCSF `delegation` object of the `ai_operation` profile) is the first link. A link
 names its parent by `parent_uid` and binds the parent's content by `parent_fingerprint`, an OCSF `fingerprint`
@@ -73,22 +75,59 @@ From the record's delegation to a root (a delegation with no `parent_uid`), for 
    delegation (OCSF: issuers that mint unscoped delegations omit it), so any child audience passes.
 4. **Expiry.** The child's `expiration_time` is no later than the parent's.
 
-At the root, its `issuer_uid` (and its `uid`, when pinned) must be the consumer's pin. When the record's own
-delegation names no parent, no hop is walked. Nothing binds the record's delegation, so a record whose `parent_uid`
-was removed looks exactly like one issued directly under the root issuer; only a pinned root `uid` tells them apart.
-Such a record is `supported` with its own reason, `record_delegation_is_pinned_root`, and only when `root.uid` is
-pinned, is the record's delegation, and names one delegation in the export: when another delegation carries that
-`uid` with other content (other scopes, audience, expiry, approvers, or a number of another type; the Date/Time
-siblings aside), the export shows the `uid` does not name one object, so the record's delegation is not shown to be
-the pinned root (`record_delegation_uid_reused`). A truncated, widened leaf renamed to the root's `uid` reads like
-this whenever the real root rides on any event.
+### The root rule
+
+Narrowing is transitive: scopes are a subset at each hop, expiry no later, and the audience equal or the parent
+unscoped. Nothing binds the record's own delegation. So every hop between the record and the root could be
+fabricated, and the record would still lie within the root the walk reaches: the verdict rests on that root being
+the one the consumer pinned. A fabricated middle cannot carry the record outside the root it reaches, because each
+child selects its parent by fingerprint; the root is the one delegation whose identity comes from the pin, so its
+`uid` is the one looked up across the whole export.
+
+For the root the walk reaches, after any number of bound hops (zero included) and under any pin, the first of these
+that applies decides:
+
+1. **The pin.** The root's `issuer_uid` is not the pin's, or the pin names a `uid` and the root's is another, or the
+   pin names a `sha256` and the root has no fingerprint or another one: `root_unpinned`. The check names which pin
+   members differ (`differs`).
+2. **A root identity.** No hop was walked (the record's own delegation names no parent) and the pin names neither
+   `uid` nor `sha256`: `record_is_root_unpinned`. A record whose `parent_uid` was removed looks exactly like one
+   issued directly under the root issuer, and only a pinned root identity tells them apart.
+3. **The root's uid bound to other content.** The export binds the root's `uid` to content other than the root's, in
+   either of two ways: `root_uid_reused`.
+   - **Another object.** Another delegation in the export carries the root's `uid` with other content (other scopes,
+     audience, expiry, approvers, or a number of another type; the Date/Time siblings aside).
+   - **A reference.** Some delegation in the export, on the walk or off it, has `parent_uid` equal to the root's `uid`
+     and a `parent_fingerprint` this claim reads, and the bytes it names are not the root's fingerprint. A root outside
+     the identity domain has no fingerprint, so every readable reference to its `uid` names other content. One digest
+     spelled in any encoding is one digest.
+4. **A reference this claim cannot read.** A `parent_fingerprint` under `parent_uid` equal to the root's `uid` names an
+   algorithm, serialization or encoding this claim does not read: `root_fingerprint_unreadable`. The export says
+   something about the root that the claim did not compare, and anything that leaves the chain open is
+   `not_established`. When a reference also names other content, `root_uid_reused` takes precedence.
+
+Otherwise the root passes, with `record_delegation_is_pinned_root` when no hop was walked and
+`chain_bound_and_narrowing` otherwise. A child that names the root's `uid` with no `parent_fingerprint` binds no
+content and adds nothing; one child riding on many events counts once. When clause 3 or 4 decides, the root check
+carries `objects_with_other_content`, `fingerprints_naming_other_content` (each `child_uid` with the `named_sha256`)
+and `fingerprints_unreadable` (each `child_uid` with the `reason`).
+
+An honest export never trips clauses 3 and 4 with readable references: OCSF says a delegation `uid` is stable for the
+delegation's lifetime, and no attribute of a delegation changes after it is issued. A producer that writes references
+this claim cannot read (SHA-512, a serialization other than JCS, an Unknown or Other encoding, a `sha256:`-prefixed
+value) already leaves every hop it writes open; under clause 4 its reason names the root.
+
+The content pin removes the case the uid rules cannot see: a forged root under a `uid` that nothing else in the export
+names. Against `root.uid` or the issuer alone, that root reads as the pinned one. Against `root.sha256`, the root's
+bytes are fixed by the consumer, so no rewrite of the export, a forged root included, gives `supported` for authority
+outside the pinned root's.
 
 ## Decisions
 
 | decision | reason | when |
 |---|---|---|
-| `supported` | `chain_bound_and_narrowing` | every hop bound and narrowing; the root is pinned |
-| `supported` | `record_delegation_is_pinned_root` | the record's delegation names no parent and is the root pinned by `uid` |
+| `supported` | `chain_bound_and_narrowing` | every hop bound and narrowing; the root is pinned, and nothing in the export binds its `uid` to other content |
+| `supported` | `record_delegation_is_pinned_root` | the record's delegation names no parent, is the root pinned by `uid` or `sha256`, and nothing in the export binds its `uid` to other content |
 | `contradicted` | `scope_widened` | a bound hop's child holds a scope its parent lacks |
 | `contradicted` | `audience_outside_parent` | a bound hop's child names another audience than its parent |
 | `contradicted` | `expiry_extended` | a bound hop's child expires after its parent |
@@ -106,9 +145,10 @@ this whenever the real root rides on any event.
 | `not_established` | `audience_not_comparable` | the bound parent names an `audience` and the child does not |
 | `not_established` | `expiry_not_comparable` | the child or its bound parent has no `expiration_time` |
 | `not_established` | `chain_uid_repeated` | the walk reaches a `uid` it already passed |
-| `not_established` | `root_unpinned` | the root's `issuer_uid` or `uid` is not the pin |
-| `not_established` | `record_is_root_unpinned` | the record's delegation names no parent and the pin names no root `uid` |
-| `not_established` | `record_delegation_uid_reused` | the record's delegation names no parent and is the pinned root `uid`, and another delegation in the export carries that `uid` with other content |
+| `not_established` | `root_unpinned` | the root's `issuer_uid`, `uid` or `sha256` is not the pin |
+| `not_established` | `record_is_root_unpinned` | the record's delegation names no parent and the pin names neither root `uid` nor `sha256` |
+| `not_established` | `root_uid_reused` | the export binds the root's `uid` to other content: another delegation with that `uid` and other content (the Date/Time siblings aside), or a `parent_fingerprint` under `parent_uid` = that `uid` naming another digest; at any hop count, under any pin |
+| `not_established` | `root_fingerprint_unreadable` | a `parent_fingerprint` under `parent_uid` = the root's `uid` that this claim cannot read (algorithm, serialization or encoding) |
 
 The walk stops at the first hop whose parent is not bound: nothing above an unbound parent is fixed by the record.
 The first contradicting check is the reason, even above a hop that left a comparison open; when none contradicts,
@@ -128,7 +168,7 @@ covered by the fingerprint, unread):
 
 | attribute | must be |
 |---|---|
-| the event's `delegation` | an object (`null` is not an OCSF value: OCSF omits an attribute that does not apply, as its `audience` text says of unscoped delegations) |
+| the event's `delegation` | an object; `null` is refused by this claim's grammar (OCSF states no meaning for a null attribute value) |
 | `uid` | a nonempty string |
 | `parent_uid`, `issuer_uid`, `audience` | when present, a nonempty string |
 | `created_time`, `expiration_time` | when present, an integer (OCSF `timestamp_t`) |
@@ -147,10 +187,11 @@ than as a value.
 A fingerprint shows which parent content a child named, not who computed it. Whoever can rewrite the events can
 rewrite a whole chain and recompute every fingerprint, so the binding is as strong as the integrity protection of
 the events (for example a signature over each event), which this claim does not verify. Nothing binds the record's
-own delegation: a record whose `parent_uid` was removed reads as a root, which is why a record with no parent is
-`supported` only against a pinned root `uid`, and only when no other delegation in the export carries that `uid`
-with other content. An impostor renamed to the root's `uid` in an export that holds no other copy of the root is not
-caught: nothing in that export says the uid names anything else. The claim does not compare the record's time with
+own delegation, so the claim rests on the root: it is `supported` only when the root is the one the consumer pinned
+and nothing in the export (another delegation under the root's `uid`, or a fingerprint naming that `uid`) binds the
+uid to other content. Against a `uid` pin alone, a forged root under a uid nothing else in the export names reads as
+the pinned root; pin `root.sha256` and no rewrite of the export can give `supported` for authority outside the
+pinned root's. The claim does not compare the record's time with
 the delegation's expiry, check revocation, or judge whether the issuer was entitled to issue the root.
 
 The Date/Time siblings `created_time_dt` and `expiration_time_dt` are checked only as OCSF `datetime_t` strings, never

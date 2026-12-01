@@ -308,6 +308,15 @@ def test_an_export_that_is_not_an_array_of_events_is_refused(raw: bytes) -> None
         dcb._events(raw)
 
 
+def test_a_malformed_fingerprint_nothing_else_reads_is_refused_when_the_export_is_read() -> None:
+    # The stray names a parent that is neither on the walk nor a root, so only the read of the export sees it (the
+    # vector malformed-fingerprint-off-the-walk names the root's uid, which the root rule also reads).
+    stray = {"uid": "dl-other-1", "parent_uid": "dl-elsewhere-1",
+             "parent_fingerprint": {"algorithm_id": 3, "serialization_id": 2, "encoding_id": 1, "value": "not-hex"}}
+    with pytest.raises(CaseError):
+        dcb._events(json.dumps([{"delegation": stray}]).encode())
+
+
 def test_an_event_without_metadata_is_read_and_never_the_record() -> None:
     events = dcb._events(b'[{"class_uid": 6003}, {"metadata": {"version": "1.11.0-dev"}}]')
     assert dcb._record(events, "evt") == (None, "record_absent")

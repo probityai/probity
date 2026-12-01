@@ -6,12 +6,15 @@
   by the pinned issuer: each parent is the delegation in the export whose SHA-256 over its RFC 8785 bytes (the
   identity-digest rule set, Date/Time siblings left out) is the `parent_fingerprint` its child names, and each
   child's scopes, audience and expiry lie within that parent's. A widening hop is `contradicted`; an absent, unbound
-  or different parent is `not_established` with its own reason, and a record whose own delegation names no parent is
-  `supported` only against a pinned root uid that no other delegation in the export carries with other content.
-  Delegations and record events are told apart by type-exact value, never by RFC 8785 bytes, so a copy that writes
+  or different parent is `not_established` with its own reason. The root rule holds at every hop count and under any
+  pin: the root the walk reaches must be the pinned one, and the export must bind its uid to no other content, by
+  another delegation under that uid (`root_uid_reused`) or by a `parent_fingerprint` naming that uid with another
+  digest (`root_uid_reused`) or with one this claim cannot read (`root_fingerprint_unreadable`). An optional
+  `root.sha256` pin (64 lowercase hex digits) fixes the root's content, so a forged root under a uid nothing else in
+  the export names cannot read as the pinned one. Delegations and record events are told apart by type-exact value, never by RFC 8785 bytes, so a copy that writes
   `1` as `1.0` cannot stand in for the object it copies. Base64 and Base64URL fingerprint values are read in the
   padded RFC 4648 spelling OCSF cites. `parent_fingerprint` is an attribute this claim version defines on the OCSF
-  `delegation` object, which OCSF does not have. 59 authored vectors (`tests/data/delegation-chain-binding`,
+  `delegation` object, which OCSF does not have. 79 authored vectors (`tests/data/delegation-chain-binding`,
   `scripts/gen-delegation-chain-vectors.py`). Doc: `docs/delegation-chain-binding.md`.
 - `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
   `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1`): it decides allow or deny,

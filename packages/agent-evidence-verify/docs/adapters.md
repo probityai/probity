@@ -307,4 +307,5 @@ key may be named by its SHA-256 or by the RFC 7638 thumbprint a Web Bot Auth sig
 its root: each parent is selected by the fingerprint its child names (SHA-256 over the parent's RFC 8785 bytes), never
 by the first object with its `uid`, and each child's scopes, audience and expiry must lie within the bound parent's,
 up to a root issued by the pinned issuer. A widening hop is `contradicted`; an absent, unbound or different parent
-leaves the chain `not_established`.
+leaves the chain `not_established`. The root must be the pinned root (by `issuer_uid`, and by `uid` or `sha256` when
+pinned), and nothing in the export may bind its uid to other content (`root_uid_reused`, `root_fingerprint_unreadable`).

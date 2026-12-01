@@ -11,12 +11,26 @@ walks from the record's delegation to a root, a delegation with no ``parent_uid`
 2. compares the child's ``scopes`` (a subset of the parent's), ``audience`` (the parent's, when the parent names
    one) and ``expiration_time`` (no later than the parent's) with that bound parent.
 
-At the root, the root's ``issuer_uid`` (and its ``uid``, when the consumer pins one) must be the consumer's pin. When
-the record's own delegation names no parent, no hop is walked and nothing binds that delegation, so a record whose
-parent link was removed looks the same: it is ``supported`` (``record_delegation_is_pinned_root``) only when the
-consumer pins the root's ``uid`` and no other delegation in the export carries that ``uid`` with other content
-(``record_delegation_uid_reused``), and ``not_established`` (``record_is_root_unpinned``) when the pin names no
-``uid``.
+The root rule. Narrowing is transitive and nothing binds the record's own delegation, so every hop between the
+record and the root could be fabricated and the record would still lie within the root the walk reaches: the
+verdict rests on that root being the one the consumer pinned. For the root the walk reaches, after any number of
+bound hops (zero included) and under any pin, the first of these that applies decides:
+
+1. its ``issuer_uid``, or its ``uid`` or content digest ``sha256`` when the consumer pins them, is not the pin
+   (``root_unpinned``, naming the pin members that differ);
+2. no hop was walked and the pin names neither ``uid`` nor ``sha256`` (``record_is_root_unpinned``): a record whose
+   parent link was removed reads as a root;
+3. the export binds the root's ``uid`` to other content (``root_uid_reused``): another delegation object with that
+   ``uid`` and other content (type-exact, the Date/Time siblings aside), or a readable ``parent_fingerprint`` under
+   ``parent_uid`` = that ``uid``, anywhere in the export, that names other bytes than the root's fingerprint (a root
+   outside the identity domain has none, so every readable reference names other content);
+4. a ``parent_fingerprint`` under ``parent_uid`` = that ``uid`` is one this claim cannot read
+   (``root_fingerprint_unreadable``).
+
+Otherwise the root passes: ``record_delegation_is_pinned_root`` when no hop was walked, ``chain_bound_and_narrowing``
+otherwise. A ``uid`` pin alone cannot tell a forged root from the real one when nothing else in the export names its
+``uid``; the optional ``root.sha256`` pin (64 lowercase hex digits, the value a child names for the root) can, so
+against it no rewrite of the export gives ``supported`` for authority outside the pinned root's.
 
 Two parsed values are the same object only when they are the same value of the same type (:func:`identity_key`):
 ``1``, ``1.0`` and ``true`` are three values, though RFC 8785 writes the first two as the same bytes. One delegation
@@ -42,7 +56,7 @@ Anything that leaves the chain open is ``not_established`` with its own reason (
 ``fingerprint_algorithm_unsupported``, ``fingerprint_serialization_unsupported``,
 ``fingerprint_encoding_unsupported``, ``parent_absent``, ``parent_differs``, ``scopes_not_comparable``,
 ``audience_not_comparable``, ``expiry_not_comparable``, ``chain_uid_repeated``, ``root_unpinned``,
-``record_is_root_unpinned``, ``record_delegation_uid_reused``). The walk stops at the first parent that is not
+``record_is_root_unpinned``, ``root_uid_reused``, ``root_fingerprint_unreadable``). The walk stops at the first parent that is not
 bound; the first contradicting check is the reason, and when none contradicts, the first check that leaves the claim
 open is. A delegation anywhere in the export that is not an OCSF delegation object, a fingerprint that is malformed or
 that contradicts its own captions, and a fingerprint without ``parent_uid`` refuse the input with no verdict. A value
@@ -65,22 +79,25 @@ from pathlib import Path
 from typing import Any
 
 from .. import strictb64
-from ..common import MAX_ARTIFACT_BYTES, CaseError, _object, _string
+from ..common import MAX_ARTIFACT_BYTES, CaseError, _digest, _object, _string
 from ..json_input import parse_json
 from .bound_records import assessment_for, bound, decision
 from .jcs_canonical import serialize
 
 CLAIM_TYPE = "delegation_chain_binding/v1"
 SUPPORTED_REASON = "chain_bound_and_narrowing"
-#: The supported reason when no hop was walked: the record's delegation is the root the consumer pinned by uid.
+#: The supported reason when no hop was walked: the record's delegation is the root the consumer pinned by uid or
+#: content digest.
 ROOT_REASON = "record_delegation_is_pinned_root"
 LIMIT = ("Recomputes each parent's fingerprint and compares scopes, audience and expiry with the bound parent, up "
          "to a root issued by the pinned issuer. A fingerprint shows which parent content a child named, not who "
          "computed it: whoever can rewrite the events can rewrite a whole chain, so the binding is as strong as "
          "the integrity protection of the events, which this claim does not verify. Nothing binds the record's own "
-         "delegation, so a record whose parent_uid was removed reads as a root; it is supported only against a pinned "
-         "root uid. parent_fingerprint is not an OCSF "
-         "attribute; producers that do not write it leave every hop unbound. The created_time_dt and "
+         "delegation, so the verdict rests on the root: it must be the pinned root, and the export must bind its uid "
+         "to no other content (no other delegation under that uid, no fingerprint naming that uid with another "
+         "digest or one this claim cannot read). Against a uid pin alone, a forged root whose uid nothing else in the "
+         "export names reads as the pinned root; a root.sha256 pin removes that case. parent_fingerprint is not an "
+         "OCSF attribute; producers that do not write it leave every hop unbound. The created_time_dt and "
          "expiration_time_dt strings are not compared with the integers the decision reads.")
 
 #: The Date/Time profile's string siblings of the two timestamps; derived from them, so outside the fingerprint.
@@ -402,29 +419,74 @@ def walk(leaf: dict, pool: dict[str, list[dict]], root_pin: dict) -> list[dict]:
         seen.add(parent["uid"])
         current = parent
         hop += 1
-    root = {"id": "root", "uid": current["uid"], "issuer_uid": current.get("issuer_uid"), "hops": hop}
-    if (current.get("issuer_uid") != root_pin["issuer_uid"]
-            or root_pin.get("uid", current["uid"]) != current["uid"]):
-        checks.append({**root, "status": "unavailable", "reason": "root_unpinned"})
-    elif hop == 0 and "uid" not in root_pin:
-        # No hop was walked: the record's own delegation names no parent. Nothing binds the record's delegation, so
-        # one whose parent link was removed reads the same; only a pinned root uid tells the two apart.
-        checks.append({**root, "status": "unavailable", "reason": "record_is_root_unpinned"})
-    elif hop == 0 and (others := _others(current, pool)):
-        # The pin names the root by uid alone, and the export holds another object under that uid: the uid does not
-        # name one delegation here, so the record's is not shown to be the pinned root (a truncated, widened leaf
-        # renamed to the root's uid reads like this). Objects equal but for the Date/Time siblings are one delegation.
-        checks.append({**root, "status": "unavailable", "reason": "record_delegation_uid_reused",
-                       "objects_with_uid": 1 + others})
-    else:
-        checks.append({**root, "status": "pass"})
+    checks.append(_root_check(current, hop, pool, root_pin))
     return checks
 
 
-def _others(delegation: dict, pool: dict[str, list[dict]]) -> int:
-    """How many delegations in the export carry ``delegation``'s uid with other content than it."""
-    own = identity_key(fingerprint_input(delegation))
-    return sum(identity_key(fingerprint_input(other)) != own for other in pool.get(delegation["uid"], []))
+def _root_check(current: dict, hop: int, pool: dict[str, list[dict]], root_pin: dict) -> dict:
+    """The root rule, the same after any number of bound hops and under any pin.
+
+    Narrowing is transitive and nothing binds the record's own delegation, so every hop below the root could be
+    fabricated and the record would still lie within the root the walk reached: the verdict rests on that root being
+    the pinned one. Each child names its parent by fingerprint, so a fabricated middle cannot carry the record outside
+    the root it reaches; only the root's own uid is looked up export-wide. An honest export never binds one uid to two
+    contents (OCSF: a delegation uid is stable for the delegation's lifetime; no attribute changes after issuance).
+    """
+    root = {"id": "root", "uid": current["uid"], "issuer_uid": current.get("issuer_uid"), "hops": hop}
+    differs = [name for name, pinned in (("issuer_uid", current.get("issuer_uid") == root_pin["issuer_uid"]),
+                                         ("uid", root_pin.get("uid", current["uid"]) == current["uid"]),
+                                         ("sha256", "sha256" not in root_pin
+                                          or _content_digest(current) == root_pin["sha256"]))
+               if not pinned]
+    if differs:
+        return {**root, "status": "unavailable", "reason": "root_unpinned", "differs": differs}
+    if hop == 0 and "uid" not in root_pin and "sha256" not in root_pin:
+        # No hop was walked and the pin names no root identity: a record whose parent link was removed reads the same.
+        return {**root, "status": "unavailable", "reason": "record_is_root_unpinned"}
+    objects, differing, unreadable = _root_bindings(current, pool)
+    evidence = {"objects_with_other_content": objects, "fingerprints_naming_other_content": differing,
+                "fingerprints_unreadable": unreadable}
+    if objects or differing:
+        return {**root, **evidence, "status": "unavailable", "reason": "root_uid_reused"}
+    if unreadable:
+        # A reference to the root's uid that this claim cannot read leaves the root open, as it leaves a hop open.
+        # Other content (above) takes precedence: the export saying otherwise outranks the claim not reading it.
+        return {**root, **evidence, "status": "unavailable", "reason": "root_fingerprint_unreadable"}
+    return {**root, "status": "pass"}
+
+
+def _content_digest(delegation: dict) -> str | None:
+    """The hex fingerprint a child names for ``delegation``, or None when it lies outside the identity domain."""
+    try:
+        return parent_fingerprint(delegation).hex()
+    except OutOfDomain:
+        return None
+
+
+def _root_bindings(root: dict, pool: dict[str, list[dict]]) -> tuple[int, list[dict], list[dict]]:
+    """What else in the export binds ``root``'s uid: other objects, differing references, unreadable references.
+
+    Objects are compared type-exactly, the Date/Time siblings aside. A reference is a ``parent_fingerprint`` of any
+    delegation in the export, on the walk or off it, under ``parent_uid`` = the root's uid; it is compared by the bytes
+    it names, so one digest in any encoding is one digest. A child naming the uid with no fingerprint binds no content.
+    """
+    own = identity_key(fingerprint_input(root))
+    objects = sum(identity_key(fingerprint_input(other)) != own for other in pool.get(root["uid"], []))
+    digest = _content_digest(root)  # None outside the identity domain: every readable reference names other content
+    differing: list[dict] = []
+    unreadable: list[dict] = []
+    for delegations in pool.values():
+        for child in delegations:
+            if child.get("parent_uid") != root["uid"]:
+                continue
+            if "parent_fingerprint" not in child:
+                continue
+            named, why = _named_bytes(child["parent_fingerprint"])
+            if named is None:
+                unreadable.append({"child_uid": child["uid"], "reason": why})
+            elif named.hex() != digest:
+                differing.append({"child_uid": child["uid"], "named_sha256": named.hex()})
+    return objects, differing, unreadable
 
 
 def _verdict(checks: list[dict]) -> tuple[str, str]:
@@ -432,7 +494,8 @@ def _verdict(checks: list[dict]) -> tuple[str, str]:
         for check in checks:
             if check["status"] == status:
                 return verdict, check["reason"]
-    return "supported", SUPPORTED_REASON if checks[-1]["hops"] else ROOT_REASON
+    root = next(check for check in checks if check["id"] == "root")
+    return "supported", SUPPORTED_REASON if root["hops"] else ROOT_REASON
 
 
 def _record(events: list[dict], record_uid: str) -> tuple[dict | None, str | None]:
@@ -451,9 +514,12 @@ def _record(events: list[dict], record_uid: str) -> tuple[dict | None, str | Non
 
 
 def _root_pin(value: Any) -> dict:
-    pin = _object(value, "assessment.root", {"issuer_uid"}, {"uid"})
+    pin = _object(value, "assessment.root", {"issuer_uid"}, {"uid", "sha256"})
     for name in pin:
         _string(pin[name], f"assessment.root.{name}")
+    if "sha256" in pin:
+        # One canonical spelling, as the case file's artifact digests: 64 lowercase hex digits.
+        _digest(pin["sha256"], "assessment.root.sha256")
     return pin
 
 
