@@ -299,6 +299,22 @@ def vectors() -> list[dict[str, Any]]:
                       envelope(predicate(observation(cache=(), age=("0",)))), _pass("deny", "passport_check_stale")),
         lambda: _case("PC-47", "a recorded observation outside its bounds: a limit of 86401 s",
                       envelope(_with(fresh, ("use", "irreversibleLimitS"), 86401)), _fail("passport_receipt_malformed")),
+        lambda: _case("PC-48", "an irreversible action, limit 0, acts at once on an answer a cache served with Age 599 "
+                               "under max-age=600: a first use is held to the limit by the Age",
+                      envelope(predicate(observation(cache=("max-age=600",), age=("599",), irreversible=True,
+                                                     limit=0))),
+                      _pass("deny", "passport_check_irreversible_reuse")),
+        lambda: _case("PC-49", "an irreversible action, limit 0, acts at once on an answer that came with Age 0: "
+                               "obtained for that action",
+                      envelope(predicate(observation(cache=("max-age=600",), age=("0",), irreversible=True,
+                                                     limit=0))),
+                      _pass(*PROCEED_OK)),
+        lambda: _case("PC-50", "an irreversible action, limit 5 s, acts at once on an answer that came with Age 6",
+                      envelope(predicate(observation(cache=("max-age=600",), age=("6",), irreversible=True))),
+                      _pass("deny", "passport_check_irreversible_reuse")),
+        lambda: _case("PC-51", "an irreversible action, limit 0, acts at once on an answer that came with no Age",
+                      envelope(predicate(observation(cache=("max-age=600",), irreversible=True, limit=0))),
+                      _pass(*PROCEED_OK)),
     ]
     return [make() for make in cases]
 

@@ -50,11 +50,19 @@ applied, the new one or a retained one:
    with a limit of 0 no reuse passes). Its age is the larger of `now - evaluated_at` (the responder's clock) and `Age`
    plus the time since the caller received it (the caller's own), so a responder clock set ahead, an `Age` or the
    caller's own holding never makes an answer younger.
+6. A first use of an answer for an irreversible action may come with an `Age` no greater than the limit; a larger
+   `Age` denies (`passport_check_irreversible_reuse`). Section 5.3 computes freshness per RFC 9111 "including `Age`",
+   and an `Age` says a cache served a stored answer, that is, reused it. `Age` and the limit are both whole seconds, so
+   `Age: 0` says the answer is under a second old and passes a limit of 0: a shared cache such as Varnish sends `Age`
+   on every response, `Age: 0` on one it fetched for this request. A missing `Age` counts as 0 (RFC 9111 section
+   4.2.3). A malformed `Age` is refused by step 1 before any limit reads it, and a reversible action is not held to
+   the limit. A retained answer is always a reuse (step 5), so this step reads only the new answer.
 
-A first use is not a reuse: section 5.3 says that with a limit of 0 the caller obtains an answer for the action, which
-it could never act on if a first use were held to the limit. An answer applied more than one second after the caller
-received it is a reuse, whatever the record says: holding is read on the caller's one clock, so the bound is the
-limit's resolution (whole seconds), not the 300-second skew between two clocks.
+A first use is otherwise not a reuse: section 5.3 says that with a limit of 0 the caller obtains an answer for the
+action, which it could never act on if its own holding counted against the limit, so step 6 reads the `Age` alone and
+not the time the caller held the answer. An answer applied more than one second after the caller received it is a
+reuse, whatever the record says: holding is read on the caller's one clock, so the bound is the limit's resolution
+(whole seconds), not the 300-second skew between two clocks.
 
 Equal and lower `state_version` answers follow section 5.4, for the same non-null subject. A retained answer is within
 its directive when the judgment above passes for it as a reuse. A lower new answer is discarded: the retained answer
@@ -91,7 +99,7 @@ does not prove: that the responder said it. Revocation answers are unsigned in v
 
 ## Conformance
 
-`vectors/shared/passport_check.json` (written by `python -m probity_records.passport_check_vectors <path>`) holds 47
+`vectors/shared/passport_check.json` (written by `python -m probity_records.passport_check_vectors <path>`) holds 51
 receipts with their declared verdicts. `interop/servicenow-ai-passport/adapter.py` answers the caller role of the AI
 Passport conformance suite with `decide`: `python3 run.py --role caller --adapter "python3 <adapter>"` passes all 74
 caller cases (41 caller vectors and 33 responder answers seen by a caller). The suite's vector file is vendored beside

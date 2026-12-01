@@ -560,21 +560,108 @@ def test_a_reused_answer_older_than_the_limit_by_any_clock_denies_and_its_receip
         pc.verify_receipt(_signed_as_proceed(o), keys(pv.SIGNER))
 
 
+@pytest.mark.parametrize("reused", [True, False])
 @pytest.mark.parametrize("limit", [0, 1, 5, 86400])
-def test_the_limit_is_judged_on_the_larger_of_the_two_ages(limit: int) -> None:
+def test_the_limit_is_judged_on_the_larger_of_the_two_ages(limit: int, reused: bool) -> None:
+    """A reuse is judged on the larger of the responder's clock and Age plus holding, and limit 0 passes none. A first
+    use (recorded as one and held at most a second) is judged on the Age alone; held longer it is a reuse."""
     for held_s, age_s, ahead_s in ((0, 0, 0), (limit, 0, 0), (0, limit, 0), (0, 0, min(limit, 300))):
         o = obs(body=body(evaluated_at=_at(ahead_s)), cache=("max-age=999999",), age=(str(age_s),) if age_s else (),
-                decided=_at(held_s), reused=True, irreversible=True, limit=limit)
-        passes = limit != 0 and max(held_s, age_s) <= limit
-        assert (outcome(o) == ("proceed", "ok")) is passes, (limit, held_s, age_s, ahead_s)
+                decided=_at(held_s), reused=reused, irreversible=True, limit=limit)
+        if not reused and held_s <= 1:
+            passes = age_s <= limit
+        else:
+            passes = limit != 0 and max(held_s, age_s) <= limit
+        assert (outcome(o) == ("proceed", "ok")) is passes, (limit, reused, held_s, age_s, ahead_s)
 
 
-def test_a_first_use_of_an_answer_a_cache_aged_is_not_a_reuse_and_the_lifetime_governs_it() -> None:
-    """Section 5.3 bars REUSING an answer older than the limit. A first use is the answer to the request it answered,
-    even when an intermediary served it with an Age: only its lifetime (and the skew) bound it."""
-    o = obs(cache=("max-age=600",), age=("200",), irreversible=True)
-    assert outcome(o) == ("proceed", "ok")
-    assert outcome(obs(cache=("max-age=600",), age=("600",), irreversible=True)) == ("deny", "passport_check_stale")
+# --- first use: the Age a cache reports counts against the irreversible limit (ruling 2, option C) -------------------
+
+#: The ruling's case table: (case, Age field values, seconds held, limit, irreversible, expected outcome and code).
+_IRREVERSIBLE_REUSE = ("deny", "passport_check_irreversible_reuse")
+_FIRST_USE_CASES = [
+    ("A1 Age 200, limit 5", ("200",), 0, 5, True, _IRREVERSIBLE_REUSE),
+    ("A2 Age 599, limit 0", ("599",), 0, 0, True, _IRREVERSIBLE_REUSE),
+    ("c1 no Age, limit 0", (), 0, 0, True, ("proceed", "ok")),
+    ("c2 Age 0, limit 0", ("0",), 0, 0, True, ("proceed", "ok")),
+    ("c3 Age 0, held exactly 1 s, limit 0", ("0",), 1, 0, True, ("proceed", "ok")),
+    ("c4 Age 1, limit 0", ("1",), 0, 0, True, _IRREVERSIBLE_REUSE),
+    ("c5 Age 5, limit 5", ("5",), 0, 5, True, ("proceed", "ok")),
+    ("c6 Age 6, limit 5", ("6",), 0, 5, True, _IRREVERSIBLE_REUSE),
+    ("c7 Age 599, limit 0, reversible", ("599",), 0, 0, False, ("proceed", "ok")),
+    ("c10 Age 599, held 0.5 s, limit 86400", ("599",), 0.5, 86400, True, ("proceed", "ok")),
+    ("lifetime: Age 600 under max-age=600", ("600",), 0, 86400, True, ("deny", "passport_check_stale")),
+]
+
+
+def _first_use(age: tuple[str, ...], held_s: float = 0, limit: int = 5, irreversible: bool = True,
+               **kw: Any) -> pc.Observation:
+    return obs(cache=("max-age=600",), age=age, decided=_at(held_s), irreversible=irreversible, limit=limit, **kw)
+
+
+@pytest.mark.parametrize(("label", "age", "held_s", "limit", "irreversible", "expected"), _FIRST_USE_CASES,
+                         ids=[c[0] for c in _FIRST_USE_CASES])
+def test_a_first_use_counts_the_age_a_cache_reports_against_the_irreversible_limit(
+        label: str, age: tuple[str, ...], held_s: float, limit: int, irreversible: bool,
+        expected: tuple[str, str]) -> None:
+    """Section 5.3: freshness is computed per RFC 9111 "including Age", and an irreversible action never acts on an
+    answer older than the limit. A first use is held to the limit by the Age a cache reports, not by its own holding."""
+    o = _first_use(age, held_s, limit, irreversible)
+    assert outcome(o) == expected, label
+    assert _verify(o) == expected, label
+
+
+def test_a_first_use_ignores_its_own_holding_but_not_the_age() -> None:
+    assert outcome(_first_use(("0",), 0, 0)) == ("proceed", "ok")
+    assert outcome(_first_use(("0",), 1, 0)) == ("proceed", "ok")  # held exactly one second: still a first use
+    assert outcome(_first_use(("1",), 0, 0)) == _IRREVERSIBLE_REUSE
+    assert outcome(_first_use(("0",), 1 + 1e-6, 0)) == _IRREVERSIBLE_REUSE  # held longer: a reuse, and limit 0
+    assert outcome(_first_use(("5",), 1, 5)) == ("proceed", "ok")  # Age 5 held a second, limit 5: holding not added
+
+
+@pytest.mark.parametrize("limit", [0, 1, 5, 86400])
+def test_a_first_use_age_equal_to_the_limit_proceeds_and_one_more_second_denies(limit: int) -> None:
+    def at_age(seconds: int) -> pc.Observation:
+        return obs(cache=("max-age=999999",), age=(str(seconds),), irreversible=True, limit=limit)
+
+    assert outcome(at_age(limit)) == ("proceed", "ok")
+    assert outcome(at_age(limit + 1)) == _IRREVERSIBLE_REUSE
+
+
+@pytest.mark.parametrize("age", [("1e3",), (" 0",), ("0 ",), ("٠",), ("0", "0"), ("",), ("+0",)])
+@pytest.mark.parametrize("reused", [False, True])
+@pytest.mark.parametrize("limit", [0, 5])
+def test_a_malformed_age_denies_before_the_irreversible_limit(age: tuple[str, ...], reused: bool, limit: int) -> None:
+    """An Age outside the grammar (an exponent, white space, a non-ASCII digit, two field lines, empty, a sign) is
+    refused as such, before any limit reads it, for a first use and a reuse alike."""
+    o = _first_use(age, 0, limit, reused=reused)
+    assert outcome(o) == ("deny", "passport_check_age_invalid")
+    assert outcome(_first_use(age, 0, limit, irreversible=False, reused=reused)) == ("deny", "passport_check_age_invalid")
+
+
+@pytest.mark.parametrize("age", [("1",), ("200",), ("599",)])
+@pytest.mark.parametrize("limit", [0, 5])
+def test_the_first_use_age_rule_does_not_reach_a_reversible_action(age: tuple[str, ...], limit: int) -> None:
+    assert outcome(_first_use(age, 0, limit, irreversible=False)) == ("proceed", "ok")
+
+
+@pytest.mark.parametrize(("age", "limit"), [(("599",), 0), (("200",), 5), (("6",), 5), (("1",), 0)])
+def test_a_receipt_signed_as_proceed_on_a_cache_aged_first_use_is_refused(age: tuple[str, ...], limit: int) -> None:
+    o = _first_use(age, 0, limit)
+    with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_proceed_unsupported") as refused:
+        pc.verify_receipt(_signed_as_proceed(o), keys(pv.SIGNER))
+    assert refused.value.code == "passport_receipt_proceed_unsupported"
+    assert str(refused.value) == "passport_receipt_proceed_unsupported: passport_check_irreversible_reuse"
+
+
+def test_the_first_use_age_rule_judges_the_new_answer_before_any_retained_one() -> None:
+    """The rule reads only the new answer: a cache-aged first use denies whether a retained answer would be merged with
+    it (equal versions), would decide instead of it (a lower new version), or is superseded by it (a higher one)."""
+    young = pv.retained(pv.answer(state_version=13))
+    for version in (12, 13, 14):
+        aged = _first_use(("200",), 0, 5, body=body(state_version=version), applied=young)
+        assert outcome(aged) == _IRREVERSIBLE_REUSE, version
+        assert outcome(_first_use(("5",), 0, 5, body=body(state_version=version), applied=young)) == ("proceed", "ok")
 
 
 # --- repair r3: a retained answer that decides, and the headers a reader rechecks it by ----------------------------------

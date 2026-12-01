@@ -1192,6 +1192,106 @@
      "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
     ]
    }
+  },
+  {
+   "description": "an irreversible action, limit 0, acts at once on an answer a cache served with Age 599 under max-age=600: a first use is held to the limit by the Age",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-48",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6WyI1OTkiXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6MCwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "4o55Ktb1YrQR7i/dovIOzZGObS6qtuvGPdql789HrsxrTWGSVBJ6zWpPqDTtS/Rkv/GMtcSzBt0q5YQowH/sDQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 0, acts at once on an answer that came with Age 0: obtained for that action",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-49",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbIjAiXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6MCwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "zY2JjE35QfI9VB5HFq3rV3Qp4M5EICRjzbjb6/jorjmB8rXlfohusqBkM6RpjD0qnK5+JS7oovQAEVBXHlW6DQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 5 s, acts at once on an answer that came with Age 6",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-50",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6WyI2Il0sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwMCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjp0cnVlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "bIeiWU73diSsq6dk0H6vPsFAXcHitAQpCWvn05xgNvcAQTtPUM5AEC/NXMOy38hiLpXjbZ60FJzfbR7nNoqVBw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 0, acts at once on an answer that came with no Age",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-51",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6MCwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "CATp9q13mIwpTQOyJNDyrznA10Z23puGUCF9L/KLNYbilajfZHzC+pPmJr5k4IOU/X6PeB4hTplr3bvdIevkCQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
   }
  ]
 }

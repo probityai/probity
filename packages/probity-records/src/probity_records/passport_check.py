@@ -69,7 +69,8 @@ SKEW_US: Final = 300 * 1_000_000
 #: applying it is a reuse whatever the record says. Holding is read on one clock (the caller's receipt and decision), so
 #: the two-clock skew is not its bound. One second is the resolution of the irreversible limit (whole seconds) and the
 #: smallest limit above 0: within it the caller's own holding never exceeds a limit above 0, and a limit of 0 keeps the
-#: allowance its first use needs ("with a limit of 0, it obtains an answer for that action", section 5.3).
+#: allowance its first use needs ("with a limit of 0, it obtains an answer for that action", section 5.3). The Age a
+#: cache reports is not holding: a first use is held to the limit by it.
 FIRST_USE_US: Final = 1_000_000
 #: Revocation Check v1 section 5.3: the reuse limit for an irreversible action where the organisation sets none.
 DEFAULT_IRREVERSIBLE_LIMIT_S: Final = 5
@@ -296,6 +297,12 @@ def _judge(answer: Answer, got: Response | Applied, reuse: bool, now: int, limit
     # age is the larger of the responder's clock and the caller's own: a responder clock set ahead, an Age, or the time
     # the caller held it never makes the answer younger.
     if reuse and limit_s is not None and (limit_s == 0 or max(now - answer.evaluated_at_us, current) > limit_s * 1_000_000):
+        return "passport_check_irreversible_reuse"
+    # A first use for an irreversible action is held to the limit by the Age a cache reports: section 5.3 computes
+    # freshness per RFC 9111 "including Age", and a cache that served a stored answer reused it. Its own holding, at
+    # most FIRST_USE_US, is the one quantity the section excuses, so ``Age: 0`` (under a second) passes a limit of 0.
+    # A missing Age is 0 (RFC 9111 section 4.2.3); a malformed one was refused above, before any limit reads it.
+    if not reuse and limit_s is not None and upstream > limit_s * 1_000_000:
         return "passport_check_irreversible_reuse"
     return None
 

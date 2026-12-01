@@ -9,7 +9,10 @@
   its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time held),
   the reuse of an earlier answer, and the minimum revision. `sign_receipt` and `verify_receipt` record the observation
   with the decision, and the reader recomputes the decision from the record and refuses one that does not follow.
-  Pinned by 47 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+  Pinned by 51 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+- **An irreversible action denies a first use of an answer whose `Age` exceeds the organisation's limit**
+  (`passport_check_irreversible_reuse`): section 5.3 computes freshness "including `Age`", so an answer a cache
+  served with `Age: 599` does not pass a limit of 0, while one with `Age: 0` or no `Age` does.
 - **Registered: 23 refusal codes, 17 under `passport.check` and 6 under `passport.receipt`.**
   - `passport.check`: `passport_check_age_invalid`, `passport_check_body_invalid`,
     `passport_check_evaluated_in_future`, `passport_check_identity_unresolved`, `passport_check_irreversible_reuse`,
