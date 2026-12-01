@@ -48,6 +48,7 @@ Usage: uv run --frozen --only-group dev python scripts/check_ci_batch_only.py [W
 """
 from __future__ import annotations
 
+import math
 import sys
 from pathlib import Path
 from typing import Any
@@ -55,7 +56,7 @@ from typing import Any
 import yaml
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-import workflow_expr as wx  # noqa: E402
+import workflow_expr as wx
 
 PULL_REQUEST_EVENTS = frozenset({
     "pull_request", "pull_request_target", "pull_request_review", "pull_request_review_comment",
@@ -205,36 +206,42 @@ def _pull_request_findings(wf: Workflow) -> list[str]:
         return []
     findings: list[str] = []
     for event in events:
-        skipped: dict[str, bool] = {}
-        reasons: dict[str, str] = {}
-
-        def proven(job_id: str, stack: frozenset[str]) -> bool:
-            if job_id in skipped:
-                return skipped[job_id]
-            if job_id in stack or job_id not in wf.jobs:
-                return False
-            job = wf.jobs[job_id]
-            needs = _needs(job)
-            try:
-                node = _condition(job)
-            except wx.ExprError as e:
-                reasons[job_id] = str(e)
-                skipped[job_id] = False
-                return False
-            need_skipped = any(proven(n, stack | {job_id}) for n in needs)
-            # A skipped need fails success(); failure() and cancelled() can still turn true.
-            status = {"always": True, "success": False} if need_skipped else {"always": True}
-            if not wx.calls_status_function(node):
-                node = ("and", ("call", "success", ()), node)
-            ok = wx.truth(wx.evaluate(node, _plain_pull_request(event, status))) is False
-            skipped[job_id] = ok
-            return ok
-
+        proof = _PlainPullRequest(wf, event)
         for job_id in wf.jobs:
-            if not proven(job_id, frozenset()):
-                why = reasons.get(job_id, "its if: is not provably false there, and no job it needs is")
+            if not proof.skipped(job_id, frozenset()):
+                why = proof.reasons.get(job_id, "its if: is not provably false there, and no job it needs is")
                 findings.append(f"{wf.name}: job {job_id} can run on a plain {event}: {why}")
     return findings
+
+
+class _PlainPullRequest:
+    """Which jobs of one workflow a plain pull request event is shown to skip."""
+
+    def __init__(self, wf: Workflow, event: str):
+        self.wf, self.event = wf, event
+        self.known: dict[str, bool] = {}
+        self.reasons: dict[str, str] = {}
+
+    def skipped(self, job_id: str, stack: frozenset[str]) -> bool:
+        if job_id in self.known:
+            return self.known[job_id]
+        if job_id in stack or job_id not in self.wf.jobs:
+            return False
+        job = self.wf.jobs[job_id]
+        try:
+            node = _condition(job)
+        except wx.ExprError as e:
+            self.reasons[job_id] = str(e)
+            self.known[job_id] = False
+            return False
+        need_skipped = any(self.skipped(n, stack | {job_id}) for n in _needs(job))
+        # A skipped need fails success(); failure() and cancelled() can still turn true.
+        status = {"always": True, "success": False} if need_skipped else {"always": True}
+        if not wx.calls_status_function(node):
+            node = ("and", ("call", "success", ()), node)
+        ok = wx.truth(wx.evaluate(node, _plain_pull_request(self.event, status))) is False
+        self.known[job_id] = ok
+        return ok
 
 
 def _condition(holder: dict) -> tuple:
@@ -454,7 +461,7 @@ class _Queue:
             self.findings.append(f"{label} uses {uses} in a cycle or deeper than {MAX_CALL_DEPTH} calls")
             return
         base = self.root / uses[2:] if self.root and ".." not in Path(uses).parts else None
-        found = [p for p in ((base / "action.yml"), (base / "action.yaml")) if base and p.is_file()]
+        found = [p for p in (base / "action.yml", base / "action.yaml") if p.is_file()] if base else []
         if not found:
             self.findings.append(f"{label} uses the local action {uses}, which this check cannot find")
             return
@@ -543,7 +550,7 @@ def _typed(raw: str, kind: str) -> Any:
         return {"true": True, "false": False}.get(raw.strip(), wx.Unknown("a boolean input that is not true or false"))
     if kind == "number":
         n = wx.to_number(raw)
-        return wx.Unknown("a number input that is not a number") if n != n else n
+        return wx.Unknown("a number input that is not a number") if math.isnan(n) else n
     return raw
 
 

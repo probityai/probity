@@ -72,8 +72,6 @@ _MISSING = object()
 
 
 def _lookup(mapping: dict, key: str) -> Any:
-    if key in mapping:
-        return mapping[key]
     folded = [k for k in mapping if isinstance(k, str) and k.casefold() == key.casefold()]
     if len(folded) == 1:
         return mapping[folded[0]]

@@ -85,7 +85,7 @@ class NothingRunsOnAPlainPullRequest(unittest.TestCase):
                 self.assertIn(f"plain {event}", " ".join(pr_findings(text)))
 
     def test_a_dependent_job_that_says_it_runs_after_anything_is_refused(self):
-        for condition in ("always()", "!cancelled()", "failure()", "success() || true"):
+        for condition in ("always()", "${{ !cancelled() }}", "failure()", "success() || true"):
             with self.subTest(condition=condition):
                 text = GOOD + f"  after:\n    needs: select\n    if: {condition}\n"
                 self.assertIn("job after", " ".join(pr_findings(text)))
@@ -322,7 +322,8 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             ("${{ inputs.release }}", "${{ github.actor == 'x' }}", False),
             ("${{ inputs.release }}", "x-${{ github.actor }}", False),
             ("${{ inputs.release }}", "${{ needs.s.outputs.r == 'true' }}", True),
-            ("${{ inputs.release || inputs.name == '' }}", "${{ github.actor == 'x' }}", False),
+            ("${{ inputs.release || inputs.name == '' }}", "${{ github.actor == 'x' }}", True),
+            ("${{ inputs.release && inputs.name == '' }}", "${{ github.actor == 'x' }}", False),
             ("${{ inputs.count == 0 }}", "false", True),
             ("${{ inputs.release }}", "maybe", False),
             ("${{ inputs.release }}", "${{ ( }}", False),

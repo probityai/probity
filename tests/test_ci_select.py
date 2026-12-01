@@ -5,8 +5,8 @@ from __future__ import annotations
 import importlib.util
 import re
 import sys
-import unittest.mock as mock
 from pathlib import Path
+from unittest import mock
 
 import pytest
 from hypothesis import given, settings
