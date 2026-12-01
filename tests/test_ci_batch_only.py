@@ -380,6 +380,62 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             (root / "loop/action.yml").write_text("runs:\n  using: composite\n  steps:\n    - uses: ./loop\n")
             self.assertRefused(queue(use.format(uses="./loop", with_=""), root=root), "cycle")
 
+    def test_a_step_that_reads_the_event_is_refused_unless_it_is_a_reviewed_reader(self):
+        for label, block in (
+            ("output from the event", "  s:\n    outputs:\n      go: ${{ steps.x.outputs.go }}\n    steps:\n"
+             "      - id: x\n        run: echo \"go=${{ github.event_name != 'merge_group' }}\" >> \"$GITHUB_OUTPUT\"\n"
+             "  a:\n    needs: s\n    if: needs.s.outputs.go == 'true'\n"),
+            ("early exit", "  a:\n    steps:\n      - run: '[ \"${{ github.event_name }}\" = merge_group ] && exit 0'\n"),
+            ("shell variable", "  a:\n    steps:\n      - run: test \"$GITHUB_EVENT_NAME\" = merge_group && exit 0\n"),
+            ("braced shell variable", "  a:\n    steps:\n      - run: echo ${GITHUB_REF}\n"),
+            ("event payload", "  a:\n    steps:\n      - run: jq . \"$GITHUB_EVENT_PATH\"\n"),
+            ("step env", "  a:\n    steps:\n      - env:\n          R: ${{ github.ref }}\n        run: x\n"),
+            ("action input", "  a:\n    steps:\n      - uses: some/action@v1\n        with:\n          e: ${{ github.event.action }}\n"),
+            ("whole context", "  a:\n    steps:\n      - run: echo '${{ toJSON(github) }}'\n"),
+            ("job env", "  a:\n    env:\n      E: ${{ github.event_name }}\n    steps:\n      - run: x\n"),
+            ("event-derived output", "  s:\n    outputs:\n      ev: ${{ github.event_name }}\n"
+             "  a:\n    needs: s\n    steps:\n      - run: test '${{ needs.s.outputs.ev }}' = push\n"),
+            ("unreadable expression", "  a:\n    steps:\n      - run: echo ${{ ( }}\n"),
+        ):
+            with self.subTest(label=label):
+                self.assertRefused(queue(block), "can act differently in the merge queue")
+        self.assertRefused(CHECK.check_queue("ci.yml", "on: merge_group\nenv:\n  E: ${{ github.base_ref }}\njobs:\n  a: {}\n"),
+                           "the workflow env")
+        for label, block in (
+            ("selection output", "  s:\n    outputs:\n      m: ${{ steps.x.outputs.m }}\n"
+             "  a:\n    needs: s\n    steps:\n      - run: echo '${{ needs.s.outputs.m }} ${{ toJSON(needs) }}'\n"),
+            ("repository and token", "  a:\n    steps:\n      - env:\n          T: ${{ github.token }}\n"
+             "        run: echo ${{ github.repository }} ${{ github.sha }} $GITHUB_REFS_SEEN\n"),
+        ):
+            with self.subTest(label=label):
+                self.assertEqual(queue(block), [])
+        reviewed = "  changes:\n    steps:\n      - id: map\n        env:\n          EVENT: ${{ github.event_name }}\n        run: x\n"
+        self.assertEqual(queue(reviewed), [])
+
+    def test_the_reviewed_readers_are_exactly_the_ones_in_the_repository(self):
+        findings, readers = CHECK.scan_dir(ROOT / ".github/workflows")
+        self.assertEqual(findings, [])
+        self.assertEqual(readers, set(CHECK.EVENT_READERS))
+
+    def test_inputs_that_cannot_crash_the_check(self):
+        for condition in ("${{ 0x" + "f" * 300 + " }}", "${{ '0x" + "f" * 300 + "' != 1 }}"):
+            with self.subTest(condition=condition):
+                self.assertEqual(job_if(condition), [])
+        for condition in ("${{ " + " && ".join(["true"] * 2000) + " }}", "${{ github" + ".a" * 2000 + " }}"):
+            with self.subTest(size=len(condition)):
+                self.assertRefused(job_if(condition), "nests deeper")
+        with tempfile.TemporaryDirectory() as d:
+            wf = Path(d, ".github/workflows")
+            wf.mkdir(parents=True)
+            (wf / "bin.yml").write_bytes(b"on: merge_group\njobs:\n  a:\n    if: '\xff'\n")
+            (wf / "ci.yml").write_text(QUEUE_HEAD + "  a:\n    uses: ./.github/workflows/bin.yml\n")
+            Path(d, "act").mkdir()
+            Path(d, "act/action.yml").write_bytes(b"runs: \xfe\n")
+            (wf / "uses-action.yml").write_text(QUEUE_HEAD + "  a:\n    steps:\n      - uses: ./act\n")
+            findings = CHECK.check_dir(wf)
+            self.assertRefused(findings, "bin.yml: is not UTF-8", "calls bin.yml, which is not UTF-8",
+                               "./act, which is not UTF-8")
+
     def test_directory_check_reads_yml_and_yaml_files_and_reports_unreadable_ones(self):
         with tempfile.TemporaryDirectory() as d:
             wf = Path(d, ".github/workflows")

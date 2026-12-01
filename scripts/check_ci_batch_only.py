@@ -35,10 +35,14 @@ the strategy that decides which matrix jobs start, and for each job of a workflo
 uses: ./.github/workflows/..., whose inputs are bound from the caller's with:. A workflow
 called from another repository is refused, because this check cannot read it.
 
-What the check does not read: the programs a step runs. A run: script or an action that exits
-early on some event, and a step output computed from the event, are outside the workflow
-text; scripts/ci_select.py, which computes the selection outputs, has its own tests that the
-merge queue selects at least what a push or a pull request selects.
+A step's own text is read too. A run:, env: or with: that reads the event (github.event_name,
+github.ref and the other fields that tell one event from another, the GITHUB_EVENT_NAME,
+GITHUB_REF and similar shell variables, or a needed output or input computed from them) can
+make the step act differently in the queue, so it is a finding unless EVENT_READERS lists it
+with the reason the queue still does the work. The one listed reader hands the event to
+scripts/ci_select.py, whose property tests hold that the merge queue selects at least what a
+push or a pull request selects. What stays outside the check is a program that finds the event
+without naming it in the workflow text.
 
 A file that is not a workflow this check can read (YAML it rejects, a duplicate key, a merge
 key, a tag, no on:, no jobs) is a finding too, never a pass.
@@ -49,6 +53,7 @@ Usage: uv run --frozen --only-group dev python scripts/check_ci_batch_only.py [W
 from __future__ import annotations
 
 import math
+import re
 import sys
 from pathlib import Path
 from typing import Any
@@ -70,6 +75,18 @@ EXEMPT = {
 }
 # Contexts whose values do not change with the event that started the run.
 EVENT_INDEPENDENT = frozenset({"matrix", "strategy", "job", "runner", "steps", "vars"})
+# The github context fields that tell one event from another, and the variables a step's shell reads them from.
+EVENT_FIELDS = frozenset({"event_name", "event", "event_path", "ref", "ref_name", "ref_type", "ref_protected",
+                          "base_ref", "head_ref", "workflow_ref"})
+_EVENT_VARIABLE = re.compile(
+    r"GITHUB_(?:EVENT_NAME|EVENT_PATH|REF|REF_NAME|REF_TYPE|REF_PROTECTED|BASE_REF|HEAD_REF|WORKFLOW_REF)(?![A-Za-z0-9_])")
+# Steps (workflow, job, step id) of a workflow the queue triggers that hand the event to a program,
+# each with the reason the merge queue still does everything a push or a pull request would. A step
+# that reads the event and is not listed here is a finding, and an entry no step matches fails the tests.
+EVENT_READERS = {
+    ("ci.yml", "changes", "map"): "passes the event to scripts/ci_select.py, whose property tests in "
+    "tests/test_ci_select.py hold that the merge queue selects every job a push or a pull request selects",
+}
 _PLAIN_TAGS = {
     yaml.ScalarNode: "tag:yaml.org,2002:str",
     yaml.SequenceNode: "tag:yaml.org,2002:seq",
@@ -133,8 +150,8 @@ def load(text: str) -> dict:
 
 
 class Workflow:
-    def __init__(self, name: str, on: dict[str, Any], jobs: dict[str, dict]):
-        self.name, self.on, self.jobs = name, on, jobs
+    def __init__(self, name: str, on: dict[str, Any], jobs: dict[str, dict], env: Any = None):
+        self.name, self.on, self.jobs, self.env = name, on, jobs, env
 
 
 def read_workflow(name: str, text: str) -> Workflow:
@@ -155,7 +172,7 @@ def read_workflow(name: str, text: str) -> Workflow:
         if not isinstance(job, dict):
             raise WorkflowError(f"job {job_id} is not a mapping")
         _needs(job, job_id)
-    return Workflow(name, {k.casefold(): v for k, v in on.items()}, jobs)
+    return Workflow(name, {k.casefold(): v for k, v in on.items()}, jobs, doc.get("env"))
 
 
 def _needs(job: dict, job_id: str = "") -> list[str]:
@@ -284,10 +301,11 @@ def _queue_github() -> wx.Obj:
 
 
 class _Queue:
-    def __init__(self, files: dict[str, str], root: Path | None):
+    def __init__(self, files: dict[str, str | None], root: Path | None):
         self.files = files
         self.root = root
         self.findings: list[str] = []
+        self.readers: set[tuple] = set()
 
     # values -------------------------------------------------------------------------------
 
@@ -337,28 +355,78 @@ class _Queue:
             return True
         if root == "inputs":
             return len(path) >= 2 and scope.inputs_independent.get(path[1], False)
-        if root != "needs" or len(path) < 3:
+        if root != "needs":
             return False
-        need = next((n for n in _needs(scope.wf.jobs[job_id]) if n.casefold() == path[1]), None)
-        if need is None or need not in scope.wf.jobs:
+        needs = [n for n in _needs(scope.wf.jobs[job_id]) if len(path) < 2 or n.casefold() == path[1]]
+        if not needs or any(n not in scope.wf.jobs for n in needs):
             return False
-        if path[2] == "result":
+        if len(path) >= 3 and path[2] == "result":
             return True
-        if path[2] != "outputs" or len(path) < 4 or (need, path[3]) in seen:
+        if len(path) >= 3 and path[2] != "outputs":
             return False
-        producer = scope.wf.jobs[need]
-        outputs = producer.get("outputs")
-        if "uses" in producer or not isinstance(outputs, dict):
-            return False
-        raw = next((v for k, v in outputs.items() if k.casefold() == path[3]), None)
-        if not isinstance(raw, str):
-            return False
+        for need in needs:
+            producer = scope.wf.jobs[need]
+            if "uses" in producer:
+                if self.called_outputs(producer) == {}:
+                    continue
+                return False
+            outputs = producer.get("outputs", {})
+            if not isinstance(outputs, dict):
+                return False
+            for key, raw in outputs.items():
+                if len(path) >= 4 and key.casefold() != path[3]:
+                    continue
+                if (need, key) in seen or not isinstance(raw, str):
+                    return False
+                try:
+                    parts = wx.template_parts(raw)
+                except wx.ExprError:
+                    return False
+                if not all(self.independent(p, scope, need, seen | {(need, key)})
+                           for part in parts for p in wx.references(part)):
+                    return False
+        return True
+
+    def called_outputs(self, job: dict) -> Any:
+        """The outputs a job's called workflow declares, or None when this check cannot read them."""
+        uses = job.get("uses")
+        prefix = "./.github/workflows/"
+        if not isinstance(uses, str) or not uses.startswith(prefix) or uses[len(prefix):] not in self.files:
+            return None
         try:
-            parts = wx.template_parts(raw)
-        except wx.ExprError:
-            return False
-        seen = seen | {(need, path[3])}
-        return all(self.independent(p, scope, need, seen) for part in parts for p in wx.references(part))
+            callee = read_workflow(uses[len(prefix):], _text(self.files[uses[len(prefix):]]))
+        except WorkflowError:
+            return None
+        trigger = callee.on.get("workflow_call")
+        outputs = trigger.get("outputs", {}) if isinstance(trigger, dict) else {}
+        return outputs if isinstance(outputs, dict) else None
+
+    def event_reads(self, value: Any, scope: Scope, job_id: str | None) -> list[str]:
+        """What in a run:, env: or with: value tells the event apart."""
+        out: set[str] = set()
+        for text in _strings(value):
+            out |= {m.group() for m in _EVENT_VARIABLE.finditer(text)}
+            try:
+                parts = wx.template_parts(text)
+            except wx.ExprError as e:
+                out.add(f"an expression this check cannot read ({e})")
+                continue
+            for p in (p for part in parts for p in wx.references(part)):
+                if p[0] == "github" and (len(p) == 1 or p[1] in EVENT_FIELDS):
+                    out.add(".".join(p))
+                elif p[0] in ("needs", "inputs") and not (job_id and self.independent(p, scope, job_id)):
+                    out.add(".".join(p))
+        return sorted(out)
+
+    def reader(self, key: tuple, value: Any, label: str, scope: Scope, job_id: str | None) -> None:
+        reads = self.event_reads(value, scope, job_id)
+        if not reads:
+            return
+        self.readers.add(key)
+        if key not in EVENT_READERS:
+            self.findings.append(
+                f"{label} can act differently in the merge queue: it reads {', '.join(reads)}; "
+                "remove the read, or list it in EVENT_READERS with the reason the queue still does the work")
 
     # rules --------------------------------------------------------------------------------
 
@@ -405,6 +473,7 @@ class _Queue:
         return self.runs(node, scope, job_id, ctx)
 
     def workflow(self, scope: Scope, stack: tuple[str, ...]) -> None:
+        self.reader((scope.wf.name, None, None), scope.wf.env, f"{scope.label}: the workflow env", scope, None)
         for job_id, job in scope.wf.jobs.items():
             where = f"{scope.label}: job {job_id}"
             for n in _needs(job):
@@ -419,6 +488,8 @@ class _Queue:
                         self.strategy(job.get("strategy"), scope, job_id)):
                 if why:
                     self.findings.append(f"{where} can be skipped in the merge queue: {why}")
+            self.reader((scope.wf.name, job_id, None), [job.get("env"), job.get("with")], f"{where} env or with",
+                        scope, job_id)
             if "uses" in job:
                 self.call(job, scope, job_id, ctx, stack)
             self.steps(job.get("steps"), f"{where}", scope, job_id, ctx, stack)
@@ -436,7 +507,7 @@ class _Queue:
         return None
 
     def steps(self, steps: Any, where: str, scope: Scope, job_id: str, ctx: wx.Context,
-              stack: tuple[str, ...]) -> None:
+              stack: tuple[str, ...], via: str = "") -> None:
         if steps is None:
             return
         if not isinstance(steps, list):
@@ -451,6 +522,9 @@ class _Queue:
                         self.never_fails_green(step.get("continue-on-error"), scope, job_id, ctx)):
                 if why:
                     self.findings.append(f"{label} can be skipped in the merge queue: {why}")
+            name = step.get("id", step.get("name", str(i)))
+            self.reader((scope.wf.name, job_id, f"{via}{name}"), [step.get("run"), step.get("env"), step.get("with")],
+                        label, scope, job_id)
             uses = step.get("uses")
             if isinstance(uses, str) and uses.startswith("./"):
                 self.action(uses, step, label, scope, job_id, ctx, stack)
@@ -466,7 +540,7 @@ class _Queue:
             self.findings.append(f"{label} uses the local action {uses}, which this check cannot find")
             return
         try:
-            doc = load(found[0].read_text())
+            doc = load(_decode(found[0].read_bytes()))
         except WorkflowError as e:
             self.findings.append(f"{label} uses the local action {uses}, which {e}")
             return
@@ -477,7 +551,7 @@ class _Queue:
         values, independent = self.bind(declared, step.get("with"), scope, job_id, ctx, typed=False)
         inner = Scope(scope.wf, f"{label} -> {uses}", values, independent)
         inner_ctx = wx.Context({**ctx.contexts, "inputs": wx.Obj(values, closed=True, name="inputs")})
-        self.steps(runs.get("steps"), f"{label} -> {uses}", inner, job_id, inner_ctx, (*stack, uses))
+        self.steps(runs.get("steps"), f"{label} -> {uses}", inner, job_id, inner_ctx, (*stack, uses), f"{uses}:")
 
     def call(self, job: dict, scope: Scope, job_id: str, ctx: wx.Context, stack: tuple[str, ...]) -> None:
         where = f"{scope.label}: job {job_id}"
@@ -495,7 +569,7 @@ class _Queue:
             self.findings.append(f"{where} calls {target}, which this check cannot find")
             return
         try:
-            callee = read_workflow(target, self.files[target])
+            callee = read_workflow(target, _text(self.files[target]))
         except WorkflowError as e:
             self.findings.append(f"{where} calls {target}, which {e}")
             return
@@ -567,12 +641,22 @@ def _cycle(wf: Workflow, start: str) -> bool:
     return False
 
 
-def _queue_findings(wf: Workflow, files: dict[str, str], root: Path | None) -> list[str]:
-    if QUEUE_EVENT not in wf.on:
-        return []
+def _decode(raw: bytes) -> str:
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError as e:
+        raise WorkflowError(f"is not UTF-8 text ({e.reason} at byte {e.start})") from None
+
+
+def _text(value: str | bytes) -> str:
+    return _decode(value) if isinstance(value, bytes) else value
+
+
+def _queue(wf: Workflow, files: dict[str, str | bytes], root: Path | None) -> _Queue:
     queue = _Queue(files, root)
-    queue.workflow(Scope(wf, wf.name), (wf.name,))
-    return queue.findings
+    if QUEUE_EVENT in wf.on:
+        queue.workflow(Scope(wf, wf.name), (wf.name,))
+    return queue
 
 
 def check_queue(name: str, text: str, files: dict[str, str] | None = None, root: Path | None = None) -> list[str]:
@@ -582,22 +666,30 @@ def check_queue(name: str, text: str, files: dict[str, str] | None = None, root:
         wf = read_workflow(name, text)
     except WorkflowError as e:
         return [f"{name}: {e}"]
-    return _queue_findings(wf, {name: text, **(files or {})}, root)
+    return _queue(wf, {name: text, **(files or {})}, root).findings
 
 
-def check_dir(path: Path) -> list[str]:
-    files = {wf.name: wf.read_text() for wf in sorted(path.iterdir())
+def scan_dir(path: Path) -> tuple[list[str], set[tuple]]:
+    """The findings for every workflow in a directory, and the event readers its queue workflows hold."""
+    files = {wf.name: wf.read_bytes() for wf in sorted(path.iterdir())
              if wf.is_file() and wf.suffix.lower() in (".yml", ".yaml")}
     root = path.resolve().parent.parent
     findings: list[str] = []
-    for name, text in files.items():
+    readers: set[tuple] = set()
+    for name, raw in files.items():
         try:
-            wf = read_workflow(name, text)
+            wf = read_workflow(name, _decode(raw))
         except WorkflowError as e:
             findings.append(f"{name}: {e}")
             continue
-        findings += _pull_request_findings(wf) + _queue_findings(wf, files, root)
-    return findings
+        queue = _queue(wf, files, root)
+        findings += _pull_request_findings(wf) + queue.findings
+        readers |= queue.readers
+    return findings, readers
+
+
+def check_dir(path: Path) -> list[str]:
+    return scan_dir(path)[0]
 
 
 def main(argv: list[str]) -> int:

@@ -29,7 +29,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Any
 
-MAX_DEPTH = 64
+MAX_DEPTH = 100
 STATUS_FUNCTIONS = frozenset({"success", "always", "failure", "cancelled"})
 # name -> (min args, max args); None means no upper bound.
 FUNCTIONS = {
@@ -139,7 +139,7 @@ def _parse_number(raw: str) -> float:
     sign = -1.0 if raw.startswith("-") else 1.0
     body = raw.lstrip("-")
     if body[:2].lower() == "0x":
-        return sign * float(int(body, 16))
+        return sign * _hex(body)
     return sign * float(body)
 
 
@@ -272,11 +272,32 @@ class _Parser:
                 return node
 
 
+def _hex(digits: str) -> float:
+    try:
+        return float(int(digits, 16))
+    except OverflowError:
+        return math.inf
+
+
+def depth(node: tuple) -> int:
+    """How deep the tree nests, counted without recursion."""
+    deepest, stack = 0, [(node, 1)]
+    while stack:
+        n, d = stack.pop()
+        deepest = max(deepest, d)
+        stack += [(c, d + 1) for c in n[1:] if isinstance(c, tuple) and c and isinstance(c[0], str)]
+        if n[0] == "call":
+            stack += [(a, d + 1) for a in n[2]]
+    return deepest
+
+
 def parse(text: str) -> tuple:
     p = _Parser(tokenize(text))
     node = p.expr()
     if p.peek() is not None:
         raise ExprError(f"unexpected {p.peek()[1]!r} after the expression")
+    if depth(node) > MAX_DEPTH:
+        raise ExprError(f"the expression nests deeper than {MAX_DEPTH}")
     return node
 
 
@@ -406,7 +427,7 @@ def to_number(v: Any) -> float:
         if s == "":
             return 0.0
         if re.fullmatch(r"0[xX][0-9a-fA-F]+", s):
-            return float(int(s, 16))
+            return _hex(s)
         if re.fullmatch(r"[+-]?(?:\d+\.?\d*|\.\d+)(?:[eE][+-]?\d+)?", s):
             return float(s)
         if re.fullmatch(r"[+-]?Infinity", s):
