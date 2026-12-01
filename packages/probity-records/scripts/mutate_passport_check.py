@@ -90,9 +90,9 @@ MUTANTS += [
     (FIRST_USE_AGE, FIRST_USE_AGE.replace("upstream >", "current >")),  # Age plus holding
     (FIRST_USE_AGE, "if not reuse and upstream > (limit_s or 0) * 1_000_000:"),  # reaches a reversible action
     ('    if upstream is None:\n        return "passport_check_age_invalid"\n    current =',  # 7b before step 1
-     "    if not reuse and limit_s is not None and (upstream is None or upstream > limit_s * 1_000_000):\n"
-     '        return "passport_check_irreversible_reuse"\n'
-     '    if upstream is None:\n        return "passport_check_age_invalid"\n    current ='),
+     ("    if not reuse and limit_s is not None and (upstream is None or upstream > limit_s * 1_000_000):\n"
+      '        return "passport_check_irreversible_reuse"\n'
+      '    if upstream is None:\n        return "passport_check_age_invalid"\n    current =')),
 ]
 
 
