@@ -1099,3 +1099,51 @@ def test_a_current_chain_passes_and_a_chain_older_than_the_record_does_not() -> 
     assert out["verdict"] == "NOT_ESTABLISHED" and out["notEstablished"] == [
         "line_1:revocation_not_current"
     ]
+
+
+@pytest.mark.parametrize(
+    "hierarchy",
+    ["Record", "RECORD", "record ", " record", "record\n", "récord", "ｒecord"],
+)
+def test_a_hierarchy_spelled_another_way_is_not_the_record_hierarchy(
+    hierarchy: str,
+) -> None:
+    cert = _cert()
+    cert["body"]["hierarchy"] = hierarchy
+    from probity_records.core import canonical
+    from probity_records.signing import DELEGATION_DOMAIN
+
+    cert["sig"] = _b64(GATE.sign(DELEGATION_DOMAIN + canonical(cert["body"])))
+    out = check_signed_record(_good_line(signer=SESSION), PEMS, [cert], _fresh_trust())
+    assert (out["decision"], out["reason"]) == ("deny", "record_delegation_invalid"), (
+        out
+    )
+    lines = _journal_lines([(grant_predicate(one_grant(), AT), AT)], signer=SESSION)
+    assert _verify(lines, _fresh_trust(), keys=_keys_file(cert))["verified"] == 0
+
+
+def test_a_certificate_the_writer_was_killed_in_the_middle_of_is_not_read() -> None:
+    cert = _keys_file(_cert())
+    lines = _journal_lines([(grant_predicate(one_grant(), AT), AT)], signer=SESSION)
+    whole = _verify(lines, _fresh_trust(), keys=cert)
+    assert whole["verified"] == 1 and whole["failures"] == []
+    torn = _verify(
+        lines, _fresh_trust(), keys=cert.rstrip(b"\n")
+    )  # the append never reached its newline
+    assert torn["verified"] == 0 and torn["verdict"] == "FAIL"
+    half = _verify(lines, _fresh_trust(), keys=cert[: len(cert) // 2])
+    assert half["verified"] == 0 and half["verdict"] == "FAIL"
+
+
+@pytest.mark.parametrize("backend", ["AWS-KMS", "aws-kms ", "Aws-Kms", "aws_kms"])
+def test_a_custody_is_compared_exactly_not_by_case_or_spacing(backend: str) -> None:
+    raw_lines = _two_good_lines()
+    d = _workdir()
+    (d / JOURNAL_FILE).write_bytes(b"\n".join(raw_lines) + b"\n")
+    pinned = _fresh_trust(key_custody={GATE.key_id: "aws-kms"})
+    out = verify_journal(
+        d, PEMS, _checkpoint(raw_lines, {"backend": backend}), trust=pinned
+    )
+    assert out["verdict"] == "FAIL" and any(
+        f.startswith("key_custody_differs") for f in out["failures"]
+    )
