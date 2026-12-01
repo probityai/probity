@@ -207,6 +207,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/arguments_not_an_object"
   },
   {
+   "code": "attestation_measurement_mismatch",
+   "check": "lifecycle.authority",
+   "meaning": "the evidence the request names measures another build than the instance's baseline",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/attestation_measurement_mismatch"
+  },
+  {
+   "code": "attestation_nonce_unknown",
+   "check": "lifecycle.authority",
+   "meaning": "the evidence's challenge was never issued, has expired or was spent, so the request is dead",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/attestation_nonce_unknown"
+  },
+  {
    "code": "audience_mismatch",
    "check": "marker.chain",
    "meaning": "a hop's writer is not the party the previous hop sent to",
@@ -229,6 +241,12 @@
    "check": "authority.record",
    "meaning": "an authority allow carries no authority evidence of its kind",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/authority_evidence_missing"
+  },
+  {
+   "code": "authority_revoked",
+   "check": "lifecycle.authority",
+   "meaning": "the authority's upstream source revoked the instance",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/authority_revoked"
   },
   {
    "code": "authority_trust_not_pinned",
@@ -619,6 +637,12 @@
    "check": "grants.chain",
    "meaning": "a delegated grant's validity window exceeds its parent's",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/child_window_wider_than_parent"
+  },
+  {
+   "code": "clock_skew_exceeded",
+   "check": "lifecycle.authority",
+   "meaning": "the request's time is outside the authority's skew bound, so the request is dead",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/clock_skew_exceeded"
   },
   {
    "code": "cnf_invalid",
@@ -2053,6 +2077,18 @@
    "check": "key.log",
    "meaning": "no inclusion proof was supplied for the key's entry in the key transparency log",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/inclusion_proof_unavailable"
+  },
+  {
+   "code": "instance_draining",
+   "check": "lifecycle.authority",
+   "meaning": "the instance is being decommissioned",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_draining"
+  },
+  {
+   "code": "instance_revoked",
+   "check": "lifecycle.authority",
+   "meaning": "the instance was revoked, retired or recovered",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_revoked"
   },
   {
    "code": "intent_without_permit",
@@ -3645,10 +3681,28 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_digest_invalid"
   },
   {
+   "code": "renewal_epoch_stale",
+   "check": "lifecycle.authority",
+   "meaning": "the request names an acknowledgement epoch the authority has closed, so the request is dead",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_epoch_stale"
+  },
+  {
+   "code": "renewal_fork",
+   "check": "lifecycle.authority",
+   "meaning": "two requests continue one previous: the instance key is held twice, and the instance is revoked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_fork"
+  },
+  {
    "code": "renewal_grant_members_invalid",
    "check": "lifecycle.renewal",
    "meaning": "the renewal grant does not have exactly the grant members",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_grant_members_invalid"
+  },
+  {
+   "code": "renewal_grant_successor_mismatch",
+   "check": "lifecycle.renewal",
+   "meaning": "a renewal grant certifies a key other than the successor its request names, or none when it names one",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_grant_successor_mismatch"
   },
   {
    "code": "renewal_grant_type_invalid",
@@ -3711,6 +3765,30 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_record_malformed"
   },
   {
+   "code": "renewal_refusal_code_invalid",
+   "check": "lifecycle.renewal",
+   "meaning": "a renewal refusal names a code an authority does not sign",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_refusal_code_invalid"
+  },
+  {
+   "code": "renewal_refusal_members_invalid",
+   "check": "lifecycle.renewal",
+   "meaning": "the renewal refusal does not have exactly the refusal members",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_refusal_members_invalid"
+  },
+  {
+   "code": "renewal_refusal_type_invalid",
+   "check": "lifecycle.renewal",
+   "meaning": "the record is not a renewal refusal",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_refusal_type_invalid"
+  },
+  {
+   "code": "renewal_replayed",
+   "check": "lifecycle.authority",
+   "meaning": "the request was accepted before at an older counter",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_replayed"
+  },
+  {
    "code": "renewal_request_members_invalid",
    "check": "lifecycle.renewal",
    "meaning": "the renewal request does not have exactly the request members",
@@ -3745,6 +3823,12 @@
    "check": "lifecycle.renewal",
    "meaning": "a renewal member is not 1 to 512 printable ASCII characters",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_text_invalid"
+  },
+  {
+   "code": "renewal_wrong_audience",
+   "check": "lifecycle.authority",
+   "meaning": "the request names another authority as its audience",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/renewal_wrong_audience"
   },
   {
    "code": "retry_without_earlier_permit",
@@ -3931,6 +4015,24 @@
    "check": "mesh.revocation",
    "meaning": "the view moved while an interval was open on it",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_view_moved"
+  },
+  {
+   "code": "rotation_key_reused",
+   "check": "lifecycle.authority",
+   "meaning": "the successor key is a key the instance already held",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_key_reused"
+  },
+  {
+   "code": "rotation_pending",
+   "check": "lifecycle.authority",
+   "meaning": "the request asks to rotate while a successor key is already certified, so the request is dead",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_pending"
+  },
+  {
+   "code": "rotation_too_early",
+   "check": "lifecycle.authority",
+   "meaning": "the request asks to rotate before the key's rotation age, so the request is dead",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_too_early"
   },
   {
    "code": "sender_not_executing",
@@ -4153,6 +4255,18 @@
    "check": "gateway.stamp",
    "meaning": "the stamp's issuer is not the gateway",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_wrong_issuer"
+  },
+  {
+   "code": "standing_revoked",
+   "check": "lifecycle.authority",
+   "meaning": "the agent's standing mandate was revoked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/standing_revoked"
+  },
+  {
+   "code": "standing_unknown",
+   "check": "lifecycle.authority",
+   "meaning": "the mandate is unknown or names another agent",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/standing_unknown"
   },
   {
    "code": "statement_signature_invalid",
