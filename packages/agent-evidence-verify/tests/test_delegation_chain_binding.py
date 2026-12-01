@@ -17,12 +17,12 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from hypothesis import given
-from hypothesis import strategies as st
 from agent_evidence_verify import adjudicate
 from agent_evidence_verify.adapters import delegation_chain_binding as dcb
 from agent_evidence_verify.cli import main
 from agent_evidence_verify.common import CaseError
+from hypothesis import given
+from hypothesis import strategies as st
 
 PACKAGE = Path(__file__).resolve().parents[1]
 DATA = Path(__file__).resolve().parent / "data" / "delegation-chain-binding"
@@ -158,10 +158,16 @@ def test_the_fingerprint_is_the_identity_digest(vector: dict) -> None:
 @pytest.mark.parametrize("vector", [v for v in IDENTITY["cases"] if "reason" in v["expected"]],
                          ids=lambda v: v["id"])
 def test_the_fingerprint_refuses_what_the_identity_digests_refuse(vector: dict) -> None:
+    # Any exception is caught and named, so a refusal of the wrong kind (the serializer's own, say) fails this
+    # assertion instead of escaping the test as a crash.
     value = json.loads(vector["input"])[0]
-    with pytest.raises(dcb.OutOfDomain) as refused:
+    try:
         dcb.identity_sha256(value)
-    assert refused.value.reason == vector["expected"]["reason"]
+    except Exception as exc:  # noqa: BLE001 - the assertion below names what was raised
+        refused = (type(exc).__name__, getattr(exc, "reason", str(exc)))
+    else:
+        refused = ("nothing", "")
+    assert refused == ("OutOfDomain", vector["expected"]["reason"])
 
 
 def test_the_identity_subset_covers_every_refusal_reason_but_the_unreachable_ones() -> None:
@@ -408,12 +414,10 @@ def _adjudicate_events(case: dict, policy: dict, events: list, base: Path) -> di
 
 
 def test_a_record_twin_that_differs_by_number_type_is_another_event() -> None:
-    case, policy, root = _load("record-uid-reused-by-number-type")
-    events = json.loads((root / "events.json").read_bytes())
-    assert [event["severity_id"] for event in events[-2:]] == [1, 1.0]
-    assert dcb._record(dcb._events((root / "events.json").read_bytes()), "evt-leaf-1") == (None, "record_uid_reused")
-    case, policy, root = _load("record-exported-twice")
-    events = dcb._events((root / "events.json").read_bytes())
+    raw = (DATA / "cases" / "record-uid-reused-by-number-type" / "events.json").read_bytes()
+    assert [event["severity_id"] for event in json.loads(raw)[-2:]] == [1, 1.0]
+    assert dcb._record(dcb._events(raw), "evt-leaf-1") == (None, "record_uid_reused")
+    events = dcb._events((DATA / "cases" / "record-exported-twice" / "events.json").read_bytes())
     assert dcb._record(events, "evt-leaf-1") == (events[2], None)
 
 

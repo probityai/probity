@@ -75,7 +75,7 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
      [('    if fingerprint["algorithm_id"] != SHA256_ID:\n', "    if False:\n")]),
     ("any-serialization", MEMBER.format("serialization-unstated"),
      [('    if fingerprint.get("serialization_id") != JCS_ID:\n', "    if False:\n")]),
-    ("base64url-read-unpadded", MEMBER.format("base64-encodings"),
+    ("base64url-read-unpadded", REFUSE.format("base64url-without-padding"),
      [("return strictb64.std(value) if encoding == 2 else _base64url(value)",
        "return strictb64.std(value) if encoding == 2 else strictb64.url(value)")]),
     ("base64url-padding-optional", REFUSE.format("base64url-without-padding"),

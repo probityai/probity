@@ -188,8 +188,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/delegation_chain_binding.py",
-      "bytes": 21149,
-      "sha256": "076137985eabe47260fd86a898ae7412aaa8d6478a02faef7045e07a40db1fc0"
+      "bytes": 25791,
+      "sha256": "7e20a7afbbd2fe2d350dcd67a461c91396b34f7e6787e149672416178fa2da24"
     },
     {
       "path": "src/agent_evidence_verify/adapters/dns_aid_sig.py",
