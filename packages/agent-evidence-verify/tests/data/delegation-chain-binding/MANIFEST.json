@@ -153,6 +153,31 @@
       "id": "parent-without-audience"
     },
     {
+      "description": "the leaf expires at the same instant as its parent",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 259,
+          "path": "cases/expiry-equal-to-parent/case.json",
+          "sha256": "2fd2129a53eef4b7c431baf8e7b4b7e6abbd3ea73e74b8d0d53783f0746a236c"
+        },
+        {
+          "bytes": 289,
+          "path": "cases/expiry-equal-to-parent/policy.json",
+          "sha256": "1199132e03018782154f7dbdff9725430f1a29bf79603c8135d4b42a3a1c9233"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/expiry-equal-to-parent/events.json",
+          "sha256": "f9b0b1fc436245b4e2d0ea05798fe50767b8f37237bbcc1529e259d03b6ad3d7"
+        }
+      ],
+      "id": "expiry-equal-to-parent"
+    },
+    {
       "description": "the consumer pins the root's issuer and uid",
       "expected": {
         "decision": "supported",

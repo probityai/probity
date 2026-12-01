@@ -171,6 +171,10 @@ def cases() -> list[Case]:
     add("parent-without-audience", "the root names no audience (an unscoped delegation); its children may name one",
         ok, _edit(unscoped_root))
 
+    def equal_expiry(nodes):
+        nodes["leaf"]["expiration_time"] = nodes["middle"]["expiration_time"]
+    add("expiry-equal-to-parent", "the leaf expires at the same instant as its parent", ok, _edit(equal_expiry))
+
     add("root-uid-pinned", "the consumer pins the root's issuer and uid", ok, export(chain()),
         {"issuer_uid": ISSUER, "uid": "dl-root-1"})
 
