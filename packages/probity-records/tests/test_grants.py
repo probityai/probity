@@ -192,6 +192,16 @@ def test_out_of_scope_call_refused_with_no_human_in_the_loop() -> None:
     )
 
 
+def test_a_chain_held_as_a_tuple_is_judged_as_the_same_list() -> None:
+    root, agent = Signer.generate(), Signer.generate()
+    chain = [_root(root, agent)]
+    roots = {root.key_id}
+    for args in (CALL, {**CALL, "amount_cents": 400000}, {**CALL, "memo": "x"}):
+        assert verify_grant_allow(
+            tuple(chain), "refund_payment", args, AT, roots
+        ) == verify_grant_allow(chain, "refund_payment", args, AT, roots)
+
+
 def test_child_narrows_and_widening_child_is_refused() -> None:
     root, agent, sub = Signer.generate(), Signer.generate(), Signer.generate()
     parent = _root(root, agent)
