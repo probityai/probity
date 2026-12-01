@@ -445,7 +445,8 @@ def read_predicate(predicate: Any) -> tuple[str, str, str, Observation, Decision
         received=received, applied=_applied(p["applied"]), decided_at_us=decided_at,
         reused=_bool(use["reused"], "use.reused"), irreversible=_bool(use["irreversible"], "use.irreversible"),
         irreversible_limit_s=limit)
-    recorded = Decision(decision["outcome"], code=_text(decision["code"], "decision.code"))
+    recorded_code = _text(decision["code"], "decision.code")  # a recorded value, compared with the derived registered code
+    recorded = Decision(decision["outcome"], code=recorded_code)
     return (_text(action["name"], "action.name"), _hex64(action["sha256"], "action.sha256"),
             _text(responder["url"], "responder.url"), obs, recorded)
 

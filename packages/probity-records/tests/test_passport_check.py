@@ -429,6 +429,16 @@ def test_only_the_literal_false_proceeds(revoked: Any) -> None:
     assert outcome(obs(body=body(revoked=revoked)))[0] == "deny"
 
 
+@pytest.mark.parametrize("older_revoked", ["true", 1, "false", 0, None])
+@pytest.mark.parametrize("newer_version", [12, 13])
+def test_an_applied_older_answer_whose_revoked_is_not_false_denies_revoked(older_revoked: Any, newer_version: int) -> None:
+    """KILL: mutant 02 (`merged["revoked"] is not False` -> `is True`). A caller builds ``Applied`` by hand, so the merged
+    ``revoked`` can be a non-boolean the section 5.1 check never saw; only the literal false proceeds."""
+    older = dict(pv.answer(state_version=13), revoked=older_revoked)
+    got = outcome(obs(body=body(state_version=newer_version), applied=pc.Applied(older, False)))
+    assert got == ("deny", "passport_check_revoked")
+
+
 def test_a_null_subject_denies_whatever_the_reason() -> None:
     assert outcome(obs(body=body(subject=None, reason="unresolved_identity"))) == (
         "deny", "passport_check_identity_unresolved")
