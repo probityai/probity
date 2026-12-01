@@ -284,6 +284,72 @@ def test_grant_round_trip() -> None:
     assert renewal.open_grant(grant, [world.root.public])["lease"] == LEASE
 
 
+_NAMES = pytest.mark.parametrize("name", [1, True, None, 1.5, ("t",)], ids=["int", "true", "none", "float", "tuple"])
+
+
+def _readers(world: World) -> dict[str, tuple[Any, dict[str, Any], tuple[Any, ...]]]:
+    """Each record kind: its reader, a genuine signed record, and the reader's other arguments."""
+    req = world.request(1, world.cert.digest, T0 + 1000)
+    grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest, lease=LEASE,
+                          certificate_signed=None, issued_at=T0)
+    roots = [world.root.public]
+    return {"request": (renewal.open_request, req, ([world.key.public_key()],)),
+            "grant": (renewal.open_grant, grant, (roots,)),
+            "certificate": (renewal.open_certificate, world.signed_cert, (roots,))}
+
+
+@_NAMES
+@pytest.mark.parametrize("kind", ["request", "grant", "certificate"])
+def test_a_body_with_a_non_string_member_name_is_malformed(kind: str, name: Any) -> None:
+    """``{1: "a"}`` would print as ``{"1": "a"}``: a reader refuses the name at any depth before any other check, and
+    a writer refuses it before it signs. JSON text cannot carry such a name, so the TypeScript twin has no such input."""
+    world = World()
+    reader, signed, rest = _readers(world)[kind]
+    top = {"body": {**signed["body"], name: "a"}, "sig": signed["sig"]}
+    assert code_of(reader, top, *rest) == "renewal_record_malformed"
+    member = "lease" if kind == "grant" else "model" if kind == "certificate" else "instance"
+    nested = {"body": {**signed["body"], member: {name: "a"}}, "sig": signed["sig"]}
+    assert code_of(reader, nested, *rest) == "renewal_record_malformed"
+    deep = {"body": {**signed["body"], member: [[{"x": {name: 1}}]]}, "sig": signed["sig"]}
+    assert code_of(reader, deep, *rest) == "renewal_record_malformed"
+
+
+@_NAMES
+def test_a_writer_refuses_a_non_string_member_name_before_it_signs(name: Any) -> None:
+    world = World()
+    key = renewal.raw_public(world.key.public_key())
+    assert code_of(lambda: world.certificate(world.key, model={"id": "m", name: "a"})) == "renewal_record_malformed"
+    assert code_of(lambda: world.request(1, world.cert.digest, T0 + 1, instance={name: "a"})) == (
+        "renewal_record_malformed")
+    for lease in ({**LEASE, name: 1}, {**LEASE, "source": {name: 1}}):
+        assert code_of(lambda: renewal.grant(world.root, instance="i1", counter=1, request_digest=BUILD, lease=lease,
+                                             certificate_signed=None, issued_at=T0)) == "renewal_record_malformed"
+    nested_cert = {"body": {**world.signed_cert["body"], "key": {name: key.hex()}}, "sig": world.signed_cert["sig"]}
+    assert code_of(lambda: renewal.grant(world.root, instance="i1", counter=1, request_digest=BUILD, lease=LEASE,
+                                         certificate_signed=nested_cert, issued_at=T0)) == "renewal_record_malformed"
+    assert code_of(renewal.sign, world.root, renewal.GRANT_DOMAIN, {"a": {name: 1}}) == "renewal_record_malformed"
+    assert code_of(renewal.body_digest, {"a": [{name: 1}]}) == "renewal_record_malformed"
+
+
+def test_a_body_too_deep_or_cyclic_is_malformed_never_a_recursion_error() -> None:
+    world = World()
+    req = world.request(1, world.cert.digest, T0 + 1000)
+    deep: Any = "x"
+    for _ in range(100_000):
+        deep = {"a": deep}
+    cyclic: list[Any] = []
+    cyclic.append(cyclic)
+    for value in (deep, cyclic):
+        signed = {"body": {**req["body"], "instance": value}, "sig": req["sig"]}
+        assert code_of(renewal.open_request, signed, [world.key.public_key()]) == "renewal_record_malformed"
+        assert code_of(renewal.body_digest, {"a": value}) == "renewal_record_malformed"
+    at_bound: Any = 1
+    for _ in range(renewal._MAX_DEPTH - 1):  # the body is the first container
+        at_bound = [at_bound]
+    assert renewal.body_digest({"a": at_bound}).startswith("sha256:")
+    assert code_of(renewal.body_digest, {"a": [at_bound]}) == "renewal_record_malformed"
+
+
 def test_every_registered_renewal_code_is_reached_by_a_case_above() -> None:
     """The registry's lifecycle.renewal codes and the cases of this file are the same set."""
     registry = json.loads(resources.files("probity_records").joinpath("refusal_codes.json").read_text("utf-8"))

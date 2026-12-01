@@ -37,6 +37,7 @@ from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
+import jcs_admit
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
@@ -108,22 +109,55 @@ def raw_public(public: Ed25519PublicKey) -> bytes:
     return public.public_bytes(Encoding.Raw, PublicFormat.Raw)
 
 
+#: The most containers a renewal body may nest, the body itself counted: the bound jcs-admit holds every JCS text to.
+_MAX_DEPTH = jcs_admit.DEFAULT_MAX_DEPTH
+
+
+def _string_names(value: Any) -> None:
+    """Refuse a member name that is not a string, at any depth, as ``renewal_record_malformed``.
+
+    ``core.canonical`` prints a non-string name as a string (``{1: "a"}`` and ``{"1": "a"}`` are one byte string, and
+    ``True`` and ``None`` print as ``"true"`` and ``"null"``), so two different Python bodies would sign and digest
+    alike. JSON text cannot carry such a name, so only a Python caller can build one and the TypeScript twin has no
+    such input. The walk is iterative and refuses a container nested past ``_MAX_DEPTH``, so a deep or cyclic value is
+    refused, never a ``RecursionError``."""
+    stack: list[tuple[Any, int]] = [(value, 1)]
+    while stack:
+        item, level = stack.pop()
+        if isinstance(item, (Mapping, list, tuple)) and level > _MAX_DEPTH:
+            raise RenewalError("renewal_record_malformed", f"the body nests past {_MAX_DEPTH} containers")
+        if isinstance(item, Mapping):
+            for name, member in item.items():
+                if not isinstance(name, str):
+                    raise RenewalError("renewal_record_malformed", f"a member name is not a string: {name!r}")
+                stack.append((member, level + 1))
+        elif isinstance(item, (list, tuple)):
+            stack.extend((member, level + 1) for member in item)
+
+
+def _jcs(body: Mapping[str, Any]) -> bytes:
+    """The JCS bytes of a body; a body JCS cannot print (a non-string member name, a lone surrogate, a float NaN or
+    infinity, an integer past 2**53, nesting past ``_MAX_DEPTH``) is ``renewal_record_malformed``, never a raise."""
+    _string_names(body)
+    try:
+        return canonical(dict(body))
+    except (TypeError, ValueError) as exc:
+        raise RenewalError("renewal_record_malformed", f"the body has no JCS form: {exc}") from exc
+
+
 def body_digest(body: Mapping[str, Any]) -> str:
     """The digest a successor record names as ``previous`` or ``requestDigest``."""
-    return "sha256:" + str(sha256_hex(canonical(dict(body))))
+    return "sha256:" + str(sha256_hex(_jcs(body)))
 
 
 def sign(signer: SignerLike, domain: bytes, body: Mapping[str, Any]) -> dict[str, Any]:
-    return {"body": dict(body), "sig": b64(signer.sign(domain + canonical(dict(body))))}
+    return {"body": dict(body), "sig": b64(signer.sign(_signed_bytes(domain, body)))}
 
 
 def _signed_bytes(domain: bytes, body: Mapping[str, Any]) -> bytes:
-    """``domain`` and the JCS bytes of a received body; a body JCS cannot print (a lone surrogate, a float NaN, an
-    integer past 2**53, a non-string member name, nesting past 256) is ``renewal_record_malformed``, never a raise."""
-    try:
-        return domain + canonical(body)
-    except (TypeError, ValueError) as exc:
-        raise RenewalError("renewal_record_malformed", f"the body has no JCS form: {exc}") from exc
+    """``domain`` and the JCS bytes of a body, under the rules of ``_jcs``: every reader and every writer signs or
+    checks these bytes, so no body a reader refuses can be written, and no two bodies sign one byte string."""
+    return domain + _jcs(body)
 
 
 def _parts(signed: Any) -> tuple[dict[str, Any], bytes]:
@@ -133,6 +167,7 @@ def _parts(signed: Any) -> tuple[dict[str, Any], bytes]:
         or not isinstance(signed["body"], Mapping)
     ):
         raise RenewalError("renewal_record_malformed", "a signed record is {body, sig}")
+    _string_names(signed["body"])
     return dict(signed["body"]), unb64(signed["sig"])
 
 
@@ -221,6 +256,7 @@ def certificate(authority: SignerLike, *, instance: str, agent: str, session: st
     body = {"agent": agent, "authority": authority.key_id, "build": build, "counter": counter, "instance": instance,
             "key": b64(key), "keyId": sha256_hex(key), "model": model, "notAfter": not_after, "notBefore": not_before,
             "scope": scope, "session": session, "type": CERTIFICATE_TYPE}  # fmt: skip
+    _string_names(body)
     check_certificate_body(body)
     return sign(authority, CERTIFICATE_DOMAIN, body)
 
@@ -274,6 +310,7 @@ def request(key: SignerLike, *, instance: str, counter: int, previous: str, sign
     body = {"attestation": attestation, "audience": audience, "counter": counter, "instance": instance,
             "issuedAt": issued_at, "keyId": signing_key_id, "previous": previous,
             "successor": None if successor is None else b64(successor), "type": REQUEST_TYPE}  # fmt: skip
+    _string_names(body)
     check_request_body(body)
     return sign(key, REQUEST_DOMAIN, body)
 
@@ -350,6 +387,7 @@ def grant(authority: SignerLike, *, instance: str, counter: int, request_digest:
     body = {"authority": authority.key_id, "certificate": None if certificate_signed is None else dict(certificate_signed),
             "counter": counter, "instance": instance, "issuedAt": issued_at, "lease": dict(lease),
             "requestDigest": request_digest, "type": GRANT_TYPE}  # fmt: skip
+    _string_names(body)
     check_grant_body(body)
     return sign(authority, GRANT_DOMAIN, body)
 
