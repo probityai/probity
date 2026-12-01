@@ -130,6 +130,20 @@ def test_tools_problem_is_body_problem_on_the_tools_axis_and_never_raises(
 DEEP = [32, 33, 34, 990, 1000, 1500, 3000, 10_000, 100_000]
 
 
+def _answer(read: Any, value: Any) -> str | None:
+    """What ``read(value)`` returns, or ``raised <exception name>`` when it raises.
+
+    A deep-value test asserts on this string, never on the call. A reader that raises then fails the test at once with a
+    named assertion. Letting the exception reach pytest would not: pytest compares the locals of each of the 1000 frames
+    of a RecursionError to find the recursion and renders them, and on a value 1000 or more levels deep that took about
+    27 s per case and more as the depth grew (a mutant that drops the bound ran past a 900 s limit and was read as not
+    killed). The comparison is on a short string, so the assertion never shows the deep value either."""
+    try:
+        return read(value)
+    except Exception as e:  # noqa: BLE001 - any raise is the defect these tests name; its type is the answer
+        return f"raised {type(e).__name__}"
+
+
 def test_the_bound_is_32_in_both_twins() -> None:
     # verify.ts CONSTRAINT_MAX_DEPTH holds the same number; the shared vectors GBN1 to GBN6 pin it in both readers.
     assert MAX_DEPTH == 32
@@ -144,8 +158,10 @@ def test_nesting_at_any_depth_is_a_code_never_a_raise(kind: str, depth: int) -> 
         if depth <= MAX_DEPTH
         else f"grant_arg_constraint_invalid:t.a:constraint_member_invalid:{kind}.of"
     )
-    assert tools_problem(tools) == want
-    assert _in_body(tools) == want
+    got = _answer(tools_problem, tools)
+    assert got == want, f"tools_problem, {kind} at depth {depth}: {got}"
+    got = _answer(_in_body, tools)
+    assert got == want, f"body_problem, {kind} at depth {depth}: {got}"
 
 
 @pytest.mark.parametrize("depth", DEEP)
@@ -156,7 +172,8 @@ def test_a_deep_context_constraint_is_a_code_never_a_raise(depth: int) -> None:
         if depth <= MAX_DEPTH
         else "grant_context_constraint_invalid:w:constraint_member_invalid:any.of"
     )
-    assert body_problem(body) == want
+    got = _answer(body_problem, body)
+    assert got == want, f"body_problem, context at depth {depth}: {got}"
 
 
 def test_the_bound_is_named_before_a_defect_under_it() -> None:
@@ -183,10 +200,15 @@ def test_mixed_composites_count_one_depth() -> None:
 
 
 def test_check_on_a_deep_constraint_refuses_with_the_code() -> None:
-    with pytest.raises(
-        constraints.ConstraintError, match=r"^constraint_member_invalid:not\.of$"
-    ):
-        constraints.check(nested("not", 100_000), 1)
+    def refusal(c: Any) -> str:
+        try:
+            constraints.check(c, 1)
+        except constraints.ConstraintError as e:
+            return f"ConstraintError {e}"
+        return "no refusal"
+
+    got = _answer(refusal, nested("not", 100_000))
+    assert got == "ConstraintError constraint_member_invalid:not.of", got
 
 
 def test_a_deep_quorum_approver_object_is_a_code_never_a_raise() -> None:
@@ -197,8 +219,11 @@ def test_a_deep_quorum_approver_object_is_a_code_never_a_raise() -> None:
         cursor = cursor["k"]
     quorum = {"approvers": {"a": deep}, "threshold": 1, "proposerBound": True}
     tools = {"t": {"args": {}, "approval": "required", "quorum": quorum}}
-    assert tools_problem(tools) == "grant_quorum_invalid:t:quorum_approver_key_shape"
-    assert _in_body(tools) == tools_problem(tools)
+    want = "grant_quorum_invalid:t:quorum_approver_key_shape"
+    got = _answer(tools_problem, tools)
+    assert got == want, got
+    got = _answer(_in_body, tools)
+    assert got == want, got
 
 
 @settings(max_examples=300, deadline=None)
