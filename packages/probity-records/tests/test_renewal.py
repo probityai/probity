@@ -368,6 +368,99 @@ def test_a_body_too_deep_or_cyclic_is_malformed_never_a_recursion_error() -> Non
     assert code_of(renewal.body_digest, {"a": [at_bound]}) == "renewal_record_malformed"
 
 
+_REQUEST_ARGS: dict[str, Any] = {"instance": "i1", "counter": 1, "previous": BUILD, "signing_key_id": "k",
+                                 "successor": None, "issued_at": T0, "audience": "aud", "epoch": 2}  # fmt: skip
+
+
+def test_request_body_equals_the_signed_body() -> None:
+    world = World()
+    args = {**_REQUEST_ARGS, "signing_key_id": world.cert.key_id, "attestation": "sha256:" + "a" * 64}
+    body = renewal.request_body(**args)
+    signed = renewal.request(_Signer(world.key), **args)
+    assert signed["body"] == body and renewal.open_request(signed, [world.key.public_key()])[0].body == body
+    assert code_of(lambda: renewal.request_body(**{**args, "counter": 0})) == "renewal_counter_invalid"
+
+
+def test_request_binding_ignores_only_the_attestation_member() -> None:
+    body = renewal.request_body(**_REQUEST_ARGS)
+    attested = renewal.request_body(**_REQUEST_ARGS, attestation="sha256:" + "a" * 64)
+    assert renewal.request_binding(body) == renewal.request_binding(attested) == renewal.body_digest(body)
+    for member, value in (("counter", 2), ("previous", "sha256:" + "c" * 64), ("signing_key_id", "k2"),
+                          ("successor", b"s" * 32), ("issued_at", T0 + 1), ("audience", "aud2"), ("epoch", 3),
+                          ("instance", "i2")):  # fmt: skip
+        changed = renewal.request_body(**{**_REQUEST_ARGS, member: value})
+        assert renewal.request_binding(changed) != renewal.request_binding(body), member
+    assert code_of(renewal.request_binding, {**body, "epoch": -1}) == "renewal_integer_invalid"
+    assert code_of(renewal.request_binding, {**body, "type": "instance-renewal/v1"}) == "renewal_request_type_invalid"
+
+
+def test_check_name_is_the_text_rule() -> None:
+    for good in ("i", "i" * 512, "agent-1 /x~"):
+        assert renewal.check_name(good, "instance") == good
+    for bad in ("", "i" * 513, "caf\u00e9", "a\n", "a\x00", None, 5, ["i"], b"i"):
+        assert code_of(renewal.check_name, bad, "instance") == "renewal_text_invalid"
+
+
+def _rotation(world: World, successor: bytes | None, *, certified: bytes | None, **cert_kw: Any) -> tuple[
+        dict[str, Any], renewal.Request]:  # fmt: skip
+    req = renewal.check_request_body(renewal.request_body(**{**_REQUEST_ARGS, "successor": successor,
+                                                             "instance": "i1"}))  # fmt: skip
+    cert = None
+    if certified is not None:
+        args: dict[str, Any] = {"instance": "i1", "agent": "a", "session": "s", "build": BUILD, "model": "undeclared",
+                                "not_before": T0, "not_after": T0 + 900_000, "counter": 1, "scope": "default",
+                                **cert_kw}  # fmt: skip
+        cert = renewal.certificate(world.root, key=certified, **args)
+    grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=req.digest, lease=LEASE,
+                          certificate_signed=cert, issued_at=T0, epoch=2)
+    return renewal.open_grant(grant, [world.root.public]), req
+
+
+def test_a_rotation_grant_certifies_the_successor_the_request_names() -> None:
+    world = World()
+    successor = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
+    grant, req = _rotation(world, successor, certified=successor)
+    cert = renewal.granted_successor(grant, req, [world.root.public])
+    assert cert is not None and renewal.raw_public(cert.key) == successor and cert.counter == 1
+    plain, plain_req = _rotation(world, None, certified=None)
+    assert renewal.granted_successor(plain, plain_req, [world.root.public]) is None
+
+
+def test_a_rotation_grant_for_another_key_is_refused() -> None:
+    world = World()
+    asked, other = (renewal.raw_public(Ed25519PrivateKey.generate().public_key()) for _ in range(2))
+    grant, req = _rotation(world, asked, certified=other)
+    assert code_of(renewal.granted_successor, grant, req, [world.root.public]) == "renewal_grant_successor_mismatch"
+    for cert_kw in ({"counter": 2}, {"instance": "i2"}):
+        grant, req = _rotation(world, asked, certified=asked, **cert_kw)
+        assert code_of(renewal.granted_successor, grant, req, [world.root.public]) == (
+            "renewal_grant_successor_mismatch")
+
+
+def test_a_grant_certifying_a_key_nobody_asked_for_is_refused() -> None:
+    world = World()
+    stranger = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
+    grant, req = _rotation(world, None, certified=stranger)
+    assert code_of(renewal.granted_successor, grant, req, [world.root.public]) == "renewal_grant_successor_mismatch"
+
+
+def test_a_rotation_grant_without_a_certificate_is_refused() -> None:
+    world = World()
+    asked = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
+    grant, req = _rotation(world, asked, certified=None)
+    assert code_of(renewal.granted_successor, grant, req, [world.root.public]) == "renewal_grant_successor_mismatch"
+
+
+def test_a_successor_certificate_no_pinned_root_signed_is_unverified() -> None:
+    world = World()
+    asked = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
+    grant, req = _rotation(world, asked, certified=asked)
+    assert code_of(renewal.granted_successor, grant, req, [Signer.generate().public]) == (
+        "renewal_signature_unverified")
+    assert code_of(renewal.granted_successor, {**grant, "epoch": None}, req, [world.root.public]) == (
+        "renewal_integer_invalid")
+
+
 #: Codes the renewal tests spell on purpose as codes no authority signs and no reader reports.
 UNREGISTERED = frozenset({"renewal_shape"})
 

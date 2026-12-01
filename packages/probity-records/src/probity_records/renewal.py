@@ -223,6 +223,12 @@ def _digest(value: Any, what: str) -> str:
     return str(value)
 
 
+def check_name(value: Any, what: str) -> str:
+    """An instance, agent, session, scope or audience name a renewal record carries: 1 to 512 printable ASCII
+    characters, else ``renewal_text_invalid``."""
+    return _text(value, what)
+
+
 def check_build(value: Any) -> str:
     """The build member: the digest of the code or image the host runs."""
     return _digest(value, "build")
@@ -328,18 +334,35 @@ def open_certificate(signed: Any, roots: Sequence[Ed25519PublicKey]) -> Certific
 # ---------- request ----------
 
 
-def request(key: SignerLike, *, instance: str, counter: int, previous: str, signing_key_id: str,
-            successor: bytes | None, issued_at: int, audience: str, epoch: int,
-            attestation: str | None = None) -> dict[str, Any]:  # fmt: skip
-    """A renewal request signed by the instance key named ``signing_key_id``. ``epoch`` is the acknowledgement epoch
-    the authority last named to the holder, in a grant or a signed refusal; a request of a closed epoch is never
-    accepted."""
+def request_body(*, instance: str, counter: int, previous: str, signing_key_id: str, successor: bytes | None,
+                 issued_at: int, audience: str, epoch: int, attestation: str | None = None) -> dict[str, Any]:  # fmt: skip
+    """The unsigned body of a renewal request, checked as a reader checks it (``request`` signs it). ``epoch`` is the
+    acknowledgement epoch the authority last named to the holder, in a grant or a signed refusal; a request of a
+    closed epoch is never accepted."""
     body = {"attestation": attestation, "audience": audience, "counter": counter, "epoch": epoch, "instance": instance,
             "issuedAt": issued_at, "keyId": signing_key_id, "previous": previous,
             "successor": None if successor is None else b64(successor), "type": REQUEST_TYPE}  # fmt: skip
     _string_names(body)
     check_request_body(body)
+    return body
+
+
+def request(key: SignerLike, *, instance: str, counter: int, previous: str, signing_key_id: str,
+            successor: bytes | None, issued_at: int, audience: str, epoch: int,
+            attestation: str | None = None) -> dict[str, Any]:  # fmt: skip
+    """A renewal request signed by the instance key named ``signing_key_id``: the body ``request_body`` writes."""
+    body = request_body(instance=instance, counter=counter, previous=previous, signing_key_id=signing_key_id,
+                        successor=successor, issued_at=issued_at, audience=audience, epoch=epoch,
+                        attestation=attestation)  # fmt: skip
     return sign(key, REQUEST_DOMAIN, body)
+
+
+def request_binding(body: Mapping[str, Any]) -> str:
+    """The digest a renewal's attestation challenge is bound to: the request body with ``attestation`` unset. The
+    request then names the evidence's digest, so evidence and request each name the other, and evidence over this
+    challenge renews only this request. ``body`` is checked as a request first."""
+    check_request_body(body)
+    return body_digest({**body, "attestation": None})
 
 
 @dataclass(frozen=True)
@@ -463,6 +486,28 @@ def open_grant(signed: Any, roots: Sequence[Ed25519PublicKey]) -> dict[str, Any]
     raise RenewalError(
         "renewal_signature_unverified", "no pinned root signed the grant"
     )
+
+
+def granted_successor(grant_body: Mapping[str, Any], req: Request,
+                      roots: Sequence[Ed25519PublicKey]) -> Certificate | None:  # fmt: skip
+    """The successor certificate a grant carries for ``req``, opened under ``roots``, or ``None`` for a plain renewal.
+
+    A grant answers a rotation with the certificate of exactly the key the request names, at the request's counter
+    and for its instance, and answers a plain renewal with none. A certificate where none was asked, none where one
+    was, or one for another key, counter or instance is ``renewal_grant_successor_mismatch``: the holder never
+    takes up a key it did not ask for, and never keeps renewing a key it asked to retire."""
+    body = check_grant_body(grant_body)
+    signed = body["certificate"]
+    if signed is None:
+        if req.successor is not None:
+            raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant none")
+        return None
+    cert = open_certificate(signed, roots)
+    if req.successor is None or raw_public(cert.key) != req.successor:
+        raise RenewalError("renewal_grant_successor_mismatch", "the grant certifies a key the request did not name")
+    if cert.counter != req.counter or cert.instance != req.instance:
+        raise RenewalError("renewal_grant_successor_mismatch", "the successor's certificate is for another renewal")
+    return cert
 
 
 # ---------- refusal ----------
