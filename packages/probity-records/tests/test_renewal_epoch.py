@@ -15,6 +15,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 from probity_records import renewal
 from probity_records.core import sha256_hex
 from probity_records.refusal_codes import is_registered
+from test_renewal import World
 
 T0 = 1_800_000_000_000
 BUILD = "sha256:" + "b" * 64
@@ -190,3 +191,100 @@ def test_a_missing_epoch_is_a_members_refusal() -> None:
     body = {k: v for k, v in records["grant"]["body"].items() if k != "epoch"}
     grant = renewal.sign(root, renewal.GRANT_DOMAIN, body)
     assert code_of(renewal.open_grant, grant, [root.key.public_key()]) == "renewal_grant_members_invalid"
+
+
+# --- the log's facts ---------------------------------------------------------------------------------------------------
+
+
+def _facts(**kw: Any) -> renewal.LogFacts:
+    return renewal.LogFacts(**{"epoch": 1, "newest_ms": T0 + 100_000, "skew_ms": 30_000, **kw})
+
+
+def _digest(signed: dict[str, Any]) -> str:
+    return renewal.body_digest(signed["body"])
+
+
+def test_facts_set_aside_a_closed_epoch_request() -> None:
+    world = World()
+    stale = world.request(1, world.cert.digest, T0 + 200_000, epoch=0)
+    rebuilt = world.request(1, world.cert.digest, T0 + 200_001, epoch=1)
+    roots = [world.root.public]
+    assert renewal.verify_chain([world.signed_cert], [stale, rebuilt], roots).fork is not None
+    chain = renewal.verify_chain([world.signed_cert], [stale, rebuilt], roots, facts=_facts())
+    assert (chain.length, chain.fork, chain.last_digest) == (1, None, _digest(rebuilt))
+    assert renewal.fork_proven(stale, rebuilt, [world.signed_cert], roots, facts=_facts()) is None
+
+
+def test_facts_set_aside_a_request_behind_the_log_by_more_than_the_bound() -> None:
+    world = World()
+    behind = world.request(1, world.cert.digest, T0 + 100_000 - 30_001, epoch=1)
+    rebuilt = world.request(1, world.cert.digest, T0 + 100_000, epoch=1)
+    chain = renewal.verify_chain([world.signed_cert], [behind, rebuilt], [world.root.public], facts=_facts())
+    assert (chain.length, chain.fork, chain.last_digest) == (1, None, _digest(rebuilt))
+
+
+def test_facts_at_the_bound_keep_the_request() -> None:
+    world = World()
+    at_bound = world.request(1, world.cert.digest, T0 + 100_000 - 30_000, epoch=1)
+    other = world.request(1, world.cert.digest, T0 + 100_000, epoch=1)
+    roots = [world.root.public]
+    assert renewal.verify_chain([world.signed_cert], [at_bound, other], roots, facts=_facts()).fork is not None
+    newer_epoch = world.request(1, world.cert.digest, T0 + 1, epoch=2)
+    assert renewal.verify_chain([world.signed_cert], [newer_epoch, other], roots, facts=_facts()).fork is not None
+    facts = _facts()
+    shaped = renewal.check_request_body(at_bound["body"])
+    assert not facts.dead(shaped)
+    one_behind = renewal.check_request_body(world.request(1, world.cert.digest, T0 + 69_999, epoch=1)["body"])
+    assert facts.dead(one_behind)
+
+
+def test_facts_never_set_aside_a_judged_request() -> None:
+    """The offending request of a recorded fork is judged live: facts never hide the fork the log recorded."""
+    world = World()
+    stale = world.request(1, world.cert.digest, T0 + 1000, epoch=0)
+    other = world.request(1, world.cert.digest, T0 + 200_000, epoch=1)
+    roots = [world.root.public]
+    facts = _facts(judged=frozenset({_digest(stale)}))
+    chain = renewal.verify_chain([world.signed_cert], [stale, other], roots, facts=facts)
+    assert chain.fork is not None
+    assert renewal.fork_proven(stale, other, [world.signed_cert], roots, facts=facts) is not None
+
+
+def test_an_epoch_rollback_without_facts_is_kept_and_counted() -> None:
+    """Signed requests alone do not prove an epoch closed: without facts a request of an earlier epoch than its
+    predecessor is counted, and with facts of a later epoch it is set aside, which orphans nothing above it here."""
+    world = World()
+    first = world.request(1, world.cert.digest, T0 + 1000, epoch=2)
+    rollback = world.request(2, _digest(first), T0 + 2000, epoch=1)
+    roots = [world.root.public]
+    assert renewal.verify_chain([world.signed_cert], [first, rollback], roots).length == 2
+    chain = renewal.verify_chain([world.signed_cert], [first, rollback], roots, facts=_facts(epoch=2, newest_ms=0))
+    assert (chain.length, chain.last_digest) == (1, _digest(first))
+
+
+def test_facts_are_a_trust_input_and_forged_facts_hide_a_fork() -> None:
+    """Facts set requests aside with no signature behind them, so forged facts hide a real fork: this is why a
+    verifier derives facts only from the authority's log it holds, as it pins ``roots``."""
+    world = World()
+    one, two = world.request(1, world.cert.digest, T0 + 1000), world.request(1, world.cert.digest, T0 + 2000)
+    roots = [world.root.public]
+    assert renewal.verify_chain([world.signed_cert], [one, two], roots).fork is not None
+    forged = renewal.LogFacts(epoch=1, newest_ms=0, skew_ms=0)
+    chain = renewal.verify_chain([world.signed_cert], [one, two], roots, facts=forged)
+    assert (chain.length, chain.fork) == (0, None)
+    for name in ("LogFacts", "verify_chain", "fork_proven"):
+        assert "authority's log" in (getattr(renewal, name).__doc__ or "")
+
+
+_BAD_FACTS = [({"epoch": -1}, "renewal_integer_invalid"), ({"epoch": True}, "renewal_integer_invalid"),
+              ({"newest_ms": 1.0}, "renewal_integer_invalid"), ({"newest_ms": 2**53}, "renewal_integer_invalid"),
+              ({"skew_ms": "30"}, "renewal_integer_invalid"), ({"skew_ms": None}, "renewal_integer_invalid"),
+              ({"judged": ["sha256:" + "a" * 64]}, "renewal_digest_invalid"),
+              ({"judged": {"sha256:" + "a" * 64}}, "renewal_digest_invalid"),
+              ({"judged": frozenset({"sha256:AB"})}, "renewal_digest_invalid"),
+              ({"judged": frozenset({1})}, "renewal_digest_invalid")]  # fmt: skip
+
+
+@pytest.mark.parametrize(("change", "code"), _BAD_FACTS)
+def test_malformed_facts_are_refused(change: dict[str, Any], code: str) -> None:
+    assert code_of(lambda: _facts(**change)) == code

@@ -181,3 +181,108 @@ def test_a_grant_certificate_member_with_no_jcs_form_is_malformed(value: str) ->
     hostile = {"body": {**grant["body"], "certificate": {"body": {"x": _no_jcs(value)}, "sig": "AA=="}},
                "sig": grant["sig"]}
     assert code_of(renewal.open_grant, hostile, [world.root.public]) == "renewal_record_malformed"
+
+
+# --- dead requests in the offline check ------------------------------------------------------------------------------
+
+
+def _rebuilt(world: World) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A request the authority refused for good, and the one its holder built in its place on the same previous."""
+    return world.request(1, world.cert.digest, T0 + 1000), world.request(1, world.cert.digest, T0 + 2000)
+
+
+def _naming(world: World, signed: dict[str, Any], code: str, **kw: Any) -> dict[str, Any]:
+    return _refusal(world, request_digest=renewal.body_digest(signed["body"]), code=code, **kw)
+
+
+@pytest.mark.parametrize("code", renewal.DEAD_CODES)
+def test_a_root_signed_dead_refusal_sets_the_rebuilt_request_aside(code: str) -> None:
+    world = World()
+    dead, rebuilt = _rebuilt(world)
+    roots = [world.root.public]
+    assert renewal.verify_chain([world.signed_cert], [dead, rebuilt], roots).fork is not None
+    chain = renewal.verify_chain([world.signed_cert], [dead, rebuilt], roots, [_naming(world, dead, code)])
+    assert (chain.length, chain.fork, chain.last_digest) == (1, None, renewal.body_digest(rebuilt["body"]))
+    assert renewal.fork_proven(dead, rebuilt, [world.signed_cert], roots, [_naming(world, dead, code)]) is None
+
+
+@pytest.mark.parametrize("code", renewal.STOP_CODES)
+def test_a_stop_code_refusal_does_not_set_a_request_aside(code: str) -> None:
+    world = World()
+    one, two = _rebuilt(world)
+    roots = [world.root.public]
+    refusals = [_naming(world, one, code)]
+    assert renewal.verify_chain([world.signed_cert], [one, two], roots, refusals).fork is not None
+    assert renewal.fork_proven(one, two, [world.signed_cert], roots, refusals) is not None
+
+
+def test_a_refusal_for_another_instance_sets_nothing_aside() -> None:
+    world = World()
+    dead, rebuilt = _rebuilt(world)
+    refusals = [_naming(world, dead, "clock_skew_exceeded", instance="i2")]
+    assert renewal.verify_chain([world.signed_cert], [dead, rebuilt], [world.root.public], refusals).fork is not None
+
+
+def test_a_refusal_for_another_request_leaves_the_fork() -> None:
+    world = World()
+    one, two = _rebuilt(world)
+    elsewhere = world.request(1, world.cert.digest, T0 + 3000)
+    refusals = [_naming(world, elsewhere, "clock_skew_exceeded")]
+    chain = renewal.verify_chain([world.signed_cert], [one, two], [world.root.public], refusals)
+    assert chain.fork is not None
+    assert {chain.fork.first, chain.fork.second} == {renewal.body_digest(one["body"]), renewal.body_digest(two["body"])}
+
+
+def test_a_forged_refusal_is_unverified_not_ignored() -> None:
+    """A refusal no pinned root signed is a refusal of the whole check: it never counts and is never dropped."""
+    world = World()
+    dead, rebuilt = _rebuilt(world)
+    stranger = Signer.generate()
+    body = {**_naming(world, dead, "clock_skew_exceeded")["body"], "authority": stranger.key_id}
+    forged = renewal.sign(stranger, renewal.REFUSAL_DOMAIN, body)
+    roots = [world.root.public]
+    assert code_of(renewal.verify_chain, [world.signed_cert], [dead, rebuilt], roots, [forged]) == (
+        "renewal_signature_unverified")
+    assert code_of(renewal.verify_chain, [world.signed_cert], [rebuilt], roots, [forged]) == (
+        "renewal_signature_unverified")
+    assert code_of(renewal.fork_proven, dead, rebuilt, [world.signed_cert], roots, [forged]) == (
+        "renewal_signature_unverified")
+    assert code_of(renewal.dead_requests, [forged], roots, "i1") == "renewal_signature_unverified"
+
+
+def test_two_refusals_for_one_request_set_it_aside_once() -> None:
+    world = World()
+    dead, rebuilt = _rebuilt(world)
+    refusals = [_naming(world, dead, "clock_skew_exceeded"), _naming(world, dead, "rotation_too_early", epoch=1)]
+    assert renewal.dead_requests(refusals, [world.root.public], "i1") == {renewal.body_digest(dead["body"])}
+    chain = renewal.verify_chain([world.signed_cert], [dead, rebuilt, dead], [world.root.public], refusals)
+    assert (chain.length, chain.fork) == (1, None)
+
+
+def test_a_dead_only_link_leaves_a_chain_of_length_zero() -> None:
+    world = World()
+    dead = world.request(1, world.cert.digest, T0 + 1000)
+    chain = renewal.verify_chain([world.signed_cert], [dead], [world.root.public],
+                                 [_naming(world, dead, "attestation_nonce_unknown")])
+    assert (chain.length, chain.fork, chain.last_digest) == (0, None, world.cert.digest)
+
+
+def test_a_child_of_a_dead_request_is_orphaned() -> None:
+    world = World()
+    dead = world.request(1, world.cert.digest, T0 + 1000)
+    child = world.request(2, renewal.body_digest(dead["body"]), T0 + 2000)
+    refusals = [_naming(world, dead, "renewal_epoch_stale")]
+    assert code_of(renewal.verify_chain, [world.signed_cert], [dead, child], [world.root.public], refusals) == (
+        "renewal_request_orphaned")
+
+
+def test_fork_proven_is_none_when_either_sibling_is_dead() -> None:
+    world = World()
+    one, two = _rebuilt(world)
+    certs, roots = [world.signed_cert], [world.root.public]
+    kill_one, kill_two = _naming(world, one, "rotation_pending"), _naming(world, two, "rotation_pending")
+    assert renewal.fork_proven(one, two, certs, roots, []) is not None
+    assert renewal.fork_proven(one, two, certs, roots, [kill_one]) is None
+    assert renewal.fork_proven(one, two, certs, roots, [kill_two]) is None
+    assert renewal.fork_proven(one, two, certs, roots, [kill_one, kill_two]) is None
+    assert renewal.verify_chain(certs, [one, two], roots, [kill_one, kill_two]).length == 0

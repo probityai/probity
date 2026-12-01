@@ -33,7 +33,7 @@ from __future__ import annotations
 
 import base64
 import re
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Protocol
 
@@ -533,18 +533,70 @@ class Chain:
     fork: Fork | None
 
 
-def verify_chain(
-    certificates: Iterable[Any],
-    requests: Iterable[Any],
-    roots: Sequence[Ed25519PublicKey],
-) -> Chain:
+@dataclass(frozen=True)
+class LogFacts:
+    """What an authority's log proves about an instance's requests that carry no refusal of their own: the
+    acknowledgement ``epoch`` the log is in, the newest time ``newest_ms`` it holds in that epoch, the scope's skew
+    bound ``skew_ms``, and the digests the log records as ``judged`` live (accepted, or the offending request of a
+    recorded fork). A request not judged live that names an earlier epoch, or names this one and is dated before
+    ``newest_ms - skew_ms``, can never be accepted: the authority refuses the first as a closed epoch and the second as
+    outside its skew bound, with no record, because the log already proves it.
+
+    Facts are a trust input exactly as strong as the pinned roots: forged facts (a high ``epoch``, an empty
+    ``judged``) set aside any request and so hide any fork. A verifier derives them only from the authority's log it
+    holds and authenticated, never from a party it is checking. Each member is checked here; a malformed one is a
+    ``RenewalError``."""
+
+    epoch: int
+    newest_ms: int
+    skew_ms: int
+    judged: frozenset[str] = frozenset()
+
+    def __post_init__(self) -> None:
+        _int(self.epoch, "epoch"), _int(self.newest_ms, "newest_ms"), _int(self.skew_ms, "skew_ms")
+        if not isinstance(self.judged, frozenset):
+            raise RenewalError("renewal_digest_invalid", "judged is a set of digests")
+        for digest in self.judged:
+            _digest(digest, "a judged request")
+
+    def dead(self, req: Request) -> bool:
+        if req.digest in self.judged:
+            return False
+        return req.epoch < self.epoch or (req.epoch == self.epoch and req.issued_at < self.newest_ms - self.skew_ms)
+
+
+def dead_requests(refusals: Iterable[Any], roots: Sequence[Ed25519PublicKey], instance: str) -> set[str]:
+    """The digests of ``instance``'s requests the authority made dead: each named by a refusal a pinned root signed
+    whose code is one of ``DEAD_CODES``. A refusal no pinned root signed is a ``RenewalError``, never ignored; a
+    refusal for another instance, or with a code of ``STOP_CODES``, makes nothing dead."""
+    dead: set[str] = set()
+    for signed in refusals:
+        body = open_refusal(signed, roots)
+        if body["instance"] == instance and body["code"] in DEAD_CODES:
+            dead.add(body["requestDigest"])
+    return dead
+
+
+def _set_aside(refusals: Iterable[Any], facts: LogFacts | None, roots: Sequence[Ed25519PublicKey],
+               instance: str) -> Callable[[Request], bool]:  # fmt: skip
+    """Whether a request is dead on this evidence: a root-signed dead refusal names it, or the facts prove it."""
+    dead = dead_requests(refusals, roots, instance)
+    return lambda req: req.digest in dead or (facts is not None and facts.dead(req))
+
+
+def verify_chain(certificates: Iterable[Any], requests: Iterable[Any], roots: Sequence[Ed25519PublicKey],
+                 refusals: Iterable[Any] = (), *, facts: LogFacts | None = None) -> Chain:  # fmt: skip
     """Check one instance's renewals against its certificates and a pinned root; report its length or its fork.
 
     ``certificates`` are the signed certificates the authority issued the instance (the one for counter 0, then each
     rotation's); ``requests`` are signed renewal requests in any order, identical copies allowed (a retry or a
-    replay is one request). A request whose signature no key of the instance verifies, a request outside every key's
-    half-open window at its own ``issuedAt``, a request for another instance, a counter that is not one more than
-    its predecessor's, or a request that continues nothing the chain holds is a ``RenewalError``; two different
+    replay is one request). ``refusals`` are the authority's signed refusals: a request one of them makes dead (a code
+    in ``DEAD_CODES``) is set aside before siblings are compared, because its holder built another in its place. With
+    ``facts`` derived from the authority's log the verifier holds, a request the facts prove dead is set aside too;
+    facts are a trust input like ``roots`` (see ``LogFacts``). A request whose signature no key of the instance
+    verifies, a request outside every key's half-open window at its own ``issuedAt``, a request for another instance,
+    a counter that is not one more than its predecessor's, a request that continues nothing the chain holds (a child
+    of a dead request included), or a refusal no pinned root signed is a ``RenewalError``; two different live
     requests on one ``previous`` is a ``Fork``, not an error.
     """
     certs = [open_certificate(c, roots) for c in certificates]
@@ -552,7 +604,7 @@ def verify_chain(
     first = [c for c in certs if c.counter == 0]
     if len(instances) != 1 or len(first) != 1:
         raise RenewalError("renewal_certificates_invalid", "one instance and exactly one issuing certificate")
-    stated = {canonical({m: c.body[m] for m in IDENTITY}) for c in certs}
+    stated = {_jcs({m: c.body[m] for m in IDENTITY}) for c in certs}
     if len(stated) != 1:
         raise RenewalError(
             "renewal_identity_changed",
@@ -560,12 +612,14 @@ def verify_chain(
         )
     instance = next(iter(instances))
     start = first[0].digest
+    dead = _set_aside(refusals, facts, roots, instance)
     by_digest: dict[str, Request] = {}
     for raw in requests:
         shaped = _signed_by_instance(raw, certs)
         if shaped.instance != instance:
             raise RenewalError("renewal_instance_mismatch", "a request for another instance")
-        by_digest[shaped.digest] = shaped
+        if not dead(shaped):
+            by_digest[shaped.digest] = shaped
     children: dict[str, list[Request]] = {}
     for req in by_digest.values():
         children.setdefault(req.previous, []).append(req)
@@ -598,19 +652,18 @@ def _signed_by_instance(raw: Any, certs: Sequence[Certificate]) -> Request:
     return shaped
 
 
-def fork_proven(
-    first: Any,
-    second: Any,
-    certificates: Iterable[Any],
-    roots: Sequence[Ed25519PublicKey],
-) -> Fork | None:
+def fork_proven(first: Any, second: Any, certificates: Iterable[Any], roots: Sequence[Ed25519PublicKey],
+                refusals: Iterable[Any] = (), *, facts: LogFacts | None = None) -> Fork | None:  # fmt: skip
     """The fork two signed requests prove, or ``None``: both verify under the instance's certified keys, name the
-    same instance and the same ``previous``, and are different requests."""
+    same instance and the same ``previous``, are different requests, and neither is a request the authority made
+    dead (a root-signed refusal in ``refusals`` with a code in ``DEAD_CODES`` names it, or ``facts``, derived from the
+    authority's log the verifier holds, prove it)."""
     certs = [open_certificate(c, roots) for c in certificates]
     a, b = _signed_by_instance(first, certs), _signed_by_instance(second, certs)
     if a.instance != b.instance or a.previous != b.previous or a.digest == b.digest:
         return None
+    dead = _set_aside(refusals, facts, roots, a.instance)
+    if dead(a) or dead(b):
+        return None
     one, two = sorted((a, b), key=lambda r: r.digest)
-    return Fork(
-        a.instance, a.previous, min(a.counter, b.counter), one.digest, two.digest
-    )
+    return Fork(a.instance, a.previous, min(a.counter, b.counter), one.digest, two.digest)
