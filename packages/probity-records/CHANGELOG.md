@@ -6,6 +6,11 @@
   `body_problem` names for a body that is well formed on every other axis, from the same check, and never raises.
   A reader that carries a tool map without a grant around it (a token minted for one) no longer builds a
   placeholder body to reach the check. No refusal code is added or changed.
+- **Constraint nesting is bounded at depth 32, in both verifiers.** An `all`, `any` or `not` constraint at depth 32
+  (the outermost constraint is at depth 1) that nests another is refused as `constraint_member_invalid:<type>.of`
+  before either reader recurses into it. A tool map or grant body nested 1000 deep used to raise `RecursionError` in
+  `tools_problem`, `body_problem` and `constraints.check` (and `RangeError` in the TypeScript `bodyProblem` from about
+  3000); every depth now gets a code. The shared vectors GBN1 to GBN6 hold both twins to the bound.
 
 ## 0.15.0 (2026-12-01)
 

@@ -85,6 +85,16 @@ def _budget(budget: Any) -> dict[str, Any]:
     return _with(budget=budget)
 
 
+def nested(kind: str, depth: int, leaf: Any = None) -> Any:
+    """A constraint whose innermost member sits at ``depth`` (the outermost is at 1): ``depth - 1`` ``kind``
+    constraints (``all``, ``any`` or ``not``) around ``leaf`` (a range by default). Built without recursion, so a
+    test can build one far deeper than any reader may recurse."""
+    c: Any = {"type": "range", "min": 1} if leaf is None else leaf
+    for _ in range(depth - 1):
+        c = {"type": "not", "of": c} if kind == "not" else {"type": kind, "of": [c]}
+    return c
+
+
 ARG = "grant_arg_constraint_invalid:refund.amount_cents:"
 WHEN = "grant_when_invalid:refund.0:"
 QUORUM_BAD = "grant_quorum_invalid:refund:"
@@ -192,6 +202,18 @@ def bodies() -> list[dict[str, Any]]:
          _with(budget={}, sponsor={"issuer": "https://idp.example.com", "subject": "ops"}), "grant_budget_shape"),
         ("GB61", "a malformed tool and a malformed budget: the tools are judged first",
          _with(tools={"refund": []}, budget={}), "grant_tool_shape:refund"),
+        ("GBN1", "an argument constraint nested in not constraints to the deepest admitted depth, 32",
+         _arg(nested("not", 32)), None),
+        ("GBN2", "an argument constraint one not deeper than the bound: the not at depth 32 is refused",
+         _arg(nested("not", 33)), ARG + "constraint_member_invalid:not.of"),
+        ("GBN3", "an argument constraint one all deeper than the bound", _arg(nested("all", 33)),
+         ARG + "constraint_member_invalid:all.of"),
+        ("GBN4", "a context constraint one any deeper than the bound", _with(context={"workflowId": nested("any", 33)}),
+         "grant_context_constraint_invalid:workflowId:constraint_member_invalid:any.of"),
+        ("GBN5", "a malformed constraint below the bound: the bound is named, not the defect under it",
+         _arg(nested("not", 33, leaf=5)), ARG + "constraint_member_invalid:not.of"),
+        ("GBN6", "a malformed constraint at the deepest admitted depth names its own defect",
+         _arg(nested("all", 32, leaf={"type": "range"})), ARG + "constraint_range_unbounded"),
     ]
     return [{"id": vid, "description": d, "body": body, "expected": expected} for vid, d, body, expected in cases]
 

@@ -9,7 +9,9 @@ from typing import Any
 import pytest
 from hypothesis import given, settings
 from hypothesis import strategies as st
-from probity_records.grant_body_vectors import TOOLS, base
+from probity_records import constraints
+from probity_records.constraints import MAX_DEPTH
+from probity_records.grant_body_vectors import TOOLS, base, nested
 from probity_records.grants import body_problem, tools_problem
 
 SHARED = Path(__file__).resolve().parents[1] / "vectors" / "shared"
@@ -121,3 +123,77 @@ def test_tools_problem_is_body_problem_on_the_tools_axis_and_never_raises(
     got = tools_problem(tools)
     assert got is None or isinstance(got, str)
     assert got == _in_body(tools)
+
+
+# Nesting: a constraint deeper than ``constraints.MAX_DEPTH`` is refused before anything recurses, so no depth of
+# ``all``, ``any`` or ``not`` reaches the interpreter's recursion limit (depth 1000 once raised RecursionError).
+DEEP = [32, 33, 34, 990, 1000, 1500, 3000, 10_000, 100_000]
+
+
+@pytest.mark.parametrize("kind", ["not", "all", "any"])
+@pytest.mark.parametrize("depth", DEEP)
+def test_nesting_at_any_depth_is_a_code_never_a_raise(kind: str, depth: int) -> None:
+    tools = {"t": {"args": {"a": nested(kind, depth)}}}
+    want = None if depth <= MAX_DEPTH else f"grant_arg_constraint_invalid:t.a:constraint_member_invalid:{kind}.of"
+    assert tools_problem(tools) == want
+    assert _in_body(tools) == want
+
+
+@pytest.mark.parametrize("depth", DEEP)
+def test_a_deep_context_constraint_is_a_code_never_a_raise(depth: int) -> None:
+    body = {**base(), "context": {"w": nested("any", depth)}}
+    want = None if depth <= MAX_DEPTH else "grant_context_constraint_invalid:w:constraint_member_invalid:any.of"
+    assert body_problem(body) == want
+
+
+def test_the_bound_is_named_before_a_defect_under_it() -> None:
+    assert constraints.problem(nested("not", MAX_DEPTH + 1, leaf=5)) == "constraint_member_invalid:not.of"
+    assert constraints.problem(nested("not", MAX_DEPTH, leaf=5)) == "constraint_unknown"
+
+
+def test_mixed_composites_count_one_depth() -> None:
+    c: Any = {"type": "range", "min": 1}
+    for n in range(MAX_DEPTH):
+        c = [{"type": "not", "of": c}, {"type": "all", "of": [c]}, {"type": "any", "of": [c]}][n % 3]
+    # MAX_DEPTH composites put the leaf at MAX_DEPTH + 1: the innermost composite (n = 0, a not) is at the bound and
+    # is the one named. The outermost (n = 31) is an all; one level in, the leaf is at MAX_DEPTH and admitted.
+    assert c["type"] == "all"
+    assert constraints.problem(c) == "constraint_member_invalid:not.of"
+    assert constraints.problem(c["of"][0]) is None
+
+
+def test_check_on_a_deep_constraint_refuses_with_the_code() -> None:
+    with pytest.raises(constraints.ConstraintError, match=r"^constraint_member_invalid:not\.of$"):
+        constraints.check(nested("not", 100_000), 1)
+
+
+def test_a_deep_quorum_approver_object_is_a_code_never_a_raise() -> None:
+    deep: dict[str, Any] = {}
+    cursor = deep
+    for _ in range(100_000):
+        cursor["k"] = {}
+        cursor = cursor["k"]
+    quorum = {"approvers": {"a": deep}, "threshold": 1, "proposerBound": True}
+    tools = {"t": {"args": {}, "approval": "required", "quorum": quorum}}
+    assert tools_problem(tools) == "grant_quorum_invalid:t:quorum_approver_key_shape"
+    assert _in_body(tools) == tools_problem(tools)
+
+
+@settings(max_examples=300, deadline=None)
+@given(
+    st.lists(st.sampled_from(["not", "all", "any"]), min_size=1, max_size=3000),
+    CONSTRAINTS,
+)
+def test_any_composite_chain_over_any_leaf_is_body_problem_and_never_raises(
+    kinds: list[str], leaf: Any
+) -> None:
+    c = leaf
+    for kind in kinds:
+        c = {"type": "not", "of": c} if kind == "not" else {"type": kind, "of": [c]}
+    tools = {"t": {"args": {"a": c}}}
+    got = tools_problem(tools)
+    assert got is None or isinstance(got, str)
+    assert got == _in_body(tools)
+    if len(kinds) >= MAX_DEPTH:
+        outer_at_bound = kinds[len(kinds) - MAX_DEPTH]
+        assert got == f"grant_arg_constraint_invalid:t.a:constraint_member_invalid:{outer_at_bound}.of"
