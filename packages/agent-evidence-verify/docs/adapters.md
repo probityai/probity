@@ -152,10 +152,13 @@ Entra issuer that names a tenant id (`https://login.microsoftonline.com/<tenant>
 not evidence.
 
 A sign-in succeeded when `status.errorCode` is the integer 0. Every other code, an interrupted
-sign-in's included, is a refusal. A record's `principal.clientId` is matched with `appId`. Its
-`principal.subject` is matched with `userId` on a user sign-in, and with `servicePrincipalId` or
-`appId` on a service principal or managed identity sign-in, where the application is the
-principal.
+sign-in's included, is a refusal. A record's `principal.clientId` is matched with `appId`, which every row
+must name; a row whose `appId` is absent, empty or the nil id is refused. Its
+`principal.subject` is matched with `userId` on a user sign-in, and with `servicePrincipalId` on
+a service principal or managed identity sign-in. A token's `oid` and `sub` name the service
+principal object, never the application id, so `appId` is never a subject. A row that names no
+subject, because the member is absent or because its `signInEventTypes` are of both kinds or of
+a type the resource does not define, can back no record and names no other subject.
 
 The sign-in log names identities by object id. It never carries a token's `sub` claim, which for a
 user is

@@ -26,9 +26,11 @@ Three exports are read, each in its published shape:
   of several and is refused. An issuance is an entry whose ``status.errorCode`` is the integer 0;
   any other code, an interrupted sign-in's included, is a refusal. The client is ``appId`` and
   nothing else. The subject of a user sign-in is ``userId``. The subject of a service principal or
-  managed identity sign-in is ``servicePrincipalId``, or ``appId``: there the application is
-  itself the principal. An entry whose ``resourceTenantId`` names another tenant than the pinned
-  issuer's is not evidence.
+  managed identity sign-in is ``servicePrincipalId`` and nothing else: a token's ``oid`` and
+  ``sub`` name the service principal object, never the application id, so ``appId`` is never a
+  subject. An entry of a type the resource does not define, or of both kinds at once, names no
+  subject. An entry whose ``resourceTenantId`` names another tenant than the pinned issuer's is
+  not evidence.
 
 Entra differs from the other two in what its log can say, so its assessment also takes
 ``export_sign_in_types``, the ``signInEventTypes`` the consumer queried. The log never carries a
@@ -292,6 +294,15 @@ def _entra_id(value: Any, label: str) -> str | None:
     return _canonical_id(text)
 
 
+def _entra_client(value: Any, label: str) -> str:
+    """The required ``appId``. Every absent form is refused alike: an entry that names no client
+    can back no record, and dropping it would read the gap it leaves as the provider's word."""
+    client = _entra_id(_string(value, label), label)
+    if client is None:
+        raise CaseError(f"{label}: expected an application id, not the nil id")
+    return client
+
+
 def _entra_items(raw: bytes) -> list[Any]:
     """The signIn objects of a bare array, or of one response that is the whole result."""
     try:
@@ -336,7 +347,7 @@ def _entra_event(item: Any, label: str) -> tuple[_Event, frozenset[str] | None]:
     if not isinstance(item, dict):
         raise CaseError(f"{label}: expected an object")
     event_id = _canonical_id(_string(item.get("id"), f"{label}.id"))
-    client = _entra_id(_string(item.get("appId"), f"{label}.appId"), f"{label}.appId")
+    client = _entra_client(item.get("appId"), f"{label}.appId")
     status = item.get("status")
     code = status.get("errorCode") if isinstance(status, dict) else None
     # bool is a subclass of int: ``false`` must not read as the success code 0.
@@ -345,14 +356,16 @@ def _entra_event(item: Any, label: str) -> tuple[_Event, frozenset[str] | None]:
     types = _entra_types(item.get("signInEventTypes"), f"{label}.signInEventTypes")
     user = _entra_id(item.get("userId"), f"{label}.userId")
     service = _entra_id(item.get("servicePrincipalId"), f"{label}.servicePrincipalId")
+    # The member that names the token's principal, by the kind of sign-in. An entry whose kind
+    # is unknown or mixed names none, so it can neither back a record nor name another subject.
     subjects: set[str] = set()
     if types is not None and types <= ENTRA_APP_TYPES:
-        subjects = _ids(service, client)
-    elif types is None or types & ENTRA_USER_TYPES:
+        subjects = _ids(service)
+    elif types is None or types <= ENTRA_USER_TYPES:
         subjects = _ids(user)
     agent, classified = _entra_agent(item.get("agent"), f"{label}.agent")
     event = _Event(event_id, _instant(item.get("createdDateTime"), f"{label}.createdDateTime"),
-                   _ids(client), subjects, code == 0, agent, classified=classified,
+                   {client}, subjects, code == 0, agent, classified=classified,
                    tenant=_entra_id(item.get("resourceTenantId"), f"{label}.resourceTenantId"))
     return event, types
 

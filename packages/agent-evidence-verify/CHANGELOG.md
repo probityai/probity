@@ -9,8 +9,10 @@
   when all four types are declared and the window reaches 300 seconds on each side of the issuance; otherwise the
   record is `not_established` (`sign-in-types-uncovered`, `issuance-outside-window`). The log carries object ids and
   never a token's pairwise `sub`, so a record whose subject is not an object id is `subject-not-comparable`, never
-  `issuance-principal-mismatch`. A response that carries `@odata.nextLink`, a repeated sign-in id and an
-  `errorCode` that is not an integer are invalid input. The `auth0` and `okta` rules for a record are unchanged.
+  `issuance-principal-mismatch`. The subject of a service principal or managed identity sign-in is its
+  `servicePrincipalId` alone, never its `appId`, and a row that names no subject leaves the record open. A response
+  that carries `@odata.nextLink`, a repeated sign-in id, an absent or nil `appId` and an `errorCode` that is not an
+  integer are invalid input. The `auth0` and `okta` rules for a record are unchanged.
 - An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.10.0 raised
   `TypeError` on it. A number or a boolean there is invalid input too, where 0.10.0 read it as some other value.
 

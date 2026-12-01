@@ -227,6 +227,9 @@ TAMPERED: list[tuple[str, str, Callable[[], dict], tuple[str, str]]] = [
      left_open("subject-not-comparable")),
     ("user row relabelled as a service sign-in", "user",
      lambda: edited(USER_ROW, signInEventTypes=["servicePrincipal"]),
+     left_open("subject-not-comparable")),
+    ("user row relabelled as another service principal's sign-in", "user",
+     lambda: edited(USER_ROW, signInEventTypes=["servicePrincipal"], servicePrincipalId=OTHER),
      contradicted("issuance-principal-mismatch")),
     ("a type the resource does not define", "user",
      lambda: edited(USER_ROW, signInEventTypes=["unknownFutureValue"]),
@@ -293,6 +296,11 @@ REFUSED: list[tuple[str, Callable[[], Any]]] = [
     ("status without errorCode", lambda: edited(USER_ROW, status={"failureReason": None})),
     ("no status", lambda: edited(USER_ROW, status=KeyError)),
     ("no appId", lambda: edited(USER_ROW, appId=KeyError)),
+    ("an empty appId", lambda: edited(USER_ROW, appId="")),
+    ("a null appId", lambda: edited(USER_ROW, appId=None)),
+    # The nil id is how Graph writes an absent id: it is refused like the other absent forms,
+    # never read as a row of no client that silently stops backing the record.
+    ("the nil appId", lambda: edited(USER_ROW, appId="00000000-0000-0000-0000-000000000000")),
     ("no id", lambda: edited(USER_ROW, id=KeyError)),
     ("no time", lambda: edited(USER_ROW, createdDateTime=KeyError)),
     ("a time with no offset", lambda: edited(USER_ROW, createdDateTime="2026-09-19T11:00:01")),
@@ -376,9 +384,47 @@ def test_a_user_row_that_also_names_a_service_principal_backs_only_the_user(
     assert outcome(result) == contradicted("issuance-principal-mismatch")
 
 
-def test_an_application_is_the_subject_of_its_own_app_only_sign_in(tmp_path: Path) -> None:
+def test_an_application_id_is_never_the_subject_of_an_app_only_sign_in(tmp_path: Path) -> None:
+    """No token's oid or sub carries the appId; the service principal's object id is the subject.
+    A record that names its client as its subject is not backed by the client's own row."""
     result = judge(tmp_path, [record("service", subject=SERVICE_APP)], FULL)
-    assert outcome(result) == SUPPORTED
+    assert outcome(result) == contradicted("issuance-principal-mismatch")
+    assert result["checks"][0]["backing_events"] == []
+
+
+def test_an_app_only_row_does_not_back_a_delegation_that_names_the_app(tmp_path: Path) -> None:
+    """One application signs in for a user and as itself: a record naming the app as its subject
+    is backed by neither row."""
+    export = edited(USER_ROW, appId=SERVICE_APP)
+    result = judge(tmp_path, [record("user", client=SERVICE_APP, subject=SERVICE_APP)], export)
+    assert outcome(result) == contradicted("issuance-principal-mismatch")
+    # The user's own record still reconciles with the user row.
+    assert outcome(judge(tmp_path, [record("user", client=SERVICE_APP)], export)) == SUPPORTED
+
+
+@pytest.mark.parametrize("absent", ["", None, "00000000-0000-0000-0000-000000000000", KeyError])
+def test_an_app_only_row_that_names_no_service_principal_names_no_subject(
+        tmp_path: Path, absent: Any) -> None:
+    """The client id never stands in for the missing servicePrincipalId, so a genuine record is
+    left open, as a user row without userId leaves it."""
+    export = edited(SERVICE_ROW, servicePrincipalId=absent)
+    result = judge(tmp_path, [record("service")], export)
+    assert outcome(result) == left_open("subject-not-comparable")
+    assert result["checks"][0]["backing_events"] == []
+
+
+@pytest.mark.parametrize("types", [["servicePrincipal", "interactiveUser"],
+                                   ["nonInteractiveUser", "managedIdentity"],
+                                   ["interactiveUser", "unknownFutureValue"]])
+@pytest.mark.parametrize(("kind", "row", "member"), [
+    ("user", USER_ROW, "servicePrincipalId"), ("service", SERVICE_ROW, "userId")])
+def test_a_row_of_both_kinds_names_no_subject(tmp_path: Path, types: list[str], kind: str,
+                                              row: int, member: str) -> None:
+    """Which member names the principal of a row of mixed or unknown kind is not known, so the
+    other member is never read as another subject of the record."""
+    export = edited(row, signInEventTypes=types, **{member: OTHER})
+    result = judge(tmp_path, [record(kind)], export)
+    assert outcome(result) == left_open("subject-not-comparable")
 
 
 def test_a_success_naming_no_subject_outranks_a_refusal_beside_it(tmp_path: Path) -> None:
