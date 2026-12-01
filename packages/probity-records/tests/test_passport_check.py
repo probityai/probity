@@ -639,6 +639,15 @@ def test_a_malformed_age_denies_before_the_irreversible_limit(age: tuple[str, ..
     assert outcome(_first_use(age, 0, limit, irreversible=False, reused=reused)) == ("deny", "passport_check_age_invalid")
 
 
+@pytest.mark.parametrize("age", [("0",), ("5",), ("599",)])
+def test_a_single_use_answer_with_an_age_is_stale_before_the_irreversible_limit(age: tuple[str, ...]) -> None:
+    """Case c9 for an irreversible action: an answer no cache may serve that came with an Age is stale (step 3), before
+    the first-use limit reads the Age, whatever its value."""
+    assert outcome(obs(cache=(), age=age, irreversible=True, limit=0)) == ("deny", "passport_check_stale")
+    assert outcome(obs(cache=("no-store, max-age=600",), age=age, irreversible=True, limit=0)) == (
+        "deny", "passport_check_stale")
+
+
 @pytest.mark.parametrize("age", [("1",), ("200",), ("599",)])
 @pytest.mark.parametrize("limit", [0, 5])
 def test_the_first_use_age_rule_does_not_reach_a_reversible_action(age: tuple[str, ...], limit: int) -> None:
