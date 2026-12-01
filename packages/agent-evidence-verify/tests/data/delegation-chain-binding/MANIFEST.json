@@ -828,10 +828,10 @@
       "id": "chain-uid-repeated"
     },
     {
-      "description": "the record's delegation names no parent and carries the pinned root's uid with wider scopes, no audience and a later expiry, while the real root rides on another event: the uid names two delegations",
+      "description": "the record's delegation names no parent and carries the pinned root's uid with wider scopes, no audience and a later expiry, while the real root rides on another event: the export binds the root's uid to two contents",
       "expected": {
         "decision": "not_established",
-        "reason": "record_delegation_uid_reused"
+        "reason": "root_uid_reused"
       },
       "files": [
         {
@@ -853,10 +853,10 @@
       "id": "record-delegation-differs-from-the-pinned-root"
     },
     {
-      "description": "another event carries the pinned root's uid with an approver's type_id 1 written as 1.0: RFC 8785 writes both alike, but they are two objects",
+      "description": "another event carries the root's uid with an approver's type_id 1 written as 1.0: RFC 8785 writes both alike, but they are two objects, so the export binds the root's uid to two contents",
       "expected": {
         "decision": "not_established",
-        "reason": "record_delegation_uid_reused"
+        "reason": "root_uid_reused"
       },
       "files": [
         {
@@ -876,6 +876,505 @@
         }
       ],
       "id": "record-delegation-differs-from-the-pinned-root-by-number-type"
+    },
+    {
+      "description": "the record's delegation is a widened copy renamed to the root's uid; another child of the root names the real root's fingerprint, so the export binds the root's uid to other content",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 282,
+          "path": "cases/root-bound-elsewhere-by-a-sibling-fingerprint/case.json",
+          "sha256": "7da36f3813f66daad9483468df7298adad7ec55ca14b80591da4b588be387254"
+        },
+        {
+          "bytes": 340,
+          "path": "cases/root-bound-elsewhere-by-a-sibling-fingerprint/policy.json",
+          "sha256": "a6ae1633f92061d6cd4876e1d707b8da24c7da6cadcc7fade95e3ad78eb46029"
+        },
+        {
+          "bytes": 1911,
+          "path": "cases/root-bound-elsewhere-by-a-sibling-fingerprint/events.json",
+          "sha256": "ebedbafdc3fc8f023d6eeabcc4d94be132ef02078054201c9de47dbafa2cebb1"
+        }
+      ],
+      "id": "root-bound-elsewhere-by-a-sibling-fingerprint"
+    },
+    {
+      "description": "the same, the other child naming the real root in upper-case Hex with encoding_id 1",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 275,
+          "path": "cases/root-bound-elsewhere-in-upper-case-hex/case.json",
+          "sha256": "a8d66b625eca234b1f492ebcb5bb8a2829b4c105eccf32005c5d0f716e39825c"
+        },
+        {
+          "bytes": 333,
+          "path": "cases/root-bound-elsewhere-in-upper-case-hex/policy.json",
+          "sha256": "f24758379e5ab0b31843f4921301f5520c355599743403c9584fd549c40be28e"
+        },
+        {
+          "bytes": 1964,
+          "path": "cases/root-bound-elsewhere-in-upper-case-hex/events.json",
+          "sha256": "80fd71e8430b1f43077ae35a5113c36268c52755e911f211d63db254f180f8b7"
+        }
+      ],
+      "id": "root-bound-elsewhere-in-upper-case-hex"
+    },
+    {
+      "description": "the same, the other child naming the real root in padded Base64",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 267,
+          "path": "cases/root-bound-elsewhere-in-base64/case.json",
+          "sha256": "10fa723d53d1d253359bae3be7bb3438ffb62ad3e0342a8f742e32f7852d58ac"
+        },
+        {
+          "bytes": 325,
+          "path": "cases/root-bound-elsewhere-in-base64/policy.json",
+          "sha256": "d8ac6b44a889bcc73e4aacbd5b888e4166ea9365d27563cd196d4c86e88e7ff3"
+        },
+        {
+          "bytes": 1947,
+          "path": "cases/root-bound-elsewhere-in-base64/events.json",
+          "sha256": "cd0a97ba4d7a76508c7c2a0b9f77ebde6858ea086a234bebd398f11fbda185fa"
+        }
+      ],
+      "id": "root-bound-elsewhere-in-base64"
+    },
+    {
+      "description": "the same, the other child naming the real root in padded Base64URL",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 270,
+          "path": "cases/root-bound-elsewhere-in-base64url/case.json",
+          "sha256": "7a69c9ef0c813993456a16446716d53b82b2a778434b62fc2eb6eada3ba7d239"
+        },
+        {
+          "bytes": 328,
+          "path": "cases/root-bound-elsewhere-in-base64url/policy.json",
+          "sha256": "13683ab4d585cb6cd3658515be36c7b4ca71b05cc90769fe97bd1f8a36489482"
+        },
+        {
+          "bytes": 1950,
+          "path": "cases/root-bound-elsewhere-in-base64url/events.json",
+          "sha256": "612a83001adfd2b32fc373fae42785f315dcd5820861b0f72456fe16d687bc03"
+        }
+      ],
+      "id": "root-bound-elsewhere-in-base64url"
+    },
+    {
+      "description": "the record's delegation is the real root, and its other child names it in Base64URL: the same bytes, so nothing binds the root's uid to other content",
+      "expected": {
+        "decision": "supported",
+        "reason": "record_delegation_is_pinned_root"
+      },
+      "files": [
+        {
+          "bytes": 277,
+          "path": "cases/root-named-by-its-own-child-in-base64url/case.json",
+          "sha256": "24cdd660bd4f4260baf4100288ae3a5f2ce2180f780c5dd3141fb0ecbe2b8105"
+        },
+        {
+          "bytes": 335,
+          "path": "cases/root-named-by-its-own-child-in-base64url/policy.json",
+          "sha256": "0a3161e864308a28c071388aba0ef1abcb5cd632d5d470a6d3ae763063cd6a0e"
+        },
+        {
+          "bytes": 1985,
+          "path": "cases/root-named-by-its-own-child-in-base64url/events.json",
+          "sha256": "6da094d4a3a22b9283028705e49a9e0c9d0e29cc58452a4d207d94c790b605ac"
+        }
+      ],
+      "id": "root-named-by-its-own-child-in-base64url"
+    },
+    {
+      "description": "another child names the root's uid with no fingerprint: it binds no content, so it adds nothing",
+      "expected": {
+        "decision": "supported",
+        "reason": "record_delegation_is_pinned_root"
+      },
+      "files": [
+        {
+          "bytes": 259,
+          "path": "cases/root-named-by-uid-only/case.json",
+          "sha256": "99821a8487c494b85c366d104b514c259d48fa9e872585432f412d2b00e659cf"
+        },
+        {
+          "bytes": 317,
+          "path": "cases/root-named-by-uid-only/policy.json",
+          "sha256": "e43c93de7d3362924f3ffaddf928817910e79b3843ea9e8144617f06ecc62238"
+        },
+        {
+          "bytes": 1666,
+          "path": "cases/root-named-by-uid-only/events.json",
+          "sha256": "cac15a862e3e4186c434962b345dc2a770ba17cfd05534f7a80c3f0f1c1dcf2e"
+        }
+      ],
+      "id": "root-named-by-uid-only"
+    },
+    {
+      "description": "another child names the root's uid with a SHA-512 fingerprint this claim cannot read: the export says something about the root the claim did not compare",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_fingerprint_unreadable"
+      },
+      "files": [
+        {
+          "bytes": 284,
+          "path": "cases/root-named-by-an-unreadable-sibling-fingerprint/case.json",
+          "sha256": "ad2df647d4924beb80ed5b5bb2fb6b0ac70bd2371c8928bc80a5613bf441f949"
+        },
+        {
+          "bytes": 342,
+          "path": "cases/root-named-by-an-unreadable-sibling-fingerprint/policy.json",
+          "sha256": "611b9c21c7df7ad40639169fd36a4b7e1783278812b00cec143fa7232410835a"
+        },
+        {
+          "bytes": 2028,
+          "path": "cases/root-named-by-an-unreadable-sibling-fingerprint/events.json",
+          "sha256": "31a0b6117d59e0b1c698784cc2298335afb7659e8eb92cfb66c3db331eccc7fb"
+        }
+      ],
+      "id": "root-named-by-an-unreadable-sibling-fingerprint"
+    },
+    {
+      "description": "another child names the root's uid with a sha256:-prefixed value and no encoding_id, which this claim cannot read",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_fingerprint_unreadable"
+      },
+      "files": [
+        {
+          "bytes": 284,
+          "path": "cases/root-named-by-a-prefixed-value-without-encoding/case.json",
+          "sha256": "9d0927ba57ce7656fc2d0273d760190c4c96cfcddb2352ceff394441bab12e46"
+        },
+        {
+          "bytes": 342,
+          "path": "cases/root-named-by-a-prefixed-value-without-encoding/policy.json",
+          "sha256": "4dddb5596f80aa70c6b97a21977706e865e817b04837ff46f7ab0176575336f0"
+        },
+        {
+          "bytes": 1918,
+          "path": "cases/root-named-by-a-prefixed-value-without-encoding/events.json",
+          "sha256": "4dc530c3a8a71e8e10e358d9383edf47899fa22498061b5f85a53c67fd8863ac"
+        }
+      ],
+      "id": "root-named-by-a-prefixed-value-without-encoding"
+    },
+    {
+      "description": "one child names the real root's fingerprint and another a SHA-1 one: other content takes precedence over an unread reference",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 272,
+          "path": "cases/root-bound-elsewhere-and-unreadable/case.json",
+          "sha256": "18ee360ae163fefc3da66b1204d916944fafe4ea43e406b48ed52f9a05ee5b22"
+        },
+        {
+          "bytes": 330,
+          "path": "cases/root-bound-elsewhere-and-unreadable/policy.json",
+          "sha256": "40be8c53f8fe3b17fa0b5fdec15cf56c4cea3f38fd82e92f1cb1828f72252898"
+        },
+        {
+          "bytes": 2927,
+          "path": "cases/root-bound-elsewhere-and-unreadable/events.json",
+          "sha256": "db019e89a4f99980fd90d4c48f9e34e04befb365b1755d1ca07a5cedf1ee603f"
+        }
+      ],
+      "id": "root-bound-elsewhere-and-unreadable"
+    },
+    {
+      "description": "the record's delegation carries a fractional number, so it has no fingerprint; another child names the producer's digest of it, which therefore names other content",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 292,
+          "path": "cases/record-delegation-outside-the-domain-named-by-a-sibling/case.json",
+          "sha256": "e7dbf1654bbed7544f325b5738e381ceaff2114e4388d47bf21051b8a872025e"
+        },
+        {
+          "bytes": 350,
+          "path": "cases/record-delegation-outside-the-domain-named-by-a-sibling/policy.json",
+          "sha256": "52bf7a9f455dc65e932051b9d34d541f7e25fe53513cb15087539f2cf9ba6065"
+        },
+        {
+          "bytes": 1971,
+          "path": "cases/record-delegation-outside-the-domain-named-by-a-sibling/events.json",
+          "sha256": "0707b2d4d92ae5892900abc0f5ca038b7c84bf3fac452896cc1d4f2668aa342d"
+        }
+      ],
+      "id": "record-delegation-outside-the-domain-named-by-a-sibling"
+    },
+    {
+      "description": "a leaf holding admin:* is bound by one hop to a widened root under the pinned uid, while the real root rides on another event: the export binds the root's uid to two contents",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 276,
+          "path": "cases/fabricated-root-beside-the-genuine-root/case.json",
+          "sha256": "62a7f3c89f23217c17bf8255f79244f945660233e34869053c5faefca2055a8f"
+        },
+        {
+          "bytes": 334,
+          "path": "cases/fabricated-root-beside-the-genuine-root/policy.json",
+          "sha256": "a6c97cb0585bbbb8525efc8b6c2694df550afd42f9c60024a935ccf4a3e9c34f"
+        },
+        {
+          "bytes": 2863,
+          "path": "cases/fabricated-root-beside-the-genuine-root/events.json",
+          "sha256": "c12f57fd9925b5bac70701538ae8f7e3b3defb1ac7aaf5717a4a72ebcef8c4b5"
+        }
+      ],
+      "id": "fabricated-root-beside-the-genuine-root"
+    },
+    {
+      "description": "the same fabricated hop, with the real root absent and its real child, naming the real root, riding",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 275,
+          "path": "cases/fabricated-root-beside-a-genuine-child/case.json",
+          "sha256": "2144e283730e27db57311300733c38aebb3663ea604c92aade0603888d41b51b"
+        },
+        {
+          "bytes": 333,
+          "path": "cases/fabricated-root-beside-a-genuine-child/policy.json",
+          "sha256": "e2398dcb3b4b07e98c5b088c7019830d805b359ed2103441fedd1daa82737287"
+        },
+        {
+          "bytes": 2924,
+          "path": "cases/fabricated-root-beside-a-genuine-child/events.json",
+          "sha256": "ad55f2adba2f74bd2972dc47e26d09355b07536fa1816237189be1f0ab44e443"
+        }
+      ],
+      "id": "fabricated-root-beside-a-genuine-child"
+    },
+    {
+      "description": "the fabricated hop beside the real root, against a pin that names the issuer only: the root's uid is still bound to two contents",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 275,
+          "path": "cases/fabricated-root-against-the-issuer-pin/case.json",
+          "sha256": "f1951cc42fd26a83c1addc77193e7ce4d33d72208ed20a85bf5eb85c0d746794"
+        },
+        {
+          "bytes": 305,
+          "path": "cases/fabricated-root-against-the-issuer-pin/policy.json",
+          "sha256": "15db395201b94701efd95bdca6d15a7b1e1200e91328d9cdee7824e82edb7b4a"
+        },
+        {
+          "bytes": 2863,
+          "path": "cases/fabricated-root-against-the-issuer-pin/events.json",
+          "sha256": "c12f57fd9925b5bac70701538ae8f7e3b3defb1ac7aaf5717a4a72ebcef8c4b5"
+        }
+      ],
+      "id": "fabricated-root-against-the-issuer-pin"
+    },
+    {
+      "description": "the real bound chain, with a widened copy of the root under its uid riding on another event: the checker cannot tell which content the uid names",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 275,
+          "path": "cases/bound-chain-beside-a-widened-root-copy/case.json",
+          "sha256": "67cafb6536f241675d29750df0d2b9bff15ca585a5643d263790e7d7882be9b6"
+        },
+        {
+          "bytes": 333,
+          "path": "cases/bound-chain-beside-a-widened-root-copy/policy.json",
+          "sha256": "4e903455bf77d7774f992a910ba83b73204bd32efb6438b5f0b0b5f4fb69bf73"
+        },
+        {
+          "bytes": 3884,
+          "path": "cases/bound-chain-beside-a-widened-root-copy/events.json",
+          "sha256": "6ad7138dc84269ebfe16b33855012e7ba88e5d620d6fa6c8209b0a4342fad16c"
+        }
+      ],
+      "id": "bound-chain-beside-a-widened-root-copy"
+    },
+    {
+      "description": "the real bound chain, with another child of the root naming it by a SHA-1 fingerprint",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_fingerprint_unreadable"
+      },
+      "files": [
+        {
+          "bytes": 275,
+          "path": "cases/bound-chain-with-an-unreadable-sibling/case.json",
+          "sha256": "6abb4d558cb8fd9008543b6cb724e6dd3f19a3f05e41062bc2faf7d3957eabce"
+        },
+        {
+          "bytes": 333,
+          "path": "cases/bound-chain-with-an-unreadable-sibling/policy.json",
+          "sha256": "6136052ebd4954cc2a2338afd69c2f4bb6621392e22dbc3cf123c5b8d8dc04a8"
+        },
+        {
+          "bytes": 3981,
+          "path": "cases/bound-chain-with-an-unreadable-sibling/events.json",
+          "sha256": "196b2aea5c8b6f6dc820c77b29f0e488ee831804e57ccda3b904fdacace2d65a"
+        }
+      ],
+      "id": "bound-chain-with-an-unreadable-sibling"
+    },
+    {
+      "description": "the consumer pins the root's issuer, uid and content digest",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 256,
+          "path": "cases/root-content-pinned/case.json",
+          "sha256": "e6bd7fb9d9a4a9827920411405695e6724d7e8f1a944f572b82ef8a75c1b7c55"
+        },
+        {
+          "bytes": 400,
+          "path": "cases/root-content-pinned/policy.json",
+          "sha256": "46dceb403b14a339a34b6fb3d80315624173ceb910b5ac6a1ac1abd4fe87949d"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/root-content-pinned/events.json",
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ],
+      "id": "root-content-pinned"
+    },
+    {
+      "description": "the fabricated hop with no other copy of the root in the export, against a pin of the real root's content",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_unpinned"
+      },
+      "files": [
+        {
+          "bytes": 274,
+          "path": "cases/fabricated-root-against-a-content-pin/case.json",
+          "sha256": "f498f5c3e5883cacaf82e54698a4fa413ed475aa576844bc2e188ecd7740301e"
+        },
+        {
+          "bytes": 418,
+          "path": "cases/fabricated-root-against-a-content-pin/policy.json",
+          "sha256": "1a70ae0c472acbb5d8a05d39ff2aec2c06841a33949a6545008dfa7b7f7281ab"
+        },
+        {
+          "bytes": 1909,
+          "path": "cases/fabricated-root-against-a-content-pin/events.json",
+          "sha256": "9dc1c84d8b29a47f2807e5a1494977ab751fba0de6157ee277ea8a0aa8a6e85c"
+        }
+      ],
+      "id": "fabricated-root-against-a-content-pin"
+    },
+    {
+      "description": "the record's delegation is the root, and the consumer pins its issuer and content digest with no uid",
+      "expected": {
+        "decision": "supported",
+        "reason": "record_delegation_is_pinned_root"
+      },
+      "files": [
+        {
+          "bytes": 273,
+          "path": "cases/record-under-a-root-pinned-by-content/case.json",
+          "sha256": "a0e9dd2a10019fdd5f285bbde493c602ba2725b7fd1fc2eff05d858fac593b62"
+        },
+        {
+          "bytes": 390,
+          "path": "cases/record-under-a-root-pinned-by-content/policy.json",
+          "sha256": "2bcbe7e60889314c6e30dec32d571e9074202c5c3813a06cc1873ae540bfaea9"
+        },
+        {
+          "bytes": 957,
+          "path": "cases/record-under-a-root-pinned-by-content/events.json",
+          "sha256": "86d3fac0d26b579c20dffc914c880776913dcf132778f28cc58645dec10864f3"
+        }
+      ],
+      "id": "record-under-a-root-pinned-by-content"
+    },
+    {
+      "description": "the record's delegation is a widened copy renamed to the root's uid, alone in the export, against a pin of the real root's content",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_unpinned"
+      },
+      "files": [
+        {
+          "bytes": 266,
+          "path": "cases/impostor-against-a-content-pin/case.json",
+          "sha256": "377677dc3ebeba0a9e9fb0769a6c5d3124be6fd921e268e4ef8347dd35c920bc"
+        },
+        {
+          "bytes": 411,
+          "path": "cases/impostor-against-a-content-pin/policy.json",
+          "sha256": "786fcabd8082db93316a82b4ec3ffb858741925f30d5898f08294ce0a3107dd3"
+        },
+        {
+          "bytes": 922,
+          "path": "cases/impostor-against-a-content-pin/events.json",
+          "sha256": "8f4221a1914cbeef5786f2bce6eec96710725158988e18ecbd1a5d58287a477c"
+        }
+      ],
+      "id": "impostor-against-a-content-pin"
+    },
+    {
+      "description": "the consumer's root content digest is written in upper case",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 271,
+          "path": "cases/root-content-pin-not-lowercase-hex/case.json",
+          "sha256": "e7835832bda34583b2866aee7492a86dc1ada1acb00556c147bc32c6857816ff"
+        },
+        {
+          "bytes": 415,
+          "path": "cases/root-content-pin-not-lowercase-hex/policy.json",
+          "sha256": "0f2db3da35fa15369d2433f5735e93ebe63fd7ecf7c8ace4c8d23376f6441722"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/root-content-pin-not-lowercase-hex/events.json",
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ],
+      "id": "root-content-pin-not-lowercase-hex"
     },
     {
       "description": "the consumer pins another issuer than the root's",

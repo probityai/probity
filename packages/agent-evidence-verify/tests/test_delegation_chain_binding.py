@@ -34,7 +34,8 @@ REASONS = {"chain_bound_and_narrowing", "scope_widened", "audience_outside_paren
            "fingerprint_algorithm_unsupported", "fingerprint_serialization_unsupported",
            "fingerprint_encoding_unsupported", "parent_absent", "parent_differs", "scopes_not_comparable",
            "audience_not_comparable", "expiry_not_comparable", "chain_uid_repeated", "root_unpinned",
-           "record_delegation_is_pinned_root", "record_is_root_unpinned", "record_delegation_uid_reused"}
+           "record_delegation_is_pinned_root", "record_is_root_unpinned", "root_uid_reused",
+           "root_fingerprint_unreadable"}
 
 
 def _load(member: str) -> tuple[dict, dict, Path]:
@@ -426,18 +427,276 @@ def test_a_record_twin_that_differs_by_number_type_is_another_event() -> None:
     assert dcb._record(events, "evt-leaf-1") == (events[2], None)
 
 
-# -- zero hops: the pinned root uid must name one delegation in the export ----------------------------------------
+# -- the root: the export binds the root's uid to the root's content and nothing else ------------------------------
 
 
 @pytest.mark.parametrize("member", ["record-delegation-differs-from-the-pinned-root",
                                     "record-delegation-differs-from-the-pinned-root-by-number-type"])
-def test_a_record_delegation_under_a_reused_root_uid_is_not_the_pinned_root(member: str) -> None:
+def test_a_root_uid_bound_to_other_content_is_not_the_pinned_root(member: str) -> None:
     case, policy, root = _load(member)
     result = adjudicate(case, policy, root)
-    assert (result["decision"], result["reason"]) == ("not_established", "record_delegation_uid_reused")
+    assert (result["decision"], result["reason"]) == ("not_established", "root_uid_reused")
     assert result["checks"] == [{"id": "root", "uid": "dl-root-1", "issuer_uid": "https://sts.example.com",
-                                 "hops": 0, "status": "unavailable", "reason": "record_delegation_uid_reused",
-                                 "objects_with_uid": 2}]
+                                 "hops": 0, "status": "unavailable", "reason": "root_uid_reused",
+                                 "objects_with_other_content": 1, "fingerprints_naming_other_content": [],
+                                 "fingerprints_unreadable": []}]
+
+
+GEN = _generator()
+ISSUER = GEN.ISSUER
+PIN_UID = {"issuer_uid": ISSUER, "uid": "dl-root-1"}
+PIN_ISSUER = {"issuer_uid": ISSUER}
+
+
+def _decide(events: list, pin: dict, base: Path) -> dict:
+    """Decide ``events`` against ``pin``, under the bound-chain vector's case and policy."""
+    case, policy, _ = _load("bound-chain")
+    policy["assessments"]["bound-chain"]["root"] = pin
+    return _adjudicate_events(case, policy, events, base)
+
+
+def _root_check(result: dict) -> dict:
+    return next(check for check in result["checks"] if check["id"] == "root")
+
+
+def _ev(uid: str | None, delegation: dict, time: int = 1795000070000) -> dict:
+    """An event under ``delegation``; with uid None it carries no ``metadata`` at all."""
+    out = GEN.event(uid or "unused", delegation, time)
+    if uid is None:
+        del out["metadata"]
+    return out
+
+
+def _genuine() -> tuple[dict, dict, dict]:
+    nodes = GEN.chain()
+    return nodes["root"], nodes["middle"], nodes["leaf"]
+
+
+def _hex(delegation: dict) -> str:
+    return GEN.producer_digest(delegation).hex()
+
+
+@pytest.mark.parametrize("spelling", [
+    "absent", "absent-upper", "hex", "hex-upper", "base64", "base64url", "on-an-event-without-metadata",
+    "on-two-events"])
+def test_a_fingerprint_naming_the_root_uid_with_other_content_is_reuse(spelling: str, tmp_path: Path) -> None:
+    # Z1-Z5, Z10, Z11: the record's delegation is the widened impostor renamed to the root's uid, and another child
+    # of the root names the real root's content.
+    root, _, _ = _genuine()
+    impostor = GEN.widened_root(root)
+    encoding = spelling if spelling in ("absent", "absent-upper", "hex", "hex-upper", "base64", "base64url") \
+        else "absent"
+    child = GEN.sibling(GEN.fingerprint(root, encoding))
+    riding = {"on-an-event-without-metadata": [_ev(None, child)],
+              "on-two-events": [_ev("evt-mid-2", child), _ev("evt-mid-3", child, 1795000071000)]}
+    events = [*riding.get(spelling, [_ev("evt-mid-2", child)]), _ev(GEN.RECORD_UID, impostor)]
+    result = _decide(events, PIN_UID, tmp_path)
+    assert (result["decision"], result["reason"]) == ("not_established", "root_uid_reused")
+    check = _root_check(result)
+    assert check["fingerprints_naming_other_content"] == [{"child_uid": "dl-mid-2", "named_sha256": _hex(root)}]
+    assert check["objects_with_other_content"] == 0
+
+
+UNREADABLE = {"sha1": "fingerprint_algorithm_unsupported", "sha512": "fingerprint_algorithm_unsupported",
+              "serialization-absent": "fingerprint_serialization_unsupported",
+              "serialization-other": "fingerprint_serialization_unsupported",
+              "encoding-unknown": "fingerprint_encoding_unsupported",
+              "encoding-other": "fingerprint_encoding_unsupported",
+              "prefixed-no-encoding": "fingerprint_encoding_unsupported"}
+
+
+@pytest.mark.parametrize("record_is_genuine", [False, True])
+@pytest.mark.parametrize("variant", sorted(UNREADABLE))
+def test_an_unreadable_fingerprint_naming_the_root_uid_leaves_the_root_open(variant: str, record_is_genuine: bool,
+                                                                           tmp_path: Path) -> None:
+    # Z6-Z9 (the impostor as the record), and the honest root as the record with a child this claim cannot read.
+    root, _, _ = _genuine()
+    record = root if record_is_genuine else GEN.widened_root(root)
+    child = GEN.sibling(GEN.unreadable_fingerprints(root)[variant])
+    result = _decide([_ev("evt-mid-2", child), _ev(GEN.RECORD_UID, record)], PIN_UID, tmp_path)
+    assert (result["decision"], result["reason"]) == ("not_established", "root_fingerprint_unreadable")
+    check = _root_check(result)
+    assert check["fingerprints_unreadable"] == [{"child_uid": "dl-mid-2", "reason": UNREADABLE[variant]}]
+    assert (check["objects_with_other_content"], check["fingerprints_naming_other_content"]) == (0, [])
+
+
+def _hop_payloads() -> dict[str, list]:
+    root, middle, leaf = _genuine()
+    impostor = GEN.widened_root(root)
+    fake_leaf = GEN.fabricated_leaf(impostor)
+    fake_middle = {"uid": "dl-mid-1", "issuer_uid": ISSUER, "audience": GEN.AUDIENCE, "parent_uid": "dl-root-1",
+                   "parent_fingerprint": GEN.fingerprint(impostor), "scopes": ["admin:*", "orders:read"],
+                   "created_time": 1795000060000, "expiration_time": 1795003660000}
+    fake_leaf2 = {**fake_leaf, "parent_uid": "dl-mid-1", "parent_fingerprint": GEN.fingerprint(fake_middle)}
+    genuine = [_ev("evt-root-1", root), _ev("evt-mid-1", middle), _ev(GEN.RECORD_UID, leaf)]
+    return {
+        "m1": [_ev("evt-root-1", root), _ev("evt-root-9", impostor), _ev(GEN.RECORD_UID, fake_leaf)],
+        "m2": [_ev("evt-mid-1", middle), _ev("evt-root-9", impostor), _ev(GEN.RECORD_UID, fake_leaf)],
+        "m3": [_ev("evt-root-1", root), _ev("evt-mid-1", middle), _ev("evt-root-9", impostor),
+               _ev("evt-mid-9", fake_middle), _ev(GEN.RECORD_UID, fake_leaf2)],
+        "m4": [_ev("evt-root-9", impostor), *genuine],
+        "m5": [_ev("evt-mid-2", GEN.sibling(GEN.unreadable_fingerprints(root)["sha1"])), *genuine],
+        "m6-b64url": [_ev("evt-mid-2", GEN.sibling(GEN.fingerprint(root, "base64url"))), *genuine],
+        "m6-other": [_ev("evt-mid-2", GEN.sibling(GEN.fingerprint(impostor))), *genuine],
+        "m7": [_ev("evt-root-9", {**root, "created_time_dt": "2026-11-18T08:26:40Z"}), *genuine],
+        "m8": [_ev("evt-mid-9", {**middle, "scopes": ["orders:read", "orders:write", "refunds:create"]}), *genuine],
+        "m1-alone": [_ev("evt-root-9", impostor), _ev(GEN.RECORD_UID, fake_leaf)],
+    }
+
+
+@pytest.mark.parametrize(("payload", "pin", "hops"), [
+    ("m1", "uid", 1), ("m2", "uid", 1), ("m3", "uid", 2), ("m4", "uid", 2), ("m6-other", "uid", 2),
+    ("m1", "issuer", 1), ("m2", "issuer", 1), ("m4", "issuer", 2)])
+def test_a_root_reached_by_hops_is_held_to_the_same_rule(payload: str, pin: str, hops: int, tmp_path: Path) -> None:
+    result = _decide(_hop_payloads()[payload], PIN_UID if pin == "uid" else PIN_ISSUER, tmp_path)
+    assert (result["decision"], result["reason"]) == ("not_established", "root_uid_reused")
+    assert _root_check(result)["hops"] == hops
+
+
+@pytest.mark.parametrize("named", ["the-genuine-root", "the-producer-digest-of-the-record"])
+def test_a_record_delegation_outside_the_domain_matches_no_fingerprint(named: str, tmp_path: Path) -> None:
+    # Z16, Z17: the record's delegation carries a fractional number, so it has no fingerprint, and every readable
+    # reference to its uid names other content, even the producer's digest of the record itself.
+    root, _, _ = _genuine()
+    outside = {**root, "risk_score": 0.5}
+    reference = GEN.fingerprint(root if named == "the-genuine-root" else outside)
+    result = _decide([_ev("evt-mid-2", GEN.sibling(reference)), _ev(GEN.RECORD_UID, outside)], PIN_UID, tmp_path)
+    assert (result["decision"], result["reason"]) == ("not_established", "root_uid_reused")
+    assert _root_check(result)["fingerprints_naming_other_content"] == [
+        {"child_uid": "dl-mid-2", "named_sha256": reference["value"]}]
+
+
+def test_the_root_check_reports_its_evidence(tmp_path: Path) -> None:
+    root, _, _ = _genuine()
+    impostor = GEN.widened_root(root)
+    head = {"id": "root", "uid": "dl-root-1", "issuer_uid": ISSUER, "hops": 0, "status": "unavailable"}
+    # Z14: the real root rides, and another child names it.
+    z14 = _decide([_ev("evt-root-1", root), _ev("evt-mid-2", GEN.sibling(GEN.fingerprint(root))),
+                   _ev(GEN.RECORD_UID, impostor)], PIN_UID, tmp_path)
+    assert z14["checks"] == [{**head, "reason": "root_uid_reused", "objects_with_other_content": 1,
+                              "fingerprints_naming_other_content": [{"child_uid": "dl-mid-2",
+                                                                     "named_sha256": _hex(root)}],
+                              "fingerprints_unreadable": []}]
+    # Z12: one child names the real root, another names it by SHA-1; other content takes precedence.
+    sha1_child = GEN.sibling(GEN.unreadable_fingerprints(root)["sha1"], "dl-mid-3")
+    z12 = _decide([_ev("evt-mid-2", GEN.sibling(GEN.fingerprint(root))), _ev("evt-mid-3", sha1_child),
+                   _ev(GEN.RECORD_UID, impostor)], PIN_UID, tmp_path)
+    assert z12["checks"] == [{**head, "reason": "root_uid_reused", "objects_with_other_content": 0,
+                              "fingerprints_naming_other_content": [{"child_uid": "dl-mid-2",
+                                                                     "named_sha256": _hex(root)}],
+                              "fingerprints_unreadable": [{"child_uid": "dl-mid-3",
+                                                           "reason": "fingerprint_algorithm_unsupported"}]}]
+
+
+@pytest.mark.parametrize("payload", ["genuine-root-rides", "self-parent"])
+def test_an_object_under_the_root_uid_with_other_content_is_reuse(payload: str, tmp_path: Path) -> None:
+    # Z13, Z15: another delegation object under the root's uid, at hop 0.
+    root, _, _ = _genuine()
+    other = root if payload == "genuine-root-rides" else {**root, "parent_uid": "dl-root-1",
+                                                           "parent_fingerprint": GEN.fingerprint(root)}
+    result = _decide([_ev("evt-root-9", other), _ev(GEN.RECORD_UID, GEN.widened_root(root))], PIN_UID, tmp_path)
+    assert (result["decision"], result["reason"]) == ("not_established", "root_uid_reused")
+    assert _root_check(result)["objects_with_other_content"] == 1
+
+
+@pytest.mark.parametrize(("payload", "pin", "expected", "differs"), [
+    pytest.param("bound-chain", "uid+sha256", ("supported", "chain_bound_and_narrowing"), None, id="matches"),
+    pytest.param("m1-alone", "uid+sha256", ("not_established", "root_unpinned"), ["sha256"], id="does-not-match"),
+    pytest.param("impostor-alone", "uid+sha256", ("not_established", "root_unpinned"), ["sha256"],
+                 id="impostor-does-not-match"),
+    pytest.param("record-is-the-root", "sha256", ("supported", "record_delegation_is_pinned_root"), None,
+                 id="zero-hops-without-uid"),
+    pytest.param("record-outside-the-domain", "uid+sha256", ("not_established", "root_unpinned"), ["sha256"],
+                 id="root-outside-the-domain"),
+    pytest.param("bound-chain", "other-issuer+sha256", ("not_established", "root_unpinned"),
+                 ["issuer_uid"], id="issuer-differs"),
+])
+def test_the_root_content_pin(payload: str, pin: str, expected: tuple, differs: list | None, tmp_path: Path) -> None:
+    root, middle, leaf = _genuine()
+    events = {"bound-chain": [_ev("evt-root-1", root), _ev("evt-mid-1", middle), _ev(GEN.RECORD_UID, leaf)],
+              "m1-alone": _hop_payloads()["m1-alone"],
+              "impostor-alone": [_ev(GEN.RECORD_UID, GEN.widened_root(root))],
+              "record-is-the-root": [_ev(GEN.RECORD_UID, root)],
+              "record-outside-the-domain": [_ev(GEN.RECORD_UID, {**root, "risk_score": 0.5})]}[payload]
+    pins = {"uid+sha256": {**PIN_UID, "sha256": _hex(root)}, "sha256": {**PIN_ISSUER, "sha256": _hex(root)},
+            "other-issuer+sha256": {"issuer_uid": "https://other-sts.example.com", "sha256": _hex(root)}}
+    result = _decide(events, pins[pin], tmp_path)
+    assert (result["decision"], result["reason"]) == expected
+    if differs is not None:
+        assert _root_check(result)["differs"] == differs
+
+
+@pytest.mark.parametrize("spelling", ["upper-case", "63-digits", "65-digits", "prefixed", "trailing-newline",
+                                      "not-hex", "empty", "number"])
+def test_the_root_content_pin_has_one_spelling(spelling: str) -> None:
+    digest = hashlib.sha256(b"root").hexdigest()
+    value: Any = {"upper-case": digest.upper(), "63-digits": digest[:-1], "65-digits": digest + "0",
+                  "prefixed": "sha256:" + digest, "trailing-newline": digest + "\n", "not-hex": "g" * 64,
+                  "empty": "", "number": 7}[spelling]
+    case, policy, artifact_root = _load("bound-chain")
+    policy["assessments"]["bound-chain"]["root"] = {**PIN_UID, "sha256": value}
+    with pytest.raises(CaseError):
+        adjudicate(case, policy, artifact_root)
+
+
+@pytest.mark.parametrize(("member", "differs"), [("root-of-another-issuer", ["issuer_uid"]),
+                                                 ("root-uid-not-pinned", ["uid"]),
+                                                 ("parent-link-removed-against-a-pinned-root", ["uid"])])
+def test_an_unpinned_root_names_the_pin_member_that_differs(member: str, differs: list) -> None:
+    case, policy, root = _load(member)
+    assert _root_check(adjudicate(case, policy, root))["differs"] == differs
+
+
+@pytest.mark.parametrize(("payload", "pin", "expected"), [
+    ("own-hex", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("own-base64url", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("own-hex-upper", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("uid-only", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("impostor-alone", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("honest-root-with-children", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("honest-root-with-base64url-child", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("datetime-sibling-on-the-record", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("record-outside-the-domain-alone", "uid", ("supported", "record_delegation_is_pinned_root")),
+    ("genuine-named-against-the-issuer-pin", "issuer", ("not_established", "record_is_root_unpinned")),
+    ("m1-alone", "uid", ("supported", "chain_bound_and_narrowing")),
+    ("m6-b64url", "uid", ("supported", "chain_bound_and_narrowing")),
+    ("m7", "uid", ("supported", "chain_bound_and_narrowing")),
+    ("m8", "uid", ("supported", "chain_bound_and_narrowing")),
+])
+def test_honest_root_exports_stay_supported(payload: str, pin: str, expected: tuple, tmp_path: Path) -> None:
+    # The controls of the round-4 design (section 1.3): what the root rule must keep. impostor-alone and m1-alone are
+    # the case only the root.sha256 pin removes (test_the_root_content_pin).
+    root, middle, _ = _genuine()
+    impostor = GEN.widened_root(root)
+    on_impostor = {"own-hex": "hex", "own-base64url": "base64url", "own-hex-upper": "hex-upper"}
+    if payload in on_impostor:
+        events = [_ev("evt-mid-2", GEN.sibling(GEN.fingerprint(impostor, on_impostor[payload]))),
+                  _ev(GEN.RECORD_UID, impostor)]
+    elif payload in _hop_payloads():
+        events = _hop_payloads()[payload]
+    else:
+        events = {
+            "uid-only": [_ev("evt-mid-2", GEN.sibling(None)), _ev(GEN.RECORD_UID, impostor)],
+            "impostor-alone": [_ev(GEN.RECORD_UID, impostor)],
+            "honest-root-with-children": [_ev("evt-mid-1", middle),
+                                          _ev("evt-mid-2", GEN.sibling(GEN.fingerprint(root))),
+                                          _ev(GEN.RECORD_UID, root)],
+            "honest-root-with-base64url-child": [_ev("evt-mid-2", GEN.sibling(GEN.fingerprint(root, "base64url"))),
+                                                 _ev(GEN.RECORD_UID, root)],
+            "datetime-sibling-on-the-record": [_ev("evt-mid-2", GEN.sibling(GEN.fingerprint(root))),
+                                               _ev(GEN.RECORD_UID, {**root,
+                                                                    "expiration_time_dt": "2026-11-19T08:26:40.000Z"})],
+            "record-outside-the-domain-alone": [_ev(GEN.RECORD_UID, {**root, "risk_score": 0.5})],
+            "genuine-named-against-the-issuer-pin": [_ev("evt-mid-2", GEN.sibling(GEN.fingerprint(root))),
+                                                     _ev(GEN.RECORD_UID, impostor)],
+        }[payload]
+    result = _decide(events, PIN_UID if pin == "uid" else PIN_ISSUER, tmp_path)
+    assert (result["decision"], result["reason"]) == expected
+
+
+def test_the_verdict_reads_the_root_check_by_its_id() -> None:
+    checks = [{"id": "root", "uid": "r", "hops": 2, "status": "pass"}, {"id": "extra", "status": "pass"}]
+    assert dcb._verdict(checks) == ("supported", "chain_bound_and_narrowing")
 
 
 @pytest.mark.parametrize("record_first", [True, False])

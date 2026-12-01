@@ -52,7 +52,11 @@ def fingerprint(parent: dict[str, Any], encoding: str = "absent") -> dict[str, A
     digest = producer_digest(parent)
     record: dict[str, Any] = {"algorithm_id": 3, "algorithm": "SHA-256", "serialization_id": 2,
                               "serialization": "JCS", "value": digest.hex()}
-    if encoding == "hex-upper":
+    if encoding == "absent-upper":
+        record.update(value=digest.hex().upper())
+    elif encoding == "hex":
+        record.update(encoding_id=1, encoding="Hex")
+    elif encoding == "hex-upper":
         record.update(encoding_id=1, encoding="Hex", value=digest.hex().upper())
     elif encoding == "base64":
         record.update(encoding_id=2, encoding="Base64", value=base64.b64encode(digest).decode("ascii"))
@@ -60,6 +64,52 @@ def fingerprint(parent: dict[str, Any], encoding: str = "absent") -> dict[str, A
         # RFC 4648 section 5 with the section 3.2 padding: OCSF cites RFC 4648 and states no exception.
         record.update(encoding_id=3, encoding="Base64URL", value=base64.urlsafe_b64encode(digest).decode("ascii"))
     return record
+
+
+def unreadable_fingerprints(parent: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Fingerprints of ``parent`` this claim cannot read (algorithm, serialization or encoding), by name."""
+    covered = {k: v for k, v in parent.items() if k not in ("created_time_dt", "expiration_time_dt")}
+    text = json.dumps(covered, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
+    hex_value = producer_digest(parent).hex()
+    sha256_jcs = {"algorithm_id": 3, "algorithm": "SHA-256", "serialization_id": 2, "serialization": "JCS"}
+    return {
+        "sha1": {"algorithm_id": 2, "algorithm": "SHA-1", "serialization_id": 2, "serialization": "JCS",
+                 "encoding_id": 1, "encoding": "Hex", "value": hashlib.sha1(text, usedforsecurity=False).hexdigest()},
+        "sha512": {"algorithm_id": 4, "algorithm": "SHA-512", "serialization_id": 2, "serialization": "JCS",
+                   "encoding_id": 1, "encoding": "Hex", "value": hashlib.sha512(text).hexdigest()},
+        "serialization-absent": {"algorithm_id": 3, "algorithm": "SHA-256", "value": hex_value},
+        "serialization-other": {**sha256_jcs, "serialization_id": 99, "serialization": "canonical-cbor",
+                                "value": hex_value},
+        "encoding-unknown": {**sha256_jcs, "encoding_id": 0, "encoding": "Unknown", "value": hex_value},
+        "encoding-other": {**sha256_jcs, "encoding_id": 99, "encoding": "z-base-32", "value": "ybndrfg8"},
+        "prefixed-no-encoding": {**sha256_jcs, "value": "sha256:" + hex_value},
+    }
+
+
+def widened_root(root: dict[str, Any]) -> dict[str, Any]:
+    """The impostor: the root's uid and issuer with wider scopes, no audience and a later expiry."""
+    widened = copy.deepcopy(root)
+    widened["scopes"] = [*widened["scopes"], "admin:*"]
+    widened["expiration_time"] += 10**9
+    del widened["audience"]
+    return widened
+
+
+def sibling(parent_fingerprint: dict[str, Any] | None, uid: str = "dl-mid-2") -> dict[str, Any]:
+    """Another child of the root, ``dl-root-1``, naming it by ``parent_fingerprint`` (or by uid only, when None)."""
+    child: dict[str, Any] = {"uid": uid, "issuer_uid": ISSUER, "audience": AUDIENCE, "parent_uid": "dl-root-1",
+                             "scopes": ["orders:read"], "created_time": 1795000060000,
+                             "expiration_time": 1795003660000}
+    if parent_fingerprint is not None:
+        child["parent_fingerprint"] = parent_fingerprint
+    return child
+
+
+def fabricated_leaf(parent: dict[str, Any]) -> dict[str, Any]:
+    """A leaf holding admin:*, bound by fingerprint to ``parent`` under the root's uid."""
+    return {"uid": "dl-leaf-1", "issuer_uid": ISSUER, "audience": AUDIENCE, "parent_uid": "dl-root-1",
+            "parent_fingerprint": fingerprint(parent), "scopes": ["admin:*"], "created_time": 1795000120000,
+            "expiration_time": 1795000420000}
 
 
 def chain() -> dict[str, dict[str, Any]]:
@@ -335,17 +385,17 @@ def cases() -> list[Case]:
     add("chain-uid-repeated", "the middle's parent carries the leaf's uid: the walk would pass one uid twice",
         ("not_established", "chain_uid_repeated"), _edit(repeated_uid))
 
+    pin_uid = {"issuer_uid": ISSUER, "uid": "dl-root-1"}
+    reused = ("not_established", "root_uid_reused")
+    unreadable = ("not_established", "root_fingerprint_unreadable")
+
     def impostor_root(nodes):
-        widened = copy.deepcopy(nodes["root"])
-        widened["scopes"] = [*widened["scopes"], "admin:*"]
-        widened["expiration_time"] += 10**9
-        del widened["audience"]
-        return [event("evt-root-1", nodes["root"], 1795000010000), event(RECORD_UID, widened, 1795000130000)]
+        return [event("evt-root-1", nodes["root"], 1795000010000),
+                event(RECORD_UID, widened_root(nodes["root"]), 1795000130000)]
     add("record-delegation-differs-from-the-pinned-root",
         "the record's delegation names no parent and carries the pinned root's uid with wider scopes, no audience and "
-        "a later expiry, while the real root rides on another event: the uid names two delegations",
-        ("not_established", "record_delegation_uid_reused"), _edit(impostor_root),
-        {"issuer_uid": ISSUER, "uid": "dl-root-1"})
+        "a later expiry, while the real root rides on another event: the export binds the root's uid to two contents",
+        reused, _edit(impostor_root), pin_uid)
 
     def number_type_twin(nodes):
         nodes["root"]["approvers"][0]["type_id"] = 1
@@ -353,9 +403,111 @@ def cases() -> list[Case]:
         twin["approvers"][0]["type_id"] = 1.0
         return [event("evt-root-1", twin, 1795000010000), event(RECORD_UID, nodes["root"], 1795000130000)]
     add("record-delegation-differs-from-the-pinned-root-by-number-type",
-        "another event carries the pinned root's uid with an approver's type_id 1 written as 1.0: RFC 8785 writes "
-        "both alike, but they are two objects", ("not_established", "record_delegation_uid_reused"),
-        _edit(number_type_twin), {"issuer_uid": ISSUER, "uid": "dl-root-1"})
+        "another event carries the root's uid with an approver's type_id 1 written as 1.0: RFC 8785 writes both "
+        "alike, but they are two objects, so the export binds the root's uid to two contents", reused,
+        _edit(number_type_twin), pin_uid)
+
+    # -- the root: the export binds the root's uid to the root's content and nothing else -------------------
+    def named_by(encoding_or_fingerprint, record=widened_root):
+        def change(nodes):
+            reference = (fingerprint(nodes["root"], encoding_or_fingerprint)
+                         if isinstance(encoding_or_fingerprint, str) else encoding_or_fingerprint(nodes["root"]))
+            return [event("evt-mid-2", sibling(reference), 1795000070000),
+                    event(RECORD_UID, record(nodes["root"]), 1795000130000)]
+        return change
+    add("root-bound-elsewhere-by-a-sibling-fingerprint",
+        "the record's delegation is a widened copy renamed to the root's uid; another child of the root names the "
+        "real root's fingerprint, so the export binds the root's uid to other content", reused,
+        _edit(named_by("absent")), pin_uid)
+    add("root-bound-elsewhere-in-upper-case-hex",
+        "the same, the other child naming the real root in upper-case Hex with encoding_id 1", reused,
+        _edit(named_by("hex-upper")), pin_uid)
+    add("root-bound-elsewhere-in-base64", "the same, the other child naming the real root in padded Base64", reused,
+        _edit(named_by("base64")), pin_uid)
+    add("root-bound-elsewhere-in-base64url", "the same, the other child naming the real root in padded Base64URL",
+        reused, _edit(named_by("base64url")), pin_uid)
+    add("root-named-by-its-own-child-in-base64url",
+        "the record's delegation is the real root, and its other child names it in Base64URL: the same bytes, so "
+        "nothing binds the root's uid to other content", ("supported", "record_delegation_is_pinned_root"),
+        _edit(named_by("base64url", record=lambda root: root)), pin_uid)
+    add("root-named-by-uid-only",
+        "another child names the root's uid with no fingerprint: it binds no content, so it adds nothing",
+        ("supported", "record_delegation_is_pinned_root"), _edit(named_by(lambda root: None)), pin_uid)
+    add("root-named-by-an-unreadable-sibling-fingerprint",
+        "another child names the root's uid with a SHA-512 fingerprint this claim cannot read: the export says "
+        "something about the root the claim did not compare", unreadable,
+        _edit(named_by(lambda root: unreadable_fingerprints(root)["sha512"])), pin_uid)
+    add("root-named-by-a-prefixed-value-without-encoding",
+        "another child names the root's uid with a sha256:-prefixed value and no encoding_id, which this claim "
+        "cannot read", unreadable, _edit(named_by(lambda root: unreadable_fingerprints(root)["prefixed-no-encoding"])),
+        pin_uid)
+
+    def differing_and_unreadable(nodes):
+        return [event("evt-mid-2", sibling(fingerprint(nodes["root"])), 1795000070000),
+                event("evt-mid-3", sibling(unreadable_fingerprints(nodes["root"])["sha1"], "dl-mid-3"), 1795000071000),
+                event(RECORD_UID, widened_root(nodes["root"]), 1795000130000)]
+    add("root-bound-elsewhere-and-unreadable",
+        "one child names the real root's fingerprint and another a SHA-1 one: other content takes precedence over "
+        "an unread reference", reused, _edit(differing_and_unreadable), pin_uid)
+
+    def outside_the_domain(nodes):
+        ood = {**nodes["root"], "risk_score": 0.5}
+        return [event("evt-mid-2", sibling(fingerprint(ood)), 1795000070000),
+                event(RECORD_UID, ood, 1795000130000)]
+    add("record-delegation-outside-the-domain-named-by-a-sibling",
+        "the record's delegation carries a fractional number, so it has no fingerprint; another child names the "
+        "producer's digest of it, which therefore names other content", reused, _edit(outside_the_domain), pin_uid)
+
+    def fabricated_root(rides):
+        def change(nodes):
+            impostor = widened_root(nodes["root"])
+            riding = {"root": [event("evt-root-1", nodes["root"], 1795000010000)],
+                      "middle": [event("evt-mid-1", nodes["middle"], 1795000070000)], "none": []}[rides]
+            return [*riding, event("evt-root-9", impostor, 1795000011000),
+                    event(RECORD_UID, fabricated_leaf(impostor), 1795000130000)]
+        return change
+    add("fabricated-root-beside-the-genuine-root",
+        "a leaf holding admin:* is bound by one hop to a widened root under the pinned uid, while the real root "
+        "rides on another event: the export binds the root's uid to two contents", reused,
+        _edit(fabricated_root("root")), pin_uid)
+    add("fabricated-root-beside-a-genuine-child",
+        "the same fabricated hop, with the real root absent and its real child, naming the real root, riding",
+        reused, _edit(fabricated_root("middle")), pin_uid)
+    add("fabricated-root-against-the-issuer-pin",
+        "the fabricated hop beside the real root, against a pin that names the issuer only: the root's uid is still "
+        "bound to two contents", reused, _edit(fabricated_root("root")))
+
+    def widened_copy_rides(nodes):
+        return [event("evt-root-9", widened_root(nodes["root"]), 1795000011000), *export(nodes)]
+    add("bound-chain-beside-a-widened-root-copy",
+        "the real bound chain, with a widened copy of the root under its uid riding on another event: the checker "
+        "cannot tell which content the uid names", reused, _edit(widened_copy_rides), pin_uid)
+
+    def unreadable_sibling(nodes):
+        return [event("evt-mid-2", sibling(unreadable_fingerprints(nodes["root"])["sha1"]), 1795000071000),
+                *export(nodes)]
+    add("bound-chain-with-an-unreadable-sibling",
+        "the real bound chain, with another child of the root naming it by a SHA-1 fingerprint", unreadable,
+        _edit(unreadable_sibling), pin_uid)
+
+    content_pin = {**pin_uid, "sha256": producer_digest(chain()["root"]).hex()}
+    add("root-content-pinned", "the consumer pins the root's issuer, uid and content digest", ok, export(chain()),
+        content_pin)
+    add("fabricated-root-against-a-content-pin",
+        "the fabricated hop with no other copy of the root in the export, against a pin of the real root's content",
+        ("not_established", "root_unpinned"), _edit(fabricated_root("none")), content_pin)
+    add("record-under-a-root-pinned-by-content",
+        "the record's delegation is the root, and the consumer pins its issuer and content digest with no uid",
+        ("supported", "record_delegation_is_pinned_root"), _edit(single),
+        {"issuer_uid": ISSUER, "sha256": content_pin["sha256"]})
+
+    def impostor_alone(nodes):
+        return [event(RECORD_UID, widened_root(nodes["root"]), 1795000130000)]
+    add("impostor-against-a-content-pin",
+        "the record's delegation is a widened copy renamed to the root's uid, alone in the export, against a pin of "
+        "the real root's content", ("not_established", "root_unpinned"), _edit(impostor_alone), content_pin)
+    add("root-content-pin-not-lowercase-hex", "the consumer's root content digest is written in upper case", REFUSED,
+        export(chain()), {**pin_uid, "sha256": content_pin["sha256"].upper()})
 
     add("root-of-another-issuer", "the consumer pins another issuer than the root's",
         ("not_established", "root_unpinned"), export(chain()), {"issuer_uid": "https://other-sts.example.com"})

@@ -1,0 +1,15 @@
+{
+  "assessments": {
+    "fabricated-root-against-a-content-pin": {
+      "claim_type": "delegation_chain_binding/v1",
+      "events": "events",
+      "record_uid": "evt-leaf-1",
+      "root": {
+        "issuer_uid": "https://sts.example.com",
+        "sha256": "002e88127cc17caf9e9d1ab2ada3816e9aeb03ee70caecb644903ad282e09a69",
+        "uid": "dl-root-1"
+      }
+    }
+  },
+  "schema_version": "probity-policy/v1"
+}

@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 1971,
+      "path": "events.json",
+      "sha256": "0707b2d4d92ae5892900abc0f5ca038b7c84bf3fac452896cc1d4f2668aa342d"
+    }
+  },
+  "case_id": "record-delegation-outside-the-domain-named-by-a-sibling",
+  "schema_version": "probity-case/v1"
+}
