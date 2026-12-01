@@ -192,6 +192,16 @@ def test_out_of_scope_call_refused_with_no_human_in_the_loop() -> None:
     )
 
 
+def test_a_chain_held_as_a_tuple_is_judged_as_the_same_list() -> None:
+    root, agent = Signer.generate(), Signer.generate()
+    chain = [_root(root, agent)]
+    roots = {root.key_id}
+    for args in (CALL, {**CALL, "amount_cents": 400000}, {**CALL, "memo": "x"}):
+        assert verify_grant_allow(
+            tuple(chain), "refund_payment", args, AT, roots
+        ) == verify_grant_allow(chain, "refund_payment", args, AT, roots)
+
+
 def test_child_narrows_and_widening_child_is_refused() -> None:
     root, agent, sub = Signer.generate(), Signer.generate(), Signer.generate()
     parent = _root(root, agent)
@@ -301,7 +311,16 @@ def test_grant_allow_record_verifies_offline_and_a_tampered_one_fails(tmp_path) 
             phase="authorize",
             decision="allow",
             reason=GRANT_ALLOW,
-            authority=grant_evidence(chain, CALL, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-c1", "method": "dpop"}),
+            authority=grant_evidence(
+                chain,
+                CALL,
+                possession={
+                    "iat": 1780000000,
+                    "jkt": chain[-1]["body"]["cnf"]["jkt"],
+                    "jti": "proof-c1",
+                    "method": "dpop",
+                },
+            ),
             grant_digest=verdict["grantDigest"],
             **common,
         ),
@@ -332,7 +351,16 @@ def test_grant_allow_record_verifies_offline_and_a_tampered_one_fails(tmp_path) 
             phase="authorize",
             decision="allow",
             reason=GRANT_ALLOW,
-            authority=grant_evidence(chain, over, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-c2", "method": "dpop"}),
+            authority=grant_evidence(
+                chain,
+                over,
+                possession={
+                    "iat": 1780000000,
+                    "jkt": chain[-1]["body"]["cnf"]["jkt"],
+                    "jti": "proof-c2",
+                    "method": "dpop",
+                },
+            ),
             grant_digest=verdict["grantDigest"],
             **{**common, "args_sha256_hex": args_sha256(over)},
         ),

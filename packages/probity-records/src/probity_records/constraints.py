@@ -22,6 +22,12 @@ from .core import ascii_lower, decimal, value_key
 TYPES = ("wildcard", "exact", "one_of", "not_one_of", "range", "pattern", "regex", "cidr", "url_pattern",
          "url_safe", "subpath", "shlex", "contains", "subset", "all", "any", "not", "cel")
 FINITE = ("exact", "one_of")
+#: The deepest a constraint may sit inside ``all``, ``any`` and ``not`` constraints: the outermost constraint is at
+#: depth 1. A composite whose ``of`` would put a constraint deeper is refused as
+#: ``constraint_member_invalid:<type>.of`` before anything recurses into it, so ``problem`` (and every reader built on
+#: it: ``check``, ``body_problem``, ``tools_problem``) answers in bounded stack for any JSON value. The TypeScript
+#: verifier holds the same bound (``CONSTRAINT_MAX_DEPTH`` in verify.ts).
+MAX_DEPTH = 32
 SHELL_META = re.compile(r"[;&|`$<>\n\r(){}\\*?!#~]")
 
 
@@ -258,11 +264,12 @@ def _shape_ok(kind: str, value: Any) -> bool:
     return isinstance(value, list) and (kind == "list" or bool(value))
 
 
-def problem(c: Any) -> str | None:
+def problem(c: Any, depth: int = 1) -> str | None:
     """None when ``c`` is a well-formed constraint; otherwise the first defect, as a code both verifiers report:
     ``constraint_unknown``, ``constraint_member_missing:<type>.<member>``, ``constraint_range_unbounded``,
     ``constraint_member_invalid:<type>.<member>``, ``constraint_regex_invalid``, ``constraint_cidr_invalid`` or a
-    ``celexpr.syntax_problem`` code. A nested constraint reports its own code."""
+    ``celexpr.syntax_problem`` code. A nested constraint reports its own code; a composite at ``MAX_DEPTH`` that
+    nests another is ``constraint_member_invalid:<type>.of``. ``depth`` is where ``c`` sits (1 for the outermost)."""
     if not isinstance(c, dict) or not isinstance(c.get("type"), str) or c["type"] not in TYPES:
         return "constraint_unknown"
     kind = c["type"]
@@ -274,8 +281,10 @@ def problem(c: Any) -> str | None:
     for member, shape, required in _SHAPES.get(kind, ()):
         if (required or member in c) and not _shape_ok(shape, c[member]):
             return f"constraint_member_invalid:{kind}.{member}"
+    if kind in ("all", "any", "not") and depth >= MAX_DEPTH:
+        return f"constraint_member_invalid:{kind}.of"
     for nested in c["of"] if kind in ("all", "any") else [c["of"]] if kind == "not" else []:
-        found = problem(nested)
+        found = problem(nested, depth + 1)
         if found:
             return found
     if kind == "regex":

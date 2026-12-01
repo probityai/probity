@@ -1,0 +1,164 @@
+// The verifier holds no signing code. The scan reads each module's syntax tree (the TypeScript compiler's) and
+// refuses, as `line:what`:
+// - an import of a module outside ALLOWED_IMPORTS, a require, a dynamic import(), an `import x = require(...)`, and
+//   from node:crypto anything but the named imports in CRYPTO_IMPORTS (no namespace, default or re-export), so no
+//   signing or private-key function of node:crypto is bound by an import;
+// - an identifier in REFUSED_NAMES: a node:crypto or WebCrypto name that makes a signature or makes or loads a
+//   private key, the globals that reach node:crypto or WebCrypto without an import (crypto, globalThis,
+//   process.getBuiltinModule, process.binding), and code from text (eval, Function, constructor);
+// - the same names written as a string or template literal anywhere (an element key, a destructuring key, a
+//   Reflect.get argument, a computed member), since the compiler resolves each to the same property.
+// Verifying a signature and loading a public key are not signing code. A comment, or a string that is not exactly a
+// refused name, does not count. The scan is a guard against a change that adds signing code, not a proof against
+// code written to hide from it: a property name computed at run time is not followed.
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import ts from "typescript";
+
+const SIGNING_NAMES = [
+  "sign", "createSign", "signSync", "createPrivateKey", "generateKeyPair", "generateKeyPairSync", "generateKey",
+  "generateKeySync", "privateKey", "privateEncrypt", "ECDH", "createECDH", "diffieHellman", "importKey", "unwrapKey",
+  "deriveKey", "deriveBits", "pkcs8",
+];
+const DYNAMIC_NAMES = [
+  "require", "getBuiltinModule", "createRequire", "globalThis", "global", "crypto", "webcrypto", "subtle", "eval",
+  "Function", "Reflect", "constructor", "__proto__", "binding", "_linkedBinding", "dlopen", "mainModule", "execve",
+  "WebAssembly",
+];
+const REFUSED_NAMES = new Set([...SIGNING_NAMES, ...DYNAMIC_NAMES]);
+// Runtime dependencies, read for signing code; adding one means reading it first.
+const RUNTIME_DEPENDENCIES = ["@bufbuild/cel", "jcs-admit"];
+const ALLOWED_IMPORTS = new Set(["node:crypto", "node:fs", "node:net", "node:path", "node:url", "node:process", "node:buffer",
+  ...RUNTIME_DEPENDENCIES]);
+// What a module may bind from node:crypto: hashing, public keys and verification.
+const CRYPTO_IMPORTS = new Set(["createHash", "createPublicKey", "verify", "timingSafeEqual", "KeyObject"]);
+
+export function signingCode(name: string, text: string): string[] {
+  const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
+  const found: string[] = [];
+  const line = (n: ts.Node) => file.getLineAndCharacterOfPosition(n.getStart(file)).line + 1;
+  const visit = (n: ts.Node): void => {
+    if (ts.isImportDeclaration(n) || ts.isExportDeclaration(n)) {
+      const spec = n.moduleSpecifier;
+      if (spec && !ts.isStringLiteral(spec)) found.push(`${line(n)}:import of a computed module`);
+      if (spec && ts.isStringLiteral(spec) && !spec.text.startsWith(".") && !ALLOWED_IMPORTS.has(spec.text)) {
+        found.push(`${line(n)}:import ${spec.text}`);
+      }
+      if (spec && ts.isStringLiteral(spec) && spec.text === "node:crypto") {
+        const clause = ts.isImportDeclaration(n) ? n.importClause : undefined;
+        const named = clause?.namedBindings && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings : undefined;
+        if (ts.isExportDeclaration(n) || clause?.name || (clause?.namedBindings && !named)) {
+          found.push(`${line(n)}:node:crypto bound whole`);
+        }
+        for (const el of named?.elements ?? []) {
+          const imported = (el.propertyName ?? el.name).text;
+          if (!CRYPTO_IMPORTS.has(imported)) found.push(`${line(n)}:node:crypto ${imported}`);
+        }
+      }
+    }
+    if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference)) {
+      found.push(`${line(n)}:import = require`);
+    }
+    if (ts.isCallExpression(n) && n.expression.kind === ts.SyntaxKind.ImportKeyword) {
+      found.push(`${line(n)}:import()`);
+    }
+    if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && REFUSED_NAMES.has(n.text)) found.push(`${line(n)}:${n.text}`);
+    if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && REFUSED_NAMES.has(n.text)
+      && !(n.parent && (ts.isImportDeclaration(n.parent) || ts.isExportDeclaration(n.parent)))) {
+      found.push(`${line(n)}:"${n.text}"`);
+    }
+    ts.forEachChild(n, visit);
+  };
+  visit(file);
+  return found;
+}
+
+const src = new URL("../src/", import.meta.url);
+
+test("no module of the verifier holds signing code", () => {
+  const modules = readdirSync(src).filter((f) => f.endsWith(".ts")).sort();
+  assert.ok(modules.length >= 10, "the scan read the package, not an empty directory");
+  const found: Record<string, string[]> = {};
+  for (const m of modules) {
+    const hits = signingCode(m, readFileSync(new URL(m, src), "utf8"));
+    if (hits.length) found[m] = hits;
+  }
+  assert.deepEqual(found, {});
+});
+
+test("the runtime dependencies are the read ones", () => {
+  const pkg = JSON.parse(readFileSync(new URL("../package.json", import.meta.url), "utf8"));
+  assert.deepEqual(Object.keys(pkg.dependencies ?? {}).sort(), [...RUNTIME_DEPENDENCIES].sort());
+  assert.equal(pkg.optionalDependencies, undefined);
+  assert.equal(pkg.peerDependencies, undefined);
+});
+
+// Each form the scan must refuse: its original cases, then the forms a review found it missed (template,
+// parenthesised, as-const and destructuring keys, Reflect.get, getBuiltinModule, importKey, import = require) and
+// their siblings, among them the escapes the compiler resolves to the same name.
+const FORMS: readonly (readonly [string, string])[] = [
+  ["a node:crypto sign import", 'import { sign } from "node:crypto";\n'],
+  ["a key-pair generator", 'import * as c from "node:crypto";\nc.generateKeyPairSync("ed25519");\n'],
+  ["a private key loader", 'import { createPrivateKey } from "node:crypto";\n'],
+  ["a WebCrypto sign", "await crypto.subtle.sign(alg, k, data);\n"],
+  ["a sign reached by a string key", 'const s = c["sign"];\n'],
+  ["a package outside the read set", 'import jose from "jose";\n'],
+  ["a require", 'const c = require("node:crypto");\n'],
+  ["a template literal key", "const s = c[`sign`];\n"],
+  ["a template key on WebCrypto", "const s = globalThis.crypto.subtle[`sign`];\n"],
+  ["a template key on webcrypto", 'import { webcrypto } from "node:crypto";\nwebcrypto.subtle[`sign`];\n'],
+  ["a string-keyed destructuring", 'const { "sign": s } = c;\n'],
+  ["a parenthesised key", 'const s = c[("sign")];\n'],
+  ["an as-const key", 'const s = c["sign" as const];\n'],
+  ["a satisfies key", 'const s = c["sign" satisfies string];\n'],
+  ["an optional element access", 'const s = c?.["sign"];\n'],
+  ["Reflect.get", 'const s = Reflect.get(c, "sign");\n'],
+  ["a computed member name", 'const o = { ["sign"]: 1 };\n'],
+  ["a hex escape in a key", 'const s = c["\\x73ign"];\n'],
+  ["a unicode escape in a key", 'const s = c["\\u0073ign"];\n'],
+  ["a code point escape in a key", 'const s = c["\\u{73}ign"];\n'],
+  ["a unicode escape in an identifier", "const s = c.\\u0073ign;\n"],
+  ["a code point escape in an identifier", "const s = c.\\u{73}ign;\n"],
+  ["a string import name", 'import { "sign" as s } from "node:crypto";\n'],
+  ["a renamed import", 'import { sign as s } from "node:crypto";\n'],
+  ["a node:crypto namespace import", 'import * as c from "node:crypto";\n'],
+  ["a node:crypto default import", 'import c from "node:crypto";\n'],
+  ["a node:crypto re-export", 'export * from "node:crypto";\n'],
+  ["a node:crypto named re-export", 'export { createPrivateKey as k } from "node:crypto";\n'],
+  ["an unlisted node:crypto import", 'import { createDiffieHellman } from "node:crypto";\n'],
+  ["importKey of pkcs8", 'await s.importKey("pkcs8", der, alg, false, ["sign"]);\n'],
+  ["a WebCrypto global", "const k = crypto.getRandomValues(b);\n"],
+  ["getBuiltinModule", 'const c = process.getBuiltinModule("node:crypto");\n'],
+  ["getBuiltinModule of child_process", 'process.getBuiltinModule("node:child_process");\n'],
+  ["process.binding", 'process.binding("crypto");\n'],
+  ["createRequire", 'import { createRequire } from "node:module";\n'],
+  ["import = require", 'import j = require("jose");\n'],
+  ["a dynamic import", 'const c = await import("node:crypto");\n'],
+  ["new Function", 'new Function("return 1")();\n'],
+  ["eval", 'eval("1");\n'],
+  ["a constructor chain", "const F = [].constructor.constructor;\n"],
+  ["a constructor by string key", 'const F = f["constructor"];\n'],
+  ["globalThis", "const g = globalThis;\n"],
+  ["global", "const g = global;\n"],
+  ["KeyObject.from on a CryptoKey", 'import { KeyObject } from "node:crypto";\nKeyObject.from(crypto.subtle);\n'],
+  ["a child process import", 'import { execFileSync } from "node:child_process";\n'],
+  ["a vm import", 'import vm from "node:vm";\n'],
+  ["a worker import", 'import { Worker } from "node:worker_threads";\n'],
+  ["WebAssembly", "WebAssembly.instantiate(b);\n"],
+  ["process.execve", 'process.execve("/usr/bin/openssl", []);\n'],
+];
+for (const [label, text] of FORMS) {
+  test(`the scan finds ${label}`, () => assert.ok(signingCode("m.ts", text).length > 0, label));
+}
+
+for (const [label, text] of [
+  ["a verify", 'import { verify, createPublicKey } from "node:crypto";\nverify(null, m, createPublicKey(k), s);\n'],
+  ["the words in a comment or a longer string", '// sign with privateKey\nconst x = "sign with a privateKey";\n'],
+  ["a type-only KeyObject import and hashing", 'import { createHash, type KeyObject } from "node:crypto";\ncreateHash("sha256");\n'],
+  ["a class constructor and a signature member", "class A { constructor(x: number) {} }\nconst s = r.signature;\nconst t = r.signer;\n"],
+  ["process.exit and argv", "process.exit(process.argv.length);\n"],
+  ["a computed key from a variable", "const v = o[k];\n"],
+] as const) {
+  test(`the scan passes ${label}`, () => assert.deepEqual(signingCode("m.ts", text), []));
+}
