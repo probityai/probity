@@ -41,10 +41,11 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     # The fingerprint input and the identity domain.
     ("datetime-siblings-covered", MEMBER.format("datetime-siblings-outside-the-fingerprint"),
      [('DATETIME_SIBLINGS = ("created_time_dt", "expiration_time_dt")', "DATETIME_SIBLINGS = ()")]),
-    ("all-of-parent-dropped", MEMBER.format("rewritten-root"),
+    ("all-of-parent-dropped", MEMBER.format("bound-chain"),
      [("if name not in DATETIME_SIBLINGS}", 'if name in ("uid", "scopes")}')]),
     ("float-admitted", MEMBER.format("parent-outside-the-identity-domain"),
-     [('    if isinstance(value, float):\n        raise OutOfDomain("float")\n', "")]),
+     [('    if isinstance(value, float):\n        raise OutOfDomain("float")\n',
+       '    if isinstance(value, float):\n        return\n')]),
     ("integer-range-open", "test_the_fingerprint_refuses_what_the_identity_digests_refuse[PD7]",
      [("        if not -MAX_SAFE_INT <= value <= MAX_SAFE_INT:\n", "        if False:\n")]),
     ("member-names-open", "test_the_fingerprint_refuses_what_the_identity_digests_refuse[PD5]",
@@ -79,7 +80,7 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("non-ocsf-delegation-read", REFUSE.format("not-an-ocsf-delegation-object"),
      [('    _string(value.get("uid"), f"{label}.uid")\n', "")]),
     # Narrowing against the bound parent.
-    ("scope-subset-reversed", MEMBER.format("over-scoped-leaf"),
+    ("scope-subset-reversed", MEMBER.format("bound-chain"),
      [('extra = sorted(set(child["scopes"]) - set(parent["scopes"]))',
        'extra = sorted(set(parent["scopes"]) - set(child["scopes"]))')]),
     ("missing-scopes-pass", MEMBER.format("child-without-scopes"),
