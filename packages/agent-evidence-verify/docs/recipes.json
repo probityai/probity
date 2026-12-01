@@ -328,8 +328,8 @@
     },
     {
       "path": "src/agent_evidence_verify/authority_dispatch.py",
-      "bytes": 48071,
-      "sha256": "09cc186461f525068be5592d54ab06646715d54221a99b66b6b87487ec97b55c"
+      "bytes": 48074,
+      "sha256": "b8ea46e4b4247d0ba0bfb744d2afc76f50d6f72d594963a79e6f8bcd4716763b"
     },
     {
       "path": "src/agent_evidence_verify/broker_records.py",
