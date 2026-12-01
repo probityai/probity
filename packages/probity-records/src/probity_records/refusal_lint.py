@@ -394,6 +394,8 @@ NOT_LINTED = {
     "__init__": "re-exports only",
     "__main__": "the command line; it prints what the checks return",
     "authority_registry_vectors": "generates vectors from the checks",
+    "authority_vectors": "generates vectors from the checks",
+    "authority_fuzz_vectors": "generates vectors from the checks",
     "canonical_identity_vectors": "generates vectors from the checks",
     "clock": "the clock protocol; it refuses nothing",
     "clock_lint": "a source lint with its own findings, not a record check",

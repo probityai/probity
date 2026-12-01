@@ -52,9 +52,11 @@ from probity_records import (
     verify_journal,
 )
 from probity_records import canonical as jcs
+from probity_records.authority_fuzz_vectors import fuzz_vectors
 from probity_records.authority_registry_vectors import (
     vectors as authority_registry_vectors,
 )
+from probity_records.authority_vectors import authority_vectors, exception_vectors
 from probity_records.canonical_identity_vectors import (
     vectors as canonical_identity_vectors,
 )
@@ -3399,6 +3401,15 @@ def main(out: Path) -> None:
     )
     (out / "revocation.json").write_text(
         json.dumps(revocation_rows(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "exceptions.json").write_text(
+        json.dumps(exception_vectors(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "authority.json").write_text(
+        json.dumps(authority_vectors(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "authority_fuzz.json").write_text(
+        json.dumps(fuzz_vectors(), indent=2, sort_keys=True) + "\n"
     )
     (out / "verified_identities.json").write_text(
         json.dumps(verified_identity_vectors(), indent=2, sort_keys=True) + "\n"
