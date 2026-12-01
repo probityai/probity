@@ -187,6 +187,11 @@
       "sha256": "fa0fa52efcffc04a349aed4dd988db70550633845604ca4fc78332527e265fae"
     },
     {
+      "path": "src/agent_evidence_verify/adapters/delegation_chain_binding.py",
+      "bytes": 20173,
+      "sha256": "f0124b8daa3d76dac2ef8bc24c161dcf8fe6675375efa266a9b5fe11f2719374"
+    },
+    {
       "path": "src/agent_evidence_verify/adapters/dns_aid_sig.py",
       "bytes": 21477,
       "sha256": "b4a7c092db8cca9efce1e421dd4c2db16b1ceeda6b32df3aca5416ffe14781fd"
@@ -353,8 +358,8 @@
     },
     {
       "path": "src/agent_evidence_verify/core.py",
-      "bytes": 12961,
-      "sha256": "d56e05349bb66cbcccee7f6ee537635748df6f5a4ef1f506bd34cff9c76b7519"
+      "bytes": 13063,
+      "sha256": "634144cd5fe9000e61037a312c75d712f646e37193718b63088199f141093f32"
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
@@ -2864,6 +2869,42 @@
           "path": "examples/agent-identity-statement/history.json",
           "bytes": 2351,
           "sha256": "1a21f9f8cfb3c7a463bdc283955d86707995addee05cc8739caaf2245d44e92b"
+        }
+      ]
+    },
+    {
+      "task": "Check that the delegation an OCSF audit record carries is bound, hop by hop, to parents it narrows, up to a root issuer you pin",
+      "claim_type": "delegation_chain_binding/v1",
+      "case": "examples/delegation-chain-binding/case.json",
+      "policy": "examples/delegation-chain-binding/policy.json",
+      "documentation": "docs/delegation-chain-binding.md",
+      "expected_decision": "supported",
+      "scope": "Synthetic OCSF event export with a three-hop delegation chain; pinned root issuer; the events' own integrity protection is not checked.",
+      "case_id": "bound-chain",
+      "expected_reason": "chain_bound_and_narrowing",
+      "exit_code": 0,
+      "argv": [
+        "agent-evidence-verify",
+        "examples/delegation-chain-binding/case.json",
+        "--policy",
+        "examples/delegation-chain-binding/policy.json",
+        "--json"
+      ],
+      "bindings": [
+        {
+          "path": "examples/delegation-chain-binding/case.json",
+          "bytes": 248,
+          "sha256": "3d3c4646300119001de8e73616aff8df06bd155e57ca83d755ebee64ff77556a"
+        },
+        {
+          "path": "examples/delegation-chain-binding/policy.json",
+          "bytes": 278,
+          "sha256": "fd6eb08054f7c3260c61b934dcb932cf8b2584774ce3e6d2a4fe19d7370c2a9b"
+        },
+        {
+          "path": "examples/delegation-chain-binding/events.json",
+          "bytes": 2965,
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
         }
       ]
     }

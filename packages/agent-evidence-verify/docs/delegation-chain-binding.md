@@ -1,0 +1,109 @@
+# Delegation chain binding
+
+`delegation_chain_binding/v1` asks one question of an OCSF event export: is the delegation an audit record carries
+bound, hop by hop, to parents it narrows, up to a root issued by the issuer the consumer pins?
+
+## Input
+
+The case binds one artifact, the export: a JSON array of OCSF event objects. The assessment names it and pins the
+record and the root:
+
+```json
+{
+  "claim_type": "delegation_chain_binding/v1",
+  "events": "events",
+  "record_uid": "evt-leaf-1",
+  "root": {"issuer_uid": "https://sts.example.com", "uid": "dl-root-1"}
+}
+```
+
+`record_uid` is the audit record's `metadata.uid`. `root.issuer_uid` is required; `root.uid` is optional.
+
+The record's `delegation` (the OCSF `delegation` object of the `ai_operation` profile) is the first link. A link
+names its parent by `parent_uid` and binds the parent's content by `parent_fingerprint`, an OCSF `fingerprint`
+object. The parent is looked up among the `delegation` objects of every event in the export; one delegation riding
+on many events is one object.
+
+`parent_fingerprint` is not an OCSF attribute: OCSF's `delegation` object has `parent_uid` and nothing that binds the
+parent's content. This claim version reads the attribute under that name and with the rule below. If OCSF defines
+the binding under another name or rule, a new claim version reads that and this one is unchanged. A producer that
+does not write `parent_fingerprint` gets `parent_unbound` for every hop: the claim cannot be `supported` for it,
+except for a record whose delegation is itself a root.
+
+## The fingerprint
+
+The fingerprint is SHA-256 over the RFC 8785 (JCS) bytes of the parent delegation object as the export carries it,
+without the Date/Time profile's `created_time_dt` and `expiration_time_dt`. Every other attribute is covered: the
+parent's own `parent_fingerprint` (so each earlier ancestor is bound in turn), its `approvers`, and any attribute
+this claim does not know. Arrays are covered in the order the export lists them. The parent object must lie in the
+identity domain: null, booleans, strings of Unicode scalar values, integers within +-(2^53 - 1), arrays, and objects
+whose member names are printable ASCII, nested at most 64 deep. A parent outside it (a fractional number, say) has no
+fingerprint, so no child can bind it. This is the rule of the `probity-records` identity digests; the tests hold the
+fingerprint to their shared vectors.
+
+The `fingerprint` object must say `algorithm_id` 3 (SHA-256) and `serialization_id` 2 (JCS). Its `value` is read in
+the encoding `encoding_id` names: Hex (either case) when `encoding_id` is 1 or absent, standard Base64 with padding
+(2), or Base64URL without padding (3).
+
+## The walk
+
+From the record's delegation to a root (a delegation with no `parent_uid`), for each hop:
+
+1. **Binding.** Every delegation in the export with the parent's `uid` is fingerprinted, and the one whose
+   fingerprint is the value the child names is the bound parent. The first object with that `uid` is never taken
+   on trust: an export that also holds a widened copy of the parent under the same `uid` still binds the real one.
+2. **Scopes.** The child's `scopes` are a subset of the bound parent's.
+3. **Audience.** The child's `audience` is the parent's. A bound parent with no `audience` is an unscoped
+   delegation (OCSF: issuers that mint unscoped delegations omit it), so any child audience passes.
+4. **Expiry.** The child's `expiration_time` is no later than the parent's.
+
+At the root, its `issuer_uid` (and its `uid`, when pinned) must be the consumer's pin.
+
+## Decisions
+
+| decision | reason | when |
+|---|---|---|
+| `supported` | `chain_bound_and_narrowing` | every hop bound and narrowing; the root is pinned |
+| `contradicted` | `scope_widened` | a bound hop's child holds a scope its parent lacks |
+| `contradicted` | `audience_outside_parent` | a bound hop's child names another audience than its parent |
+| `contradicted` | `expiry_extended` | a bound hop's child expires after its parent |
+| `not_established` | `events_unavailable` | the export is not in the artifact root |
+| `not_established` | `record_absent` | no event has the record's `metadata.uid` |
+| `not_established` | `record_uid_reused` | two different events have it |
+| `not_established` | `record_without_delegation` | the record carries no `delegation` |
+| `not_established` | `parent_unbound` | a hop has `parent_uid` and no `parent_fingerprint` |
+| `not_established` | `fingerprint_algorithm_unsupported` | the fingerprint is not SHA-256 |
+| `not_established` | `fingerprint_serialization_unsupported` | its serialization is absent or not JCS |
+| `not_established` | `fingerprint_encoding_unsupported` | its encoding is Unknown or Other, or absent with a value that is not 64 hex digits |
+| `not_established` | `parent_absent` | no delegation in the export has the parent's `uid` |
+| `not_established` | `parent_differs` | delegations with that `uid` exist and none has the named fingerprint |
+| `not_established` | `scopes_not_comparable` | the child or its bound parent lists no `scopes` |
+| `not_established` | `audience_not_comparable` | the bound parent names an `audience` and the child does not |
+| `not_established` | `expiry_not_comparable` | the child or its bound parent has no `expiration_time` |
+| `not_established` | `chain_uid_repeated` | the walk reaches a `uid` it already passed |
+| `not_established` | `root_unpinned` | the root's `issuer_uid` or `uid` is not the pin |
+
+The walk stops at the first hop whose parent is not bound: nothing above an unbound parent is fixed by the record.
+The first contradicting check is the reason, even above a hop that left a comparison open; when none contradicts,
+the first check that leaves the claim open is. Each hop reports `parent_binding`, `scopes`, `audience` and `expiry`
+checks, and the binding check names the digest the child names and how many objects in the export carry the
+parent's `uid`.
+
+The input is refused (exit 2, no verdict) when the export is not an array of event objects, when any event's
+`delegation` is not an OCSF delegation object (no `uid`, or a mistyped `scopes`, `audience`, `issuer_uid`,
+`parent_uid`, timestamp or `approvers`), when a `parent_fingerprint` comes without `parent_uid`, carries a member
+the OCSF `fingerprint` object lacks, uses an id OCSF does not define, has a caption that disagrees with its id, or
+holds a value its declared encoding cannot hold. These refusals apply to every delegation in the export, including
+ones the record's chain never reaches.
+
+## What it does not show
+
+A fingerprint shows which parent content a child named, not who computed it. Whoever can rewrite the events can
+rewrite a whole chain and recompute every fingerprint, so the binding is as strong as the integrity protection of
+the events (for example a signature over each event), which this claim does not verify. Nothing binds the record's
+own delegation: a record whose `parent_uid` was removed reads as a root, and is `supported` when its own issuer is
+the pinned one. The claim does not compare the record's time with the delegation's expiry, check revocation, or
+judge whether the issuer was entitled to issue the root.
+
+Worked example: `examples/delegation-chain-binding/` (the `bound-chain` vector). Vectors:
+`tests/data/delegation-chain-binding/`, written with their expectations by `scripts/gen-delegation-chain-vectors.py`.

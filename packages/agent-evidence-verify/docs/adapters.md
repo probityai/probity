@@ -300,3 +300,11 @@ evidence attribution once key authority decides it, `co_signed`, `single_signed`
 issuer-signed identity history: the history is one chain under the pinned issuer keys ending at the pinned head,
 and at the decision's instant the version in force listed the key and had not suspended or revoked the agent. The
 key may be named by its SHA-256 or by the RFC 7638 thumbprint a Web Bot Auth signature carries.
+
+## Delegation chain binding
+
+[`delegation_chain_binding/v1`](delegation-chain-binding.md) walks the OCSF delegation an audit record carries up to
+its root: each parent is selected by the fingerprint its child names (SHA-256 over the parent's RFC 8785 bytes), never
+by the first object with its `uid`, and each child's scopes, audience and expiry must lie within the bound parent's,
+up to a root issued by the pinned issuer. A widening hop is `contradicted`; an absent, unbound or different parent
+leaves the chain `not_established`.

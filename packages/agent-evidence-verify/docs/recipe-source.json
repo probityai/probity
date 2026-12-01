@@ -485,6 +485,15 @@
       "documentation": "docs/agent-identity-statement.md",
       "expected_decision": "supported",
       "scope": "Synthetic issuer history with a key rotation and fixture keys; pinned issuer keys and head; no revocation list, no live fetch."
+    },
+    {
+      "task": "Check that the delegation an OCSF audit record carries is bound, hop by hop, to parents it narrows, up to a root issuer you pin",
+      "claim_type": "delegation_chain_binding/v1",
+      "case": "examples/delegation-chain-binding/case.json",
+      "policy": "examples/delegation-chain-binding/policy.json",
+      "documentation": "docs/delegation-chain-binding.md",
+      "expected_decision": "supported",
+      "scope": "Synthetic OCSF event export with a three-hop delegation chain; pinned root issuer; the events' own integrity protection is not checked."
     }
   ]
 }
