@@ -180,9 +180,9 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
      [("    if unreadable:\n", "    if False:\n")]),
     ("root-uid-only-child-counts", MEMBER.format("root-named-by-uid-only"),
      [('            if "parent_fingerprint" not in child:\n                continue\n',
-       '            if "parent_fingerprint" not in child:\n'
-       '                differing.append({"child_uid": child["uid"], "named_sha256": None})\n'
-       "                continue\n")]),
+       ('            if "parent_fingerprint" not in child:\n'
+        '                differing.append({"child_uid": child["uid"], "named_sha256": None})\n'
+        "                continue\n"))]),
     ("root-out-of-domain-matches-anything", MEMBER.format("record-delegation-outside-the-domain-named-by-a-sibling"),
      [("            elif named.hex() != digest:\n",
        "            elif digest is not None and named.hex() != digest:\n")]),
@@ -191,12 +191,12 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("root-rule-needs-uid-pin", MEMBER.format("fabricated-root-against-the-issuer-pin"),
      [("    if objects or differing:\n", '    if "uid" in root_pin and (objects or differing):\n')]),
     ("root-unreadable-before-differing", MEMBER.format("root-bound-elsewhere-and-unreadable"),
-     [('    if objects or differing:\n        return {**root, **evidence, "status": "unavailable", '
-       '"reason": "root_uid_reused"}\n    if unreadable:\n',
-       '    if unreadable:\n        return {**root, **evidence, "status": "unavailable", '
-       '"reason": "root_fingerprint_unreadable"}\n    if objects or differing:\n'),
-      ('not reading it.\n        return {**root, **evidence, "status": "unavailable", '
-       '"reason": "root_fingerprint_unreadable"}\n',
+     [(('    if objects or differing:\n        return {**root, **evidence, "status": "unavailable", '
+        '"reason": "root_uid_reused"}\n    if unreadable:\n'),
+       ('    if unreadable:\n        return {**root, **evidence, "status": "unavailable", '
+        '"reason": "root_fingerprint_unreadable"}\n    if objects or differing:\n')),
+      (('not reading it.\n        return {**root, **evidence, "status": "unavailable", '
+        '"reason": "root_fingerprint_unreadable"}\n'),
        'not reading it.\n        return {**root, **evidence, "status": "unavailable", "reason": "root_uid_reused"}\n')]),
     # The content pin.
     ("content-pin-ignored", MEMBER.format("fabricated-root-against-a-content-pin"),

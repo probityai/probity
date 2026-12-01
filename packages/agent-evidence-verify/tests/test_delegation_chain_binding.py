@@ -711,7 +711,8 @@ def test_honest_root_exports_stay_supported(payload: str, pin: str, expected: tu
 
 
 def test_the_verdict_reads_the_root_check_by_its_id() -> None:
-    checks = [{"id": "root", "uid": "r", "hops": 2, "status": "pass"}, {"id": "extra", "status": "pass"}]
+    # A later check that carries hops of its own: a verdict that reads the last check gives the zero-hop reason.
+    checks = [{"id": "root", "uid": "r", "hops": 2, "status": "pass"}, {"id": "extra", "hops": 0, "status": "pass"}]
     assert dcb._verdict(checks) == ("supported", "chain_bound_and_narrowing")
 
 
