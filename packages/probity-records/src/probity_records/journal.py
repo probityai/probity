@@ -35,7 +35,7 @@ from .core import (
     value_key,
 )
 from .governance import GOVERNANCE_STEP, check_step
-from .grants import body_problem, chain_digests, grant_digest, spend_of
+from .grants import body_problem, chain_digests, grant_digest, spend_of, ts
 from .identifiers import identifier, same_identifier
 from .identity import AUTONOMOUS, check_principals, sponsor_id, strict_shortfall
 from .possession import DEFAULT_SKEW, duplicate_proofs
@@ -763,6 +763,36 @@ def _check_custody(checkpoint: Mapping[str, Any] | None, supplied: bool, signer_
             failures.append(f"key_custody_differs:{kid[:12]}:{stated.get('backend')}:{want}")
 
 
+def _checkpoint_against(cp: Mapping[str, Any], count: int, head: str, run: str | None, failures: list[str]) -> str:
+    """A verified checkpoint against the journal: ``matches`` when it counts ``count`` lines ending at ``head``,
+    ``mismatch`` otherwise; a ``run`` it must name and does not is a failure either way."""
+    if cp["count"] != count:
+        failures.append(f"checkpoint_count_mismatch:{cp['count']}:{count}")
+        outcome = "mismatch"
+    elif cp["head"] != head:
+        failures.append("checkpoint_head_mismatch")
+        outcome = "mismatch"
+    else:
+        outcome = "matches"
+    if run is not None and cp.get("run") != run:
+        failures.append(f"checkpoint_run_mismatch:{cp.get('run')}:{run}")
+    return outcome
+
+
+def _checkpoint_signer_problems(cp: Mapping[str, Any], signer_id: str, delegations: Mapping[str, Delegation],
+                                trust: Trust | None) -> list[str]:
+    """Why the trust refuses the checkpoint's signer: the checkpoint is the statement that rules out truncation, so its
+    signer is held to every rule a line's signer is held to (``signer_problems``: a session key's certified window, the
+    key, its permit and its certifying root each revoked at or before the checkpoint's ``at``). Those rules are judged at
+    an instant, so an ``at`` outside the timestamp grammar is refused first (``grant_use_time_invalid``, the code
+    ``check_signed_record`` gives a record whose ``at`` is no instant), never read as some other instant or raised."""
+    try:
+        ts(cp.get("at"))
+    except ValueError:
+        return ["grant_use_time_invalid"]
+    return signer_problems(cp, signer_id, delegations.get(signer_id), trust)
+
+
 @contextmanager
 def _run_stage(failures: list[str]) -> Iterator[None]:
     """A stage of the run outside the per-line guard: one that raises refuses the run (``record_check_raised``), never a
@@ -797,6 +827,13 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     chain head's ``issuedAt`` is listed in ``notEstablished`` as ``revocation_not_current`` and keeps the verdict from
     ``PASS``: no list issued before ``at`` can hold a revocation in force at ``at``. ``revocationHead`` names the head
     every revocation verdict is relative to.
+
+    The checkpoint is the statement that rules out truncation, so its signer is held to every rule a line's signer is,
+    at the checkpoint's own ``at``: a key the trust refuses as a line signer (revoked by then, a session key outside its
+    certified window or whose root is revoked by then) signs no checkpoint, and an ``at`` outside the timestamp grammar
+    is refused before any of them. Each refusal is a failure ``checkpoint:<code>``, the code a line gets, and the
+    checkpoint is ``invalid``. With a chain pinned, a checkpoint whose ``at`` is later than the chain head's ``issuedAt``
+    is listed in ``notEstablished`` as ``checkpoint:revocation_not_current`` and keeps the verdict from ``PASS``.
 
     Nothing a record holds makes this raise: a line that is not UTF-8, a checkpoint or note of any shape, a certificate
     of any content, a check that raises (its line, or the run when the stage is not a line, is refused as
@@ -854,16 +891,15 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
                 if not isinstance(cp, dict):
                     cp = None
                     raise ValueError("record_statement_malformed")
-                if cp["count"] != len(lines):
-                    failures.append(f"checkpoint_count_mismatch:{cp['count']}:{len(lines)}")
-                    checkpoint = "mismatch"
-                elif cp["head"] != prev:
-                    failures.append("checkpoint_head_mismatch")
-                    checkpoint = "mismatch"
+                refused = _checkpoint_signer_problems(cp, cp_signer, delegations, trust)
+                if refused:
+                    # A checkpoint whose signer the trust refuses states nothing: its count, head and custody included.
+                    failures.extend(f"checkpoint:{p}" for p in refused)
+                    cp = None
                 else:
-                    checkpoint = "matches"
-                if run is not None and cp.get("run") != run:
-                    failures.append(f"checkpoint_run_mismatch:{cp.get('run')}:{run}")
+                    if revocation == "checked" and trust is not None and not trust.revocation_current(cp["at"]):
+                        not_established.append("checkpoint:revocation_not_current")
+                    checkpoint = _checkpoint_against(cp, len(lines), prev, run, failures)
             except (ValueError, KeyError, TypeError) as exc:
                 failures.append(f"checkpoint_invalid:{exc}")
                 checkpoint = "invalid"

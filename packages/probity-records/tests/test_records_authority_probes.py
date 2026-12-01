@@ -1150,7 +1150,8 @@ def test_a_current_chain_passes_and_a_chain_older_than_the_record_does_not() -> 
         trust=Trust(revocations=RevocationState.from_lists(stale, [RLROOT.key_id])),
     )
     assert out["verdict"] == "NOT_ESTABLISHED" and out["notEstablished"] == [
-        "line_1:revocation_not_current"
+        "line_1:revocation_not_current",
+        "checkpoint:revocation_not_current",
     ]
 
 

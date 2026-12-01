@@ -8,6 +8,19 @@
   was issued before a line's `at` cannot hold a revocation in force at that time: the line is listed in
   `notEstablished` as `revocation_not_current` and the run is `NOT_ESTABLISHED`. `revocationHead` names the head every
   revocation verdict is relative to. A trust that both pins and waives is refused.
+- **Fixed: a checkpoint signed by a key the trust refuses ruled out truncation.** The journal checkpoint is the one
+  statement that rules out a cut tail, yet both readers accepted it from any pinned or certified key: a key revoked
+  before the checkpoint's `at`, a session key outside its certified window, or one whose certifying root was revoked
+  signed the checkpoint of a journal whose last lines were deleted, and the run was `PASS` with revocation `checked`.
+  The checkpoint's signer is now held to every rule a line's signer is held to (`signer_problems`), at the checkpoint's
+  own `at`, and an `at` outside the timestamp grammar is refused first. Each refusal is a failure
+  `checkpoint:<code>` (`checkpoint:signer_key_revoked`, `checkpoint:signer_root_key_revoked`,
+  `checkpoint:session_key_used_outside_its_certified_window`, `checkpoint:permit_revoked`,
+  `checkpoint:grant_use_time_invalid`), `checkpoint` is `invalid`, and the custody of a refused checkpoint is not
+  judged. With a chain pinned, a checkpoint whose `at` is later than the chain head is listed in `notEstablished` as
+  `checkpoint:revocation_not_current`. `checkpoint` is a location of the refusal-code grammar, like `line_<n>`. The
+  TypeScript reader applies the same signer rules to the checkpoint, and a checkpoint or a line later than a pinned
+  chain's head keeps its run from `PASS` there too.
 - **Fixed: a session key certified for another hierarchy signed records.** The three hierarchies of
   `probity-key-delegation/v2` are disjoint, but both record readers took any session key a pinned root certified, so a
   key certified for `identity`, or for `authority` under customer custody (which gets round "a record root is never

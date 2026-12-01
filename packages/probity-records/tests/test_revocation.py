@@ -742,7 +742,11 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )
     assert report["verdict"] == "FAIL"
-    assert sum("signer_key_revoked" in f for f in report["failures"]) == 3
+    # the three lines, and the checkpoint the same revoked key signed after its revocation
+    assert [f for f in report["failures"] if "signer_key_revoked" in f] == [
+        "line_1:signer_key_revoked", "line_2:signer_key_revoked", "line_3:signer_key_revoked",
+        "checkpoint:signer_key_revoked",
+    ]
     approver_out = Trust(
         revocations=RevocationState.from_lists(
             [_list(root, 1, [_entry("key", approver.key_id, reason="left")])],
@@ -769,7 +773,9 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
     empty = Trust(revocations=RevocationState.from_lists([], {root.key_id}), quorum_policies=policies)
     stale = verify_journal(tmp_path, [gate.public_pem()], journal.checkpoint(), trust=empty)
     assert (stale["verdict"], stale["failures"], stale["revocation"]) == ("NOT_ESTABLISHED", [], "checked")
-    assert stale["notEstablished"] == [f"line_{n}:revocation_not_current" for n in (1, 2, 3)]
+    assert stale["notEstablished"] == [
+        *(f"line_{n}:revocation_not_current" for n in (1, 2, 3)), "checkpoint:revocation_not_current"
+    ]
     # a freshness list issued after every line: current, nothing revoked
     fresh = _list(root, 1, [], issued_at=iso_now(SYSTEM_CLOCK, 60))
     clean = Trust(revocations=RevocationState.from_lists([fresh], {root.key_id}), quorum_policies=policies)

@@ -38,7 +38,7 @@ HEAD = re.compile(r"^[a-z][a-z0-9]*[-_]")
 #: A location a verifier puts before a code (``line_3:intent_without_permit``): the journal line, the session key
 #: certificate line, the approval binding, the revocation entry, the principal role. It is never a code itself:
 #: ``refusal_codes`` refuses a registry that holds a code of this form, and ``refusal_codes.code_of`` skips it.
-LOCATION = re.compile(r"(line|keys_line|binding|entry)_\d+|principal_(user|agent|sponsor|approver)")
+LOCATION = re.compile(r"(line|keys_line|binding|entry)_\d+|principal_(user|agent|sponsor|approver)|checkpoint")
 
 
 @dataclass(frozen=True)
