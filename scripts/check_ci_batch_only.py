@@ -488,8 +488,10 @@ class _Queue:
                         self.strategy(job.get("strategy"), scope, job_id)):
                 if why:
                     self.findings.append(f"{where} can be skipped in the merge queue: {why}")
-            self.reader((scope.wf.name, job_id, None), [job.get("env"), job.get("with")], f"{where} env or with",
-                        scope, job_id)
+            # A local called workflow's inputs are bound and followed into it, so its with: is not a read here.
+            local = isinstance(job.get("uses"), str) and job["uses"].startswith("./")
+            self.reader((scope.wf.name, job_id, None), [job.get("env"), None if local else job.get("with")],
+                        f"{where} env or with", scope, job_id)
             if "uses" in job:
                 self.call(job, scope, job_id, ctx, stack)
             self.steps(job.get("steps"), f"{where}", scope, job_id, ctx, stack)
@@ -523,9 +525,10 @@ class _Queue:
                 if why:
                     self.findings.append(f"{label} can be skipped in the merge queue: {why}")
             name = step.get("id", step.get("name", str(i)))
-            self.reader((scope.wf.name, job_id, f"{via}{name}"), [step.get("run"), step.get("env"), step.get("with")],
-                        label, scope, job_id)
             uses = step.get("uses")
+            local = isinstance(uses, str) and uses.startswith("./")
+            self.reader((scope.wf.name, job_id, f"{via}{name}"),
+                        [step.get("run"), step.get("env"), None if local else step.get("with")], label, scope, job_id)
             if isinstance(uses, str) and uses.startswith("./"):
                 self.action(uses, step, label, scope, job_id, ctx, stack)
 

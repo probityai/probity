@@ -353,6 +353,11 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         ):
             with self.subTest(label=label):
                 self.assertRefused(queue(f"  a:\n    uses: {uses}\n", files), words)
+        echo = ("on:\n  workflow_call:\n    inputs:\n      ev:\n        type: string\njobs:\n  x:\n    steps:\n"
+                "      - run: echo ${{ inputs.ev }}\n")
+        self.assertRefused(queue("  a:\n    uses: ./.github/workflows/b.yml\n    with:\n      ev: ${{ github.event_name }}\n",
+                                 {"b.yml": echo}), "job x step 1 can act differently", "inputs.ev")
+        self.assertEqual(queue("  a:\n    uses: ./.github/workflows/b.yml\n    with:\n      ev: fixed\n", {"b.yml": echo}), [])
         steps = "on: workflow_call\njobs:\n  x:\n    steps:\n      - if: github.event_name == 'push'\n        run: y\n"
         self.assertRefused(queue("  a:\n    uses: ./.github/workflows/b.yml\n", {"b.yml": steps}), "job x step 1")
 
@@ -391,6 +396,7 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             ("event payload", "  a:\n    steps:\n      - run: jq . \"$GITHUB_EVENT_PATH\"\n"),
             ("step env", "  a:\n    steps:\n      - env:\n          R: ${{ github.ref }}\n        run: x\n"),
             ("action input", "  a:\n    steps:\n      - uses: some/action@v1\n        with:\n          e: ${{ github.event.action }}\n"),
+            ("remote workflow input", "  a:\n    uses: o/r/.github/workflows/x.yml@v1\n    with:\n      e: ${{ github.event_name }}\n"),
             ("whole context", "  a:\n    steps:\n      - run: echo '${{ toJSON(github) }}'\n"),
             ("job env", "  a:\n    env:\n      E: ${{ github.event_name }}\n    steps:\n      - run: x\n"),
             ("event-derived output", "  s:\n    outputs:\n      ev: ${{ github.event_name }}\n"
