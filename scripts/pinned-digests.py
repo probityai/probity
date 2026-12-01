@@ -173,7 +173,7 @@ def update(pins: list[Pin], generators: list[dict] | None = None) -> int:
             commands.setdefault(command, []).append(pin)
     for command, owned in commands.items():
         print(f"recording {', '.join(sorted({p.source for p in owned}))}: {command}", file=sys.stderr)
-        if subprocess.run(shlex.split(command), cwd=ROOT).returncode != 0:
+        if subprocess.run(shlex.split(command), cwd=ROOT, check=False).returncode != 0:
             print(f"the recorder failed: {command}", file=sys.stderr)
             refused += len(owned)
     for pin in pins:
