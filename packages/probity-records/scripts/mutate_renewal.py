@@ -30,11 +30,13 @@ MUTANTS = {
         "        if False:\n            return False",
     ),
     "facts-unvalidated": (
-        '        _int(self.epoch, "epoch"), _int(self.newest_ms, "newest_ms"), _int(self.skew_ms, "skew_ms")\n'
-        "        if not isinstance(self.judged, frozenset):\n"
-        '            raise RenewalError("renewal_digest_invalid", "judged is a set of digests")\n'
-        "        for digest in self.judged:\n"
-        '            _digest(digest, "a judged request")\n',
+        (
+            '        _int(self.epoch, "epoch"), _int(self.newest_ms, "newest_ms"), _int(self.skew_ms, "skew_ms")\n'
+            "        if not isinstance(self.judged, frozenset):\n"
+            '            raise RenewalError("renewal_digest_invalid", "judged is a set of digests")\n'
+            "        for digest in self.judged:\n"
+            '            _digest(digest, "a judged request")\n'
+        ),
         "        pass\n",
     ),
     # dead requests
@@ -54,47 +56,63 @@ MUTANTS = {
         '    if not isinstance(body["code"], str):',
     ),
     "writer-code-open": (
-        '            "requestDigest": request_digest, "type": REFUSAL_TYPE}  # fmt: skip\n'
-        "    _string_names(body)\n    check_refusal_body(body)\n",
-        '            "requestDigest": request_digest, "type": REFUSAL_TYPE}  # fmt: skip\n'
-        "    _string_names(body)\n",
+        (
+            '            "requestDigest": request_digest, "type": REFUSAL_TYPE}  # fmt: skip\n'
+            "    _string_names(body)\n    check_refusal_body(body)\n"
+        ),
+        (
+            '            "requestDigest": request_digest, "type": REFUSAL_TYPE}  # fmt: skip\n'
+            "    _string_names(body)\n"
+        ),
     ),
     "refusal-root-unchecked": (
-        "            root.verify(sig, message)\n"
-        "        except InvalidSignature:\n"
-        "            continue\n"
-        '        if body["authority"] != key_id(root):\n'
-        '            raise RenewalError("renewal_authority_mismatch", "authority names another key")\n'
-        "        return body\n"
-        '    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")',
-        "            pass\n"
-        "        except InvalidSignature:\n"
-        "            continue\n"
-        '        if body["authority"] != key_id(root):\n'
-        '            raise RenewalError("renewal_authority_mismatch", "authority names another key")\n'
-        "        return body\n"
-        '    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")',
+        (
+            "            root.verify(sig, message)\n"
+            "        except InvalidSignature:\n"
+            "            continue\n"
+            '        if body["authority"] != key_id(root):\n'
+            '            raise RenewalError("renewal_authority_mismatch", "authority names another key")\n'
+            "        return body\n"
+            '    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")'
+        ),
+        (
+            "            pass\n"
+            "        except InvalidSignature:\n"
+            "            continue\n"
+            '        if body["authority"] != key_id(root):\n'
+            '            raise RenewalError("renewal_authority_mismatch", "authority names another key")\n'
+            "        return body\n"
+            '    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")'
+        ),
     ),
     # type before members, version 2
     "type-before-members": (
-        "    if not _is(kind, REQUEST_TYPE):\n"
-        '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n'
-        "    if set(body) != _REQUEST:\n"
-        '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n',
-        "    if set(body) != _REQUEST:\n"
-        '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n'
-        "    if not _is(kind, REQUEST_TYPE):\n"
-        '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n',
+        (
+            "    if not _is(kind, REQUEST_TYPE):\n"
+            '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n'
+            "    if set(body) != _REQUEST:\n"
+            '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n'
+        ),
+        (
+            "    if set(body) != _REQUEST:\n"
+            '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n'
+            "    if not _is(kind, REQUEST_TYPE):\n"
+            '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n'
+        ),
     ),
     "request-domain-v1": (
         'REQUEST_DOMAIN = b"probity-instance-renewal-v2\\x00"',
         'REQUEST_DOMAIN = b"probity-instance-renewal-v1\\x00"',
     ),
     "grant-epoch-unchecked": (
-        '_int(body["issuedAt"], "issuedAt"), _int(body["epoch"], "epoch")\n    _text(body["instance"], "instance"), '
-        '_digest(body["requestDigest"], "requestDigest")\n    lease',
-        '_int(body["issuedAt"], "issuedAt")\n    _text(body["instance"], "instance"), '
-        '_digest(body["requestDigest"], "requestDigest")\n    lease',
+        (
+            '_int(body["issuedAt"], "issuedAt"), _int(body["epoch"], "epoch")\n    _text(body["instance"], "instance"), '
+            '_digest(body["requestDigest"], "requestDigest")\n    lease'
+        ),
+        (
+            '_int(body["issuedAt"], "issuedAt")\n    _text(body["instance"], "instance"), '
+            '_digest(body["requestDigest"], "requestDigest")\n    lease'
+        ),
     ),
     # the successor a grant certifies
     "successor-unchecked": (
@@ -110,10 +128,14 @@ MUTANTS = {
         "    if cert.counter != req.counter:",
     ),
     "successor-missing-accepted": (
-        "        if req.successor is not None:\n"
-        '            raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant',
-        "        if False:\n"
-        '            raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant',
+        (
+            "        if req.successor is not None:\n"
+            '            raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant'
+        ),
+        (
+            "        if False:\n"
+            '            raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant'
+        ),
     ),
     # member names JCS would print as strings
     "renewal-keys-open": ("                if not isinstance(name, str):\n", "                if False:\n"),
