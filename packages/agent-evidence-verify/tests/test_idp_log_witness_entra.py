@@ -158,11 +158,14 @@ def test_the_documented_three_queries_merge_into_one_export(tmp_path: Path) -> N
     to its last page, with their value arrays concatenated."""
     def query(types: set[str]) -> list[dict]:
         return [r for r in FULL["value"] if set(r["signInEventTypes"]) <= types]
+    managed_app = "abcdabcd-1111-4222-8333-944455566677"
     managed = copy.deepcopy(FULL["value"][SERVICE_ROW]) | {
-        "id": OTHER, "signInEventTypes": ["managedIdentity"], "servicePrincipalId": OTHER}
+        "id": OTHER, "appId": managed_app, "signInEventTypes": ["managedIdentity"],
+        "servicePrincipalId": OTHER}
     merged = (query({"interactiveUser", "nonInteractiveUser"}) + query({"servicePrincipal"})
               + [managed])
-    records = [record("user"), record("service"), record("service", subject=OTHER)]
+    records = [record("user"), record("service"),
+               record("service", client=managed_app, subject=OTHER)]
     assert outcome(judge(tmp_path, records, merged)) == SUPPORTED
     # The service query left out of the merge while the declaration still names its type: the
     # reader cannot see the gap, which is why the declaration must name only queries that ran.
