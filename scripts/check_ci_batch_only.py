@@ -25,7 +25,7 @@ if: is read as its chain of && operands, and each operand must either:
 
 - read only values that do not change with the event (needs.<job>.result, an output of a
   needed job computed only from such values, steps, matrix, strategy, job, runner, vars,
-  constants and the status functions); such an operand has the same value on every event, so
+  hashFiles, constants and the status functions); such an operand has the same value on every event, so
   it is not evaluated, and a skip it causes is not tied to the event; or
 - evaluate to true in that context.
 
@@ -466,7 +466,9 @@ class _Queue:
                     seen: frozenset = frozenset()) -> bool:
         root = path[0]
         if root == "()":
-            return path[1] in wx.STATUS_FUNCTIONS
+            # hashFiles reads the workspace: the checked-out commit and what earlier steps wrote. Every earlier
+            # step is itself scanned for event reads, the same ground on which steps.* is event-independent.
+            return path[1] in wx.STATUS_FUNCTIONS or path[1] == "hashfiles"
         if root == "steps":
             # A reviewed event reader's step is independent only through its outcome and its reviewed outputs.
             readers = [s for (w, j, s) in EVENT_READERS if w == scope.wf.name and j.lower() == job_id.lower()]

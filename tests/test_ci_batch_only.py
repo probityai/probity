@@ -158,8 +158,8 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
             "${{ needs.x.outputs.run == 'true' || github.event_name == 'push' }}",
             "${{ github.actor == 'someone' }}",
             "${{ env.RUN == 'true' }}",
-            "${{ hashFiles('x') != '' }}",
             "${{ inputs.run }}",
+            "${{ hashFiles(github.event_name) != '' }}",
             # contains and fromJSON are outside the proven subset; write == joined by || instead
             "${{ contains(fromJSON('[\"push\",\"merge_group\"]'), github.event_name) }}",
         ):
@@ -192,7 +192,9 @@ class EveryJobRunsInTheQueue(unittest.TestCase):
         # every event alike, so the queue still runs whatever a push runs.
         for condition in ("false", "${{ 0x0 }}", "${{ -0 }}", "${{ fromJSON('NaN') }}", "${{ format('{5}') }}",
                           "${{ +1 }}", "${{ case(vars.A == 'x', true, false) }}", "${{ vars.A == 'x' && false }}",
-                          "${{ always() && vars.SKIP != 'true' }}"):
+                          "${{ always() && vars.SKIP != 'true' }}",
+                          # hashFiles reads the checked-out tree and what earlier, scanned steps wrote
+                          "${{ hashFiles('x') != '' }}", "${{ hashFiles(matrix.dir, 'b/**') == '' }}"):
             with self.subTest(condition=condition):
                 self.assertEqual(job_if(condition), [])
         # An event-dependent conjunct beside it is still proved on its own.
