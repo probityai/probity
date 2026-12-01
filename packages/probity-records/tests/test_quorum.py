@@ -181,7 +181,7 @@ def test_grant_that_requires_approval_is_satisfied_by_a_quorum(tmp_path) -> None
         )
     ]
     evidence = {
-        **grant_evidence(chain, ARGS),
+        **grant_evidence(chain, ARGS, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-1", "method": "dpop"}),
         "quorum": count_votes(
             policy, req, [_vote(keys, "ops", req), _vote(keys, "finance", req)], AT
         ).evidence(policy, req),

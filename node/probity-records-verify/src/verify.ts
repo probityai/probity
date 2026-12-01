@@ -1275,9 +1275,14 @@ function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], whe
     if (o !== "ok") problems.push(`${where}:grant_approval_failed:${o}`);
   } else if (v.decision !== "allow") problems.push(`${where}:grant_${v.decision}:${v.reason}`);
   if (v.grantDigest && v.grantDigest !== pred.grantDigest) problems.push(`${where}:grant_digest_differs_from_record`);
-  if ("possession" in ev && v.grantDigest) {
-    const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf);
-    if (p) problems.push(`${where}:${p}`);
+  if (v.grantDigest) {
+    // Every grant names a cnf key, so an allow under it rests on a proof by that key: a record that leaves the proof
+    // out is a bearer presentation, never a clean one (authority._check_grant).
+    if (!Object.hasOwn(ev, "possession")) problems.push(`${where}:possession_record_missing`);
+    else {
+      const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf);
+      if (p) problems.push(`${where}:${p}`);
+    }
   }
   return true;
 }

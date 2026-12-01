@@ -231,7 +231,7 @@ def _journal(
                 phase="authorize",
                 decision="allow",
                 reason=GRANT_ALLOW,
-                authority=grant_evidence(chain, args, CTX),
+                authority=grant_evidence(chain, args, CTX, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": f"proof-{n}", "method": "dpop"}),
                 grant_digest=verdict["grantDigest"],
                 **common,
             ),

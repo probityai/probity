@@ -1213,11 +1213,12 @@
     "expected": {
       "checkpoint": "matches",
       "failures": [
+        "line_1:possession_record_missing",
         "line_2:open_intent_no_effect_record:304d93b8771e"
       ],
       "records": 2,
       "verdict": "FAIL",
-      "verified": 2
+      "verified": 1
     },
     "id": "GV16",
     "journal": [
@@ -1291,11 +1292,12 @@
     "expected": {
       "checkpoint": "matches",
       "failures": [
+        "line_1:possession_record_missing",
         "line_2:open_intent_no_effect_record:304d93b8771e"
       ],
       "records": 2,
       "verdict": "FAIL",
-      "verified": 2
+      "verified": 1
     },
     "id": "GV17",
     "journal": [
