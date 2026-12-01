@@ -188,7 +188,7 @@ def test_a_journal_signed_through_a_kms_backend_verifies_and_names_its_custody(
     journal = Journal(tmp_path, key, clock=SYSTEM_CLOCK)
     journal.append("https://example.test/t", "s", "0" * 64, {"phase": "note"})
     cp = journal.checkpoint()
-    trust = Trust(key_custody={key.key_id: "gcp-kms"})
+    trust = Trust(key_custody={key.key_id: "gcp-kms"}, waive_revocation=True)
     assert (
         verify_journal(tmp_path, [key.public_pem()], cp, trust=trust)["verdict"]
         == "PASS"
@@ -214,7 +214,7 @@ def test_delegated_session_key_signs_large_records_under_a_kms_root(tmp_path) ->
         tmp_path,
         [root.public_pem()],
         journal.checkpoint(),
-        trust=Trust(key_custody={root.key_id: "aws-kms"}),
+        trust=Trust(key_custody={root.key_id: "aws-kms"}, waive_revocation=True),
     )
     assert out["verdict"] == "PASS", out["failures"]
     # the session key alone is not trusted: without the root pinned nothing verifies
@@ -267,7 +267,9 @@ def test_rotation_records_each_certificate_once(tmp_path) -> None:
     )  # reopening with the same key adds nothing
     assert len((tmp_path / KEYS_FILE).read_text().splitlines()) == 2
     assert (
-        verify_journal(tmp_path, [root.public_pem()], journal.checkpoint())["verdict"]
+        verify_journal(tmp_path, [root.public_pem()], journal.checkpoint(), trust=Trust(waive_revocation=True))[
+            "verdict"
+        ]
         == "PASS"
     )
 

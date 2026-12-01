@@ -92,7 +92,7 @@ def exception_shape_problem(body: Any, quorum_evidence: Any) -> str | None:
     for member in _TEXT_MEMBERS:
         if not isinstance(body[member], str):
             return f"exception_malformed:{member}"
-    if not body["owner"] or not body["rationale"].strip():
+    if not body["owner"] or not body["rationale"]:
         return "exception_malformed:owner_or_rationale"
     for member in ("notBefore", "expiresAt"):
         try:

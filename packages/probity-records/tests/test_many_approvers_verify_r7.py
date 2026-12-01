@@ -336,11 +336,13 @@ def revoked_signer_rows() -> list[dict[str, Any]]:
                                   ("agent", "agent", str(FULL["agent"]["clientId"]))):
             entry = {"kind": kind, "id": ident, "revokedAt": "2020-01-01T00:00:00Z", "reason": "left"}
             lists = [sign_revocations(root, list_id="rl", seq=1, issued_at="2020-01-02T00:00:00Z", entries=[entry])]
-            t = dataclasses.replace(trust, revocations=RevocationState.from_lists(lists, [root.key_id]))
+            t = dataclasses.replace(trust, revocations=RevocationState.from_lists(lists, [root.key_id]),
+                                    waive_revocation=False)  # a pinned chain, so nothing is waived
             full = verify_journal(tmp, [g.GATE.public_pem()], checkpoint, trust=t)
             rows.append({"id": f"R{len(rows) + 1} {name} revoked before the record", "journal": lines,
                          "checkpoint": checkpoint, "keys": [g.GATE.public_pem().decode()],
-                         "trust": {**doc, "revocations": {"rootKeyIds": [root.key_id], "lists": lists}},
+                         "trust": {**{k: v for k, v in doc.items() if k != "waiveRevocation"},
+                                   "revocations": {"rootKeyIds": [root.key_id], "lists": lists}},
                          "expected": {k: full[k] for k in ("verdict", "records", "verified", "failures",
                                                            "checkpoint")}})
     return rows

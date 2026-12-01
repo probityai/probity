@@ -135,7 +135,7 @@ def test_approved_exception_verifies_offline(tmp_path) -> None:
     gate, journal = _record(
         tmp_path, body, _votes(keys, policy, exception_digest(body)), policy
     )
-    trust = Trust(quorum_policies={"exceptions-high": policy})
+    trust = Trust(quorum_policies={"exceptions-high": policy}, waive_revocation=True)
     report = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )
@@ -144,7 +144,7 @@ def test_approved_exception_verifies_offline(tmp_path) -> None:
 
 def test_expired_or_underapproved_exception_fails_offline(tmp_path) -> None:
     keys, policy = _policy()
-    trust = Trust(quorum_policies={"exceptions-high": policy})
+    trust = Trust(quorum_policies={"exceptions-high": policy}, waive_revocation=True)
     expired = _exception(
         "2026-07-01T00:00:00Z"
     )  # the record's own time is now, after expiry
@@ -227,7 +227,7 @@ def test_workflow_steps_are_signed_records_with_risk_routing(tmp_path) -> None:
             rationale="DPIA reviewed",
         ),
     )
-    trust = Trust(quorum_policies={"exceptions-high": policy})
+    trust = Trust(quorum_policies={"exceptions-high": policy}, waive_revocation=True)
     report = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )

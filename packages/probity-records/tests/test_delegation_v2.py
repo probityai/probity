@@ -9,6 +9,7 @@ from pathlib import Path
 
 import pytest
 from probity_records import Journal, Signer, sign_permit, verify_journal, verify_permit
+from probity_records.authority import Trust
 from probity_records.clock import FixedClock, from_datetime
 from probity_records.delegation_vectors import CASES, check, vectors
 from probity_records.signing import (
@@ -123,7 +124,9 @@ def test_a_record_signed_at_the_notafter_instant_is_outside_the_window(
     )
     early.append("https://example.test/t", "s", "0" * 64, {"phase": "note"})
     assert (
-        verify_journal(inside, [root.public_pem()], early.checkpoint())["verdict"]
+        verify_journal(inside, [root.public_pem()], early.checkpoint(), trust=Trust(waive_revocation=True))[
+            "verdict"
+        ]
         == "PASS"
     )
 

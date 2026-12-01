@@ -20,7 +20,10 @@ from probity_records import Journal, Signer, verify_journal
 from probity_records import journal as journal_mod
 from probity_records import witness as w
 from probity_records.clock import FixedClock, from_datetime
+from probity_records.authority import Trust
 from probity_records.journal import JOURNAL_FILE, KEYS_FILE, TORN_TAIL_TYPE
+
+WAIVED = Trust(waive_revocation=True)  # no revocation list is pinned here: the auditor waives revocation
 from probity_records.otel import AuditStream, export_journal
 from probity_records.signing import DelegationScope, delegate
 
@@ -77,7 +80,7 @@ def test_the_next_append_cuts_the_torn_tail_and_the_journal_verifies(tmp_path: P
     assert _seqs(tmp_path / JOURNAL_FILE) == [1, 2, 3, 4, 5]
     assert _types(tmp_path / JOURNAL_FILE) == ["step", "step", "step", "torn", "step"]
     assert [s["predicate"].get("i") for s in restarted.statements()] == [0, 1, 2, None, 99]
-    out = verify_journal(tmp_path, [signer.public_pem()], restarted.checkpoint())
+    out = verify_journal(tmp_path, [signer.public_pem()], restarted.checkpoint(), trust=WAIVED)
     assert (out["verdict"], out["records"], out["verified"], out["tornTailBytes"]) == ("PASS", 5, 5, 0), out["failures"]
     assert out["tornTails"] == [{"afterSeq": 3, "bytes": len(torn), "line": 4}]
 
@@ -179,13 +182,13 @@ def test_a_torn_certificate_is_not_read_and_the_next_certificate_cuts_it(tmp_pat
     second = _delegated(root)
     line = json.dumps(second.certificate, sort_keys=True, separators=(",", ":")).encode()
     keys.write_bytes(keys.read_bytes() + line[: len(line) // 2])  # the certificate write was killed
-    out = verify_journal(tmp_path, [root.public_pem()], journal.checkpoint())
+    out = verify_journal(tmp_path, [root.public_pem()], journal.checkpoint(), trust=WAIVED)
     assert out["verdict"] == "PASS", out["failures"]
     journal.rotate(second)  # the restarted writer certifies the key again before it signs
     _append(journal, 1, start=1)
     rows = [json.loads(row) for row in keys.read_bytes().splitlines()]
     assert len(rows) == 2 and rows[1] == second.certificate and keys.read_bytes().endswith(b"\n")
-    out = verify_journal(tmp_path, [root.public_pem()], journal.checkpoint())
+    out = verify_journal(tmp_path, [root.public_pem()], journal.checkpoint(), trust=WAIVED)
     assert (out["verdict"], out["verified"]) == ("PASS", 2), out["failures"]
 
 
