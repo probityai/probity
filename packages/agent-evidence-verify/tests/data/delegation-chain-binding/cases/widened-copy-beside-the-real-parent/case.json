@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 4028,
+      "path": "events.json",
+      "sha256": "6226ad00048e911d3c18a58b26453e465cfe1d9ca9d132d29ce9de4c16b96334"
+    }
+  },
+  "case_id": "widened-copy-beside-the-real-parent",
+  "schema_version": "probity-case/v1"
+}

@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2886,
+      "path": "events.json",
+      "sha256": "055499545c52f1b3429762aa647b9eaecb12b20633b5892076953a054e4c1edb"
+    }
+  },
+  "case_id": "rewritten-root",
+  "schema_version": "probity-case/v1"
+}

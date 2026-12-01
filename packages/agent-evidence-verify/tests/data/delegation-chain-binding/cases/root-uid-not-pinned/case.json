@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2965,
+      "path": "events.json",
+      "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+    }
+  },
+  "case_id": "root-uid-not-pinned",
+  "schema_version": "probity-case/v1"
+}

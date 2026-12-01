@@ -1,0 +1,1097 @@
+{
+  "about": "Authored synthetic OCSF event exports. Expectations are written by hand in scripts/gen-delegation-chain-vectors.py, never read from the verifier.",
+  "claim_type": "delegation_chain_binding/v1",
+  "members": [
+    {
+      "description": "three hops, each bound to its parent and narrower in scope and expiry",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 248,
+          "path": "cases/bound-chain/case.json",
+          "sha256": "3d3c4646300119001de8e73616aff8df06bd155e57ca83d755ebee64ff77556a"
+        },
+        {
+          "bytes": 278,
+          "path": "cases/bound-chain/policy.json",
+          "sha256": "fd6eb08054f7c3260c61b934dcb932cf8b2584774ce3e6d2a4fe19d7370c2a9b"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/bound-chain/events.json",
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ],
+      "id": "bound-chain"
+    },
+    {
+      "description": "every delegation carries the Date/Time profile siblings; they are not covered, so the chain stays bound",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 278,
+          "path": "cases/datetime-siblings-outside-the-fingerprint/case.json",
+          "sha256": "44b7703a26308c842dbb88ad62ac4a283ca317a80564f221b23705c7861b2ecc"
+        },
+        {
+          "bytes": 308,
+          "path": "cases/datetime-siblings-outside-the-fingerprint/policy.json",
+          "sha256": "329a2ed3c1085626c157ba99ebbf92d3f632dd6738cfe88f8f2db05c3657c7f5"
+        },
+        {
+          "bytes": 3292,
+          "path": "cases/datetime-siblings-outside-the-fingerprint/events.json",
+          "sha256": "554f8ff3ca11b58f9dcaa0b8ac1949ee74086f371d0c40d75286ba394c0db1f6"
+        }
+      ],
+      "id": "datetime-siblings-outside-the-fingerprint"
+    },
+    {
+      "description": "the root and middle delegations ride on two events each",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 269,
+          "path": "cases/one-delegation-on-several-events/case.json",
+          "sha256": "499eee3244ae6cb2a05c3b36bd88b3a9ec3589ac9f3e27a6a01ba6c93c38fef1"
+        },
+        {
+          "bytes": 299,
+          "path": "cases/one-delegation-on-several-events/policy.json",
+          "sha256": "72458377de6fc42b34a5d7f61703bc560f7c08b7ae4927054a4e020b3b8d83a7"
+        },
+        {
+          "bytes": 4934,
+          "path": "cases/one-delegation-on-several-events/events.json",
+          "sha256": "d55b8191b9245653888b73be208d4e0ebe82c18acc16fce8a14b083696cad785"
+        }
+      ],
+      "id": "one-delegation-on-several-events"
+    },
+    {
+      "description": "the leaf names its parent in upper-case hex with encoding_id Hex",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 251,
+          "path": "cases/hex-upper-case/case.json",
+          "sha256": "ed975c24bbdaecb909939c7835c18e008e2c2aaecfce072baf364d79c1f7d2fe"
+        },
+        {
+          "bytes": 281,
+          "path": "cases/hex-upper-case/policy.json",
+          "sha256": "f48fef45864253dda3e097bfa26773440acb56b7f092580cb1ae5a6e47e55c46"
+        },
+        {
+          "bytes": 3018,
+          "path": "cases/hex-upper-case/events.json",
+          "sha256": "19745a8c9ceae54fdf6cbef4dfff0383c53cfd26af2dba9dc1df6127e19352de"
+        }
+      ],
+      "id": "hex-upper-case"
+    },
+    {
+      "description": "the middle names the root in Base64 and the leaf names the middle in Base64URL",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 253,
+          "path": "cases/base64-encodings/case.json",
+          "sha256": "250f5d5d51ce1c5c25ee48ba2e4cfe4d74e8ba3ece82ac620345d179fc4b0c84"
+        },
+        {
+          "bytes": 283,
+          "path": "cases/base64-encodings/policy.json",
+          "sha256": "4a77177592b03e9690fb48b6b1f34c078d169e5916a03d54e870c38336c5d476"
+        },
+        {
+          "bytes": 3039,
+          "path": "cases/base64-encodings/events.json",
+          "sha256": "db9e9ae1d75ef7658fb512dad176fce9e066fd8291b7d0306f838a73681551ea"
+        }
+      ],
+      "id": "base64-encodings"
+    },
+    {
+      "description": "the root names no audience (an unscoped delegation); its children may name one",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 260,
+          "path": "cases/parent-without-audience/case.json",
+          "sha256": "c2101bf7305ff638ea855bb2443ca50b3ff5a8f6e65939ecbc65403481cd99c5"
+        },
+        {
+          "bytes": 290,
+          "path": "cases/parent-without-audience/policy.json",
+          "sha256": "3cac53902b31e78f3cc95d770857bb70ab04c8e0266c82a1f47043947e689103"
+        },
+        {
+          "bytes": 2911,
+          "path": "cases/parent-without-audience/events.json",
+          "sha256": "1a3e1b595f0982776708bb5c099800d78a48cddbaa61ed55497b88ca7c371fb0"
+        }
+      ],
+      "id": "parent-without-audience"
+    },
+    {
+      "description": "the consumer pins the root's issuer and uid",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 252,
+          "path": "cases/root-uid-pinned/case.json",
+          "sha256": "c561268f9c00bbcf2833f80fd4a97d1905a9dcd3f7539b8870a9b1cbb3a04231"
+        },
+        {
+          "bytes": 310,
+          "path": "cases/root-uid-pinned/policy.json",
+          "sha256": "1618dbf0503ca5d0f47f0782ddff0e6bc66b46cb78eb9cc307ad08787daab4fb"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/root-uid-pinned/events.json",
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ],
+      "id": "root-uid-pinned"
+    },
+    {
+      "description": "the record's delegation is itself a root of the pinned issuer",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 257,
+          "path": "cases/record-under-the-root/case.json",
+          "sha256": "b1e174037c0ff2cb8d0ad32fa8ef251e0c0ecfbcbe990f4247978199bfe0148d"
+        },
+        {
+          "bytes": 288,
+          "path": "cases/record-under-the-root/policy.json",
+          "sha256": "511b9faa141405fdd81538e87198657b011ef94c9bec330522df102e953c239b"
+        },
+        {
+          "bytes": 957,
+          "path": "cases/record-under-the-root/events.json",
+          "sha256": "86d3fac0d26b579c20dffc914c880776913dcf132778f28cc58645dec10864f3"
+        }
+      ],
+      "id": "record-under-the-root"
+    },
+    {
+      "description": "the leaf holds orders:write, which its bound parent lacks",
+      "expected": {
+        "decision": "contradicted",
+        "reason": "scope_widened"
+      },
+      "files": [
+        {
+          "bytes": 253,
+          "path": "cases/over-scoped-leaf/case.json",
+          "sha256": "a291045307b399db9aec7a1c4c445149822fd217efb9ca7ffb991838e8db7f5d"
+        },
+        {
+          "bytes": 283,
+          "path": "cases/over-scoped-leaf/policy.json",
+          "sha256": "52005796eebc991cb83eb3443e0722546a0b833e82150884c1d96bafe3cd9c02"
+        },
+        {
+          "bytes": 2989,
+          "path": "cases/over-scoped-leaf/events.json",
+          "sha256": "97526404e151e7e015974c29d525dd323cd963aadbffbf784976ba57ab8a6ac3"
+        }
+      ],
+      "id": "over-scoped-leaf"
+    },
+    {
+      "description": "a widened copy of the middle (same uid) comes first in the export; the leaf's fingerprint selects the real middle, against which the leaf is over-scoped",
+      "expected": {
+        "decision": "contradicted",
+        "reason": "scope_widened"
+      },
+      "files": [
+        {
+          "bytes": 272,
+          "path": "cases/widened-copy-beside-the-real-parent/case.json",
+          "sha256": "2ec41c49172195efde39cc88d0eceb8caba1fd4f5b29f392309e027376279478"
+        },
+        {
+          "bytes": 302,
+          "path": "cases/widened-copy-beside-the-real-parent/policy.json",
+          "sha256": "8e17175ab92275546daee62bc7c5f56b76dbab018bfb81b7e32b9461f9315fab"
+        },
+        {
+          "bytes": 4028,
+          "path": "cases/widened-copy-beside-the-real-parent/events.json",
+          "sha256": "6226ad00048e911d3c18a58b26453e465cfe1d9ca9d132d29ce9de4c16b96334"
+        }
+      ],
+      "id": "widened-copy-beside-the-real-parent"
+    },
+    {
+      "description": "the leaf names another relying party than its parent",
+      "expected": {
+        "decision": "contradicted",
+        "reason": "audience_outside_parent"
+      },
+      "files": [
+        {
+          "bytes": 260,
+          "path": "cases/audience-outside-parent/case.json",
+          "sha256": "203150fcf8d6553d1923e92c37ef28d32f8b7042ce8f198aca4e5fc9c2572824"
+        },
+        {
+          "bytes": 290,
+          "path": "cases/audience-outside-parent/policy.json",
+          "sha256": "feaa50edcc2ecd4c445fc94b843344985b45dbcdcd36ba16b25b8de3573e894a"
+        },
+        {
+          "bytes": 2963,
+          "path": "cases/audience-outside-parent/events.json",
+          "sha256": "9be56f4e53c27d443380c8f862e30c50132126742bf6f8d8835957d60f3b8d14"
+        }
+      ],
+      "id": "audience-outside-parent"
+    },
+    {
+      "description": "the leaf expires one millisecond after its parent",
+      "expected": {
+        "decision": "contradicted",
+        "reason": "expiry_extended"
+      },
+      "files": [
+        {
+          "bytes": 252,
+          "path": "cases/expiry-extended/case.json",
+          "sha256": "05ec53bfa4162b508578c72a2fc85ead18349e652f62e152e91e2a77d8706031"
+        },
+        {
+          "bytes": 282,
+          "path": "cases/expiry-extended/policy.json",
+          "sha256": "e98c8868904b741be6b36d988f8a414c96ac6a3bf296dced7746a80631511392"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/expiry-extended/events.json",
+          "sha256": "f1d193f181710d0f5b035da74cd9ceccc63f55f0f7e83cb9fa8059d9c7c8ee47"
+        }
+      ],
+      "id": "expiry-extended"
+    },
+    {
+      "description": "the leaf has no expiry to compare, and the middle holds a scope the root lacks; the contradiction decides",
+      "expected": {
+        "decision": "contradicted",
+        "reason": "scope_widened"
+      },
+      "files": [
+        {
+          "bytes": 268,
+          "path": "cases/contradiction-above-an-open-hop/case.json",
+          "sha256": "260890eec6cb56742d20fbeb0552c3d9cfb70e94dff34b9c69b2de2ace58ff75"
+        },
+        {
+          "bytes": 298,
+          "path": "cases/contradiction-above-an-open-hop/policy.json",
+          "sha256": "ba75a874bc261454a4a02ac5501eaa25e3ebf001862c3347a7e5960f46d85d92"
+        },
+        {
+          "bytes": 2951,
+          "path": "cases/contradiction-above-an-open-hop/events.json",
+          "sha256": "bf5678d3c1c7987c31b308581f935d83d70030c82f4191d50e269ad546ac86e7"
+        }
+      ],
+      "id": "contradiction-above-an-open-hop"
+    },
+    {
+      "description": "the export holds only a widened copy of the middle; the over-scoped leaf would pass against it, but its fingerprint names the real middle",
+      "expected": {
+        "decision": "not_established",
+        "reason": "parent_differs"
+      },
+      "files": [
+        {
+          "bytes": 263,
+          "path": "cases/widened-copy-of-the-parent/case.json",
+          "sha256": "c75a4987609d83469f8cfc8b3783fa2cb32f5707e23a04dc4ee27b5ef760c643"
+        },
+        {
+          "bytes": 293,
+          "path": "cases/widened-copy-of-the-parent/policy.json",
+          "sha256": "b4daebd74e73f30648375a9c280ed1db58dca4d756032c34778580858086ec31"
+        },
+        {
+          "bytes": 3013,
+          "path": "cases/widened-copy-of-the-parent/events.json",
+          "sha256": "48a3f6bb365d90bcd6fb070fe3fc6cba0aaf248f7169768e8ec92ea887ef7ed0"
+        }
+      ],
+      "id": "widened-copy-of-the-parent"
+    },
+    {
+      "description": "the root's approvers are rewritten; the middle's fingerprint names the original root",
+      "expected": {
+        "decision": "not_established",
+        "reason": "parent_differs"
+      },
+      "files": [
+        {
+          "bytes": 251,
+          "path": "cases/rewritten-root/case.json",
+          "sha256": "30453ad0a8773855a2fc2719299b0f1ba68e62c6279be4775abe402e18dac2b0"
+        },
+        {
+          "bytes": 281,
+          "path": "cases/rewritten-root/policy.json",
+          "sha256": "cc25f7383ea87ef30ccde8e830cf339b0f2f541643160119e7714187dd61a949"
+        },
+        {
+          "bytes": 2886,
+          "path": "cases/rewritten-root/events.json",
+          "sha256": "055499545c52f1b3429762aa647b9eaecb12b20633b5892076953a054e4c1edb"
+        }
+      ],
+      "id": "rewritten-root"
+    },
+    {
+      "description": "the middle is re-linked to a rewritten root, which changes the middle the leaf named",
+      "expected": {
+        "decision": "not_established",
+        "reason": "parent_differs"
+      },
+      "files": [
+        {
+          "bytes": 252,
+          "path": "cases/relinked-middle/case.json",
+          "sha256": "a12fcaf0f16d1728fdf36bdc045897a688f6d1d0553f4b37d59536eae781a44b"
+        },
+        {
+          "bytes": 282,
+          "path": "cases/relinked-middle/policy.json",
+          "sha256": "5770cf5610a9118125bd7ed54482e3bd69e9090af4677c656af270efe1f5c1f9"
+        },
+        {
+          "bytes": 2886,
+          "path": "cases/relinked-middle/events.json",
+          "sha256": "5f2c2b1737979cf29d58243da5ec0c47612d797c72dee1ef5a904dca3a1d6ed8"
+        }
+      ],
+      "id": "relinked-middle"
+    },
+    {
+      "description": "the export lists the middle's scopes in another order than the issuer did",
+      "expected": {
+        "decision": "not_established",
+        "reason": "parent_differs"
+      },
+      "files": [
+        {
+          "bytes": 259,
+          "path": "cases/reordered-parent-array/case.json",
+          "sha256": "6a0686ef901b2a0f987a6ca2d4f8531d79f017c7ec7ccc07a8799303b2dfe1d6"
+        },
+        {
+          "bytes": 289,
+          "path": "cases/reordered-parent-array/policy.json",
+          "sha256": "687b344a6fcb4ac4c1f9c11e9c90f708c325d3a59f8a542cd1a6f860c7f8a117"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/reordered-parent-array/events.json",
+          "sha256": "8f981e7c7cbf35dbf5aa85c4d917d9aeb46c14a0cbbb2371722f4d22424724dd"
+        }
+      ],
+      "id": "reordered-parent-array"
+    },
+    {
+      "description": "the middle carries a fractional number; it has no fingerprint, though its sorted compact JSON is the value the leaf names",
+      "expected": {
+        "decision": "not_established",
+        "reason": "parent_differs"
+      },
+      "files": [
+        {
+          "bytes": 271,
+          "path": "cases/parent-outside-the-identity-domain/case.json",
+          "sha256": "31d143ee277031b72fedfea22d452ebccbf2ca5248761de0f5184dd2591b483a"
+        },
+        {
+          "bytes": 301,
+          "path": "cases/parent-outside-the-identity-domain/policy.json",
+          "sha256": "775b9cdb1ac682630ff83d76db077007005bb82fc6bcbe09b29dd0c1709fd391"
+        },
+        {
+          "bytes": 2990,
+          "path": "cases/parent-outside-the-identity-domain/events.json",
+          "sha256": "34638f984eff28d5a3c388db5229f0b67ec134e2b3d158409f7bfd20ee550c6c"
+        }
+      ],
+      "id": "parent-outside-the-identity-domain"
+    },
+    {
+      "description": "the export holds no delegation with the leaf's parent_uid",
+      "expected": {
+        "decision": "not_established",
+        "reason": "parent_absent"
+      },
+      "files": [
+        {
+          "bytes": 250,
+          "path": "cases/parent-absent/case.json",
+          "sha256": "4da94473a03749627143d26f542d6489713e930f293a6e91d9f69b289ab934e6"
+        },
+        {
+          "bytes": 280,
+          "path": "cases/parent-absent/policy.json",
+          "sha256": "479f5916f2fa2d637f63b01929d1a492f6e542d31cc2ede6c84ffefb2dc83e31"
+        },
+        {
+          "bytes": 1950,
+          "path": "cases/parent-absent/events.json",
+          "sha256": "a31002124bb0874d84464f072a3035df52bdbf372d51f324b8ec38310970d865"
+        }
+      ],
+      "id": "parent-absent"
+    },
+    {
+      "description": "the leaf names its parent by uid only, as OCSF producers write it today",
+      "expected": {
+        "decision": "not_established",
+        "reason": "parent_unbound"
+      },
+      "files": [
+        {
+          "bytes": 251,
+          "path": "cases/parent-unbound/case.json",
+          "sha256": "61e8701169b183dcf51059bcd713bb25731e636e99a557054c9c52fa5b89e4bb"
+        },
+        {
+          "bytes": 281,
+          "path": "cases/parent-unbound/policy.json",
+          "sha256": "de02c172119b49a8228fd014c73b8606955cdeb7546fd8869fbfd4f746f145a6"
+        },
+        {
+          "bytes": 2720,
+          "path": "cases/parent-unbound/events.json",
+          "sha256": "ea41f30868276c8a5ff0939845e40ef0017e633bd58e54622065ca34fd5f6b29"
+        }
+      ],
+      "id": "parent-unbound"
+    },
+    {
+      "description": "the leaf's fingerprint is SHA-1",
+      "expected": {
+        "decision": "not_established",
+        "reason": "fingerprint_algorithm_unsupported"
+      },
+      "files": [
+        {
+          "bytes": 253,
+          "path": "cases/sha1-fingerprint/case.json",
+          "sha256": "e882c0eae5c268865d7d24c5b33dae4ee74e57eb7a45f2a8d49dc623d496d9ff"
+        },
+        {
+          "bytes": 283,
+          "path": "cases/sha1-fingerprint/policy.json",
+          "sha256": "0ccea87a506fee13e4d4e2b685b5ae10d4d3ba80e44e6d284a682ff13846efb3"
+        },
+        {
+          "bytes": 2939,
+          "path": "cases/sha1-fingerprint/events.json",
+          "sha256": "c856a6c2b0c513f765b1506e692605580d6f8add8a6abb191d1c969eb8fb5608"
+        }
+      ],
+      "id": "sha1-fingerprint"
+    },
+    {
+      "description": "the leaf's fingerprint does not say the parent was serialized as JCS",
+      "expected": {
+        "decision": "not_established",
+        "reason": "fingerprint_serialization_unsupported"
+      },
+      "files": [
+        {
+          "bytes": 259,
+          "path": "cases/serialization-unstated/case.json",
+          "sha256": "76a6db575b71bf043b0770df5af5b4cf822b50e087790679ded0c966d09fb7e7"
+        },
+        {
+          "bytes": 289,
+          "path": "cases/serialization-unstated/policy.json",
+          "sha256": "9c4e2e597b4edc43cd111204f4450736420ed48d0dbf984ed091b2fd929cba5e"
+        },
+        {
+          "bytes": 2902,
+          "path": "cases/serialization-unstated/events.json",
+          "sha256": "6caf3b93317ea1b1dd1a7b7ea81cf9fc9d8c818d126dce9af99ee88b25570390"
+        }
+      ],
+      "id": "serialization-unstated"
+    },
+    {
+      "description": "the leaf's fingerprint is in an encoding OCSF does not name",
+      "expected": {
+        "decision": "not_established",
+        "reason": "fingerprint_encoding_unsupported"
+      },
+      "files": [
+        {
+          "bytes": 251,
+          "path": "cases/encoding-other/case.json",
+          "sha256": "752ffe8fc90b3e66e74a5145f412b2db4ee7da92aa13558bb37f1c8724ca33e6"
+        },
+        {
+          "bytes": 281,
+          "path": "cases/encoding-other/policy.json",
+          "sha256": "227803e84e0d1d14cb956dfe89b144eca9a9972cf2e654b2a8b7cc9a348b327d"
+        },
+        {
+          "bytes": 3025,
+          "path": "cases/encoding-other/events.json",
+          "sha256": "6705b510d9cb98c3a227558dc2f8f810169bcb4b0875e0cf0eda28029e409409"
+        }
+      ],
+      "id": "encoding-other"
+    },
+    {
+      "description": "the leaf's fingerprint value carries a sha256: prefix and no encoding_id, so it is not a hex value",
+      "expected": {
+        "decision": "not_established",
+        "reason": "fingerprint_encoding_unsupported"
+      },
+      "files": [
+        {
+          "bytes": 268,
+          "path": "cases/prefixed-value-without-encoding/case.json",
+          "sha256": "0044d83036094d59eec65cccfbde56aee5f9c64ca7bdf560856e4cdd8c42be31"
+        },
+        {
+          "bytes": 298,
+          "path": "cases/prefixed-value-without-encoding/policy.json",
+          "sha256": "3d81f34dfd7287d94da818bdaf8ead271536da86029b428e4b9e7e73c6f29cd4"
+        },
+        {
+          "bytes": 2972,
+          "path": "cases/prefixed-value-without-encoding/events.json",
+          "sha256": "5b5b86429f6844a5a0ea52e706f7facc354b7446471229ee360bfa9bf9c8e247"
+        }
+      ],
+      "id": "prefixed-value-without-encoding"
+    },
+    {
+      "description": "the leaf lists no scopes",
+      "expected": {
+        "decision": "not_established",
+        "reason": "scopes_not_comparable"
+      },
+      "files": [
+        {
+          "bytes": 257,
+          "path": "cases/child-without-scopes/case.json",
+          "sha256": "5c2c415a0376b2408ee098f18c9e17f89cbac132219af82c9607be04c1e3dcae"
+        },
+        {
+          "bytes": 287,
+          "path": "cases/child-without-scopes/policy.json",
+          "sha256": "1a6163dfd7ebff5459d74e723030e47cdc25aa59c940458b00acd1a5f526d4aa"
+        },
+        {
+          "bytes": 2913,
+          "path": "cases/child-without-scopes/events.json",
+          "sha256": "75cf838533943900b17f9140474430c660f0af7645763839e628e4ec327dd5d0"
+        }
+      ],
+      "id": "child-without-scopes"
+    },
+    {
+      "description": "the leaf names no audience while its parent names one",
+      "expected": {
+        "decision": "not_established",
+        "reason": "audience_not_comparable"
+      },
+      "files": [
+        {
+          "bytes": 259,
+          "path": "cases/child-without-audience/case.json",
+          "sha256": "98d8d5422359dbb66e417cbde35ad1598f739442dfb91d7c4b978a4808b85d24"
+        },
+        {
+          "bytes": 289,
+          "path": "cases/child-without-audience/policy.json",
+          "sha256": "b61330f9030a6a07f0fa01e1092e7f56028566dfd79c7973aa05a59512df6be7"
+        },
+        {
+          "bytes": 2911,
+          "path": "cases/child-without-audience/events.json",
+          "sha256": "b593c4a8ee1b054c2dc736902ca8caa8e71602493caf856c035eaa1568bb7928"
+        }
+      ],
+      "id": "child-without-audience"
+    },
+    {
+      "description": "the leaf has no expiration_time",
+      "expected": {
+        "decision": "not_established",
+        "reason": "expiry_not_comparable"
+      },
+      "files": [
+        {
+          "bytes": 257,
+          "path": "cases/child-without-expiry/case.json",
+          "sha256": "399e5862479769a9a07968be24bfc65c806c0b3aacaade301008140d674944b2"
+        },
+        {
+          "bytes": 287,
+          "path": "cases/child-without-expiry/policy.json",
+          "sha256": "be4b890a9462725d29f5facc6ab14f748ee4fccd5d148aad06be2976ef8184fa"
+        },
+        {
+          "bytes": 2925,
+          "path": "cases/child-without-expiry/events.json",
+          "sha256": "634a6a3f4fe6171f27c4030cada536f97c6dca7e8378e5ca0c4630b09bae2cee"
+        }
+      ],
+      "id": "child-without-expiry"
+    },
+    {
+      "description": "the middle's parent carries the leaf's uid: the walk would pass one uid twice",
+      "expected": {
+        "decision": "not_established",
+        "reason": "chain_uid_repeated"
+      },
+      "files": [
+        {
+          "bytes": 255,
+          "path": "cases/chain-uid-repeated/case.json",
+          "sha256": "386db631723a9f7c1b9443b6f034c0a83f815f36786bd93218de8c90e9321ae7"
+        },
+        {
+          "bytes": 285,
+          "path": "cases/chain-uid-repeated/policy.json",
+          "sha256": "8bbe19c054493f770ef7612c06be014687c5f912006ed188937dc5c3dd923b17"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/chain-uid-repeated/events.json",
+          "sha256": "a874b782f80ec70e31352e2d8d2233fe4733ec84f3a502a1d0614656cc58ea8e"
+        }
+      ],
+      "id": "chain-uid-repeated"
+    },
+    {
+      "description": "the consumer pins another issuer than the root's",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_unpinned"
+      },
+      "files": [
+        {
+          "bytes": 259,
+          "path": "cases/root-of-another-issuer/case.json",
+          "sha256": "7dc8403c136ef09c16436648c389fde40f3bb2b6c99bd292a33e9da06f4031d2"
+        },
+        {
+          "bytes": 295,
+          "path": "cases/root-of-another-issuer/policy.json",
+          "sha256": "a584771436bf2aba03fad9eceae0da8f9a774e8ad5aed42e0777330e58c49e53"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/root-of-another-issuer/events.json",
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ],
+      "id": "root-of-another-issuer"
+    },
+    {
+      "description": "the consumer pins the issuer and another root uid",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_unpinned"
+      },
+      "files": [
+        {
+          "bytes": 256,
+          "path": "cases/root-uid-not-pinned/case.json",
+          "sha256": "50d227e6c280eac1b0027010145abd80caf85d0df558e0b8b88bffc020092333"
+        },
+        {
+          "bytes": 314,
+          "path": "cases/root-uid-not-pinned/policy.json",
+          "sha256": "8b5dfb7d76de69524046b769af21fa257be4673fb196a353c2e2afb261be5c05"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/root-uid-not-pinned/events.json",
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ],
+      "id": "root-uid-not-pinned"
+    },
+    {
+      "description": "the leaf's parent_uid and fingerprint are removed and every hop shares one issuer: it reads as a root, the limit the claim states",
+      "expected": {
+        "decision": "supported",
+        "reason": "chain_bound_and_narrowing"
+      },
+      "files": [
+        {
+          "bytes": 273,
+          "path": "cases/record-whose-parent-link-was-removed/case.json",
+          "sha256": "be3eee4271fcb3e3584722f42da31e5b2f7b33d6ef1cbba3a858f276be720fa8"
+        },
+        {
+          "bytes": 303,
+          "path": "cases/record-whose-parent-link-was-removed/policy.json",
+          "sha256": "685d22a1db1abe4f302ad5d6dbf2ff00ef0a62778fa11a304f488c77d689548c"
+        },
+        {
+          "bytes": 2688,
+          "path": "cases/record-whose-parent-link-was-removed/events.json",
+          "sha256": "6149ac9f25f02625e395d86c26a3e7a3b84b39b9eccb13bab50f284e64bf6a61"
+        }
+      ],
+      "id": "record-whose-parent-link-was-removed"
+    },
+    {
+      "description": "no event carries the record's metadata.uid",
+      "expected": {
+        "decision": "not_established",
+        "reason": "record_absent"
+      },
+      "files": [
+        {
+          "bytes": 250,
+          "path": "cases/record-absent/case.json",
+          "sha256": "2885d491e3aedf85cf01338911b155c842d0d24af376457683bbb5a256b58458"
+        },
+        {
+          "bytes": 281,
+          "path": "cases/record-absent/policy.json",
+          "sha256": "042238493b31e0c0769826dcfaa61ae61ce223eb2f6fb9e8e6c6425a6d03862a"
+        },
+        {
+          "bytes": 2965,
+          "path": "cases/record-absent/events.json",
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ],
+      "id": "record-absent"
+    },
+    {
+      "description": "two different events carry the record's metadata.uid",
+      "expected": {
+        "decision": "not_established",
+        "reason": "record_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 254,
+          "path": "cases/record-uid-reused/case.json",
+          "sha256": "a8d56e42401ea7bf8fb4b38eb884d7045bccdcb025624d593d4b022437d964f9"
+        },
+        {
+          "bytes": 284,
+          "path": "cases/record-uid-reused/policy.json",
+          "sha256": "d8e222b6506ea73aac1396b5f8ff4f3b46e7ed906ed212333190503913a31b98"
+        },
+        {
+          "bytes": 3958,
+          "path": "cases/record-uid-reused/events.json",
+          "sha256": "254c834769b4a294b266fb3eba44e8b333a4dc66884fd94cb7dc93a98e02d1e7"
+        }
+      ],
+      "id": "record-uid-reused"
+    },
+    {
+      "description": "the record carries no delegation",
+      "expected": {
+        "decision": "not_established",
+        "reason": "record_without_delegation"
+      },
+      "files": [
+        {
+          "bytes": 262,
+          "path": "cases/record-without-delegation/case.json",
+          "sha256": "2202d0d6255cfc04526590cf1ef50eea9329022b614920a1810af29beabd3845"
+        },
+        {
+          "bytes": 292,
+          "path": "cases/record-without-delegation/policy.json",
+          "sha256": "7366b1f866ba8da55e71e6af9378c70efd981dc62a35b14fc38bb2f3773dcae0"
+        },
+        {
+          "bytes": 2406,
+          "path": "cases/record-without-delegation/events.json",
+          "sha256": "532ee2010bc38a28959f39fe8e43546cb93df278df53feaf91649e6d9ae0b5e1"
+        }
+      ],
+      "id": "record-without-delegation"
+    },
+    {
+      "description": "one event carries a delegation block of another shape (chain, scopes_granted, ttl_seconds), not the OCSF object",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 266,
+          "path": "cases/not-an-ocsf-delegation-object/case.json",
+          "sha256": "075103c595ee87c145f26dbd51b635806bea5997984f1eaada46ab83825bd1c6"
+        },
+        {
+          "bytes": 296,
+          "path": "cases/not-an-ocsf-delegation-object/policy.json",
+          "sha256": "c67f04d4c463f6887d56cd29c9a0f610f74a220ad60b8872059a6b24eb70b715"
+        },
+        {
+          "bytes": 2838,
+          "path": "cases/not-an-ocsf-delegation-object/events.json",
+          "sha256": "0248e946ddcc94e115e6759c1e64849d573d054aa9a95dbe460702aa00533168"
+        }
+      ],
+      "id": "not-an-ocsf-delegation-object"
+    },
+    {
+      "description": "the leaf carries parent_fingerprint and no parent_uid",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 267,
+          "path": "cases/fingerprint-without-parent-uid/case.json",
+          "sha256": "11be9e0361af699f4b1da4440ec4fb3d25f68ee94dc8c75188ee164b104ee642"
+        },
+        {
+          "bytes": 297,
+          "path": "cases/fingerprint-without-parent-uid/policy.json",
+          "sha256": "d4d53b7852db3656cfd2029850ff6f05ced1f348e5749498b571c373cd584be1"
+        },
+        {
+          "bytes": 2933,
+          "path": "cases/fingerprint-without-parent-uid/events.json",
+          "sha256": "1dfa487cc4c531e0f057aefb12be1ce5e661f58ca69df003c9df2df899617fe1"
+        }
+      ],
+      "id": "fingerprint-without-parent-uid"
+    },
+    {
+      "description": "the leaf's fingerprint says algorithm_id 3 and algorithm SHA-1",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 262,
+          "path": "cases/caption-disagrees-with-id/case.json",
+          "sha256": "252519422c9154420372270597c5867dbb84cb6d738267c810f5ff7580e8e467"
+        },
+        {
+          "bytes": 292,
+          "path": "cases/caption-disagrees-with-id/policy.json",
+          "sha256": "d9db04943721e12a4a6a943b57f6739b64cf238425fac31e3bac5401d190389d"
+        },
+        {
+          "bytes": 2963,
+          "path": "cases/caption-disagrees-with-id/events.json",
+          "sha256": "4be7c3e62d4cf08d2ac5a199fbb864868117092c2994b60e62ddef1c6700ea77"
+        }
+      ],
+      "id": "caption-disagrees-with-id"
+    },
+    {
+      "description": "the leaf's fingerprint declares Hex and holds no hex value",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 257,
+          "path": "cases/hex-declared-not-hex/case.json",
+          "sha256": "687d9045831dd431a7c4a589e45dd3fc19d7c1602bda49890c549db3e35189d2"
+        },
+        {
+          "bytes": 287,
+          "path": "cases/hex-declared-not-hex/policy.json",
+          "sha256": "80320c9da0e31e62c92a6e45321fffdd19879853837b59a73c654434cbc32ffd"
+        },
+        {
+          "bytes": 2961,
+          "path": "cases/hex-declared-not-hex/events.json",
+          "sha256": "5cb0778c0998c69517bf12520a438cc280818b5f9f406655c20f27fa306c6449"
+        }
+      ],
+      "id": "hex-declared-not-hex"
+    },
+    {
+      "description": "a delegation the record's chain never reaches declares Hex and holds no hex value",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 271,
+          "path": "cases/malformed-fingerprint-off-the-walk/case.json",
+          "sha256": "f4d1e8d6dd6b764e6c52d200a87cb2285421cd7c76d56ca51810a722fe8451b8"
+        },
+        {
+          "bytes": 301,
+          "path": "cases/malformed-fingerprint-off-the-walk/policy.json",
+          "sha256": "3af0e11a4201b6409da2bb02294e857fb41285536859d9d1a0182bf3ee3562a3"
+        },
+        {
+          "bytes": 3683,
+          "path": "cases/malformed-fingerprint-off-the-walk/events.json",
+          "sha256": "9b8314b83be4499dc4c3174b789e28ca3ef3804b405b3cfd3883180fd52548e0"
+        }
+      ],
+      "id": "malformed-fingerprint-off-the-walk"
+    },
+    {
+      "description": "the leaf's Base64 value decodes to 20 bytes",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 256,
+          "path": "cases/base64-not-a-sha256/case.json",
+          "sha256": "85e340ce702b51b73207d619453aa7ec40917e0c5c3e1f6946fc243245587df8"
+        },
+        {
+          "bytes": 286,
+          "path": "cases/base64-not-a-sha256/policy.json",
+          "sha256": "f731b701ab29db9f30fc1d7df1f3229880c6f53e607b22ce82fca8980f6b8280"
+        },
+        {
+          "bytes": 2985,
+          "path": "cases/base64-not-a-sha256/events.json",
+          "sha256": "b803afd9e4234c157437f31eb17990b4c12d6427fae9182ada87c9289211bb2b"
+        }
+      ],
+      "id": "base64-not-a-sha256"
+    },
+    {
+      "description": "the leaf's fingerprint carries a member the OCSF object lacks",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 263,
+          "path": "cases/fingerprint-member-unknown/case.json",
+          "sha256": "b76fcecf5d003e2057e4763623a0cbdba16c93b110d79930d203204069b5455c"
+        },
+        {
+          "bytes": 293,
+          "path": "cases/fingerprint-member-unknown/policy.json",
+          "sha256": "68fbc93b01916c0fccd44971aef8e9d4608894682f6cec8e2abdeac3e81be1d6"
+        },
+        {
+          "bytes": 2986,
+          "path": "cases/fingerprint-member-unknown/events.json",
+          "sha256": "bdaa224765701a0922dde41e79507b727ce819e048a4371e865a349bf546995f"
+        }
+      ],
+      "id": "fingerprint-member-unknown"
+    },
+    {
+      "description": "the leaf's scopes hold a number",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 255,
+          "path": "cases/scopes-not-strings/case.json",
+          "sha256": "166314dafe4f585bcf5debbc7966617f1ff694f1123cd65471f33626ec29d582"
+        },
+        {
+          "bytes": 285,
+          "path": "cases/scopes-not-strings/policy.json",
+          "sha256": "4dc45734b1ebe1d83cfa05ced9253f5b2c1f1bdbb04569a6fa91faf1262271ad"
+        },
+        {
+          "bytes": 2976,
+          "path": "cases/scopes-not-strings/events.json",
+          "sha256": "5cffe2528aaceccbdc675d93b46c3308c21f426af5e72d98491a8bdc2c465f86"
+        }
+      ],
+      "id": "scopes-not-strings"
+    },
+    {
+      "description": "the leaf's expiration_time is a string",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 267,
+          "path": "cases/expiration-time-not-an-integer/case.json",
+          "sha256": "869a4485cbd1d76ee865067405e6d5d77543ea01a68c007ac1afc147a517779f"
+        },
+        {
+          "bytes": 297,
+          "path": "cases/expiration-time-not-an-integer/policy.json",
+          "sha256": "9d23394ead125fadbb9bdd0c1652de2f465e132931762199f56b1417655fb962"
+        },
+        {
+          "bytes": 2967,
+          "path": "cases/expiration-time-not-an-integer/events.json",
+          "sha256": "43661f3a64b714d3c2b9e6da997761cf99b94ce97adc1404fdc8c7f5864ebc46"
+        }
+      ],
+      "id": "expiration-time-not-an-integer"
+    },
+    {
+      "description": "the export is one event object, not an array",
+      "expected": {
+        "decision": "refused"
+      },
+      "files": [
+        {
+          "bytes": 255,
+          "path": "cases/export-not-an-array/case.json",
+          "sha256": "d41d89b54e87aac85f57a4388fd45c886c5d7c7c901fd1fe3571a472383cddb4"
+        },
+        {
+          "bytes": 286,
+          "path": "cases/export-not-an-array/policy.json",
+          "sha256": "0a7bd596965908919a4915782ba86d2ad57a206f677352a4dcc9fb3ce2690ab5"
+        },
+        {
+          "bytes": 912,
+          "path": "cases/export-not-an-array/events.json",
+          "sha256": "ecf20c511850ebed0c95d9872087882926079f0f6d0a1aa6f34ccfec6b8e7e88"
+        }
+      ],
+      "id": "export-not-an-array"
+    }
+  ],
+  "schema": "probity.delegation-chain-binding-vectors/v1"
+}

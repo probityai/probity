@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2913,
+      "path": "events.json",
+      "sha256": "75cf838533943900b17f9140474430c660f0af7645763839e628e4ec327dd5d0"
+    }
+  },
+  "case_id": "child-without-scopes",
+  "schema_version": "probity-case/v1"
+}

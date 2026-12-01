@@ -1,0 +1,127 @@
+[
+  {
+    "activity_id": 1,
+    "api": {
+      "operation": "refunds.create"
+    },
+    "category_uid": 6,
+    "class_uid": 6003,
+    "delegation": {
+      "approvers": [
+        {
+          "name": "approver-one",
+          "uid": "u-1001"
+        },
+        {
+          "name": "approver-two",
+          "uid": "u-1002"
+        }
+      ],
+      "audience": "https://api.payments.example.com",
+      "created_time": 1795000000000,
+      "expiration_time": 1795086400000,
+      "issuer_uid": "https://sts.example.com",
+      "scopes": [
+        "orders:read",
+        "orders:write",
+        "refunds:create"
+      ],
+      "uid": "dl-root-1"
+    },
+    "metadata": {
+      "product": {
+        "name": "sample-gateway",
+        "vendor_name": "example"
+      },
+      "profiles": [
+        "ai_operation"
+      ],
+      "uid": "evt-root-1",
+      "version": "1.11.0-dev"
+    },
+    "severity_id": 1,
+    "time": 1795000010000,
+    "type_uid": 600301
+  },
+  {
+    "activity_id": 1,
+    "api": {
+      "operation": "refunds.create"
+    },
+    "category_uid": 6,
+    "class_uid": 6003,
+    "delegation": {
+      "audience": "https://api.payments.example.com",
+      "created_time": 1795000060000,
+      "expiration_time": 1795003660000,
+      "issuer_uid": "https://sts.example.com",
+      "parent_fingerprint": {
+        "algorithm": "SHA-256",
+        "algorithm_id": 3,
+        "serialization": "JCS",
+        "serialization_id": 2,
+        "value": "002e88127cc17caf9e9d1ab2ada3816e9aeb03ee70caecb644903ad282e09a69"
+      },
+      "parent_uid": "dl-root-1",
+      "scopes": [
+        "orders:read",
+        "refunds:create"
+      ],
+      "uid": "dl-mid-1"
+    },
+    "metadata": {
+      "product": {
+        "name": "sample-gateway",
+        "vendor_name": "example"
+      },
+      "profiles": [
+        "ai_operation"
+      ],
+      "uid": "evt-mid-1",
+      "version": "1.11.0-dev"
+    },
+    "severity_id": 1,
+    "time": 1795000070000,
+    "type_uid": 600301
+  },
+  {
+    "activity_id": 1,
+    "api": {
+      "operation": "refunds.create"
+    },
+    "category_uid": 6,
+    "class_uid": 6003,
+    "delegation": {
+      "audience": "https://api.payments.example.com",
+      "created_time": 1795000120000,
+      "expiration_time": 1795000420000,
+      "issuer_uid": "https://sts.example.com",
+      "parent_fingerprint": {
+        "algorithm": "SHA-1",
+        "algorithm_id": 2,
+        "serialization": "JCS",
+        "serialization_id": 2,
+        "value": "7696c92c4ac5ce256179e37e1a7a71999a4248fe"
+      },
+      "parent_uid": "dl-mid-1",
+      "scopes": [
+        "refunds:create"
+      ],
+      "uid": "dl-leaf-1"
+    },
+    "metadata": {
+      "product": {
+        "name": "sample-gateway",
+        "vendor_name": "example"
+      },
+      "profiles": [
+        "ai_operation"
+      ],
+      "uid": "evt-leaf-1",
+      "version": "1.11.0-dev"
+    },
+    "severity_id": 1,
+    "time": 1795000130000,
+    "type_uid": 600301
+  }
+]
