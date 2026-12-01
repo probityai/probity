@@ -845,8 +845,8 @@ def _cell(value: object) -> str:
 
 def table(rows: list[dict[str, Any]], verdict: str = "agrees") -> str:
     """The rows as a Markdown table; ``verdict`` heads the last column."""
-    lines = ["| record | case | decision | deciding check | signed outcome | tied | "
-             f"{verdict} |", "| --- | --- | --- | --- | --- | --- | --- |"]
+    lines = [("| record | case | decision | deciding check | signed outcome | tied | "
+              f"{verdict} |"), "| --- | --- | --- | --- | --- | --- | --- |"]
     for row in rows:
         envelope = row.get("envelope") or {}
         lines.append("| " + " | ".join(_cell(v) for v in (

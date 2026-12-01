@@ -559,8 +559,8 @@ def test_a_case_directory_linked_out_of_the_suite_is_refused_on_its_row(suite, t
     (suite / "cases" / "evil").symlink_to(outside, target_is_directory=True)
     report = _report(suite)
     failing = _failing(report)
-    assert failing["evil"] == ["not judged: the record's directory resolves outside the suite "
-                               "directory", "no case in trace.jsonl lists this record"]
+    assert failing["evil"] == [("not judged: the record's directory resolves outside the suite "
+                                "directory"), "no case in trace.jsonl lists this record"]
     assert len(report["rows"]) == 9 and sum(r["agrees"] for r in report["rows"]) == 8
 
 
