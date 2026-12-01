@@ -368,6 +368,65 @@ def test_a_body_too_deep_or_cyclic_is_malformed_never_a_recursion_error() -> Non
     assert code_of(renewal.body_digest, {"a": [at_bound]}) == "renewal_record_malformed"
 
 
+# --- the format cases of the authority's runtime suite, with the codes this package reports ---------------------------
+
+MODEL = {"id": "model-x-2026-10", "digest": "sha256:" + "d" * 64}
+
+
+def test_signature_must_be_canonical_base64() -> None:
+    world = World()
+    req = world.request(1, world.cert.digest, T0 + 1000)
+    raw = base64.b64decode(req["sig"])
+    for bad in (req["sig"] + "\n", " " + req["sig"], base64.b64encode(raw).decode().rstrip("="), "not base64!",
+                _padded(req["sig"]), base64.urlsafe_b64encode(raw).decode() + "-_", 7, None):  # fmt: skip
+        assert code_of(renewal.open_request, {"body": req["body"], "sig": bad}, [world.key.public_key()]) == (
+            "renewal_base64_invalid")
+
+
+@pytest.mark.parametrize("model", ["undeclared", {"id": "m"}, MODEL])
+def test_a_certificate_names_its_model(model: Any) -> None:
+    world = World()
+    assert renewal.check_certificate_body(world.certificate(world.key, model=model)["body"]).body["model"] == model
+
+
+@pytest.mark.parametrize(("model", "code"), [
+    (None, "renewal_model_invalid"), ("", "renewal_model_invalid"), ("declared", "renewal_model_invalid"),
+    ({}, "renewal_model_invalid"), ({"id": ""}, "renewal_text_invalid"),
+    ({"id": "m", "digest": "abc"}, "renewal_digest_invalid"),
+    ({"id": "m", "digest": "sha256:" + "D" * 64}, "renewal_digest_invalid"),
+    ({"id": "m", "version": "1"}, "renewal_model_invalid"), ({"digest": "sha256:" + "d" * 64}, "renewal_model_invalid"),
+    ({"id": "m\n"}, "renewal_text_invalid"), (["m"], "renewal_model_invalid")])  # fmt: skip
+def test_a_malformed_model_is_refused(model: Any, code: str) -> None:
+    world = World()
+    assert code_of(lambda: world.certificate(world.key, model=model)) == code
+    assert code_of(renewal.check_certificate_body, {**world.signed_cert["body"], "model": model}) == code
+
+
+def test_a_certificate_without_a_model_is_refused() -> None:
+    body = {k: v for k, v in World().signed_cert["body"].items() if k != "model"}
+    assert code_of(renewal.check_certificate_body, body) == "renewal_certificate_members_invalid"
+
+
+@pytest.mark.parametrize("build", ["b1", "sha256:" + "a" * 63, "sha256:" + "A" * 64, "sha512:" + "a" * 64, "",
+                                   "sha256:1"])  # fmt: skip
+def test_a_build_is_a_digest(build: str) -> None:
+    world = World()
+    assert code_of(lambda: world.certificate(world.key, build=build)) == "renewal_digest_invalid"
+
+
+@pytest.mark.parametrize(("member", "value"), [("session", "s-other"), ("build", "sha256:" + "c" * 64),
+                                               ("model", {"id": "y"}), ("agent", "b")])  # fmt: skip
+def test_the_offline_check_refuses_an_instance_whose_certificates_disagree(member: str, value: Any) -> None:
+    world = World()
+    successor = Ed25519PrivateKey.generate()
+    window = {"not_before": T0 + 600_000, "not_after": T0 + 1_500_000, "counter": 1}
+    rotated = world.certificate(successor, **window, **{member: value})
+    assert code_of(renewal.verify_chain, [world.signed_cert, rotated], [], [world.root.public]) == (
+        "renewal_identity_changed")
+    same = world.certificate(successor, **window)
+    assert renewal.verify_chain([world.signed_cert, same], [], [world.root.public]).length == 0
+
+
 _REQUEST_ARGS: dict[str, Any] = {"instance": "i1", "counter": 1, "previous": BUILD, "signing_key_id": "k",
                                  "successor": None, "issued_at": T0, "audience": "aud", "epoch": 2}  # fmt: skip
 
