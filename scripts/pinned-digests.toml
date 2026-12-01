@@ -11,10 +11,17 @@ file = "packages/agent-evidence-observer/interop/langgraph-crash-window-2026-10-
 prefix = "sources/crash/"
 to = "packages/agent-evidence-observer/interop/langgraph-crash-window-2026-10-03/"
 
-# Files with their own recorder. Run it rather than `update` after changing a selected file.
+# Files with their own recorder. `update` runs it, from the repository root, for each such file
+# that holds a stale pin, and never rewrites a digest inside it.
 [[generators]]
 files = "packages/agent-evidence-observer/interop/framework-consumer-2026-10-02/FRAMEWORK-*CONTRACT-2026-10-02.json"
 command = "python packages/agent-evidence-observer/interop/framework-consumer-2026-10-02/record_contracts.py packages/agent-evidence-observer"
+
+# The release manifest pins release.yml and python-build.yml and lists the actions they use, so a
+# Dependabot bump of either workflow leaves both the digest and the list stale.
+[[generators]]
+files = "packages/agent-evidence-verify/docs/release-manifest.json"
+command = "uv run --frozen --project packages/agent-evidence-verify python packages/agent-evidence-verify/scripts/build-release-manifest.py"
 
 # Pins that record other bytes on purpose: a past selection, an upstream file with the same
 # name as one of ours, or a digest of something other than the file's bytes. Each entry says why.

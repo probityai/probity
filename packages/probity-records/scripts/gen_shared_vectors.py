@@ -810,7 +810,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV2",
-            "IPv6 CIDR spellings: compressed, expanded, mixed dotted quad, uppercase, zone id",
+            "IPv6 CIDR spellings: compressed, expanded, mixed dotted quad, uppercase; a zone id is outside",
             {"type": "cidr", "network": "::ffff:0:0/96"},
             [
                 "::ffff:192.0.2.1",
@@ -822,9 +822,9 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV3",
-            "IPv4 CIDR spellings: prefix, netmask, hostmask, leading zeros, a single host",
-            {"type": "cidr", "network": "10.0.0.0/255.0.0.0"},
-            ["10.1.2.3", "11.0.0.1", "010.1.2.3", "10.1.2"],
+            "IPv4 CIDR spellings: a leading zero, three octets and a mapped address are outside",
+            {"type": "cidr", "network": "10.0.0.0/8"},
+            ["10.1.2.3", "11.0.0.1", "010.1.2.3", "10.1.2", "::ffff:10.1.2.3"],
         ),
         row(
             "CV4",
@@ -882,7 +882,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV11",
-            "url_safe: global and private IPv6 and IPv4 literals",
+            "url_safe: every IPv6 and IPv4 literal is refused, global or private; a DNS name and localhost",
             {"type": "url_safe", "schemes": ["http"]},
             [
                 "http://[2001:4860:4860::8888]/",
@@ -897,6 +897,13 @@ def constraint_rows() -> list[tuple[str, str, object]]:
                 "http://192.0.0.9/",
                 "http://198.18.0.1/",
                 "http://localhost/",
+                "http://192.0.0.23/",
+                "http://[5f00::1]/",
+                "http://[64:ff9b::a00:1]/",
+                "http://[64:ff9b::808:808]/",
+                "http://[2001:1::3]/",
+                "http://[fec0::1]/",
+                "http://example.com/",
             ],
         ),
         row(

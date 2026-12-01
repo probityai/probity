@@ -89,6 +89,26 @@
   before it can make a lifecycle indeterminate. 37 vectors in `vectors/shared/authority_registry.json`, 29 refusal
   codes under check `authority.registry`.
 
+- **`url_safe` refuses every address literal under `denyPrivate`, and no reader asks which addresses are private.**
+  Python asked the running interpreter (`ipaddress.is_global`, whose table differs between CPython 3.12.2 and 3.12.4
+  and lags the IANA registries) and the TypeScript twin read a table copied from one release, so one URL could get two
+  verdicts (`https://192.0.0.23/`, `https://[5f00::1]/`, and on 3.12.2 `https://[2002:a00:1::]/`). Which addresses
+  are globally reachable is a registry that moves, so neither reader keeps a copy of it: with `denyPrivate` (the
+  default) a host written as an IPv4 or IPv6 address is refused whatever its class, as `localhost` names are. This
+  refuses public literals such as `https://8.8.8.8/` that were accepted before; a grant that must reach an address
+  literal sets `denyPrivate` to false and names the address in `hosts`, or uses `url_pattern`. Address and network
+  text is read by one grammar, `grammar/ip-address.json`, in both readers (`probity_records.addresses`,
+  `src/addresses.ts`), never by `ipaddress` or Node's `net`: a `cidr` network in netmask or hostmask notation, with a
+  zone index or with a leading zero in its prefix length is now `constraint_cidr_invalid`, and an argument with a zone
+  index, a leading zero in an octet or an IPv4-mapped spelling is outside an IPv4 network. A constraint now has three
+  answers inside a grant: admitted, refused, or undecided (a URL `url_parts` does not read, an address literal under
+  `denyPrivate`, a value the address grammar does not read). Undecided passes through `not`, `all` and `any` and is
+  refused at the top, so `not url_safe` no longer admits `https://127.1/` or `https://8.8.8.8/`, and `not cidr` no
+  longer admits `fe80::1%eth0`. Every change refuses what was accepted, with one correction in the twin:
+  its narrowing read an IPv6 network written without a prefix as a /32, so it refused `2001:db8::7` under
+  `2001:db8::/64`; it now reads a /128, as the Python reader always did. Pinned by `tests/test_addresses.py`,
+  `tests/test_postmerge_verify_attacks.py` and `test/addresses.test.ts`.
+
 - **The witness keeps the checks 0.13.0 added to the note readers.** Base64 is read by the package's one rule
   (`core.unb64`, as the TypeScript twin reads it); `note_base64_invalid` and `note_base64_noncanonical` still say
   which way it failed, read from `core.NoncanonicalBase64`, the `ValueError` subclass `unb64` now raises for a
