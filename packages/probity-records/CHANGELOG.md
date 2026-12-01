@@ -1,5 +1,19 @@
 # Changelog
 
+## 0.15.0 (2026-12-01)
+
+- **The refusal registry carries the peer certificate, forwarded certificate, channel and receiver request refusals.**
+  `refusal_codes.json` registers 21 codes, so a verifier or a receiver that reports one names a registered code
+  instead of keeping its own table. Under `peer.certificate`, the refusals of a peer's X.509-SVID: a chain that is
+  empty or does not parse, a leaf that is no SVID, a trust domain no pinned bundle issues for, a bundle not scoped for
+  the role, a path that does not reach a root of its bundle, and an agent certificate that names another identity
+  than its registry entry. Under `peer.forwarded`, the five refusals of a certificate chain that a pinned
+  terminating proxy forwarded in a signed header. Under `peer.channel`, the refusal of a channel the deployment does
+  not authenticate. `possession.proof` gains the refusal of a principal token that confirms another key than the one
+  the request proves. Under `receiver.request`, the eight refusals of a request whose own form is wrong, before any
+  credential is read. Two tests hold each code under its check and the set of peer and receiver request codes to the
+  table. No code that 0.14.0 registered changes.
+
 ## 0.14.0 (2026-11-30)
 
 - **Fixed: faults in earlier releases. Upgrade witnesses, feeds and readers.** Each fault below was reproduced against
