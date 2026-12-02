@@ -1378,6 +1378,31 @@
       "id": "impostor-against-a-content-pin"
     },
     {
+      "description": "the real bound chain beside a widened copy of the root under its uid, against a pin of the real root's issuer, uid and content digest: a pin on the content does not lift the reuse rule",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 276,
+          "path": "cases/widened-root-copy-against-a-content-pin/case.json",
+          "sha256": "eb8f13cd2e1ac5dde96715e443bc2116a3db0ae1a7635a2a5d37e3da67616e89"
+        },
+        {
+          "bytes": 420,
+          "path": "cases/widened-root-copy-against-a-content-pin/policy.json",
+          "sha256": "ca5d9f7285cfe829cfd9a21a4e3013fa704451d0f71e8526f0e7b42b21fc1353"
+        },
+        {
+          "bytes": 3884,
+          "path": "cases/widened-root-copy-against-a-content-pin/events.json",
+          "sha256": "6ad7138dc84269ebfe16b33855012e7ba88e5d620d6fa6c8209b0a4342fad16c"
+        }
+      ],
+      "id": "widened-root-copy-against-a-content-pin"
+    },
+    {
       "description": "the consumer's root content digest is written in upper case",
       "expected": {
         "decision": "refused"

@@ -205,6 +205,10 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     # The content pin.
     ("content-pin-ignored", MEMBER.format("fabricated-root-against-a-content-pin"),
      [('("sha256", "sha256" not in root_pin\n', '("sha256", True\n')]),
+    ("root-rule-skipped-under-content-pin", MEMBER.format("widened-root-copy-against-a-content-pin"),
+     [("    objects, differing, unreadable = _root_bindings(current, pool)\n",
+       "    objects, differing, unreadable = (_root_bindings(current, pool) if 'sha256' not in root_pin\n"
+       "                                      else (0, [], []))\n")]),
     ("content-pin-not-a-root-identity", MEMBER.format("record-under-a-root-pinned-by-content"),
      [('    if hop == 0 and "uid" not in root_pin and "sha256" not in root_pin:\n',
        '    if hop == 0 and "uid" not in root_pin:\n')]),

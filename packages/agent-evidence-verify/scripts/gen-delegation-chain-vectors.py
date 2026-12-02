@@ -512,6 +512,10 @@ def cases() -> list[Case]:
     add("impostor-against-a-content-pin",
         "the record's delegation is a widened copy renamed to the root's uid, alone in the export, against a pin of "
         "the real root's content", ("not_established", "root_unpinned"), _edit(impostor_alone), content_pin)
+    add("widened-root-copy-against-a-content-pin",
+        "the real bound chain beside a widened copy of the root under its uid, against a pin of the real root's "
+        "issuer, uid and content digest: a pin on the content does not lift the reuse rule", reused,
+        _edit(widened_copy_rides), content_pin)
     add("root-content-pin-not-lowercase-hex", "the consumer's root content digest is written in upper case", REFUSED,
         export(chain()), {**pin_uid, "sha256": content_pin["sha256"].upper()})
 

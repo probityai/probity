@@ -14,7 +14,7 @@
   the export names cannot read as the pinned one. Delegations and record events are told apart by type-exact value, never by RFC 8785 bytes, so a copy that writes
   `1` as `1.0` cannot stand in for the object it copies. Base64 and Base64URL fingerprint values are read in the
   padded RFC 4648 spelling OCSF cites. `parent_fingerprint` is an attribute this claim version defines on the OCSF
-  `delegation` object, which OCSF does not have. 80 authored vectors (`tests/data/delegation-chain-binding`,
+  `delegation` object, which OCSF does not have. 81 authored vectors (`tests/data/delegation-chain-binding`,
   `scripts/gen-delegation-chain-vectors.py`). Doc: `docs/delegation-chain-binding.md`.
 - `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
   `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1`): it decides allow or deny,
