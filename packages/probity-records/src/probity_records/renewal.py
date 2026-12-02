@@ -311,6 +311,7 @@ def check_certificate_body(body: Any) -> Certificate:
     for name in ("agent", "instance", "scope", "session"):
         _text(body[name], name)
     check_build(body["build"])
+    _text(body["authority"], "authority")
     check_model(body["model"])
     raw = unb64(body["key"])
     if len(raw) != 32 or sha256_hex(raw) != body["keyId"]:
@@ -459,6 +460,9 @@ def grant(authority: SignerLike, *, instance: str, counter: int, request_digest:
 
 
 def check_grant_body(body: Any) -> dict[str, Any]:
+    """The grant body when it is read as the format says, before any signature: its members, its lease and its
+    ``certificate`` (``null`` or a signed certificate, read as one). The signature of that certificate is checked
+    only by ``granted_successor``, under the roots."""
     _check_type(body, GRANT_TYPE, "renewal_grant_members_invalid", "renewal_grant_type_invalid")
     if set(body) != _GRANT:
         raise RenewalError("renewal_grant_members_invalid", f"members are exactly {sorted(_GRANT)}")
@@ -474,6 +478,10 @@ def check_grant_body(body: Any) -> dict[str, Any]:
     )
     if _int(lease["notBefore"], "notBefore") >= _int(lease["notAfter"], "notAfter"):
         raise RenewalError("renewal_lease_window_invalid", "a lease ends after it starts")
+    _text(body["authority"], "authority")
+    signed = body["certificate"]
+    if signed is not None:
+        check_certificate_body(_parts(signed)[0])
     return dict(body)
 
 
@@ -539,6 +547,7 @@ def check_refusal_body(body: Any) -> dict[str, Any]:
         raise RenewalError("renewal_refusal_code_invalid", "the code is one an authority signs in a renewal refusal")
     _int(body["epoch"], "epoch"), _int(body["issuedAt"], "issuedAt")
     _text(body["instance"], "instance"), _digest(body["requestDigest"], "requestDigest")
+    _text(body["authority"], "authority")
     return dict(body)
 
 

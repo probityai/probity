@@ -63,15 +63,8 @@ def test_every_malformed_refusal_has_its_own_code() -> None:
         ("renewal_refusal_code_invalid", {**body, "code": "renewal_shape"}),
         ("renewal_refusal_code_invalid", {**body, "code": "renewal_fork "}),
         ("renewal_refusal_code_invalid", {**body, "code": ["renewal_fork"]}),
-        ("renewal_refusal_code_invalid", {**body, "code": None}),
-        ("renewal_integer_invalid", {**body, "epoch": -1}),
-        ("renewal_integer_invalid", {**body, "epoch": True}),
-        ("renewal_integer_invalid", {**body, "issuedAt": 1.5}),
-        ("renewal_integer_invalid", {**body, "issuedAt": 2**53}),
-        ("renewal_text_invalid", {**body, "instance": ""}),
         ("renewal_text_invalid", {**body, "instance": "i\n"}),
         ("renewal_digest_invalid", {**body, "requestDigest": "sha256:" + "D" * 64}),
-        ("renewal_digest_invalid", {**body, "requestDigest": None}),
     ]
     assert [code_of(renewal.check_refusal_body, b) for _, b in cases] == [c for c, _ in cases]
     assert [code_of(renewal.open_refusal, {"body": b, "sig": signed["sig"]}, roots) for _, b in cases] == [
@@ -187,16 +180,6 @@ def test_a_body_with_no_jcs_form_is_malformed(record: str, value: str) -> None:
     members = f"renewal_{record}_members_invalid"
     assert code_of(reader, {"body": hostile, "sig": signed["sig"]}, *rest) == (
         "renewal_record_malformed" if walked else members)
-
-
-@pytest.mark.parametrize("value", list(_NO_JCS))
-def test_a_grant_certificate_member_with_no_jcs_form_is_malformed(value: str) -> None:
-    """The grant's ``certificate`` member is read as a record of its own only later, so JCS is what refuses it here."""
-    world = World()
-    grant = _signed_record(world, "grant")[0]
-    hostile = {"body": {**grant["body"], "certificate": {"body": {"x": _no_jcs(value)}, "sig": "AA=="}},
-               "sig": grant["sig"]}
-    assert code_of(renewal.open_grant, hostile, [world.root.public]) == "renewal_record_malformed"
 
 
 # --- dead requests in the offline check ------------------------------------------------------------------------------

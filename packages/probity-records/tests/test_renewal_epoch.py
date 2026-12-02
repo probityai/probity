@@ -6,6 +6,7 @@ the type is checked before the member set, and the two versions sign under diffe
 
 from __future__ import annotations
 
+import copy
 import json
 from pathlib import Path
 from typing import Any
@@ -234,15 +235,162 @@ def test_epoch_at_its_bounds_is_read() -> None:
         assert renewal.open_request(req, [key.key.public_key()])[0].epoch == epoch
 
 
-def test_a_missing_epoch_is_a_members_refusal() -> None:
-    records = build_records()
-    key, root = _seeded(32), _seeded(0)
-    body = {k: v for k, v in records["request"]["body"].items() if k != "epoch"}
-    req = renewal.sign(key, renewal.REQUEST_DOMAIN, body)
-    assert code_of(renewal.open_request, req, [key.key.public_key()]) == "renewal_request_members_invalid"
-    body = {k: v for k, v in records["grant"]["body"].items() if k != "epoch"}
-    grant = renewal.sign(root, renewal.GRANT_DOMAIN, body)
-    assert code_of(renewal.open_grant, grant, [root.key.public_key()]) == "renewal_grant_members_invalid"
+# --- every member of every record is read ----------------------------------------------------------------------------
+
+
+class _Absent:
+    def __repr__(self) -> str:
+        return "ABSENT"
+
+
+#: A member left out of the body, as a hostile value.
+ABSENT = _Absent()
+#: The values every member is tried with, one at a time: a missing member, JSON null, a boolean, a number out of
+#: range, a float, and the empty text, list and object.
+_HOSTILE: list[Any] = [ABSENT, None, True, -1, 2**53, 1.5, "", [], {}]
+#: Each record's members and the rule that reads each one, written out from the format page and never from the module.
+#: A dotted name is a member of a member. A rule that ends in "?" also admits JSON null, which the table then leaves out.
+_GRAMMAR: dict[str, dict[str, str]] = {
+    "certificate": {
+        "agent": "text", "authority": "text", "build": "digest", "counter": "int", "instance": "text", "key": "key",
+        "keyId": "key-id", "model": "model", "notAfter": "int", "notBefore": "int", "scope": "text",
+        "session": "text", "type": "type", "model.id": "model-id", "model.digest": "digest"},
+    "request": {
+        "attestation": "digest?", "audience": "text", "counter": "int", "epoch": "int", "instance": "text",
+        "issuedAt": "int", "keyId": "text", "previous": "digest", "successor": "successor?", "type": "type"},
+    "grant": {
+        "authority": "text", "certificate": "signed?", "counter": "int", "epoch": "int", "instance": "text",
+        "issuedAt": "int", "lease": "lease", "requestDigest": "digest", "type": "type", "lease.epoch": "int",
+        "lease.leaseId": "text", "lease.notAfter": "int", "lease.notBefore": "int", "lease.source": "text"},
+    "refusal": {
+        "authority": "text", "code": "code", "epoch": "int", "instance": "text", "issuedAt": "int",
+        "requestDigest": "digest", "type": "type"},
+}  # fmt: skip
+#: The two codes each record's own reader gives, spelled in full.
+_CODES = {
+    "certificate": ("renewal_certificate_members_invalid", "renewal_certificate_type_invalid"),
+    "request": ("renewal_request_members_invalid", "renewal_request_type_invalid"),
+    "grant": ("renewal_grant_members_invalid", "renewal_grant_type_invalid"),
+    "refusal": ("renewal_refusal_members_invalid", "renewal_refusal_type_invalid"),
+}
+
+
+def _with(body: dict[str, Any], path: str, value: Any) -> dict[str, Any]:
+    out = copy.deepcopy(body)
+    *parents, last = path.split(".")
+    node = out
+    for name in parents:
+        node = node[name]
+    if value is ABSENT:
+        del node[last]
+    else:
+        node[last] = value
+    return out
+
+
+def _expected(kind: str, path: str, rule: str, value: Any) -> str:
+    """The code the format gives one member set to one hostile value."""
+    members, wrong_type = _CODES[kind]
+    if value is ABSENT:
+        if path == "model.id":
+            return "renewal_model_invalid"
+        return "renewal_lease_members_invalid" if path.startswith("lease.") else members
+    by_rule = {"type": wrong_type, "int": "renewal_integer_invalid", "text": "renewal_text_invalid",
+               "model-id": "renewal_text_invalid", "digest": "renewal_digest_invalid", "key-id": "renewal_key_invalid",
+               "model": "renewal_model_invalid", "lease": "renewal_lease_members_invalid",
+               "code": "renewal_refusal_code_invalid", "signed": "renewal_record_malformed"}  # fmt: skip
+    if rule == "key":
+        return "renewal_key_invalid" if value == "" else "renewal_base64_invalid"
+    if rule == "successor":
+        return "renewal_successor_invalid" if value == "" else "renewal_base64_invalid"
+    return by_rule[rule]
+
+
+def _verdict(call: Any, body: Any) -> str:
+    """What a reader does with a body: the registered code it refuses with, ACCEPTED, or the exception that escaped."""
+    try:
+        call(body)
+    except renewal.RenewalError as exc:
+        return str(exc.code) if is_registered(exc.code) else f"UNREGISTERED {exc.code}"
+    except Exception as exc:  # noqa: BLE001 - a crash is a verdict of this table, not an error of it
+        return f"CRASH {type(exc).__name__}"
+    return "ACCEPTED"
+
+
+def _genuine(kind: str) -> tuple[dict[str, Any], list[tuple[str, Any]]]:
+    """The fixture's body of one kind, and every reader of that kind as ``(name, call on a body)``: the body reader, the
+    signed reader (the original signature, so only the body decides) and the path of the offline check that reads it."""
+    records = json.loads(FIXTURE.read_text("utf-8"))
+    root, key = _public(records["root"]), _public(records["instanceKey"])
+    if kind == "refusal":
+        signed = renewal.refusal(_seeded(0), instance="i1", request_digest=renewal.body_digest(records["request"]["body"]),
+                                 code="clock_skew_exceeded", issued_at=T0 + 1, epoch=3)  # fmt: skip
+    else:
+        signed = records[kind]
+    sig = signed["sig"]
+    own = {"body": None, "sig": sig}
+
+    def opened(body: Any) -> dict[str, Any]:
+        return {**own, "body": body}
+
+    request = renewal.check_request_body(records["request"]["body"]) if kind == "grant" else None
+    readers: dict[str, list[tuple[str, Any]]] = {
+        "certificate": [("check_certificate_body", renewal.check_certificate_body),
+                        ("open_certificate", lambda b: renewal.open_certificate(opened(b), [root])),
+                        ("verify_chain", lambda b: renewal.verify_chain([opened(b)], [], [root]))],
+        "request": [("check_request_body", renewal.check_request_body),
+                    ("open_request", lambda b: renewal.open_request(opened(b), [key])),
+                    ("verify_chain", lambda b: renewal.verify_chain([records["certificate"]], [opened(b)], [root]))],
+        "grant": [("check_grant_body", renewal.check_grant_body),
+                  ("open_grant", lambda b: renewal.open_grant(opened(b), [root])),
+                  ("granted_successor", lambda b: renewal.granted_successor(b, request, [root]))],
+        "refusal": [("check_refusal_body", renewal.check_refusal_body),
+                    ("open_refusal", lambda b: renewal.open_refusal(opened(b), [root])),
+                    ("dead_requests", lambda b: renewal.dead_requests([opened(b)], [root], "i1"))],
+    }  # fmt: skip
+    return signed["body"], readers[kind]
+
+
+@pytest.mark.parametrize("kind", ["certificate", "request", "grant", "refusal"])
+def test_every_member_of_every_record_is_read(kind: str) -> None:
+    """Each member of each record, set one at a time to each hostile value, is refused with the code its rule gives,
+    by every reader of the record: the body reader, the signed reader and the offline check. None is accepted and none
+    escapes as another exception, and the genuine body is accepted by all of them, so no refusal is a failure of the
+    set-up. ``authority`` and the grant's ``certificate`` are members like the rest: read before any signature."""
+    genuine, readers = _genuine(kind)
+    assert {m for m in _GRAMMAR[kind] if "." not in m} == set(genuine), "the table names every member of the record"
+    wrong: list[tuple[str, str, str, str, str]] = [
+        (name, "(the genuine body)", "", got, "ACCEPTED") for name, call in readers
+        if (got := _verdict(call, genuine)) != "ACCEPTED"]  # fmt: skip
+    rows = 0
+    cases: list[tuple[str, str, Any, str]] = []
+    for path, rule in _GRAMMAR[kind].items():
+        bare = rule.rstrip("?")
+        for value in _HOSTILE:
+            if (value is None and rule.endswith("?")) or (path == "model.digest" and value is ABSENT):
+                continue
+            cases.append((path, repr(value), _with(genuine, path, value), _expected(kind, path, bare, value)))
+    if kind == "grant":
+        signed_cert, request = genuine["certificate"], json.loads(FIXTURE.read_text("utf-8"))["request"]
+        for label, value, code in (
+            ("text", "x", "renewal_record_malformed"), ("a signed request", request, "renewal_certificate_type_invalid"),
+            ("no sig", {"body": signed_cert["body"]}, "renewal_record_malformed"),
+            ("an empty body", {"body": {}, "sig": "AA=="}, "renewal_certificate_members_invalid"),
+            ("sig 7", {"body": signed_cert["body"], "sig": 7}, "renewal_base64_invalid"),
+            ("a null type", {**signed_cert, "body": {**signed_cert["body"], "type": None}},
+             "renewal_certificate_type_invalid"),
+            ("a bad authority", {**signed_cert, "body": {**signed_cert["body"], "authority": 5}},
+             "renewal_text_invalid"),
+        ):  # fmt: skip
+            cases.append(("certificate", label, _with(genuine, "certificate", value), code))
+    for path, shown, hostile, want in cases:
+        for name, call in readers:
+            rows += 1
+            got = _verdict(call, hostile)
+            if got != want:
+                wrong.append((name, path, shown, got, want))
+    assert rows >= 5 * len(_GRAMMAR[kind])
+    assert wrong == []
 
 
 # --- the log's facts ---------------------------------------------------------------------------------------------------

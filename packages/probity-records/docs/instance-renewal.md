@@ -24,7 +24,10 @@ is a raw 32-byte Ed25519 key and `keyId` its SHA-256 in hex; its `build` is a di
 `{"id"}` with an optional `digest`. A request's `counter` starts at 1, its `previous` is the digest of the previous
 request's body (of the issuing certificate for counter 1), `successor` is `null` or a raw 32-byte key, and
 `attestation` is `null` or the digest of the evidence it carries. A grant's `certificate` is `null` or the signed
-certificate of the successor key.
+certificate of the successor key, and a reader reads it as one before any signature: a value that is not `{body, sig}`
+is `renewal_record_malformed`, and its body is read as a certificate with that record's own codes. The `authority` of
+a certificate, a grant or a refusal is the authority's key id as text (1 to 512 printable ASCII); a reader that holds
+roots refuses it unless it names the root that signed the record (`renewal_authority_mismatch`).
 
 A member name that is not a string is refused at any depth (`renewal_record_malformed`). JSON text cannot carry one;
 the rule holds a Python caller, which could otherwise build `{1: "a"}` and sign the bytes of `{"1": "a"}`.

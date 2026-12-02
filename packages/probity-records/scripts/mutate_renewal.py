@@ -112,6 +112,23 @@ MUTANTS = {
         '    if not isinstance(body, Mapping) or "type" not in body:',
         '    if not isinstance(body, Mapping) or body.get("type") is None:',
     ),
+    # every member of every record is read before any signature
+    "certificate-authority-unread": (
+        '    _text(body["authority"], "authority")\n    check_model(body["model"])\n',
+        '    check_model(body["model"])\n',
+    ),
+    "grant-authority-unread": (
+        '    _text(body["authority"], "authority")\n    signed = body["certificate"]\n',
+        '    signed = body["certificate"]\n',
+    ),
+    "refusal-authority-unread": (
+        '    _text(body["authority"], "authority")\n    return dict(body)\n',
+        "    return dict(body)\n",
+    ),
+    "grant-certificate-unread": (
+        '    if signed is not None:\n        check_certificate_body(_parts(signed)[0])\n',
+        "",
+    ),
     "request-domain-v1": (
         'REQUEST_DOMAIN = b"probity-instance-renewal-v2\\x00"',
         'REQUEST_DOMAIN = b"probity-instance-renewal-v1\\x00"',

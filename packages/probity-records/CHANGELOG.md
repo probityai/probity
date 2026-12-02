@@ -18,6 +18,8 @@
   `lifecycle.authority`. A refusal whose `authority` names another key than the root that signed it is
   `renewal_authority_mismatch`, as for certificates and grants. A renewal body with a member name that is not a string
   is now refused at any depth as `renewal_record_malformed`, where before it was signed as the string it prints as.
+  A grant's `certificate` is read as a signed certificate, and the `authority` of a certificate, a grant and a refusal
+  as text, before any signature, so a body that carries neither is refused when it is written and when it is read.
   The format is in `docs/instance-renewal.md`; `scripts/mutate_renewal.py` checks that the tests hold every guard.
 
 ## 0.16.0 (2026-12-01)
