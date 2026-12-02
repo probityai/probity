@@ -74,7 +74,12 @@ from probity_records.grant_body_vectors import bodies as grant_bodies
 from probity_records.grant_body_vectors import calls as grant_calls
 from probity_records.grants import GRANT_DOMAIN, grant_digest
 from probity_records.identifiers import identifier
+from probity_records.identity import jwk_thumbprint
 from probity_records.identity_vectors import (
+    _jwk,
+    _key,
+    _principal,
+    _token,
     autonomous_record_parts,
     standing_grant_vectors,
 )
@@ -82,6 +87,7 @@ from probity_records.identity_vectors import base as identity_base
 from probity_records.identity_vectors import second_approver as identity_second_approver
 from probity_records.identity_vectors import vectors as identity_vectors
 from probity_records.journal import GAP_TYPE, JOURNAL_SUBJECT, TORN_TAIL_TYPE
+from probity_records.oidc_approval import approval_nonce, embed_oidc_approval, principal_id
 from probity_records.possession import cnf_for_signer
 from probity_records.quorum import (
     DEPUTY_DOMAIN,
@@ -92,6 +98,7 @@ from probity_records.quorum import (
     request_hash,
     sign_deputy,
     sign_vote,
+    validate_policy,
 )
 from probity_records.revocation import DIGEST_KINDS, REVOCATION_DOMAIN
 from probity_records.verified_identities_vectors import (
@@ -954,7 +961,52 @@ def identity_case(directory: Path, records: list[dict]) -> Journal:
     return j
 
 
-def identity_rows() -> list[tuple[str, str, object]]:
+OIDC_ISSUER, OIDC_CLIENT, OIDC_SUB = "https://idp.example.com/realms/acme", "probity-gateway", "4f1c2b7e-dave"
+OIDC_IDP = _key("oidc-approval-idp")
+OIDC_JWK = _jwk(OIDC_IDP, "idp-1")
+OIDC_JWKS = {"keys": [OIDC_JWK]}
+OIDC_EPOCH = 1794301200  # 2026-11-10T09:00:00Z, when the approval was issued
+OIDC_POLICY = {"approvers": {"dave": {"issuer": OIDC_ISSUER, "subject": OIDC_SUB}}, "policyId": "refunds-oidc",
+               "threshold": 1}
+validate_policy(OIDC_POLICY)
+
+
+def oidc_binding() -> dict:
+    """An approval made by dave's OpenID Connect sign-in, for exactly the call's arguments (``AARGS``): the provider's
+    ID token stands where a key approval carries ``approvalSig``, and its ``aud`` is ``OIDC_CLIENT``."""
+    approval = {"approvalId": "appr-1", "approver": "dave", "event": "tools/call", "expiresAt": "2026-11-10T09:10:00Z",
+                "issuedAt": "2026-11-10T09:00:00Z", "keyId": principal_id(OIDC_ISSUER, OIDC_SUB),
+                "outcome": "approved", "payloadSha256": args_sha256(AARGS), "phase": "pre-execution",
+                "principal": "customer:alice", "requestId": "req-1", "target": "acct-alice", "tool": "refund_payment"}
+    use = {k: approval[k] for k in ("approvalId", "event", "phase", "principal", "target", "tool")}
+    use["usedAt"] = "2026-11-10T09:01:30Z"
+    claims = {"aud": OIDC_CLIENT, "auth_time": OIDC_EPOCH + 60, "azp": OIDC_CLIENT, "exp": OIDC_EPOCH + 300,
+              "iat": OIDC_EPOCH + 61, "iss": OIDC_ISSUER, "nonce": approval_nonce(approval), "sub": OIDC_SUB}
+    token = _token(OIDC_IDP, "idp-1", claims)
+    principal = _principal(token, OIDC_JWK, OIDC_JWKS, "id-token", {**claims, "client_id": OIDC_CLIENT})
+    principal["authMethod"] = "client_secret_basic"
+    record, payload = build_approval_binding(approval, use, jcs(AARGS), [], {"dave": approval["keyId"]},
+                                             use["usedAt"], RELEASE, issued=["appr-1"], enforcement="enforce")
+    return embed_oidc_approval(record, payload, token, principal, OIDC_JWKS)
+
+
+def oidc_trust(audiences: dict[str, list[str]] | None) -> tuple[Trust, dict]:
+    """An auditor that pins dave's sign-in at the provider (its key thumbprint and the 1-of-1 policy naming
+    ``{issuer, subject}``) under the basic profile, and pins ``audiences`` per role when given."""
+    pins = {OIDC_ISSUER: [jwk_thumbprint(OIDC_JWK)]}
+    policies = {"refunds-oidc": OIDC_POLICY}
+    doc: dict = {"identityIssuers": pins, "identityProfile": "basic", "quorumPolicies": policies}
+    trust = Trust(identity_profile="basic", identity_issuers={url: frozenset(t) for url, t in pins.items()},
+                  identity_audiences={role: frozenset(a) for role, a in (audiences or {}).items()},
+                  quorum_policies=policies)
+    if audiences is not None:
+        doc["identityAudiences"] = audiences
+    return trust, doc
+
+
+def identity_rows() -> list[tuple[str, str, object] | tuple[str, str, object, tuple[Trust, dict]]]:
+    """The identities family. A row of four judges its journal under its own auditor (``(Trust, trust doc)``) in
+    place of ``identity_trust()``."""
     full = identity_base()["principals"]
     block = {role: p for role, p in full.items() if role != "approver"}  # a call no human approved names no approver
     swapped = copy.deepcopy(block)
@@ -982,6 +1034,10 @@ def identity_rows() -> list[tuple[str, str, object]]:
                              approval_bindings=[binding(OPS, WHO["ops"]),
                                                 binding(LEAD, WHO["lead"], consumed=("appr-1",))])  # fmt: skip
 
+    def signed_in(d: Path) -> Journal:
+        return identity_case(d, [identity_call("authorize", None, decision="allow", reason="bound", threshold=1,
+                                               approval_policy="refunds-oidc", approval_bindings=[oidc_binding()])])
+
     return [
         ("IJ1", "an allow that carries no principals, under the strict profile", lambda d: identity_case(d, [allow(None)])),
         ("IJ2", "an allow and its intent name the same parties, the agent's credential refreshed: identity holds",
@@ -1006,6 +1062,14 @@ def identity_rows() -> list[tuple[str, str, object]]:
          lambda d: identity_case(d, [allow(elsewhere)])),
         ("IJ12", "the sponsor's audience is another, and the auditor pins none for sponsors: identity holds",
          lambda d: identity_case(d, [allow(sponsor_elsewhere)])),
+        ("IJ13", "an allow counts an approver's OpenID Connect sign-in, and the auditor pins no audiences: it holds",
+         signed_in, oidc_trust(None)),
+        ("IJ14", "the auditor pins the approver's audience to the sign-in's: it counts",
+         signed_in, oidc_trust({"approver": [OIDC_CLIENT]})),
+        ("IJ15", "the auditor pins the approver's audience elsewhere: the sign-in does not count",
+         signed_in, oidc_trust({"approver": ["console"]})),
+        ("IJ16", "the auditor's audience pins name a role that does not exist (aprover): the sign-in does not count",
+         signed_in, oidc_trust({"aprover": [OIDC_CLIENT]})),
     ]
 
 
@@ -1250,14 +1314,15 @@ def main(out: Path) -> None:
     for family, rows in cases.items():
         out_rows = []
         auditor, auditor_doc = family_trust.get(family, (trust, trust_doc()))
-        for vid, description, build in rows:
+        for vid, description, build, *own in rows:
+            row_auditor, row_doc = own[0] if own else (auditor, auditor_doc)
             with tempfile.TemporaryDirectory() as tmp:
                 j = build(Path(tmp))
                 checkpoint = j.checkpoint()
                 lines = [line for line in j.path.read_text().splitlines() if line.strip()]
-                report = verify_journal(tmp, [GATE.public_pem()], checkpoint, trust=auditor)
+                report = verify_journal(tmp, [GATE.public_pem()], checkpoint, trust=row_auditor)
             out_rows.append({"id": vid, "description": description, "journal": lines, "checkpoint": checkpoint,
-                             "keys": [GATE.public_pem().decode()], "trust": auditor_doc,
+                             "keys": [GATE.public_pem().decode()], "trust": row_doc,
                              "expected": {k: report[k] for k in ("verdict", "records", "verified", "failures",
                                                                  "checkpoint")}})
         (out / f"{family}.json").write_text(json.dumps(out_rows, indent=2, sort_keys=True) + "\n")
