@@ -247,6 +247,10 @@ def test_a_forged_refusal_is_unverified_not_ignored() -> None:
     assert code_of(renewal.fork_proven, dead, rebuilt, [world.signed_cert], roots, [forged]) == (
         "renewal_signature_unverified")
     assert code_of(renewal.dead_requests, [forged], roots, "i1") == "renewal_signature_unverified"
+    child = world.request(2, renewal.body_digest(rebuilt["body"]), T0 + 3000)
+    for pair in ((rebuilt, rebuilt), (rebuilt, child)):  # no fork, and still never ignored
+        assert code_of(renewal.fork_proven, *pair, [world.signed_cert], roots, [forged]) == (
+            "renewal_signature_unverified")
 
 
 def test_two_refusals_for_one_request_set_it_aside_once() -> None:

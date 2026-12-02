@@ -53,6 +53,19 @@ MUTANTS = {
     ),
     # dead requests
     "chain-keeps-dead": ("        if not dead(shaped):\n", "        if True:\n"),
+    "fork-refusals-late": (
+        (
+            "    dead = _set_aside(refusals, facts, roots, a.instance)  # every refusal is opened, so a forged one is "
+            "never ignored\n"
+            "    if a.instance != b.instance or a.previous != b.previous or a.digest == b.digest:\n"
+            "        return None\n"
+        ),
+        (
+            "    if a.instance != b.instance or a.previous != b.previous or a.digest == b.digest:\n"
+            "        return None\n"
+            "    dead = _set_aside(refusals, facts, roots, a.instance)\n"
+        ),
+    ),
     "fork-keeps-dead": ("    if dead(a) or dead(b):\n", "    if False:\n"),
     "dead-any-code": (
         '        if body["instance"] == instance and body["code"] in DEAD_CODES:',

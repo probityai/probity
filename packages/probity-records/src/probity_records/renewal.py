@@ -720,9 +720,9 @@ def fork_proven(first: Any, second: Any, certificates: Iterable[Any], roots: Seq
     authority's log the verifier holds, prove it)."""
     certs = [open_certificate(c, roots) for c in certificates]
     a, b = _signed_by_instance(first, certs), _signed_by_instance(second, certs)
+    dead = _set_aside(refusals, facts, roots, a.instance)  # every refusal is opened, so a forged one is never ignored
     if a.instance != b.instance or a.previous != b.previous or a.digest == b.digest:
         return None
-    dead = _set_aside(refusals, facts, roots, a.instance)
     if dead(a) or dead(b):
         return None
     one, two = sorted((a, b), key=lambda r: r.digest)
