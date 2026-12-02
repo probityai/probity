@@ -64,7 +64,49 @@
   `decision_out_of_scope`, `reason_out_of_scope`, `revocation_not_pinned`, `revocation_not_current`,
   `key_custody_provenance_malformed`;
   `authority_args_are_not_the_call_arguments` is retagged `authority.record`, since grant records report it too.
+- **Added: the caller rule of Revocation Check v1 (`probity_records.passport_check`), with a receipt a second reader
+  can verify.** `decide` takes one observation (the revocation responder's answer, the answer already applied, the
+  held Passport, the action and the organisation's limit for an irreversible one) and returns proceed, refetch or
+  deny with a registered reason, applying sections 5.1 to 5.4 of the specification: the answer's body and status,
+  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time held),
+  the reuse of an earlier answer, and the minimum revision. `sign_receipt` and `verify_receipt` record the observation
+  with the decision, and the reader recomputes the decision from the record and refuses one that does not follow.
+  Pinned by 51 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+- **An irreversible action denies a first use of an answer whose `Age` exceeds the organisation's limit**
+  (`passport_check_irreversible_reuse`): section 5.3 computes freshness "including `Age`", so an answer a cache
+  served with `Age: 599` does not pass a limit of 0, while one with `Age: 0` or no `Age` does.
+- **Registered: 23 refusal codes, 17 under `passport.check` and 6 under `passport.receipt`.**
+  - `passport.check`: `passport_check_age_invalid`, `passport_check_body_invalid`,
+    `passport_check_evaluated_in_future`, `passport_check_identity_unresolved`, `passport_check_irreversible_reuse`,
+    `passport_check_issuer_mismatch`, `passport_check_not_reusable`, `passport_check_observation_invalid`,
+    `passport_check_revision_below_floor`, `passport_check_revision_withdrawn`, `passport_check_revoked`,
+    `passport_check_scope_entry`, `passport_check_stale`, `passport_check_status_not_ok`,
+    `passport_check_subject_mismatch`, `passport_check_superseded` and `passport_check_unanswered`.
+  - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
+    `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
+    `passport_receipt_type_unexpected`.
 
+## 0.16.0 (2026-12-01)
+
+- **`url_safe` refuses every address literal under `denyPrivate`, and no reader asks which addresses are private.**
+  Python asked the running interpreter (`ipaddress.is_global`, whose table differs between CPython 3.12.2 and 3.12.4
+  and lags the IANA registries) and the TypeScript twin read a table copied from one release, so one URL could get two
+  verdicts (`https://192.0.0.23/`, `https://[5f00::1]/`, and on 3.12.2 `https://[2002:a00:1::]/`). Which addresses
+  are globally reachable is a registry that moves, so neither reader keeps a copy of it: with `denyPrivate` (the
+  default) a host written as an IPv4 or IPv6 address is refused whatever its class, as `localhost` names are. This
+  refuses public literals such as `https://8.8.8.8/` that were accepted before; a grant that must reach an address
+  literal sets `denyPrivate` to false and names the address in `hosts`, or uses `url_pattern`. Address and network
+  text is read by one grammar, `grammar/ip-address.json`, in both readers (`probity_records.addresses`,
+  `src/addresses.ts`), never by `ipaddress` or Node's `net`: a `cidr` network in netmask or hostmask notation, with a
+  zone index or with a leading zero in its prefix length is now `constraint_cidr_invalid`, and an argument with a zone
+  index, a leading zero in an octet or an IPv4-mapped spelling is outside an IPv4 network. A constraint now has three
+  answers inside a grant: admitted, refused, or undecided (a URL `url_parts` does not read, an address literal under
+  `denyPrivate`, a value the address grammar does not read). Undecided passes through `not`, `all` and `any` and is
+  refused at the top, so `not url_safe` no longer admits `https://127.1/` or `https://8.8.8.8/`, and `not cidr` no
+  longer admits `fe80::1%eth0`. Every change refuses what was accepted, with one correction in the twin:
+  its narrowing read an IPv6 network written without a prefix as a /32, so it refused `2001:db8::7` under
+  `2001:db8::/64`; it now reads a /128, as the Python reader always did. Pinned by `tests/test_addresses.py`,
+  `tests/test_postmerge_verify_attacks.py` and `test/addresses.test.ts`.
 - **Fixed: an allow that names a grant key but carries no possession record is now refused.** Both readers, Python and
   TypeScript, refuse such an allow with the registered code `possession_record_missing`, where before the missing
   record passed unchecked. The shared vectors gain GV16 to GV18 for the case, the vector generator gives each grant
@@ -80,6 +122,15 @@
   3000); every depth of `all`, `any` and `not` nesting now gets a code: `tools_problem` and `body_problem` return it,
   and `constraints.check` raises `ConstraintError` carrying it. The shared vectors GBN1 to GBN6 hold both twins to the
   bound.
+- **The refusal registry carries the forwarded credential refusal and the gateway's repeated credential header.**
+  Under `peer.forwarded`, `peer_forwarded_wrong_credentials`: a forwarded certificate header a pinned proxy signed
+  over the credential header lines of one request, presented with other lines. `peer_forwarded_wrong_request` keeps
+  its meaning (another method, target or body), so a refusal names which half of the binding failed. Under a new
+  check of the gateway family, `gateway.request`, `credential_header_repeated`: a header the gateway reads a
+  credential, proof or stamp from appears more than once. A gateway already answered this code; it is now
+  registered. It is refused while the request's own form is read, before any credential, as
+  `receiver_header_repeated` is under `receiver.request`, and the two keep separate meanings so a published refusal
+  says which reader refused. No code that 0.15.0 registered changes.
 
 ## 0.15.0 (2026-12-01)
 
@@ -151,26 +202,6 @@
   digest, the sha256 of its RFC 8785 bytes; a registry statement this reader cannot read is judged by its signer
   before it can make a lifecycle indeterminate. 37 vectors in `vectors/shared/authority_registry.json`, 29 refusal
   codes under check `authority.registry`.
-
-- **`url_safe` refuses every address literal under `denyPrivate`, and no reader asks which addresses are private.**
-  Python asked the running interpreter (`ipaddress.is_global`, whose table differs between CPython 3.12.2 and 3.12.4
-  and lags the IANA registries) and the TypeScript twin read a table copied from one release, so one URL could get two
-  verdicts (`https://192.0.0.23/`, `https://[5f00::1]/`, and on 3.12.2 `https://[2002:a00:1::]/`). Which addresses
-  are globally reachable is a registry that moves, so neither reader keeps a copy of it: with `denyPrivate` (the
-  default) a host written as an IPv4 or IPv6 address is refused whatever its class, as `localhost` names are. This
-  refuses public literals such as `https://8.8.8.8/` that were accepted before; a grant that must reach an address
-  literal sets `denyPrivate` to false and names the address in `hosts`, or uses `url_pattern`. Address and network
-  text is read by one grammar, `grammar/ip-address.json`, in both readers (`probity_records.addresses`,
-  `src/addresses.ts`), never by `ipaddress` or Node's `net`: a `cidr` network in netmask or hostmask notation, with a
-  zone index or with a leading zero in its prefix length is now `constraint_cidr_invalid`, and an argument with a zone
-  index, a leading zero in an octet or an IPv4-mapped spelling is outside an IPv4 network. A constraint now has three
-  answers inside a grant: admitted, refused, or undecided (a URL `url_parts` does not read, an address literal under
-  `denyPrivate`, a value the address grammar does not read). Undecided passes through `not`, `all` and `any` and is
-  refused at the top, so `not url_safe` no longer admits `https://127.1/` or `https://8.8.8.8/`, and `not cidr` no
-  longer admits `fe80::1%eth0`. Every change refuses what was accepted, with one correction in the twin:
-  its narrowing read an IPv6 network written without a prefix as a /32, so it refused `2001:db8::7` under
-  `2001:db8::/64`; it now reads a /128, as the Python reader always did. Pinned by `tests/test_addresses.py`,
-  `tests/test_postmerge_verify_attacks.py` and `test/addresses.test.ts`.
 
 - **The witness keeps the checks 0.13.0 added to the note readers.** Base64 is read by the package's one rule
   (`core.unb64`, as the TypeScript twin reads it); `note_base64_invalid` and `note_base64_noncanonical` still say

@@ -468,24 +468,27 @@ def test_the_receiver_policy_refusal_codes_are_registered_under_their_check() ->
         assert entry.uri == refusal_codes.REGISTRY + "/" + code
 
 
-_PEER_AND_RECEIVER_CODES = {
+_PEER_AND_REQUEST_CODES = {
     "peer.certificate": ("peer_chain_malformed", "peer_not_an_svid", "peer_trust_domain_not_pinned",
                          "peer_bundle_not_scoped_for_role", "peer_chain_unverified",
                          "agent_certificate_not_the_registered_identity"),
     "peer.forwarded": ("peer_forwarded_malformed", "peer_forwarded_unpinned", "peer_forwarded_wrong_request",
-                       "peer_forwarded_stale", "peer_forwarded_replayed"),
+                       "peer_forwarded_wrong_credentials", "peer_forwarded_stale", "peer_forwarded_replayed"),
     "peer.channel": ("peer_channel_not_authenticated",),
     "possession.proof": ("principal_cnf_not_the_proven_key",),
     "receiver.request": ("receiver_path_not_normal", "receiver_header_repeated", "receiver_authorization_malformed",
                          "receiver_reserved_header", "receiver_method_override", "receiver_body_too_large",
                          "receiver_request_malformed", "receiver_streaming_unsupported"),
+    "gateway.request": ("credential_header_repeated",),
 }  # fmt: skip
+#: The checks whose every registered code the table names; ``possession.proof`` holds codes of other checks too.
+_EXACT_CHECKS = frozenset(_PEER_AND_REQUEST_CODES) - {"possession.proof"}
 
 
-def test_the_peer_certificate_and_receiver_request_codes_are_registered_under_their_checks() -> None:
-    """A verifier of a peer's X.509-SVID, of a certificate chain a pinned proxy forwarded, and a receiver that reads
-    a request's form each name a refusal by one identifier, whichever language it is written in."""
-    for check, codes in _PEER_AND_RECEIVER_CODES.items():
+def test_the_peer_certificate_and_request_form_codes_are_registered_under_their_checks() -> None:
+    """A verifier of a peer's X.509-SVID, of a certificate chain a pinned proxy forwarded, and a receiver or gateway
+    that reads a request's form each name a refusal by one identifier, whichever language it is written in."""
+    for check, codes in _PEER_AND_REQUEST_CODES.items():
         for code in codes:
             entry = refusal_codes.lookup(code)
             assert entry.check == check
@@ -493,9 +496,18 @@ def test_the_peer_certificate_and_receiver_request_codes_are_registered_under_th
             assert entry.meaning
 
 
-def test_no_peer_or_receiver_code_is_registered_that_the_table_does_not_name() -> None:
-    """The registry holds exactly the codes of the checks this table names: a code added to ``peer.*`` or
-    ``receiver.request`` without a test here is a code nobody judged."""
-    table = {c for check, codes in _PEER_AND_RECEIVER_CODES.items() if check != "possession.proof" for c in codes}
-    held = {e.code for e in refusal_codes.CODES.values() if e.check.startswith("peer.") or e.check == "receiver.request"}
+def test_no_peer_or_request_form_code_is_registered_that_the_table_does_not_name() -> None:
+    """The registry holds exactly the codes of the checks this table names: a code added to ``peer.*``,
+    ``receiver.request`` or ``gateway.request`` without a test here is a code nobody judged."""
+    table = {c for check in _EXACT_CHECKS for c in _PEER_AND_REQUEST_CODES[check]}
+    held = {e.code for e in refusal_codes.CODES.values() if e.check.startswith("peer.") or e.check in _EXACT_CHECKS}
     assert held == table
+
+
+def test_a_repeated_credential_header_has_one_code_for_each_reader_that_refuses_it() -> None:
+    """The receiver and the gateway each refuse a repeated credential header before reading any credential, under
+    their own check and with their own meaning, so a reader of a published refusal knows which of the two refused."""
+    receiver = refusal_codes.lookup("receiver_header_repeated")
+    gateway = refusal_codes.lookup("credential_header_repeated")
+    assert (receiver.check, gateway.check) == ("receiver.request", "gateway.request")
+    assert receiver.meaning != gateway.meaning
