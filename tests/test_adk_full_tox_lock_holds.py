@@ -13,6 +13,7 @@ reflow of the command and a comment that merely names a version does not count a
 
 from __future__ import annotations
 
+import re
 import shlex
 from pathlib import Path
 
@@ -35,12 +36,13 @@ def _step(name: str) -> dict:
 
 
 def _lock_words() -> list[str]:
-    """The words of the one ``uv lock`` command in the lock step, comments and the ``tee`` pipe excluded."""
+    """The words of the lock step's one ``uv lock`` command, without comments, redirections or the ``tee`` pipe."""
     lines = [line.strip() for line in _step(LOCK_STEP)["run"].splitlines()]
     commands = [line for line in lines if line and not line.startswith("#") and " lock " in line]
     assert len(commands) == 1, commands
     words = shlex.split(commands[0])
-    return words[: words.index("|")] if "|" in words else words
+    stops = [i for i, word in enumerate(words) if word == "|" or re.match(r"^\d*[<>]", word)]
+    return words[: stops[0]] if stops else words
 
 
 def test_the_lock_step_holds_each_unbounded_dependency_at_its_last_green_version():
