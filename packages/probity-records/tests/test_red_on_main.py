@@ -313,3 +313,126 @@ def test_a_new_name_at_module_scope_hides_no_test_green_on_the_base(tmp_path: Pa
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith("RED-RECORD REFUSED    uncollectable test_x.py::test_old_rule  [uncollectable on the base")
     assert out[-1].startswith("RED-RECORD added=1 proves=0 proves-api=0 guard=0 REFUSED=1")
+
+
+# --- the record command: the three runs from one command -------------------------------------------------------------
+
+
+def _commit(repo: Path, message: str) -> str:
+    """A commit with no identity, signing or hook of this machine's: a temporary repository, never a real address."""
+    git = ["git", "-c", "user.name=t", "-c", "user.email=t@example.invalid", "-c", "commit.gpgsign=false", "-c",
+           "core.hooksPath=/dev/null"]  # fmt: skip
+    subprocess.run([*git, "add", "-A"], cwd=repo, check=True, capture_output=True)
+    subprocess.run([*git, "commit", "-q", "-m", message], cwd=repo, check=True, capture_output=True)
+    done = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True)
+    return done.stdout.strip()
+
+
+_RECORD_TESTS = '''import json
+from pathlib import Path
+
+import probity_records
+import pytest
+
+
+def test_old():
+    assert probity_records.f() >= 1
+
+
+def test_new():
+    assert probity_records.f() == 2
+
+
+def test_api():
+    assert probity_records.g() == 3
+
+
+@pytest.mark.regression_guard("its rule predates the change")
+def test_guarded():
+    assert probity_records.h() == 0
+
+
+@pytest.mark.regression_guard("it reads a file of tests/data, which the base run lays over its own tests")
+def test_data():
+    assert json.loads((Path(__file__).parent / "data" / "d.json").read_text("utf-8")) == {"n": 2}
+'''
+
+
+def _package_repo(tmp_path: Path) -> tuple[Path, str]:
+    """A repository whose package directory ``pkg`` holds a base commit and, on top of it, a head that adds a test file,
+    a data file and a name. Returns the package directory and the base commit."""
+    repo = tmp_path / "repo"
+    pkg = repo / "pkg"
+    (pkg / "src" / "probity_records").mkdir(parents=True)
+    (pkg / "tests").mkdir()
+    subprocess.run(["git", "init", "-q"], cwd=repo, check=True, capture_output=True)
+    (pkg / "src" / "probity_records" / "__init__.py").write_text("def f(): return 1\ndef h(): return 0\n", "utf-8")
+    (pkg / "tests" / "test_x.py").write_text(_RECORD_TESTS.split("def test_new")[0], encoding="utf-8")
+    base = _commit(repo, "base")
+    (pkg / "src" / "probity_records" / "__init__.py").write_text(
+        "def f(): return 2\ndef g(): return 3\ndef h(): return 0\n", "utf-8")
+    (pkg / "tests" / "test_x.py").write_text(_RECORD_TESTS, encoding="utf-8")
+    (pkg / "tests" / "test_y.py").write_text("import probity_records\n\n\ndef test_y():\n    assert probity_records.g() == 3\n",
+                                              encoding="utf-8")  # fmt: skip
+    (pkg / "tests" / "data").mkdir()
+    (pkg / "tests" / "data" / "d.json").write_text('{"n": 2}', encoding="utf-8")
+    _commit(repo, "head")
+    return pkg, base
+
+
+def test_record_makes_the_three_runs_and_judges_them(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    """One command: the head run, the base's own files collected (the base has no ``test_y.py``), and the base run on a
+    ``git archive`` of the base with the head's test files and ``tests/data`` laid over it."""
+    pkg, base = _package_repo(tmp_path)
+    monkeypatch.chdir(pkg)
+    assert rom.record(["--base", base, "tests/test_x.py", "tests/test_y.py"]) == 0
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith(f"RED-RECORD base {base} source ") and "red-on-main-" in out[0]
+    assert [line.split()[1:4] for line in out[1:-1]] == [
+        ["proves", "failed", "tests/test_x.py::test_new"],
+        ["proves-api", "failed", "tests/test_x.py::test_api"],
+        ["guard", "passed", "tests/test_x.py::test_guarded"],
+        ["guard", "passed", "tests/test_x.py::test_data"],
+        ["proves-api", "failed", "tests/test_y.py::test_y"],
+    ]
+    assert out[-1].startswith("RED-RECORD added=5 proves=1 proves-api=2 guard=2 REFUSED=0")
+
+
+@pytest.mark.parametrize("argv", [[], ["--base", "HEAD"], ["tests/test_x.py"], ["--base"]])
+def test_record_needs_a_base_and_test_files(argv: list[str], capsys: pytest.CaptureFixture[str]) -> None:
+    assert rom.record(argv) == 2
+    assert "usage" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize("base", ["-p", "0" * 40, "no-such-ref"])
+def test_record_refuses_a_base_that_is_no_commit(base: str, tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                 capsys: pytest.CaptureFixture[str]) -> None:
+    pkg, _ = _package_repo(tmp_path)
+    monkeypatch.chdir(pkg)
+    assert rom.record(["--base", base, "tests/test_x.py"]) == 2
+    assert "is no commit of the repository" in capsys.readouterr().out
+
+
+def test_record_is_no_record_when_the_head_run_fails(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                      capsys: pytest.CaptureFixture[str]) -> None:
+    pkg, base = _package_repo(tmp_path)
+    (pkg / "tests" / "test_x.py").write_text("def test_red():\n    assert False\n", encoding="utf-8")
+    monkeypatch.chdir(pkg)
+    assert rom.record(["--base", base, "tests/test_x.py"]) == 2
+    assert "the head run of the named files failed" in capsys.readouterr().out
+
+
+def test_record_refuses_a_base_run_that_would_import_the_head(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                              capsys: pytest.CaptureFixture[str]) -> None:
+    """A base whose tree holds no package source is not the base: the run would find the package elsewhere, so it
+    is refused rather than judged against the installed package."""
+    pkg, _ = _package_repo(tmp_path)
+    repo = pkg.parent
+    head = subprocess.run(["git", "rev-parse", "HEAD"], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
+    subprocess.run(["git", "rm", "-rq", "pkg/src"], cwd=repo, check=True, capture_output=True)
+    gutted = _commit(repo, "no source")
+    subprocess.run(["git", "checkout", head, "--", "pkg/src"], cwd=repo, check=True, capture_output=True)
+    monkeypatch.chdir(pkg)
+    assert rom.record(["--base", gutted, "tests/test_y.py"]) == 2
+    assert "the base run would not import the base source" in capsys.readouterr().out

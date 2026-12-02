@@ -11,6 +11,11 @@ Two uses, in one file:
   verdict for every test the head adds. HEAD_LOG is the head's own tests run on the head, MAIN_LOG is the same test files
   run on the base commit's source (collection errors continued past), and PRISTINE_LOG is the base commit's own test
   files collected, so a test that already existed is not counted as added.
+* As a command, ``python scripts/red_on_main.py record --base BASE TEST_FILE...``, run from the package directory, it
+  makes the three logs itself and then prints the same verdicts: the head run of the named test files, the base's own
+  copies of them collected (only those that exist at BASE), and the base run, on a ``git archive`` of BASE with the named
+  test files and ``tests/data`` of the head laid over it, and ``--continue-on-collection-errors``. The base run first
+  proves that it imports the base source, so a record never judges the head against itself.
 
 On the base, a test's status is its call: ``passed``, ``failed`` or ``skipped``. A test whose setup failed never ran its
 body (``setup-error``), one whose file did not collect is ``uncollectable``, and one with no record is ``absent``. A
@@ -32,8 +37,8 @@ An added test either proves the change or is a declared regression guard:
   file, a failed setup). One new name at module or fixture scope stops every test of the file or fixture, so a test
   green on the base would hide behind it; a new name belongs inside the test body, where only that test reaches it.
 
-Exit 0 when no added test is refused, 1 when one is, 2 when a log cannot be read or the head's own tests are not all
-green.
+Exit 0 when no added test is refused, 1 when one is, 2 when a log cannot be read, the head's own tests are not all
+green, or a run of ``record`` cannot be made as described.
 """
 
 from __future__ import annotations
@@ -41,7 +46,12 @@ from __future__ import annotations
 import json
 import os
 import re
+import shutil
+import subprocess
 import sys
+import tarfile
+import tempfile
+from io import BytesIO
 from pathlib import Path
 from typing import Any
 
@@ -210,5 +220,80 @@ def main(argv: list[str]) -> int:
     return 1 if verdicts.get("REFUSED") else 0
 
 
+#: The package the record judges, and where its source sits under the package directory.
+_PACKAGE, _SOURCE = "probity_records", "src"
+_RUN_BOUND_S = 1800
+
+
+def _run(cmd: list[str], *, cwd: Path, source: Path, log: Path | None = None) -> subprocess.CompletedProcess[str]:
+    """``cmd`` in ``cwd`` with this tool's directory and ``source`` first on the module path, so the plugin loads and
+    ``source`` is the package a test imports; ``log`` is where the plugin writes."""
+    env = {**os.environ, "PYTHONPATH": os.pathsep.join([str(Path(__file__).resolve().parent), str(source)])}
+    if log is not None:
+        env["RED_LOG"] = str(log)
+    return subprocess.run(cmd, cwd=cwd, env=env, capture_output=True, text=True, check=False, timeout=_RUN_BOUND_S)
+
+
+def _pytest_cmd(where: Path, files: list[str], *extra: str) -> list[str]:
+    return [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "-p", "red_on_main", "--rootdir", str(where),
+            *extra, *files]  # fmt: skip
+
+
+def _git(args: list[str], cwd: Path) -> subprocess.CompletedProcess[bytes]:
+    return subprocess.run(["git", *args], cwd=cwd, capture_output=True, check=False)
+
+
+def record(argv: list[str]) -> int:
+    """The verdict on each test the named files add to ``BASE``, from the three runs this makes itself. Run from the
+    package directory, inside the repository that holds ``BASE``."""
+    if len(argv) < 3 or argv[0] != "--base":
+        print("RED-RECORD usage: red_on_main.py record --base BASE TEST_FILE...")
+        return 2
+    base, files = argv[1], argv[2:]
+    package = Path.cwd().resolve()
+    top = _git(["rev-parse", "--show-toplevel"], package)
+    prefix = _git(["rev-parse", "--show-prefix"], package)
+    named = None if base.startswith("-") else _git(["cat-file", "-e", f"{base}^{{commit}}"], package)
+    if top.returncode or prefix.returncode or named is None or named.returncode != 0:
+        print(f"RED-RECORD {base!r} is no commit of the repository that holds {package}")
+        return 2
+    rel = prefix.stdout.decode().strip()
+    archive = _git(["archive", "--format=tar", base, "--", rel or "."], Path(top.stdout.decode().strip()))
+    if archive.returncode:
+        print(f"RED-RECORD git archive of {base} failed: {archive.stderr.decode().strip()}")
+        return 2
+    with tempfile.TemporaryDirectory(prefix="red-on-main-") as tmp:
+        work = Path(tmp)
+        with tarfile.open(fileobj=BytesIO(archive.stdout)) as tar:
+            tar.extractall(work / "base", filter="data")
+        base_pkg = work / "base" / rel
+        logs = {name: work / f"{name}.jsonl" for name in ("head", "main", "pristine")}
+        head = _run(_pytest_cmd(package, files), cwd=package, source=package / _SOURCE, log=logs["head"])
+        if head.returncode:
+            print(f"RED-RECORD the head run of the named files failed (exit {head.returncode}):\n{head.stdout[-2000:]}")
+            return 2
+        # the base's own copies of the named files, collected before anything of the head is laid over them
+        kept = [f for f in files if (base_pkg / f).is_file()]
+        logs["pristine"].touch()
+        if kept:
+            _run(_pytest_cmd(base_pkg, kept, "--collect-only", "--continue-on-collection-errors"), cwd=base_pkg,
+                 source=base_pkg / _SOURCE, log=logs["pristine"])  # fmt: skip
+        for f in files:
+            (base_pkg / f).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copy(package / f, base_pkg / f)
+        if (package / "tests" / "data").is_dir():
+            shutil.copytree(package / "tests" / "data", base_pkg / "tests" / "data", dirs_exist_ok=True)
+        where = _run([sys.executable, "-c", f"import {_PACKAGE}; print({_PACKAGE}.__file__)"], cwd=base_pkg,
+                     source=base_pkg / _SOURCE)  # fmt: skip
+        imported = where.stdout.strip()
+        if where.returncode or not Path(imported).resolve().is_relative_to((base_pkg / _SOURCE).resolve()):
+            print(f"RED-RECORD the base run would not import the base source: {imported or where.stderr.strip()}")
+            return 2
+        print(f"RED-RECORD base {base} source {imported}")
+        _run(_pytest_cmd(base_pkg, files, "--continue-on-collection-errors"), cwd=base_pkg,
+             source=base_pkg / _SOURCE, log=logs["main"])  # fmt: skip
+        return main([str(logs["head"]), str(logs["main"]), str(logs["pristine"])])
+
+
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1:]))
+    sys.exit(record(sys.argv[2:]) if sys.argv[1:2] == ["record"] else main(sys.argv[1:]))
