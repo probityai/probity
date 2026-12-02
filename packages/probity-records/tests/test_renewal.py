@@ -304,15 +304,16 @@ def test_grant_round_trip() -> None:
 _NAMES = pytest.mark.parametrize("name", [1, True, None, 1.5, ("t",)], ids=["int", "true", "none", "float", "tuple"])
 
 
-def _readers(world: World) -> dict[str, tuple[Any, dict[str, Any], tuple[Any, ...]]]:
-    """Each record kind: its reader, a genuine signed record, and the reader's other arguments."""
-    req = world.request(1, world.cert.digest, T0 + 1000)
-    grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest, lease=LEASE,
-                          certificate_signed=None, issued_at=T0, epoch=0)
+def _reader(world: World, kind: str) -> tuple[Any, dict[str, Any], tuple[Any, ...]]:
+    """One record kind: its reader, a genuine signed record, and the reader's other arguments. Only the named kind is
+    built, so a certificate case never depends on the request or grant writer."""
     roots = [world.root.public]
-    return {"request": (renewal.open_request, req, ([world.key.public_key()],)),
-            "grant": (renewal.open_grant, grant, (roots,)),
-            "certificate": (renewal.open_certificate, world.signed_cert, (roots,))}
+    if kind == "request":
+        return renewal.open_request, world.request(1, world.cert.digest, T0 + 1000), ([world.key.public_key()],)
+    if kind == "grant":
+        return renewal.open_grant, renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest,
+                                                 lease=LEASE, certificate_signed=None, issued_at=T0, epoch=0), (roots,)
+    return renewal.open_certificate, world.signed_cert, (roots,)
 
 
 @_NAMES
@@ -321,7 +322,7 @@ def test_a_body_with_a_non_string_member_name_is_malformed(kind: str, name: Any)
     """``{1: "a"}`` would print as ``{"1": "a"}``: a reader refuses the name at any depth before any other check, and
     a writer refuses it before it signs. JSON text cannot carry such a name, so the TypeScript twin has no such input."""
     world = World()
-    reader, signed, rest = _readers(world)[kind]
+    reader, signed, rest = _reader(world, kind)
     top = {"body": {**signed["body"], name: "a"}, "sig": signed["sig"]}
     assert code_of(reader, top, *rest) == "renewal_record_malformed"
     member = "lease" if kind == "grant" else "model" if kind == "certificate" else "instance"
@@ -371,8 +372,13 @@ def test_a_body_too_deep_or_cyclic_is_malformed_never_a_recursion_error() -> Non
 # --- the format cases of the authority's runtime suite, with the codes this package reports ---------------------------
 
 MODEL = {"id": "model-x-2026-10", "digest": "sha256:" + "d" * 64}
+#: These cases move here from the runtime's own renewal suite, whose copy of the module is to be deleted. The rules they
+#: check (canonical base64, the model and build members, one identity per instance) are unchanged since 0.16.0, so
+#: each passes on that release: it guards the rule rather than proving this change.
+_MOVED = pytest.mark.regression_guard("a format case moved from the runtime's renewal suite; its rule predates 0.17.0")
 
 
+@_MOVED
 def test_signature_must_be_canonical_base64() -> None:
     world = World()
     req = world.request(1, world.cert.digest, T0 + 1000)
@@ -383,12 +389,14 @@ def test_signature_must_be_canonical_base64() -> None:
             "renewal_base64_invalid")
 
 
+@_MOVED
 @pytest.mark.parametrize("model", ["undeclared", {"id": "m"}, MODEL])
 def test_a_certificate_names_its_model(model: Any) -> None:
     world = World()
     assert renewal.check_certificate_body(world.certificate(world.key, model=model)["body"]).body["model"] == model
 
 
+@_MOVED
 @pytest.mark.parametrize(("model", "code"), [
     (None, "renewal_model_invalid"), ("", "renewal_model_invalid"), ("declared", "renewal_model_invalid"),
     ({}, "renewal_model_invalid"), ({"id": ""}, "renewal_text_invalid"),
@@ -402,11 +410,13 @@ def test_a_malformed_model_is_refused(model: Any, code: str) -> None:
     assert code_of(renewal.check_certificate_body, {**world.signed_cert["body"], "model": model}) == code
 
 
+@_MOVED
 def test_a_certificate_without_a_model_is_refused() -> None:
     body = {k: v for k, v in World().signed_cert["body"].items() if k != "model"}
     assert code_of(renewal.check_certificate_body, body) == "renewal_certificate_members_invalid"
 
 
+@_MOVED
 @pytest.mark.parametrize("build", ["b1", "sha256:" + "a" * 63, "sha256:" + "A" * 64, "sha512:" + "a" * 64, "",
                                    "sha256:1"])  # fmt: skip
 def test_a_build_is_a_digest(build: str) -> None:
@@ -414,6 +424,7 @@ def test_a_build_is_a_digest(build: str) -> None:
     assert code_of(lambda: world.certificate(world.key, build=build)) == "renewal_digest_invalid"
 
 
+@_MOVED
 @pytest.mark.parametrize(("member", "value"), [("session", "s-other"), ("build", "sha256:" + "c" * 64),
                                                ("model", {"id": "y"}), ("agent", "b")])  # fmt: skip
 def test_the_offline_check_refuses_an_instance_whose_certificates_disagree(member: str, value: Any) -> None:
