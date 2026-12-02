@@ -26,6 +26,7 @@ def _load() -> ModuleType:
 
 rom = _load()
 API = "TypeError: request() got an unexpected keyword argument 'epoch'"
+POSITIONAL_KW = "TypeError: f() takes 1 positional argument but 2 positional arguments (and 1 keyword-only argument) were given"
 
 
 @pytest.mark.parametrize(("status", "why", "guard", "expected"), [
@@ -40,6 +41,14 @@ API = "TypeError: request() got an unexpected keyword argument 'epoch'"
     ("failed", "ImportError: cannot import name 'X' from 'y'", None, "proves-api"),
     ("uncollectable", "E   AttributeError: module 'probity_records.renewal' has no attribute 'DEAD_CODES'", None,
      "proves-api"),
+    ("failed", "NameError: name 'LogFacts' is not defined", None, "proves-api"),
+    ("failed", "ModuleNotFoundError: No module named 'probity_records.refusal'", None, "proves-api"),
+    ("failed", "AttributeError: 'Request' object has no attribute 'epoch'", None, "proves-api"),
+    ("failed", "AttributeError: type object 'Request' has no attribute 'of'", None, "proves-api"),
+    ("failed", "TypeError: f() takes 1 positional argument but 2 were given", None, "proves-api"),
+    ("failed", "TypeError: f() takes 0 positional arguments but 1 was given", None, "proves-api"),
+    ("failed", "TypeError: f() takes from 1 to 2 positional arguments but 3 were given", None, "proves-api"),
+    ("failed", POSITIONAL_KW, None, "proves-api"),
     ("failed", "AttributeError: 'NoneType' object has no attribute 'body'", None, "proves"),
     ("failed", "TypeError: unsupported operand type(s)", None, "proves"),
     ("passed", "", None, "REFUSED"),

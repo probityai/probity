@@ -19,10 +19,10 @@ teardown never decides it: a body that passed is green, whatever its teardown di
 An added test either proves the change or is a declared regression guard:
 
 * ``proves``: its call is red on the base by its own assertion (the behaviour it checks is new).
-* ``proves-api``: red on the base only because the base lacks a name the test calls (a missing keyword argument,
-  module attribute or importable name), or its body never ran there (an uncollectable file, a failed setup). It cannot
-  pass there, but the record does not show what its assertion would say; the base reason is printed so a reader can
-  judge, and a reader should check each one whose subject predates the change.
+* ``proves-api``: red on the base only because the base lacks a name the test's own call reaches (a missing keyword
+  argument, a positional parameter, module attribute, class attribute, global or importable name). It cannot pass
+  there, but the record does not show what its assertion would say; the base reason is printed so a reader can judge,
+  and a reader should check each one whose subject predates the change.
 * ``guard``: declared with ``@pytest.mark.regression_guard("<reason>")``: its subject predates the change (a case
   moved from another suite, a new input to an old rule), so it is green on the base, or its body cannot run there. The
   reason is printed.
@@ -47,8 +47,11 @@ MARKER = "regression_guard"
 _MARKER_LINE = f"{MARKER}(reason): a test whose subject predates the change, so it may pass on the base source"
 #: A failure that says the base lacks a name the test calls, not that the base behaves otherwise.
 _MISSING_NAME = re.compile(
-    r"^(?:E\s+)?(?:TypeError: .*(?:unexpected keyword argument|missing \d+ required)"
-    r"|AttributeError: module '[\w.]+' has no attribute"
+    r"^(?:E\s+)?(?:TypeError: .*(?:unexpected keyword argument|missing \d+ required"
+    r"|takes (?:from \d+ to \d+|\d+) positional arguments? but \d+ )"
+    r"|AttributeError: (?:module '[\w.]+'|type object '\w+'|'(?!NoneType')\w+' object) has no attribute"
+    r"|NameError: name '\w+' is not defined"
+    r"|ModuleNotFoundError: No module named"
     r"|ImportError: cannot import name)"
 )
 _PHASES = ("setup", "call", "teardown")
