@@ -71,8 +71,10 @@ root signed is a refusal of the whole check, never ignored. A refusal with a sto
 nothing aside. A request that continues a dead request is orphaned (`renewal_request_orphaned`).
 
 `granted_successor(grant_body, request, roots)` opens the certificate a grant carries for a request: none for a plain
-renewal, and for a rotation exactly the key the request names, at its counter and for its instance. Anything else,
-including a rotation answered with no certificate, is `renewal_grant_successor_mismatch`.
+renewal, and for a rotation exactly the key the request names, at its counter and for its instance. The grant is
+bound to the request first: its `requestDigest`, `instance` and `counter` must be the request's. Anything else,
+including a rotation answered with no certificate, is `renewal_grant_successor_mismatch`. The certificate is opened
+under the roots, so a certificate that no root signed is `renewal_signature_unverified`.
 
 ### Log facts are a trust input
 
