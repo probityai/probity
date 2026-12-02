@@ -170,6 +170,10 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
     ("root-objects-count-datetime-siblings", MEMBER.format("record-delegation-beside-its-own-copy"),
      [("    own = identity_key(fingerprint_input(root))\n", "    own = identity_key(root)\n"),
       ("    objects = sum(identity_key(fingerprint_input(other)) != own", "    objects = sum(identity_key(other) != own")]),
+    ("root-objects-read-in-one-order", MEMBER.format("bound-chain-then-a-widened-root-copy"),
+     [('    objects = sum(identity_key(fingerprint_input(other)) != own for other in pool.get(root["uid"], []))\n',
+       "    objects = sum(identity_key(fingerprint_input(other)) != own\n"
+       '                  for other in pool.get(root["uid"], [])[:-1])\n')]),
     ("root-fingerprints-ignored", MEMBER.format("root-bound-elsewhere-by-a-sibling-fingerprint"),
      [('                differing.append({"child_uid": child["uid"], "named_sha256": named.hex()})\n',
        "                pass\n")]),

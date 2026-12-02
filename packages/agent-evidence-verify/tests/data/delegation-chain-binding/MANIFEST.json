@@ -1228,6 +1228,31 @@
       "id": "bound-chain-beside-a-widened-root-copy"
     },
     {
+      "description": "the real bound chain, then a widened copy of the root under its uid riding on the export's last event: the same reuse in the other order",
+      "expected": {
+        "decision": "not_established",
+        "reason": "root_uid_reused"
+      },
+      "files": [
+        {
+          "bytes": 273,
+          "path": "cases/bound-chain-then-a-widened-root-copy/case.json",
+          "sha256": "8c639c0902f928b6a45c9ff6f33223ccc24b30caf1074a4fec1734dfb7636e3f"
+        },
+        {
+          "bytes": 331,
+          "path": "cases/bound-chain-then-a-widened-root-copy/policy.json",
+          "sha256": "ebee70e57260b78fa74ddc032ef4260edf0c49f5e625f41744868f9a028573e5"
+        },
+        {
+          "bytes": 3884,
+          "path": "cases/bound-chain-then-a-widened-root-copy/events.json",
+          "sha256": "dffaaacad6c6ca63f9eb1e22566a298d2599e81b74f87c534ba349be1d441f65"
+        }
+      ],
+      "id": "bound-chain-then-a-widened-root-copy"
+    },
+    {
       "description": "the real bound chain, with another child of the root naming it by a SHA-1 fingerprint",
       "expected": {
         "decision": "not_established",

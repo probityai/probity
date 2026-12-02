@@ -483,6 +483,12 @@ def cases() -> list[Case]:
         "the real bound chain, with a widened copy of the root under its uid riding on another event: the checker "
         "cannot tell which content the uid names", reused, _edit(widened_copy_rides), pin_uid)
 
+    def widened_copy_follows(nodes):
+        return [*export(nodes), event("evt-root-9", widened_root(nodes["root"]), 1795000140000)]
+    add("bound-chain-then-a-widened-root-copy",
+        "the real bound chain, then a widened copy of the root under its uid riding on the export's last event: "
+        "the same reuse in the other order", reused, _edit(widened_copy_follows), pin_uid)
+
     def unreadable_sibling(nodes):
         return [event("evt-mid-2", sibling(unreadable_fingerprints(nodes["root"])["sha1"]), 1795000071000),
                 *export(nodes)]
