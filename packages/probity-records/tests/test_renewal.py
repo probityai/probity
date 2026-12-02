@@ -529,6 +529,20 @@ def test_a_rotation_grant_without_a_certificate_is_refused() -> None:
     assert code_of(renewal.granted_successor, grant, req, [world.root.public]) == "renewal_grant_successor_mismatch"
 
 
+def test_a_grant_for_another_request_is_refused() -> None:
+    world = World()
+    asked = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
+    grant, req = _rotation(world, asked, certified=asked)
+    later = renewal.check_request_body({**req.body, "issuedAt": T0 + 1})
+    for other in (later, renewal.check_request_body({**req.body, "instance": "i2"})):
+        assert code_of(renewal.granted_successor, grant, other, [world.root.public]) == (
+            "renewal_grant_successor_mismatch")
+    plain, plain_req = _rotation(world, None, certified=None)
+    for change in ({"requestDigest": BUILD}, {"instance": "i2"}, {"counter": 2}):
+        assert code_of(renewal.granted_successor, {**plain, **change}, plain_req, [world.root.public]) == (
+            "renewal_grant_successor_mismatch")
+
+
 def test_a_successor_certificate_no_pinned_root_signed_is_unverified() -> None:
     world = World()
     asked = renewal.raw_public(Ed25519PrivateKey.generate().public_key())

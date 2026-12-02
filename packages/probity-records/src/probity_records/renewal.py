@@ -508,10 +508,13 @@ def granted_successor(grant_body: Mapping[str, Any], req: Request,
     """The successor certificate a grant carries for ``req``, opened under ``roots``, or ``None`` for a plain renewal.
 
     A grant answers a rotation with the certificate of exactly the key the request names, at the request's counter
-    and for its instance, and answers a plain renewal with none. A certificate where none was asked, none where one
-    was, or one for another key, counter or instance is ``renewal_grant_successor_mismatch``: the holder never
-    takes up a key it did not ask for, and never keeps renewing a key it asked to retire."""
+    and for its instance, and answers a plain renewal with none. A grant that answers another request (its
+    ``requestDigest``, ``instance`` or ``counter`` is not the request's), a certificate where none was asked, none
+    where one was, or one for another key, counter or instance is ``renewal_grant_successor_mismatch``: the holder
+    never takes up a key it did not ask for, and never keeps renewing a key it asked to retire."""
     body = check_grant_body(grant_body)
+    if (body["requestDigest"], body["instance"], body["counter"]) != (req.digest, req.instance, req.counter):
+        raise RenewalError("renewal_grant_successor_mismatch", "the grant answers another request")
     signed = body["certificate"]
     if signed is None:
         if req.successor is not None:

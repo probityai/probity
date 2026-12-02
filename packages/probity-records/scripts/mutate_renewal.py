@@ -144,6 +144,10 @@ MUTANTS = {
         ),
     ),
     # the successor a grant certifies
+    "successor-request-unbound": (
+        '    if (body["requestDigest"], body["instance"], body["counter"]) != (req.digest, req.instance, req.counter):',
+        "    if False:",
+    ),
     "successor-unchecked": (
         "    if req.successor is None or raw_public(cert.key) != req.successor:",
         "    if req.successor is None:",
