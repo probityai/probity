@@ -869,7 +869,7 @@ function quorumWidening(ch: J, p: J): string | null {
 export interface ChainRevocations { keyRevoked?: (kid: string, at: string) => boolean; grantRevoked?: (digest: string) => boolean }
 function verifyChain(chain: J[], roots: Set<string>, at: string, revocations: ChainRevocations = {}): [J | null, string] {
   if (!chain.length) return [null, "grant_chain_empty"];
-  let when: number;
+  let when: bigint;
   try { when = ts(at); } catch { return [null, "grant_use_time_invalid"]; }
   const issuers: string[] = [], digests: string[] = [];
   let result = "ok", prev: J = null;
@@ -1014,7 +1014,7 @@ function checkPrincipal(p: J, at: string, pins: Record<string, string[]>): strin
   try { thumb = jwkThumbprint(p.key); } catch { return "principal_key_invalid"; }
   if (thumb !== p.keyThumbprint) return "principal_thumbprint_mismatch";
   if (p.key.kid !== p.kid) return "principal_kid_mismatch";
-  let i: number, e: number, w: number;
+  let i: bigint, e: bigint, w: bigint;
   try { i = ts(p.issuedAt); e = ts(p.expiresAt); w = ts(at); } catch { return "principal_malformed"; }
   if (e <= i) return "principal_malformed";
   if (w < i) return "principal_not_yet_valid";
@@ -1057,7 +1057,7 @@ export function sponsorId(issuer: J, subject: J): string {
 export interface AutonomousTrust { sponsors?: Record<string, [string, string][]> | null; standingGrants?: Record<string, J> | null }
 function sessionProblem(s: J, at: string): string | null {
   if (!isObj(s) || Object.keys(s).sort().join(",") !== "id,startedAt" || typeof s.id !== "string" || !s.id.length || s.id.length > SESSION_ID_MAX || !PRINTABLE.test(s.id)) return "principals_session_malformed";
-  let started: number;
+  let started: bigint;
   try { started = ts(s.startedAt); } catch { return "principals_session_malformed"; }
   return started > ts(at) ? "principals_session_not_started" : null;
 }
@@ -1787,6 +1787,33 @@ function standingProblems(pred: J, block: J): string[] {
   return [];
 }
 
+/** authority.signer_problems as this reader holds it (it reads no session key certificates, so every signer is a pinned
+ *  root): the signing key and the statement's permit, each revoked at or before the statement's `at`. A journal line and
+ *  the checkpoint are judged by this one rule, so the two never judge a signer apart. */
+function signerProblems(pred: J, signerId: string, trust: TrustDoc | null): string[] {
+  if (trust === null) return [];
+  const at = String(pred.at ?? "None");
+  const problems: string[] = [];
+  if (revokedFor(trust, "key", signerId, at)) problems.push("signer_key_revoked");
+  if (truthy(pred.permitId) && revokedFor(trust, "permit", String(pred.permitId), at)) problems.push("permit_revoked");
+  return problems;
+}
+
+/** Trust.revocation_current: whether the pinned chain's head was issued at or after `at`, the floor below which a
+ *  revocation in force at `at` cannot be in the chain. False with no list folded, and for an `at` outside the grammar. */
+function revocationCurrent(trust: TrustDoc | null, at: J): boolean {
+  const state = revocationState(trust);
+  if (state === null || state.issuedAt === null) return false;
+  try { return ts(state.issuedAt) >= ts(at); } catch { return false; }
+}
+
+/** journal._checkpoint_signer_problems: the checkpoint rules out truncation, so its signer is held to every rule a
+ *  line's signer is held to, at the checkpoint's own `at`; an `at` outside the timestamp grammar is refused first. */
+function checkpointSignerProblems(cp: J, signerId: string, trust: TrustDoc | null): string[] {
+  try { ts(cp.at); } catch { return ["grant_use_time_invalid"]; }
+  return signerProblems(cp, signerId, trust);
+}
+
 function checkLine(i: number, line: string, keys: KeyObject[], prev: string, trust: TrustDoc | null, seen: Record<string, J>,
                    counted: Map<string, Approvers>): [J | null, string[]] {
   const where = `line_${i}`, problems: string[] = [];
@@ -1795,12 +1822,7 @@ function checkLine(i: number, line: string, keys: KeyObject[], prev: string, tru
   try { const [payload, signer] = openEnvelope(parseReceived(Buffer.from(line, "utf8")), keys); signerId = signer; body = parseReceived(payload); }
   catch (e) { return [null, [`${where}:${(e as Error).message}`]]; }
   const pred = body.predicate ?? {};
-  if (trust !== null) {
-    // journal._check_revocations: the record's signer key and its permit, each revoked at or before the record's time
-    const at = String(pred.at ?? "None");
-    if (revokedFor(trust, "key", signerId, at)) problems.push(`${where}:signer_key_revoked`);
-    if (truthy(pred.permitId) && revokedFor(trust, "permit", String(pred.permitId), at)) problems.push(`${where}:permit_revoked`);
-  }
+  problems.push(...signerProblems(pred, signerId, trust).map((p) => `${where}:${p}`));
   if (pred.seq !== i) problems.push(`${where}:seq_mismatch:${pred.seq ?? "None"}:${i}`);
   if (pred.prev !== prev) problems.push(`${where}:chain_broken`);
   // The approvals are judged first, because an approver principal may name only an approver this record counts; their
@@ -1966,14 +1988,23 @@ export function verifyJournalText(text: string, publicPems: string[], checkpoint
   return { ...report, verdict: report.verdict === "PASS" && tornTailBytes > 0 ? "NOT_ESTABLISHED" : report.verdict, tornTailBytes };
 }
 
+// A line is blank only when it holds ASCII whitespace (space, tab, CR, LF, VT, FF), as Python's bytes.strip() reads it
+// (probity_records.journal.verify_journal): any other character, a no-break space or a BOM included, makes it a line,
+// which is counted and checked. String.trim() would skip those, so a junk line the writer never wrote would vanish.
+const BLANK_LINE = /^[ \t\n\r\x0b\x0c]*$/;
+
 export function verifyJournal(lines: string[], publicPems: string[], checkpointEnv: J | null, trust: TrustDoc | null): Report {
   const keys = publicPems.map((p) => createPublicKey(p));
   if (!keys.length) throw new Error("verify_journal needs at least one trusted public key");
   let prev = GENESIS, verified = 0;
   const failures: string[] = [], bodies: [number, J][] = [];
-  lines = lines.filter((l) => l.trim());
+  lines = lines.filter((l) => !BLANK_LINE.test(l));
   const seen: Record<string, J> = {}; // grant bodies of the authority chains verified so far, by digest
   const counted = new Map<string, Approvers>(); // permit id -> the approvers its first allow counted
+  // With a chain pinned, a statement later than the chain head keeps the run from PASS (the Python report lists it in
+  // notEstablished as revocation_not_current): no list issued before its `at` can hold a revocation in force then.
+  const pinned = revocationState(trust) !== null;
+  let stale = false;
   lines.forEach((line, n) => {
     const i = n + 1;
     const [body, problems] = checkLine(i, line, keys, prev, trust, seen, counted);
@@ -1982,18 +2013,30 @@ export function verifyJournal(lines: string[], publicPems: string[], checkpointE
     if (body === null) return;
     bodies.push([i, body]);
     if (!problems.length) verified++;
+    if (pinned && !revocationCurrent(trust, (body.predicate ?? {}).at)) stale = true;
   });
   failures.push(...crossChecks(bodies, trust?.possessionSkewSeconds ?? DEFAULT_SKEW));
   let checkpoint = "not_supplied";
   if (checkpointEnv !== null) {
     try {
-      const cp = parseReceived(openEnvelope(checkpointEnv, keys)[0]).predicate;
-      if (cp.count !== lines.length) { failures.push(`checkpoint_count_mismatch:${cp.count}:${lines.length}`); checkpoint = "mismatch"; }
-      else if (cp.head !== prev) { failures.push("checkpoint_head_mismatch"); checkpoint = "mismatch"; }
-      else checkpoint = "matches";
+      const [payload, signer] = openEnvelope(checkpointEnv, keys);
+      const signed = parseReceived(payload);
+      const cp = isObj(signed) ? signed.predicate : undefined;
+      if (!isObj(cp)) throw new Error("record_statement_malformed");
+      const refused = checkpointSignerProblems(cp, signer, trust);
+      if (refused.length) {
+        // A checkpoint whose signer the trust refuses states nothing: its count and head included.
+        failures.push(...refused.map((p) => `checkpoint:${p}`));
+        checkpoint = "invalid";
+      } else {
+        if (pinned && !revocationCurrent(trust, cp.at)) stale = true;
+        if (cp.count !== lines.length) { failures.push(`checkpoint_count_mismatch:${cp.count}:${lines.length}`); checkpoint = "mismatch"; }
+        else if (cp.head !== prev) { failures.push("checkpoint_head_mismatch"); checkpoint = "mismatch"; }
+        else checkpoint = "matches";
+      }
     } catch (e) { failures.push(`checkpoint_invalid:${(e as Error).message}`); checkpoint = "invalid"; }
   }
-  const verdict = failures.length ? "FAIL" : checkpoint !== "matches" ? "NOT_ESTABLISHED" : "PASS";
+  const verdict = failures.length ? "FAIL" : checkpoint !== "matches" || stale ? "NOT_ESTABLISHED" : "PASS";
   return { verdict, records: lines.length, verified, failures, checkpoint };
 }
 

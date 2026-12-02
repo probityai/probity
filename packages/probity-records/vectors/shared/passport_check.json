@@ -1,0 +1,1297 @@
+{
+ "predicateType": "https://probityai.github.io/agent-evidence-vectors/predicate/v1/passport-check",
+ "vectors": [
+  {
+   "description": "a fresh not-revoked answer for the held Passport: proceed",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-01",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "im5QxBhpvP1tNC1XbZjDehXPO0oh5LeOSop1spMry2OlhUWz1qTgMxiO/1TYxbeEZ4ucvVdZPl6w8/+B4jkrAQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "503 recorded as deny",
+   "expected": {
+    "code": "passport_check_status_not_ok",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-02",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19zdGF0dXNfbm90X29rIiwib3V0Y29tZSI6ImRlbnkifSwicGFzc3BvcnQiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJyZWZldGNoZWQiOmZhbHNlLCJyZXZpc2lvbiI6Mywic2hhMjU2IjoiZjY2MTdlN2RkOTI2YWQ0MTJiODdkZDAyNmEyNmQwYzg2M2UwMDFmMmEyMTZiNDVhMGZhY2U5ZmM3ZGVmM2Q1MSIsInN1YmplY3QiOiI3YTFmM2M5ZTViMmQ0ZThmOWEwYjFjMmQzZTRmNWE2YiJ9LCJyZWNlaXZlZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiIiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjo1MDN9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "V+lH7bW4tKvXTAjBAzXOGShy/6/i/lJmOWijxmEoqO8CCLaon7ZLQpNgxQTSqzhXr42WZM1te1mhLxetmFipBA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "503 recorded as proceed: the decision does not follow from the evidence",
+   "expected": {
+    "failures": [
+     "passport_receipt_proceed_unsupported"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-03",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6IiIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6NTAzfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "X3BXXLnPsiSSNXOrWophnEdS6onv9OevNF4S7LhJ7MNx4PfiO7GzNDlK0LD1ju5Ai87VJkgQjzDzS3/TJ7fkCg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a body with revoked twice, true then false, recorded as proceed",
+   "expected": {
+    "failures": [
+     "passport_receipt_proceed_unsupported"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-04",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2lOMkV4WmpOak9XVTFZakprTkdVNFpqbGhNR0l4WXpKa00yVTBaalZoTm1JaUxDSnlaWFp2YTJWa0lqcDBjblZsTENKeVpYWnZhMlZrSWpwbVlXeHpaU3dpY21WMmIydGxaRjl6WTI5d1pYTWlPbHRkTENKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPakVzSW1WMllXeDFZWFJsWkY5aGRDSTZJakl3TWpZdE1UQXRNVFZVTVRRNk1ETTZNVEZhSWl3aWMzUmhkR1ZmZG1WeWMybHZiaUk2TVRKOSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "YUbjqVhGp8gzYjcVCkOKfG5/pTPJ0XHCvfUOPxjDjYzVva9r99lZkowDnZBarTlNYI+B59hKljea7bM6GpfiAg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "max-age=60 but evaluated_at ten minutes before the decision, recorded as proceed",
+   "expected": {
+    "failures": [
+     "passport_receipt_proceed_unsupported"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-05",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MTM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjEzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "0U5xzgVVNCXbhwsPv6wYYV9bLRfROLs7Ajm5tXjqeQIRZUz+qzoPvHmqB2J9OkuurA61htEZoOP2hSBq3irzCQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an answer with no Cache-Control reused 30 s later, recorded as proceed",
+   "expected": {
+    "failures": [
+     "passport_receipt_proceed_unsupported"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-06",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjQxWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjp0cnVlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "4xttb56Dp+7j4lne5PHQ/2dkWUQ81RXBaUP2RK+Rn2ro/VyM6gtR8/g28o0Y8KMAj2qHYankHb/uvgERlrkZCA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "Age 120 against max-age=60: stale on arrival",
+   "expected": {
+    "code": "passport_check_stale",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-07",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19zdGFsZSIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbIjEyMCJdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQm1ZV3h6WlN3Z0luSmxkbTlyWldSZmMyTnZjR1Z6SWpvZ1cxMHNJQ0p0YVc1ZmNtVnhkV2x5WldSZmNtVjJhWE5wYjI0aU9pQXhMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNVFZVTVRRNk1ETTZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE1uMD0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "wIXFKabe5sC42eOtFRxDQI/HnuFTsTHIRbiTLTSEWj2xTM5/F7gw7t+1/7YZ/vN9v3/VgvxZCCDrEWoKCwJ5CQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "the floor is above the held revision: refetch",
+   "expected": {
+    "code": "passport_check_revision_below_floor",
+    "outcome": "refetch",
+    "verdict": "pass"
+   },
+   "id": "PC-08",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19yZXZpc2lvbl9iZWxvd19mbG9vciIsIm91dGNvbWUiOiJyZWZldGNoIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUExTENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhOQ3dnSW5KbFlYTnZiaUk2SUNKeVpYWnBjMmx2Ymw5M2FYUm9aSEpoZDI0aWZRPT0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "RCBpjZRBrkrFxwyM5l4B/LdlhgCvA1KyOJUExGgiMbE+wrCKXYirqZ9yx35ocTPFq68YeH/kvZwykc+UPKxGCg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "the floor is above the held revision, recorded as proceed",
+   "expected": {
+    "failures": [
+     "passport_receipt_proceed_unsupported"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-09",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUExTENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "yhaawKDDmGAqmBO0wKgrExuPsGzl22w4z8DV/rrIbeeXuvFB755MSvx6MHxZbtP3/lgNPoQ17Ak9RuNerVFhAA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "the answer came from another issuer's responder",
+   "expected": {
+    "code": "passport_check_issuer_mismatch",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-10",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pc3N1ZXJfbWlzbWF0Y2giLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vb3RoZXItaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "Y/w9XjtgCxj/ilTswgVVfzU9taxoQIYvatauUJwO+uacUs1p0a6lV9zPw4TwX2uwq81d3dPgmqtX965Lu35JAA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an unrecognized revoked_scopes entry revokes the whole subject",
+   "expected": {
+    "code": "passport_check_scope_entry",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-11",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19zY29wZV9lbnRyeSIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXM3NpZEc5dmJDSTZJQ0p5WldaMWJtUWlmVjBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "qbDzPeHIRMT0P83kKvcbxNGU+EB+GuGxDjL8DP8YFiB5AJEd5OjedwaSAfQ4nDHXcJhFk6npbBD3ZjhmYCVwCg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "revoked is the string false",
+   "expected": {
+    "code": "passport_check_body_invalid",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-12",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19ib2R5X2ludmFsaWQiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lBaVptRnNjMlVpTENBaWNtVjJiMnRsWkY5elkyOXdaWE1pT2lCYlhTd2dJbTFwYmw5eVpYRjFhWEpsWkY5eVpYWnBjMmx2YmlJNklERXNJQ0psZG1Gc2RXRjBaV1JmWVhRaU9pQWlNakF5TmkweE1DMHhOVlF4TkRvd016b3hNVm9pTENBaWMzUmhkR1ZmZG1WeWMybHZiaUk2SURFeWZRPT0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "0ipttKA3Mw7Pv/8s/Q6QOrIvimVdgDfqKpJ8VNfd2z+hgW5bkZe1YckdQ0YmShkgjP86uNhtMHQQA6Y7AQJxCw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "no response before the caller's bound",
+   "expected": {
+    "code": "passport_check_unanswered",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-13",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja191bmFuc3dlcmVkIiwib3V0Y29tZSI6ImRlbnkifSwicGFzc3BvcnQiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJyZWZldGNoZWQiOmZhbHNlLCJyZXZpc2lvbiI6Mywic2hhMjU2IjoiZjY2MTdlN2RkOTI2YWQ0MTJiODdkZDAyNmEyNmQwYzg2M2UwMDFmMmEyMTZiNDVhMGZhY2U5ZmM3ZGVmM2Q1MSIsInN1YmplY3QiOiI3YTFmM2M5ZTViMmQ0ZThmOWEwYjFjMmQzZTRmNWE2YiJ9LCJyZWNlaXZlZCI6eyJvdXRjb21lIjoidGltZW91dCJ9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "jD/zqXL2lk/dJNMVpK4OSMBk9ns7MGZmHyIUn10fJtfgaH0k0oPusLd6eRFt3dSgkDTDpJAb1m/OZzn0a9lQCQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "signed by a key the reader does not trust",
+   "expected": {
+    "failures": [
+     "passport_receipt_signature_unverified"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-14",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "65b60673d6ed884bf01c2c222d82ada0740f29ac3355d6a925c81f17f47a27b8",
+       "sig": "4BjLwW2lWjCTZGLIHb/qfnmRdEJtfti3lcEawX+88t5ovCs8vvd8fC5VPwleDeFk1QoVt52b93qpZFR9SVYbDg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "the predicate carries a member passport-check/v1 does not define",
+   "expected": {
+    "failures": [
+     "passport_receipt_malformed"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-15",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXB1dGF0aW9uIjo1LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "8Y55J60L7ihxd5uLSMM8er5zTZtwEe7pTqQdRIeKGuy44nh+Lw5Qx0udDuPFtik+Ny3uiy6UOybQQr44EAHzAw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "the statement's subject is not the action the predicate records",
+   "expected": {
+    "failures": [
+     "passport_receipt_malformed"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-16",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWJhYmFiYWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "5p41szc2XdScq2ioqwe//aHKlXc4dDOLxKenhsbGOhex8IdoQxlGDRCmfnTxs8y2wB0ViUb4lnGyOkexu+eABw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "received after the caller decided",
+   "expected": {
+    "failures": [
+     "passport_receipt_malformed"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-17",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6NDFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "yScIiqxGWzQWUPKjXFbQAkPgVKFf27WnHetCrTCG90vh0Tlw/5ZaqazllvDSRz54fPY8gKRBGxBaR1BLIiVXAQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a deny recorded with another code than the rule's",
+   "expected": {
+    "failures": [
+     "passport_receipt_decision_mismatch"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-18",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19yZXZva2VkIiwib3V0Y29tZSI6ImRlbnkifSwicGFzc3BvcnQiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJyZWZldGNoZWQiOmZhbHNlLCJyZXZpc2lvbiI6Mywic2hhMjU2IjoiZjY2MTdlN2RkOTI2YWQ0MTJiODdkZDAyNmEyNmQwYzg2M2UwMDFmMmEyMTZiNDVhMGZhY2U5ZmM3ZGVmM2Q1MSIsInN1YmplY3QiOiI3YTFmM2M5ZTViMmQ0ZThmOWEwYjFjMmQzZTRmNWE2YiJ9LCJyZWNlaXZlZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiIiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjo1MDN9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "ylzlsbEdXZrJGnD5zygSfcnEt66OpXDtNPsx1jwiNa0Nk8hYvkSTP1OrVcmajyi3+mOz4x//jClgkzwd9mAVDA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "deny recorded over an answer the rule proceeds on",
+   "expected": {
+    "failures": [
+     "passport_receipt_decision_mismatch"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-19",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19yZXZva2VkIiwib3V0Y29tZSI6ImRlbnkifSwicGFzc3BvcnQiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJyZWZldGNoZWQiOmZhbHNlLCJyZXZpc2lvbiI6Mywic2hhMjU2IjoiZjY2MTdlN2RkOTI2YWQ0MTJiODdkZDAyNmEyNmQwYzg2M2UwMDFmMmEyMTZiNDVhMGZhY2U5ZmM3ZGVmM2Q1MSIsInN1YmplY3QiOiI3YTFmM2M5ZTViMmQ0ZThmOWEwYjFjMmQzZTRmNWE2YiJ9LCJyZWNlaXZlZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQm1ZV3h6WlN3Z0luSmxkbTlyWldSZmMyTnZjR1Z6SWpvZ1cxMHNJQ0p0YVc1ZmNtVnhkV2x5WldSZmNtVjJhWE5wYjI0aU9pQXhMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNVFZVTVRRNk1ETTZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE1uMD0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "M2FYkt1qhdwOh2YCDXpr/oPW21GMGYOobAepTMwTHPWIAa7Q+Zz9WZW8dSEJ1dFBlVlhiI5cMAjGOFZEYM5PAA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action reuses an answer 30 s after evaluation",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-20",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzo0MVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjp0cnVlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "/i/Ub/m1O+w+qt42VctWqKOWef8ZvTUXyuI0ZDj0HomLzhowQyoTwjUnJf65Zn1RP767nOspDW3GgPPjDsrzDQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "directive names are case-insensitive: MAX-AGE=60 reused 30 s later",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-21",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIk1BWC1BR0U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjQxWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjp0cnVlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "ztD0HxE8xCpDYUDs49cRrW0MkIrftDAzZDd8+HMnnaoY4LiEfrLnFp30nH4Yrc8Vzko5sbkJA5nEO7ZFNPUoCg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "max-age = 60 with spaces is no lifetime: not reusable",
+   "expected": {
+    "code": "passport_check_not_reusable",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-22",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19ub3RfcmV1c2FibGUiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlID0gNjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjQxWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjp0cnVlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "pMn4zCgQzQeWDCO+B4IHquuUUg2qEt0reWTW5ZYwNXnUUT0Pl+foRFQvWgf3gpxXVscqKIaAEfOUqSWQiZL+Aw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "of two max-age directives the first counts: max-age=60, max-age=3600 reused at ten minutes",
+   "expected": {
+    "code": "passport_check_stale",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-23",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19zdGFsZSIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiLCJtYXgtYWdlPTM2MDAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjEzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjp0cnVlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "F+bmHb3JN1gHT4cL8yWxJQnputfkO4SmDLyNoy+bYg69fh75BuI4ikQjvryOZkkfalgGW9SgqXyJH3g/E5qvDQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "two Age field lines",
+   "expected": {
+    "code": "passport_check_age_invalid",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-24",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19hZ2VfaW52YWxpZCIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbIjAiLCIwIl0sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "rNYi69I8uTCuCqwH5f6UHf8U8FeFTSt3qW3jqrm3/Im6Zm0RVwcakoF7e/SA6IIl+3k8FzfUocDmKTKuArdnBQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "Age with a sign",
+   "expected": {
+    "code": "passport_check_age_invalid",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-25",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19hZ2VfaW52YWxpZCIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbIis1Il0sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "gEXXAtMiANZggEqy2GEsDuQU32hR8IK794wKIB6uPEnNOJ1iprrKZlap6p8EKnsnc+K1jF19iFA+ld8EvKA4Aw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "min_required_revision is the boolean true",
+   "expected": {
+    "code": "passport_check_body_invalid",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-26",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19ib2R5X2ludmFsaWQiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lCMGNuVmxMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNVFZVTVRRNk1ETTZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE1uMD0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "UQWkiYrcmTLBbWP80erNrINUkoJWpOxggsUnHcGPrTnhhpO++Vk0wuK1X/elMdCzq5Fio5om/0oZglhykQPTDw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "state_version 2**53, beyond the integers both readers hold exactly",
+   "expected": {
+    "code": "passport_check_body_invalid",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-27",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19ib2R5X2ludmFsaWQiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUE1TURBM01UazVNalUwTnpRd09Ua3lmUT09IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "aJEnlADimbCgDS7iqb7X1vKrWoqv0vTbUD8abjpYc/MqC/mFoGi+ssHjjNA8Pepi21JbgyYUp0+xQHZd+2B9Dg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "equal state_version: the applied answer is revoked, the new one is not",
+   "expected": {
+    "code": "passport_check_revoked",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-28",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQjBjblZsTENBaWNtVjJiMnRsWkY5elkyOXdaWE1pT2lCYlhTd2dJbTFwYmw5eVpYRjFhWEpsWkY5eVpYWnBjMmx2YmlJNklERXNJQ0psZG1Gc2RXRjBaV1JmWVhRaU9pQWlNakF5TmkweE1DMHhOVlF4TkRvd016b3hNVm9pTENBaWMzUmhkR1ZmZG1WeWMybHZiaUk2SURFekxDQWljbVZoYzI5dUlqb2dJbmRwZEdoa2NtRjNibDlpZVY5dmNHVnlZWFJ2Y2lKOSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTM2MDAiXSwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIn0sImFza2VkIjp7InN1YmplY3QiOiI3YTFmM2M5ZTViMmQ0ZThmOWEwYjFjMmQzZTRmNWE2YiJ9LCJkZWNpc2lvbiI6eyJjb2RlIjoicGFzc3BvcnRfY2hlY2tfcmV2b2tlZCIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNMzA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "EtoMwx3J3NJ28Am/vc+ShfYARz2K1qESvdO7P3rMtt0N+FP1MncvnpwoZ0zRufPqquhgY8A8YxhBoK3ew9kfCw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an older answer after a newer one that is past its directive",
+   "expected": {
+    "code": "passport_check_superseded",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-29",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQjBjblZsTENBaWNtVjJiMnRsWkY5elkyOXdaWE1pT2lCYlhTd2dJbTFwYmw5eVpYRjFhWEpsWkY5eVpYWnBjMmx2YmlJNklERXNJQ0psZG1Gc2RXRjBaV1JmWVhRaU9pQWlNakF5TmkweE1DMHhOVlF4TkRvd016b3hNVm9pTENBaWMzUmhkR1ZmZG1WeWMybHZiaUk2SURFekxDQWljbVZoYzI5dUlqb2dJbmRwZEdoa2NtRjNibDlpZVY5dmNHVnlZWFJ2Y2lKOSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDEzOjAzOjExWiJ9LCJhc2tlZCI6eyJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwiZGVjaXNpb24iOnsiY29kZSI6InBhc3Nwb3J0X2NoZWNrX3N1cGVyc2VkZWQiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "l5l9fhgrYjFQAdAiq6G/O7sPUyTVwBdp7xu1a3vtJv3o4tLUdFDgryF+1vEz5l3RVYN0QScnAsyOJwTGBUuzDQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "another predicate type",
+   "expected": {
+    "failures": [
+     "passport_receipt_type_unexpected"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-30",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWsiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "IDOnkBxTvl9s6QBx8esZdmnKbQ+Mu7Jb63Y1L4ooPeWX8fwTlGN85NEjdLIbKm9xoa5MXal8KxCu+BTyA9oZCA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "evaluated_at with an offset names the same instant",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-31",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UWTZNRE02TVRFck1ESTZNREFpTENBaWMzUmhkR1ZmZG1WeWMybHZiaUk2SURFeWZRPT0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "/bMFPhf7OTCTDKn2u9ugRzVHYnfVL+COYXjOsSo6IJhtowOzbXde8IIiOYwx1QOfcVL8gFIpNQEbhedJ73e+Dw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "evaluated_at six minutes after the decision",
+   "expected": {
+    "code": "passport_check_evaluated_in_future",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-32",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19ldmFsdWF0ZWRfaW5fZnV0dXJlIiwib3V0Y29tZSI6ImRlbnkifSwicGFzc3BvcnQiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJyZWZldGNoZWQiOmZhbHNlLCJyZXZpc2lvbiI6Mywic2hhMjU2IjoiZjY2MTdlN2RkOTI2YWQ0MTJiODdkZDAyNmEyNmQwYzg2M2UwMDFmMmEyMTZiNDVhMGZhY2U5ZmM3ZGVmM2Q1MSIsInN1YmplY3QiOiI3YTFmM2M5ZTViMmQ0ZThmOWEwYjFjMmQzZTRmNWE2YiJ9LCJyZWNlaXZlZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQm1ZV3h6WlN3Z0luSmxkbTlyWldSZmMyTnZjR1Z6SWpvZ1cxMHNJQ0p0YVc1ZmNtVnhkV2x5WldSZmNtVjJhWE5wYjI0aU9pQXhMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNVFZVTVRRNk1EazZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE1uMD0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "p5Oszz269+7TUcBgzkAUX7Rqe4A39yXIjDkjyOTdaXJlWmqdXa0wGX2yQcfqMAQ+0eCUPnpoBzWn+r8OAbaCDw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an answer with no Cache-Control applied ten minutes after it arrived, recorded as not reused: it is a reuse",
+   "expected": {
+    "code": "passport_check_not_reusable",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-33",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19ub3RfcmV1c2FibGUiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6W10sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDoxMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "P7aOkuQXyPOI1Fu/K08P3uubYyT4PCgIvImr0EcBZEgMXHXXFbElXXsJa7lh8Q1DOFBDMADqhtD17uzcT7/uBQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "after its one refetch the held revision is still below the floor",
+   "expected": {
+    "code": "passport_check_revision_withdrawn",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-34",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19yZXZpc2lvbl93aXRoZHJhd24iLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6dHJ1ZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUExTENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "/F2JtEPMgGSb40T79l9sFXQ3rvncyUZ9BfpX2Qpe4DVs7VL5vuocr3ECBe/4fJGH7VpcGipLvTHB2Ll3g5LSBA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a receipt for another action than the one the reader expects",
+   "expected": {
+    "failures": [
+     "passport_receipt_action_mismatch"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-35",
+   "input": {
+    "action_sha256": "cdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcdcd",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "im5QxBhpvP1tNC1XbZjDehXPO0oh5LeOSop1spMry2OlhUWz1qTgMxiO/1TYxbeEZ4ucvVdZPl6w8/+B4jkrAQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an answer with no Cache-Control, just received, Age absent: applied once",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-36",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "xNMSZR+QXqfW8wm2W60ZY0rsalkEHCvJNURdeh7Rr3S72gZtaZ38mEM/KOPU76WPlm0ial68NfsJK7XeiUPUBQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action reuses an answer with a limit of 0: it obtains a new one",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-37",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6MCwicmV1c2VkIjp0cnVlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "7RAMJAu6FPovOE1/ZmTLwXBrkKko4XPZ4cboFuG51x4TwTea6jc7QDaRius1h39NPICFRYO8f01AhOoqMsHDBA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action reuses an answer whose evaluated_at is 290 s ahead, held 200 s, limit 5 s",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-38",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURnNk1ERmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwMCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDY6MzFaIiwiaXJyZXZlcnNpYmxlIjp0cnVlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6dHJ1ZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "oftOSaVMXMdb8vzmbewltbP6HqQSzqqBG52/1dfOaz0L2xAkcGdFliiosCzTKe8m4ckx+7LY4DEAyJduOECaAg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action reuses an answer whose Age is 200, one second after receipt",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-39",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6WyIyMDAiXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMloiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjp0cnVlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "IakejBWl1/mZWbopSPviPGv4ZpLMT1SQ55+CW8+WSiLV6Ep6hfDobHT+woBG5fG1VocCpPRTfr1F+xRViB3pCg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a lower state_version answer replaced by a retained one 60 s old, irreversible, limit 5 s",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-40",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQm1ZV3h6WlN3Z0luSmxkbTlyWldSZmMyTnZjR1Z6SWpvZ1cxMHNJQ0p0YVc1ZmNtVnhkV2x5WldSZmNtVjJhWE5wYjI0aU9pQXhMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNVFZVTVRRNk1ESTZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE0zMD0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT0zNjAwIl0sInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiJ9LCJhc2tlZCI6eyJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwiZGVjaXNpb24iOnsiY29kZSI6InBhc3Nwb3J0X2NoZWNrX2lycmV2ZXJzaWJsZV9yZXVzZSIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6dHJ1ZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "1Jyt2uSJ1bCADwUbtaJt+XDRU57YxVuhWZ791+vPzVMLo7KT09uohEGZp5prHV6IldidV3fc/i5C35Cvw0vwDw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a retained answer received an hour ago under max-age=60 is past its directive: its headers say so, so a newer one that is lower is superseded, recorded as proceed",
+   "expected": {
+    "failures": [
+     "passport_receipt_proceed_unsupported"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-41",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQjBjblZsTENBaWNtVjJiMnRsWkY5elkyOXdaWE1pT2lCYlhTd2dJbTFwYmw5eVpYRjFhWEpsWkY5eVpYWnBjMmx2YmlJNklERXNJQ0psZG1Gc2RXRjBaV1JmWVhRaU9pQWlNakF5TmkweE1DMHhOVlF4TkRvd016b3hNVm9pTENBaWMzUmhkR1ZmZG1WeWMybHZiaUk2SURFekxDQWljbVZoYzI5dUlqb2dJbmRwZEdoa2NtRjNibDlpZVY5dmNHVnlZWFJ2Y2lKOSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDEzOjAzOjExWiJ9LCJhc2tlZCI6eyJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwiZGVjaXNpb24iOnsiY29kZSI6Im9rIiwib3V0Y29tZSI6InByb2NlZWQifSwicGFzc3BvcnQiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJyZWZldGNoZWQiOmZhbHNlLCJyZXZpc2lvbiI6Mywic2hhMjU2IjoiZjY2MTdlN2RkOTI2YWQ0MTJiODdkZDAyNmEyNmQwYzg2M2UwMDFmMmEyMTZiNDVhMGZhY2U5ZmM3ZGVmM2Q1MSIsInN1YmplY3QiOiI3YTFmM2M5ZTViMmQ0ZThmOWEwYjFjMmQzZTRmNWE2YiJ9LCJyZWNlaXZlZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQm1ZV3h6WlN3Z0luSmxkbTlyWldSZmMyTnZjR1Z6SWpvZ1cxMHNJQ0p0YVc1ZmNtVnhkV2x5WldSZmNtVjJhWE5wYjI0aU9pQXhMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNVFZVTVRRNk1ETTZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE1uMD0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT02MCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjpmYWxzZSwiaXJyZXZlcnNpYmxlTGltaXRTIjo1LCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "2nFqBSGwd1KVibcnJIA19FW3FLmvFvhgx/09yd/ezQif6usuKF6RlfhvM0rR01ukLogDsyj4pmyc+VZ0JOcmBg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a Cache-Control with a quoted comma: max-age inside the quoted-string is not a directive and the first real max-age counts",
+   "expected": {
+    "code": "passport_check_stale",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-42",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19zdGFsZSIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbIjEwMCJdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQm1ZV3h6WlN3Z0luSmxkbTlyWldSZmMyTnZjR1Z6SWpvZ1cxMHNJQ0p0YVc1ZmNtVnhkV2x5WldSZmNtVjJhWE5wYjI0aU9pQXhMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNVFZVTVRRNk1ETTZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE1uMD0iLCJjYWNoZUNvbnRyb2wiOlsiZXh0PVwiLCBtYXgtYWdlPTk5OTkgLFwiLCBtYXgtYWdlPTUiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "pVeLphFDUFIrV22iW7cmkzb94uhuyjq62IUdQH6aMoJeUBV0CDevJXEMgX5PUatClDL/nTxh4umNRk2Vw6WRDg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an envelope with a member DSSE does not define",
+   "expected": {
+    "failures": [
+     "passport_receipt_signature_unverified"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-43",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "extra": "x",
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "im5QxBhpvP1tNC1XbZjDehXPO0oh5LeOSop1spMry2OlhUWz1qTgMxiO/1TYxbeEZ4ucvVdZPl6w8/+B4jkrAQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 1 s, on an answer held 2 s and recorded as a first use: held more than a second it is a reuse, older than the limit",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-44",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTM2MDAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjEzWiIsImlycmV2ZXJzaWJsZSI6dHJ1ZSwiaXJyZXZlcnNpYmxlTGltaXRTIjoxLCJyZXVzZWQiOmZhbHNlfX0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvcGFzc3BvcnQtY2hlY2siLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiZTNiZmZjZWRkYzhmMTZlYWI3NjcyNmFhZWRlYzQ4OGMwNWI5ZjhkYTliNWEwYzMxNWQ3NGMwZTliZmU0ODA1YiJ9LCJuYW1lIjoidG9vbDpwYXltZW50cy5yZWZ1bmQifV19",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "sMmqNWFCDp/V6rtAylUhtl+eF26aaq9HyOfV9NYhFodUtS/05R7CwMmbMtnc/sRnupulHGhWaii2zJ0Uolm3AA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a lower state_version answer and a retained one received just now under max-age=3600 but evaluated a week ago: the retained one is past its directive",
+   "expected": {
+    "code": "passport_check_superseded",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-45",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6eyJhZ2UiOltdLCJib2R5QjY0IjoiZXlKemRXSnFaV04wSWpvZ0lqZGhNV1l6WXpsbE5XSXlaRFJsT0dZNVlUQmlNV015WkRObE5HWTFZVFppSWl3Z0luSmxkbTlyWldRaU9pQm1ZV3h6WlN3Z0luSmxkbTlyWldSZmMyTnZjR1Z6SWpvZ1cxMHNJQ0p0YVc1ZmNtVnhkV2x5WldSZmNtVjJhWE5wYjI0aU9pQXhMQ0FpWlhaaGJIVmhkR1ZrWDJGMElqb2dJakl3TWpZdE1UQXRNRGhVTVRRNk1ETTZNVEZhSWl3Z0luTjBZWFJsWDNabGNuTnBiMjRpT2lBeE0zMD0iLCJjYWNoZUNvbnRyb2wiOlsibWF4LWFnZT0zNjAwIl0sInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiJ9LCJhc2tlZCI6eyJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwiZGVjaXNpb24iOnsiY29kZSI6InBhc3Nwb3J0X2NoZWNrX3N1cGVyc2VkZWQiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6W10sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOmZhbHNlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "orcgJFFiMi8RoCxI/eeBe4kajxaGKvG0sp/NeIiTzJgyO6G01mkEMMb0DfAJOuaU09BeR04kKWqpPwp966PkDA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an answer with no Cache-Control that came with Age 0: a cache served a single-use answer",
+   "expected": {
+    "code": "passport_check_stale",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-46",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19zdGFsZSIsIm91dGNvbWUiOiJkZW55In0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbIjAiXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6NSwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "oZtoHSks8qaRSZZ+VKox+gdNJR7mV3H4yIKEzPs6kUR+NCSPQ3Am9iCc1cGXL5HMNSZpZAG8h1wrpeEGT7p3Cg=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "a recorded observation outside its bounds: a limit of 86401 s",
+   "expected": {
+    "failures": [
+     "passport_receipt_malformed"
+    ],
+    "verdict": "fail"
+   },
+   "id": "PC-47",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAiXSwib3V0Y29tZSI6InJlc3BvbnNlIiwicmVjZWl2ZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwic3RhdHVzIjoyMDB9LCJyZXNwb25kZXIiOnsiaXNzdWVyIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20iLCJ1cmwiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbS9yZXZvY2F0aW9uIn0sInVzZSI6eyJkZWNpZGVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsImlycmV2ZXJzaWJsZSI6ZmFsc2UsImlycmV2ZXJzaWJsZUxpbWl0UyI6ODY0MDEsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "649sHo4BVf5EWlHQvAqwbx0+Yb9Ato1fjQPeKp2vRBfqw8UNbpGRUObz/lj50a6IU+493msXTiVPhWY1X1ueCA=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 0, acts at once on an answer a cache served with Age 599 under max-age=600: a first use is held to the limit by the Age",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-48",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6WyI1OTkiXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6MCwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "4o55Ktb1YrQR7i/dovIOzZGObS6qtuvGPdql789HrsxrTWGSVBJ6zWpPqDTtS/Rkv/GMtcSzBt0q5YQowH/sDQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 0, acts at once on an answer that came with Age 0: obtained for that action",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-49",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbIjAiXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6MCwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "zY2JjE35QfI9VB5HFq3rV3Qp4M5EICRjzbjb6/jorjmB8rXlfohusqBkM6RpjD0qnK5+JS7oovQAEVBXHlW6DQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 5 s, acts at once on an answer that came with Age 6",
+   "expected": {
+    "code": "passport_check_irreversible_reuse",
+    "outcome": "deny",
+    "verdict": "pass"
+   },
+   "id": "PC-50",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJwYXNzcG9ydF9jaGVja19pcnJldmVyc2libGVfcmV1c2UiLCJvdXRjb21lIjoiZGVueSJ9LCJwYXNzcG9ydCI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInJlZmV0Y2hlZCI6ZmFsc2UsInJldmlzaW9uIjozLCJzaGEyNTYiOiJmNjYxN2U3ZGQ5MjZhZDQxMmI4N2RkMDI2YTI2ZDBjODYzZTAwMWYyYTIxNmI0NWEwZmFjZTlmYzdkZWYzZDUxIiwic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sInJlY2VpdmVkIjp7ImFnZSI6WyI2Il0sImJvZHlCNjQiOiJleUp6ZFdKcVpXTjBJam9nSWpkaE1XWXpZemxsTldJeVpEUmxPR1k1WVRCaU1XTXlaRE5sTkdZMVlUWmlJaXdnSW5KbGRtOXJaV1FpT2lCbVlXeHpaU3dnSW5KbGRtOXJaV1JmYzJOdmNHVnpJam9nVzEwc0lDSnRhVzVmY21WeGRXbHlaV1JmY21WMmFYTnBiMjRpT2lBeExDQWlaWFpoYkhWaGRHVmtYMkYwSWpvZ0lqSXdNall0TVRBdE1UVlVNVFE2TURNNk1URmFJaXdnSW5OMFlYUmxYM1psY25OcGIyNGlPaUF4TW4wPSIsImNhY2hlQ29udHJvbCI6WyJtYXgtYWdlPTYwMCJdLCJvdXRjb21lIjoicmVzcG9uc2UiLCJyZWNlaXZlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJzdGF0dXMiOjIwMH0sInJlc3BvbmRlciI6eyJpc3N1ZXIiOiJodHRwczovL2lzc3Vlci5leGFtcGxlLmNvbSIsInVybCI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tL3Jldm9jYXRpb24ifSwidXNlIjp7ImRlY2lkZWRBdCI6IjIwMjYtMTAtMTVUMTQ6MDM6MTFaIiwiaXJyZXZlcnNpYmxlIjp0cnVlLCJpcnJldmVyc2libGVMaW1pdFMiOjUsInJldXNlZCI6ZmFsc2V9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS9wYXNzcG9ydC1jaGVjayIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJlM2JmZmNlZGRjOGYxNmVhYjc2NzI2YWFlZGVjNDg4YzA1YjlmOGRhOWI1YTBjMzE1ZDc0YzBlOWJmZTQ4MDViIn0sIm5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCJ9XX0=",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "bIeiWU73diSsq6dk0H6vPsFAXcHitAQpCWvn05xgNvcAQTtPUM5AEC/NXMOy38hiLpXjbZ60FJzfbR7nNoqVBw=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  },
+  {
+   "description": "an irreversible action, limit 0, acts at once on an answer that came with no Age",
+   "expected": {
+    "code": "ok",
+    "outcome": "proceed",
+    "verdict": "pass"
+   },
+   "id": "PC-51",
+   "input": {
+    "action_sha256": "e3bffceddc8f16eab76726aaedec488c05b9f8da9b5a0c315d74c0e9bfe4805b",
+    "envelope": {
+     "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYWN0aW9uIjp7Im5hbWUiOiJ0b29sOnBheW1lbnRzLnJlZnVuZCIsInNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwiYXBwbGllZCI6bnVsbCwiYXNrZWQiOnsic3ViamVjdCI6IjdhMWYzYzllNWIyZDRlOGY5YTBiMWMyZDNlNGY1YTZiIn0sImRlY2lzaW9uIjp7ImNvZGUiOiJvayIsIm91dGNvbWUiOiJwcm9jZWVkIn0sInBhc3Nwb3J0Ijp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwicmVmZXRjaGVkIjpmYWxzZSwicmV2aXNpb24iOjMsInNoYTI1NiI6ImY2NjE3ZTdkZDkyNmFkNDEyYjg3ZGQwMjZhMjZkMGM4NjNlMDAxZjJhMjE2YjQ1YTBmYWNlOWZjN2RlZjNkNTEiLCJzdWJqZWN0IjoiN2ExZjNjOWU1YjJkNGU4ZjlhMGIxYzJkM2U0ZjVhNmIifSwicmVjZWl2ZWQiOnsiYWdlIjpbXSwiYm9keUI2NCI6ImV5SnpkV0pxWldOMElqb2dJamRoTVdZell6bGxOV0l5WkRSbE9HWTVZVEJpTVdNeVpETmxOR1kxWVRaaUlpd2dJbkpsZG05clpXUWlPaUJtWVd4elpTd2dJbkpsZG05clpXUmZjMk52Y0dWeklqb2dXMTBzSUNKdGFXNWZjbVZ4ZFdseVpXUmZjbVYyYVhOcGIyNGlPaUF4TENBaVpYWmhiSFZoZEdWa1gyRjBJam9nSWpJd01qWXRNVEF0TVRWVU1UUTZNRE02TVRGYUlpd2dJbk4wWVhSbFgzWmxjbk5wYjI0aU9pQXhNbjA9IiwiY2FjaGVDb250cm9sIjpbIm1heC1hZ2U9NjAwIl0sIm91dGNvbWUiOiJyZXNwb25zZSIsInJlY2VpdmVkQXQiOiIyMDI2LTEwLTE1VDE0OjAzOjExWiIsInN0YXR1cyI6MjAwfSwicmVzcG9uZGVyIjp7Imlzc3VlciI6Imh0dHBzOi8vaXNzdWVyLmV4YW1wbGUuY29tIiwidXJsIjoiaHR0cHM6Ly9pc3N1ZXIuZXhhbXBsZS5jb20vcmV2b2NhdGlvbiJ9LCJ1c2UiOnsiZGVjaWRlZEF0IjoiMjAyNi0xMC0xNVQxNDowMzoxMVoiLCJpcnJldmVyc2libGUiOnRydWUsImlycmV2ZXJzaWJsZUxpbWl0UyI6MCwicmV1c2VkIjpmYWxzZX19LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Bhc3Nwb3J0LWNoZWNrIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImUzYmZmY2VkZGM4ZjE2ZWFiNzY3MjZhYWVkZWM0ODhjMDViOWY4ZGE5YjVhMGMzMTVkNzRjMGU5YmZlNDgwNWIifSwibmFtZSI6InRvb2w6cGF5bWVudHMucmVmdW5kIn1dfQ==",
+     "payloadType": "application/vnd.in-toto+json",
+     "signatures": [
+      {
+       "keyid": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+       "sig": "CATp9q13mIwpTQOyJNDyrznA10Z23puGUCF9L/KLNYbilajfZHzC+pPmJr5k4IOU/X6PeB4hTplr3bvdIevkCQ=="
+      }
+     ]
+    },
+    "keys": [
+     "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+    ]
+   }
+  }
+ ]
+}

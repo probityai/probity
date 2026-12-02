@@ -64,6 +64,10 @@ DELEGATION_CODES = ("delegation_shape", "delegation_format_retired", "delegation
                     "delegation_root_provenance_invalid", "delegation_session_key_invalid", "delegation_unverified",
                     "delegation_root_key_id_mismatch")
 WINDOW_MAX_S = 2**53 - 1
+#: The window is compared in whole microseconds, as integers: ``timedelta(seconds=WINDOW_MAX_S)`` overflows, so a
+#: declared window near the top of its range must never pass through one.
+MICROS_PER_S = 1_000_000
+_MICROSECOND = timedelta(microseconds=1)
 AWS_RAW_LIMIT = 4096
 
 
@@ -352,11 +356,21 @@ def delegate(root: SigningKey, scope: DelegationScope, *, now: datetime,
              lifetime: timedelta | None = None) -> DelegatedKey:
     """A fresh session key and the root's signed ``probity-key-delegation/v2`` certificate for it, valid in
     [now, now + lifetime); ``lifetime`` defaults to the scope's declared window and may not exceed it."""
-    life = timedelta(seconds=scope.window_s) if lifetime is None else lifetime
-    if not timedelta(0) < life <= timedelta(seconds=scope.window_s):
+    if lifetime is None:
+        try:
+            life = timedelta(seconds=scope.window_s)
+        except OverflowError:  # a declared window past what a timedelta holds names no default lifetime
+            raise SigningError(f"a declared window of {scope.window_s} s needs an explicit lifetime") from None
+    else:
+        life = lifetime
+    if not 0 < life // _MICROSECOND <= scope.window_s * MICROS_PER_S:  # integers: a window may exceed a timedelta
         raise SigningError(f"a delegation lives more than 0 s and at most its declared window of {scope.window_s} s")
+    try:
+        not_after = now + life
+    except OverflowError:
+        raise SigningError("a delegation ends after the last instant the timestamp grammar can state") from None
     session = Ed25519PrivateKey.generate()
-    body = {"format": DELEGATION_FORMAT, **scope.members(), "notAfter": _ts(now + life), "notBefore": _ts(now),
+    body = {"format": DELEGATION_FORMAT, **scope.members(), "notAfter": _ts(not_after), "notBefore": _ts(now),
             "rootKeyId": root.key_id, "rootProvenance": dict(root.provenance),
             "sessionKey": _b64(session.public_key().public_bytes(Encoding.Raw, PublicFormat.Raw))}
     problem = _body_problem(body)
@@ -414,7 +428,7 @@ def _body_problem(body: Mapping[str, Any]) -> str | None:
         return str(exc)
     if end <= start:
         return "delegation_window_empty"
-    if end - start > timedelta(seconds=body["windowS"]):
+    if (end - start) // _MICROSECOND > body["windowS"] * MICROS_PER_S:  # integers: windowS may exceed a timedelta
         return "delegation_window_exceeds_declared"
     if not isinstance(body["rootProvenance"], Mapping):
         return "delegation_root_provenance_invalid"
@@ -425,6 +439,19 @@ def _body_problem(body: Mapping[str, Any]) -> str | None:
     if not isinstance(body["rootKeyId"], str):
         return "delegation_root_key_id_mismatch"
     return None
+
+
+def verify_session_key(certificate: Any, roots: list[Ed25519PublicKey], hierarchy: str) -> Delegation:
+    """``verify_delegation``, and the certificate must name ``hierarchy``: the three hierarchies are disjoint, so a
+    window key certified in one is never read as a key of another (docs/key-delegation.md). Every reader that accepts
+    a session key as a signer calls this with the hierarchy of what the key signs (``record`` for a journal line or a
+    record, ``authority`` for a permit), never ``verify_delegation`` alone. ``ValueError`` names the first refusal."""
+    if hierarchy not in HIERARCHIES:
+        raise ValueError("delegation_hierarchy_invalid")
+    delegation = verify_delegation(certificate, roots)
+    if delegation.scope.hierarchy != hierarchy:
+        raise ValueError(f"delegation_hierarchy_not_{hierarchy}")
+    return delegation
 
 
 def verify_delegation(certificate: Any, roots: list[Ed25519PublicKey]) -> Delegation:

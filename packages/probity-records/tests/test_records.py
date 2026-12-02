@@ -258,7 +258,7 @@ def _trust(*approvers: tuple[str, Signer], threshold: int = 1) -> Trust:
     policy = approval_policy(
         "refunds", {who: s.public_pem() for who, s in approvers}, threshold
     )
-    return Trust(quorum_policies={"refunds": policy})
+    return Trust(quorum_policies={"refunds": policy}, waive_revocation=True)
 
 
 def _write_run(journal: Journal, approver: Signer, outcome: str, reply: str) -> str:
@@ -457,5 +457,5 @@ def test_append_reads_only_new_bytes_and_sees_other_writers(tmp_path) -> None:
         (a if n % 2 else b).append("t", f"s{n}", "00" * 32, {"n": n})
     seqs = [s["predicate"]["seq"] for s in a.statements()]
     assert seqs == [1, 2, 3, 4, 5]
-    report = verify_journal(tmp_path, [gate.public_pem()], a.checkpoint())
+    report = verify_journal(tmp_path, [gate.public_pem()], a.checkpoint(), trust=Trust(waive_revocation=True))
     assert report["verdict"] == "PASS", report["failures"]

@@ -22,7 +22,8 @@ ROWS = json.loads((SHARED / "approvals.json").read_text())
 def test_shared_approval_vector_is_this_packages_verdict(row: dict, tmp_path: Path) -> None:
     (tmp_path / "journal.jsonl").write_text("".join(line + "\n" for line in row["journal"]))
     doc = row["trust"]
-    trust = Trust(grant_root_key_ids=frozenset(doc["grantRootKeyIds"]), quorum_policies=doc["quorumPolicies"])
+    trust = Trust(grant_root_key_ids=frozenset(doc["grantRootKeyIds"]), quorum_policies=doc["quorumPolicies"],
+                  waive_revocation=bool(doc.get("waiveRevocation", False)))
     report = verify_journal(tmp_path, [k.encode() for k in row["keys"]], row["checkpoint"], trust=trust)
     assert {k: report[k] for k in row["expected"]} == row["expected"]
 
