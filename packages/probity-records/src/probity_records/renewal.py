@@ -202,13 +202,16 @@ def open_signed(signed: Any, domain: bytes, public: Ed25519PublicKey) -> dict[st
     return body
 
 
-def _type_of(body: Any) -> Any:
-    """The ``type`` member of a received body, read before its member set: the type string names the grammar, so a
-    record of another version is refused as the wrong type, never as tampered members. ``None`` when ``body`` is no
-    mapping or has no ``type``, which the caller refuses as its members code."""
+def _check_type(body: Any, record_type: str, members_code: str, type_code: str) -> Mapping[str, Any]:
+    """Read the ``type`` member of a received body before its member set: the type string names the grammar, so a
+    record of another version is refused as the wrong type, never as tampered members. A body that is no object, or
+    has no ``type`` member, is ``members_code``; a ``type`` of any other value, JSON null included, is ``type_code``.
+    Nothing is returned that a caller could take for "absent": the type is decided here and nowhere else."""
     if not isinstance(body, Mapping) or "type" not in body:
-        return None
-    return body["type"]
+        raise RenewalError(members_code, "a record is an object with a type member")
+    if not _is(body["type"], record_type):
+        raise RenewalError(type_code, f"not {record_type}")
+    return body
 
 
 def _is(value: Any, record_type: str) -> bool:
@@ -302,11 +305,7 @@ def certificate(authority: SignerLike, *, instance: str, agent: str, session: st
 
 
 def check_certificate_body(body: Any) -> Certificate:
-    kind = _type_of(body)
-    if kind is None:
-        raise RenewalError("renewal_certificate_members_invalid", "a certificate is an object with a type member")
-    if not _is(kind, CERTIFICATE_TYPE):
-        raise RenewalError("renewal_certificate_type_invalid", "not an instance certificate")
+    _check_type(body, CERTIFICATE_TYPE, "renewal_certificate_members_invalid", "renewal_certificate_type_invalid")
     if set(body) != _CERTIFICATE:
         raise RenewalError("renewal_certificate_members_invalid", f"members are exactly {sorted(_CERTIFICATE)}")
     for name in ("agent", "instance", "scope", "session"):
@@ -400,11 +399,7 @@ class Request:
 
 
 def check_request_body(body: Any) -> Request:
-    kind = _type_of(body)
-    if kind is None:
-        raise RenewalError("renewal_request_members_invalid", "a renewal request is an object with a type member")
-    if not _is(kind, REQUEST_TYPE):
-        raise RenewalError("renewal_request_type_invalid", "not a renewal request")
+    _check_type(body, REQUEST_TYPE, "renewal_request_members_invalid", "renewal_request_type_invalid")
     if set(body) != _REQUEST:
         raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")
     counter = _int(body["counter"], "counter")
@@ -464,11 +459,7 @@ def grant(authority: SignerLike, *, instance: str, counter: int, request_digest:
 
 
 def check_grant_body(body: Any) -> dict[str, Any]:
-    kind = _type_of(body)
-    if kind is None:
-        raise RenewalError("renewal_grant_members_invalid", "a renewal grant is an object with a type member")
-    if not _is(kind, GRANT_TYPE):
-        raise RenewalError("renewal_grant_type_invalid", "not a renewal grant")
+    _check_type(body, GRANT_TYPE, "renewal_grant_members_invalid", "renewal_grant_type_invalid")
     if set(body) != _GRANT:
         raise RenewalError("renewal_grant_members_invalid", f"members are exactly {sorted(_GRANT)}")
     _int(body["counter"], "counter"), _int(body["issuedAt"], "issuedAt"), _int(body["epoch"], "epoch")
@@ -541,11 +532,7 @@ def refusal(authority: SignerLike, *, instance: str, request_digest: str, code: 
 
 
 def check_refusal_body(body: Any) -> dict[str, Any]:
-    kind = _type_of(body)
-    if kind is None:
-        raise RenewalError("renewal_refusal_members_invalid", "a renewal refusal is an object with a type member")
-    if not _is(kind, REFUSAL_TYPE):
-        raise RenewalError("renewal_refusal_type_invalid", "not a renewal refusal")
+    _check_type(body, REFUSAL_TYPE, "renewal_refusal_members_invalid", "renewal_refusal_type_invalid")
     if set(body) != _REFUSAL:
         raise RenewalError("renewal_refusal_members_invalid", f"members are exactly {sorted(_REFUSAL)}")
     if not isinstance(body["code"], str) or body["code"] not in REFUSAL_CODES:

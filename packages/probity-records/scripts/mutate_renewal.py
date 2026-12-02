@@ -17,12 +17,9 @@ TESTS = ["tests/test_renewal.py", "tests/test_renewal_epoch.py", "tests/test_ren
 BOUND_S = 300
 
 
-def _members_first(kind: str, name: str, what: str) -> tuple[str, str]:
+def _members_first(kind: str, name: str) -> tuple[str, str]:
     """A reader's type check, then its member check, as the module writes them; and the mutant that swaps the two."""
-    check_type = (
-        f"    if not _is(kind, {name}_TYPE):\n"
-        f'        raise RenewalError("renewal_{kind}_type_invalid", "not {what}")\n'
-    )
+    check_type = f'    _check_type(body, {name}_TYPE, "renewal_{kind}_members_invalid", "renewal_{kind}_type_invalid")\n'
     check_members = (
         f"    if set(body) != _{name}:\n"
         f'        raise RenewalError("renewal_{kind}_members_invalid", f"members are exactly {{sorted(_{name})}}")\n'
@@ -102,14 +99,19 @@ MUTANTS = {
     ),
     # type before members, in every reader
     **{
-        f"{kind}-type-before-members": _members_first(kind, name, what)
-        for kind, name, what in (
-            ("request", "REQUEST", "a renewal request"),
-            ("grant", "GRANT", "a renewal grant"),
-            ("certificate", "CERTIFICATE", "an instance certificate"),
-            ("refusal", "REFUSAL", "a renewal refusal"),
+        f"{kind}-type-before-members": _members_first(kind, name)
+        for kind, name in (
+            ("request", "REQUEST"),
+            ("grant", "GRANT"),
+            ("certificate", "CERTIFICATE"),
+            ("refusal", "REFUSAL"),
         )
     },
+    # a null type read as a missing one: the members code, where the type code is the rule
+    "type-null-read-as-missing": (
+        '    if not isinstance(body, Mapping) or "type" not in body:',
+        '    if not isinstance(body, Mapping) or body.get("type") is None:',
+    ),
     "request-domain-v1": (
         'REQUEST_DOMAIN = b"probity-instance-renewal-v2\\x00"',
         'REQUEST_DOMAIN = b"probity-instance-renewal-v1\\x00"',

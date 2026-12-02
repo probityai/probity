@@ -144,7 +144,41 @@ def test_every_reader_names_the_type_before_the_members(kind: str, reader: Any, 
     never reads as tampering."""
     body = json.loads(FIXTURE.read_text("utf-8"))[kind]["body"]
     for members in ({**body, "extra": 1}, {k: v for k, v in body.items() if k != "counter"}, body):
-        assert code_of(reader, {**members, "type": other}) == code
+        for wrong in (other, None):  # JSON null is a type, the wrong one: never a missing member
+            assert code_of(reader, {**members, "type": wrong}) == code
+
+
+#: 0.16.0 read the members and then the type, and the certificate grammar is unchanged: a certificate whose type is null
+#: was already ``renewal_certificate_type_invalid``, so that case guards the rule rather than proving this change.
+_NULL_TYPE = [pytest.param("certificate", marks=pytest.mark.regression_guard(
+    "0.16.0 checked the members, then the type, so a certificate whose type is null was already "
+    "renewal_certificate_type_invalid; reading the type first must keep that")), "request", "grant", "refusal"]
+
+
+@pytest.mark.parametrize("kind", _NULL_TYPE)
+def test_a_null_type_is_the_wrong_type(kind: str) -> None:
+    """``"type": null`` with every other member intact is a record of the wrong type, through the body reader and the
+    signed reader alike, never a missing member. The body is signed again, so the signed reader reaches the type."""
+    root, key = _seeded(0), _seeded(32)
+    bodies = json.loads(FIXTURE.read_text("utf-8"))
+    if kind == "refusal":
+        body = renewal.refusal(root, instance="i1", request_digest=BUILD, code="clock_skew_exceeded", issued_at=T0,
+                               epoch=0)["body"]
+        signed = renewal.sign(root, renewal.REFUSAL_DOMAIN, {**body, "type": None})
+        opener, rest = renewal.open_refusal, [root.key.public_key()]
+        reader = renewal.check_refusal_body
+    else:
+        body = bodies[kind]["body"]
+        reader = {"certificate": renewal.check_certificate_body, "request": renewal.check_request_body,
+                  "grant": renewal.check_grant_body}[kind]
+        domain, signer, opener, rest = {
+            "certificate": (renewal.CERTIFICATE_DOMAIN, root, renewal.open_certificate, [root.key.public_key()]),
+            "request": (renewal.REQUEST_DOMAIN, key, renewal.open_request, [key.key.public_key()]),
+            "grant": (renewal.GRANT_DOMAIN, root, renewal.open_grant, [root.key.public_key()])}[kind]
+        signed = renewal.sign(signer, domain, {**body, "type": None})
+    code = f"renewal_{kind}_type_invalid"
+    assert code_of(reader, signed["body"]) == code
+    assert code_of(opener, signed, rest) == code
 
 
 def test_a_v2_request_signed_under_the_v1_domain_is_unverified() -> None:
