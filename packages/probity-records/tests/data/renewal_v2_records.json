@@ -1,0 +1,78 @@
+{
+  "certificate": {
+    "body": {
+      "agent": "a",
+      "authority": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+      "build": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+      "counter": 0,
+      "instance": "i1",
+      "key": "Kay64UG8yvCyLhqU000LxzYeUm0L/hLIl5S8kyKWbdc=",
+      "keyId": "24f6ed6acbfe1009c030d7ca567c33ca4830911498236b5561a6c82abec5de28",
+      "model": {
+        "id": "m"
+      },
+      "notAfter": 1800000900000,
+      "notBefore": 1800000000000,
+      "scope": "default",
+      "session": "s",
+      "type": "instance-certificate/v1"
+    },
+    "sig": "F4Kk4gfdvqYaKd5aWsMJnbz8dzE2v3U3h4tNylplc9tgtqEsK9BmYuIxU5OFjzBK+NurFHawTyLb6MTMwxg5DA=="
+  },
+  "grant": {
+    "body": {
+      "authority": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+      "certificate": {
+        "body": {
+          "agent": "a",
+          "authority": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+          "build": "sha256:bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+          "counter": 1,
+          "instance": "i1",
+          "key": "JUO5L/EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0=",
+          "keyId": "03396219237f75a64f12aeb7f39723abf400b160c364980a765dac24aeba2464",
+          "model": {
+            "id": "m"
+          },
+          "notAfter": 1800000930000,
+          "notBefore": 1800000030000,
+          "scope": "default",
+          "session": "s",
+          "type": "instance-certificate/v1"
+        },
+        "sig": "UTlqlHk9QFRhjxKNkIoiOM4wLAa5VD/S6Fn3H90LGh9iNoei0J2E7hoPM1CwLVIn2MZN/0VuhUT/kkBBr/grDw=="
+      },
+      "counter": 1,
+      "epoch": 3,
+      "instance": "i1",
+      "issuedAt": 1800000030001,
+      "lease": {
+        "epoch": 3,
+        "leaseId": "l1",
+        "notAfter": 1800000060000,
+        "notBefore": 1800000000000,
+        "source": "s"
+      },
+      "requestDigest": "sha256:044d55d93c9ee98263b5a59058416fdf9b904678909e5daaff92fd3d85ef96ce",
+      "type": "instance-renewal-grant/v2"
+    },
+    "sig": "JmS3Bk2yw5a6X1Ni7BIgG5U+ZVrWOrnhrPmchIccwZBDlqcad29uPr6uYnOzFwZo0+yGRfqTdq/kAzC38aVYCg=="
+  },
+  "instanceKey": "Kay64UG8yvCyLhqU000LxzYeUm0L/hLIl5S8kyKWbdc=",
+  "request": {
+    "body": {
+      "attestation": "sha256:eeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeeee",
+      "audience": "56475aa75463474c0285df5dbf2bcab73da651358839e9b77481b2eab107708c",
+      "counter": 1,
+      "epoch": 3,
+      "instance": "i1",
+      "issuedAt": 1800000030000,
+      "keyId": "24f6ed6acbfe1009c030d7ca567c33ca4830911498236b5561a6c82abec5de28",
+      "previous": "sha256:dde04fbbadb903c800f0d2c75bc17057897261c00fba9224d5ea86d90f5710fe",
+      "successor": "JUO5L/EJVRFHatyDadtt3JM2ZaEZeN2hQE7hBmypVZ0=",
+      "type": "instance-renewal/v2"
+    },
+    "sig": "5AAiMgJnTWeXKn/AaWJTV2EIPspSbdzwlIgorkxxO9GnlQ6zi4QJfhBDkWYgy5HoPjZaqMj1IZ7bZWMitY1pCg=="
+  },
+  "root": "A6EHv/POEL4dcN0Y50vAmWfk1jCbpQ1fHdyGZBJVMbg="
+}
