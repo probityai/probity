@@ -38,7 +38,7 @@ HEAD = re.compile(r"^[a-z][a-z0-9]*[-_]")
 #: A location a verifier puts before a code (``line_3:intent_without_permit``): the journal line, the session key
 #: certificate line, the approval binding, the revocation entry, the principal role. It is never a code itself:
 #: ``refusal_codes`` refuses a registry that holds a code of this form, and ``refusal_codes.code_of`` skips it.
-LOCATION = re.compile(r"(line|keys_line|binding|entry)_\d+|principal_(user|agent|sponsor|approver)")
+LOCATION = re.compile(r"(line|keys_line|binding|entry)_\d+|principal_(user|agent|sponsor|approver)|checkpoint")
 
 
 @dataclass(frozen=True)
@@ -376,8 +376,8 @@ PACKAGE_CONFIG = Config(
                        "grants.py::ValueError", "NoteError", "WitnessRefused@1", "PassportCheckRefused@0"}),
     # the witness server's coded answers, and the deny codes of the passport-check caller rule
     refusal_calls=frozenset({"witness.py::_refuse@1", "passport_check.py::_deny"}),
-    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state"}),  # grades and a
-    # state-file path, never refusals
+    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state", "revocation_status"}),
+    # grades, a state-file path and the revocation status a trust reports, never refusals
     located_lists=frozenset({"problems", "found", "ignored", "failures"}),
     assigned=frozenset({"result", "problem", "verdict", "outcome"}))
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.
@@ -395,6 +395,8 @@ NOT_LINTED = {
     "__init__": "re-exports only",
     "__main__": "the command line; it prints what the checks return",
     "authority_registry_vectors": "generates vectors from the checks",
+    "authority_vectors": "generates vectors from the checks",
+    "authority_fuzz_vectors": "generates vectors from the checks",
     "canonical_identity_vectors": "generates vectors from the checks",
     "clock": "the clock protocol; it refuses nothing",
     "clock_lint": "a source lint with its own findings, not a record check",

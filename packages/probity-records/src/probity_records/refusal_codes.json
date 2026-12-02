@@ -214,7 +214,7 @@
   },
   {
    "code": "authority_args_are_not_the_call_arguments",
-   "check": "governance.exception",
+   "check": "authority.record",
    "meaning": "the authority evidence's arguments are not the call's",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/authority_args_are_not_the_call_arguments"
   },
@@ -757,6 +757,12 @@
    "check": "registry.domain",
    "meaning": "the domain-control validation is issued in the future",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/dcv_validation_not_yet_valid"
+  },
+  {
+   "code": "decision_out_of_scope",
+   "check": "authority.record",
+   "meaning": "the record's decision is not allow, so no authority check runs on it and nothing is allowed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/decision_out_of_scope"
   },
   {
    "code": "deferred_dispatch_without_stored_principals",
@@ -1423,6 +1429,12 @@
    "check": "governance.exception",
    "meaning": "the exception has expired",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/exception_expired"
+  },
+  {
+   "code": "exception_malformed",
+   "check": "governance.exception",
+   "meaning": "the exception evidence is not the exception format: its body, scope, times or quorum are not of their type",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/exception_malformed"
   },
   {
    "code": "exception_missing",
@@ -2167,6 +2179,12 @@
    "check": "journal.verify",
    "meaning": "the checkpoint states another custody for a signing key than the pinned one",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_custody_differs"
+  },
+  {
+   "code": "key_custody_provenance_malformed",
+   "check": "journal.verify",
+   "meaning": "a key custody is pinned and the checkpoint's keyProvenance, or the root a delegated one names, is not an object",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_custody_provenance_malformed"
   },
   {
    "code": "key_id_mismatch",
@@ -2997,6 +3015,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_wrong_receiver"
   },
   {
+   "code": "phase_out_of_scope",
+   "check": "authority.record",
+   "meaning": "the record is not an authorize record of a tool call, so no authority check runs on it and nothing is allowed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/phase_out_of_scope"
+  },
+  {
    "code": "policy_beyond_ceiling",
    "check": "mesh.route",
    "meaning": "a policy change holds an edge outside the configured ceiling",
@@ -3067,6 +3091,12 @@
    "check": "witness.policy",
    "meaning": "the quorum names no earlier-defined witness or group",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/policy_quorum_undefined"
+  },
+  {
+   "code": "possession_iat_outside_skew",
+   "check": "authority.record",
+   "meaning": "the DPoP proof's iat is further from the record's own time than the possession skew the auditor pinned",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_iat_outside_skew"
   },
   {
    "code": "possession_not_the_grant_key",
@@ -3543,6 +3573,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/quorum_vote_invalid"
   },
   {
+   "code": "reason_out_of_scope",
+   "check": "authority.record",
+   "meaning": "the record's reason names no authority check (grant, quorum or exception), so none runs and nothing is allowed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/reason_out_of_scope"
+  },
+  {
    "code": "received_not_sent",
    "check": "marker.chain",
    "meaning": "a hop received a token other than the one the previous hop sent",
@@ -3615,6 +3651,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/reconciled_retry_without_final_absent_answer"
   },
   {
+   "code": "record_check_raised",
+   "check": "authority.record",
+   "meaning": "a check of the record raised instead of returning a verdict, so the record fails closed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_check_raised"
+  },
+  {
+   "code": "record_delegation_invalid",
+   "check": "authority.record",
+   "meaning": "a session key certificate supplied with the record is refused: not signed by a pinned record signer, not a record-hierarchy certificate, or one of two that differ for one session key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_delegation_invalid"
+  },
+  {
    "code": "record_kind_unknown_to_identity_profile",
    "check": "identity.principals",
    "meaning": "a record names a kind the identity profile has no rule for",
@@ -3625,6 +3673,18 @@
    "check": "marker.record",
    "meaning": "the record is not strict JSON or not the shape of an actor-marker record",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_malformed"
+  },
+  {
+   "code": "record_signature_unverified",
+   "check": "authority.record",
+   "meaning": "the record is not a DSSE envelope that a pinned record signer or a certified session key verifies",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_signature_unverified"
+  },
+  {
+   "code": "record_statement_malformed",
+   "check": "authority.record",
+   "meaning": "the signed statement or its predicate is not a JSON object",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_statement_malformed"
   },
   {
    "code": "record_subject_not_did",
@@ -4041,10 +4101,22 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_list_time_reversed"
   },
   {
+   "code": "revocation_not_current",
+   "check": "revocation.list",
+   "meaning": "the pinned revocation chain's head was issued before the record's time or the auditor's floor, so a revocation in force then may be missing",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_not_current"
+  },
+  {
    "code": "revocation_not_drained",
    "check": "mesh.revocation",
    "meaning": "the revocation has not drained the work it cut",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_not_drained"
+  },
+  {
+   "code": "revocation_not_pinned",
+   "check": "revocation.list",
+   "meaning": "no revocation chain was pinned and the auditor did not waive revocation, so no revocation was checked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_not_pinned"
   },
   {
    "code": "revocation_subject_malformed",
@@ -4085,7 +4157,7 @@
   {
    "code": "session_key_delegation_invalid",
    "check": "journal.verify",
-   "meaning": "a session key certificate in the journal does not verify under a pinned root",
+   "meaning": "a session key certificate in the journal is refused: not signed by a pinned root, not a record-hierarchy certificate, or one of two that differ for one session key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/session_key_delegation_invalid"
   },
   {

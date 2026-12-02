@@ -79,7 +79,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -161,7 +162,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -245,7 +247,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -323,7 +326,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -415,7 +419,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -496,7 +501,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -576,7 +582,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -658,7 +665,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -736,7 +744,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -814,7 +823,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -926,7 +936,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -1008,7 +1019,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -1088,7 +1100,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -1172,7 +1185,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -1253,7 +1267,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -1334,7 +1349,8 @@
           "policyId": "refunds2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   }
 ]

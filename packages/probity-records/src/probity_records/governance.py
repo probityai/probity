@@ -72,14 +72,64 @@ def check_exception_call(body: Mapping[str, Any], tool: str, args: Any, at: str)
     return "ok"
 
 
+#: The members of an exception body, exactly: ``exception_body`` writes these and nothing else.
+EXCEPTION_MEMBERS = frozenset({"exceptionId", "expiresAt", "notBefore", "owner", "policyId", "rationale",
+                               "requestedBy", "scope"})
+_TEXT_MEMBERS = ("exceptionId", "owner", "policyId", "rationale", "requestedBy")
+
+
+def exception_shape_problem(body: Any, quorum_evidence: Any) -> str | None:
+    """None when ``body`` is an exception body of the format and ``quorum_evidence`` is an object; otherwise the
+    ``exception_malformed`` refusal naming the first member that is absent or not of its type.
+
+    Every member is type-checked here, before any check reads it, so a malformed body is a refusal and never an
+    exception raised out of the verifier: the record is written by whoever holds the signing key, and they may put any
+    JSON value there."""
+    if not isinstance(body, dict):
+        return "exception_malformed:body"
+    if set(body) != EXCEPTION_MEMBERS:
+        return "exception_malformed:members"
+    for member in _TEXT_MEMBERS:
+        if not isinstance(body[member], str):
+            return f"exception_malformed:{member}"
+    if not body["owner"] or not body["rationale"]:
+        return "exception_malformed:owner_or_rationale"
+    for member in ("notBefore", "expiresAt"):
+        try:
+            ts(body[member])
+        except ValueError:
+            return f"exception_malformed:{member}"
+    scope = body["scope"]
+    if not isinstance(scope, dict) or set(scope) != {"args", "tool"}:
+        return "exception_malformed:scope"
+    if not isinstance(scope["tool"], str):
+        return "exception_malformed:scope.tool"
+    if not isinstance(scope["args"], dict):
+        return "exception_malformed:scope.args"
+    for name in sorted(scope["args"]):
+        if constraints.problem(scope["args"][name]) is not None:
+            return f"exception_malformed:scope.args.{name}"
+    try:
+        exception_digest(body)
+    except ValueError:  # a value canonical JSON refuses (an inexact integer) has no digest anyone could have signed
+        return "exception_malformed:canonical"
+    if not isinstance(quorum_evidence, dict):
+        return "exception_malformed:quorum"
+    return None
+
+
 def verify_exception_evidence(pred: Mapping[str, Any], evidence: Mapping[str, Any],
                               policies: Mapping[str, Mapping[str, Any]], at: str,
                               key_revoked: Any = None) -> list[str]:
-    """Offline re-check of an exception allow: digest, scope, window and quorum."""
+    """Offline re-check of an exception allow: shape, digest, scope, window and quorum. Never raises: a body, scope,
+    time or quorum that is not of its type is ``exception_malformed`` and ends the check."""
     problems: list[str] = []
     body = evidence.get("exception")
-    if not isinstance(body, dict):
+    if body is None:
         return ["exception_missing"]
+    shape = exception_shape_problem(body, evidence.get("quorum"))
+    if shape is not None:
+        return [shape]
     digest = exception_digest(body)
     if digest != evidence.get("exceptionDigest") or digest != pred.get("exceptionDigest"):
         problems.append("exception_digest_differs_from_record")
@@ -94,8 +144,9 @@ def verify_exception_evidence(pred: Mapping[str, Any], evidence: Mapping[str, An
     verdict = check_exception_call(body, str(pred.get("tool")), args, at)
     if verdict != "ok":
         problems.append(verdict)
-    q = evidence.get("quorum") or {}
-    if (q.get("policy") or {}).get("policyId") != body.get("policyId"):
+    q = evidence["quorum"]  # an object: the shape check refused any other value
+    policy = q.get("policy")
+    if not isinstance(policy, dict) or policy.get("policyId") != body["policyId"]:
         problems.append("exception_approved_under_another_policy")
     outcome = quorum.verify_evidence(q, policies, digest, at, key_revoked)
     if outcome != "ok":

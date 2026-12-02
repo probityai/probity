@@ -3469,6 +3469,9 @@ jobs:
         with:
           node-version: '22.18'
       - run: npm ci
+      # Node strips the types it runs, so only the compiler reads them: a time held as a number where the reader
+      # returns a bigint, or a predicate the assert API does not take, is refused here and not left to drift.
+      - run: npm run typecheck
       - run: node --test test/*.test.ts
       # The Python and TypeScript verified-identities readers on every signed edit of every shared row: the compare
       # fails on any case judged differently, any raise, and any refusal code no case reaches.
