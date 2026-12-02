@@ -316,7 +316,10 @@ def verify_evidence(evidence: Mapping[str, Any], pinned: Mapping[str, Mapping[st
 def _verify_evidence(evidence: Mapping[str, Any], pinned: Mapping[str, Mapping[str, Any]], request: str,
                      at: str, key_revoked: Callable[[str, str], bool] | None = None) -> str:
     """Offline: ``ok`` or the reason the recorded quorum does not hold. The policy is the one the
-    auditor pinned under its id, compared by digest, never the copy inside the record."""
+    auditor pinned under its id, compared by digest, never the copy inside the record. Evidence that is not an
+    object names no policy."""
+    if not isinstance(evidence, Mapping):
+        return "quorum_policy_not_pinned"
     policy = evidence.get("policy")
     if not isinstance(policy, Mapping):  # a text, a number or a list names no policy
         policy = {}

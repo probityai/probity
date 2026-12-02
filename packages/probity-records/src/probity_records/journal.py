@@ -16,12 +16,13 @@ import hashlib
 import json
 import os
 import threading
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Iterator, Mapping
+from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .authority import GRANT_ALLOW, Trust, check_authority
+from .authority import GRANT_ALLOW, SessionKeys, Trust, check_authority, signer_problems
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
     admitted_loads,
@@ -34,13 +35,13 @@ from .core import (
     value_key,
 )
 from .governance import GOVERNANCE_STEP, check_step
-from .grants import body_problem, chain_digests, grant_digest, spend_of
+from .grants import body_problem, chain_digests, grant_digest, spend_of, ts
 from .identifiers import identifier, same_identifier
 from .identity import AUTONOMOUS, check_principals, sponsor_id, strict_shortfall
 from .possession import DEFAULT_SKEW, duplicate_proofs
 from .quorum import count_bindings
 from .records import TOOL_CALL_RECORD, judge_approval_binding, judge_uncertain_effect
-from .signing import Delegation, verify_delegation
+from .signing import Delegation, SigningError
 
 GENESIS = "0" * 64
 CHECKPOINT_TYPE = identifier("agent-evidence-vectors/predicate/v1/tool-call-journal-checkpoint")
@@ -126,6 +127,11 @@ class Journal:
         certificate = getattr(signer, "certificate", None)
         if certificate is None:
             return
+        body = certificate.get("body") if isinstance(certificate, Mapping) else None
+        if not isinstance(body, Mapping) or body.get("hierarchy") != "record":
+            # every reader refuses a line signed by a key certified for another hierarchy (authority.SessionKeys), so
+            # such a key never writes one
+            raise SigningError("a journal is signed by a record session key: the certificate names another hierarchy")
         keys = self.directory / KEYS_FILE
         line = json.dumps(certificate, sort_keys=True, separators=(",", ":"))
         lock = self.directory / (JOURNAL_FILE + ".lock")
@@ -266,18 +272,17 @@ def _keys(public_pems: Iterable[bytes]) -> list[Any]:
 
 
 def _delegations(directory: Path, roots: list[Any], failures: list[str]) -> dict[str, Delegation]:
-    """Session keys certified by a pinned root; a certificate no pinned root signed is a failure."""
-    found: dict[str, Delegation] = {}
+    """The record session keys a pinned root certified (``authority.SessionKeys``, the rule ``check_signed_record``
+    reads too); a certificate that rule refuses is a failure."""
+    keys = SessionKeys(roots)
     for n, line in enumerate(_whole_lines(directory / KEYS_FILE)[0], 1):
         if not line.strip():
             continue
         try:
-            d = verify_delegation(admitted_loads(line), roots)
+            keys.add(admitted_loads(line))
         except (ValueError, TypeError) as exc:
             failures.append(f"keys_line_{n}:session_key_delegation_invalid:{exc}")
-            continue
-        found[d.session_key_id] = d
-    return found
+    return keys.found
 
 
 NO_APPROVAL_REQUIRED = "no_approval_required"
@@ -365,16 +370,6 @@ def _check_effect(pred: dict[str, Any], problems: list[str], where: str) -> str 
     if pred.get("outcome") != verdict.get("reported_outcome"):
         problems.append(f"{where}:outcome_field_differs_from_record")
     return verdict.get("reported_outcome")
-
-
-def _check_revocations(pred: dict[str, Any], signer_id: str, trust: Trust, problems: list[str], where: str) -> None:
-    """A record signed by a key revoked before the record's time, a permit used after its revocation,
-    and an approval whose approver key was revoked before the decision all fail."""
-    at = str(pred.get("at"))
-    if trust.key_revoked(signer_id, at):
-        problems.append(f"{where}:signer_key_revoked")
-    if pred.get("permitId") and trust.permit_revoked(str(pred["permitId"]), at):
-        problems.append(f"{where}:permit_revoked")
 
 
 def _vote_signers(pred: dict[str, Any]) -> set[str]:
@@ -485,24 +480,31 @@ def _remember_standing(pred: Mapping[str, Any], trust: Trust | None, seen: dict[
         seen.update(chain_digests(chain, set(trust.grant_root_key_ids)))
 
 
-def _check_line(i: int, line: str, keys: list[Any], prev: str, trust: Trust | None,
+def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | None,
                 delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
                 counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, list[str]]:  # fmt: skip
-    problems: list[str] = []
+    """One line's verdict. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out
+    of the verifier: whoever holds a signing key writes any JSON into a record."""
     where = f"line_{i}"
     try:
         payload, signer_id = open_envelope(admitted_loads(line), keys)
         body = admitted_loads(payload)
     except (ValueError, KeyError, TypeError) as exc:
         return None, [f"{where}:{exc}"]
+    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict):
+        return None, [f"{where}:record_statement_malformed"]
+    try:
+        return body, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
+    except Exception as exc:  # noqa: BLE001 - fail closed: the line is refused, and the run reports it
+        return body, [f"{where}:record_check_raised:{type(exc).__name__}"]
+
+
+def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trust: Trust | None,
+                   delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
+                   counted: dict[str, Approvers]) -> list[str]:  # fmt: skip
+    where = f"line_{i}"
     pred = body.get("predicate", {})
-    delegation = delegations.get(signer_id)
-    if delegation is not None and not delegation.covers(str(pred.get("at"))):
-        problems.append(f"{where}:session_key_used_outside_its_certified_window")
-    if trust is not None:
-        _check_revocations(pred, signer_id, trust, problems, where)
-        if delegation is not None and trust.key_revoked(delegation.root_key_id, str(pred.get("at"))):
-            problems.append(f"{where}:signer_root_key_revoked")
+    problems = [f"{where}:{p}" for p in signer_problems(pred, signer_id, delegations.get(signer_id), trust)]
     if pred.get("seq") != i:
         problems.append(f"{where}:seq_mismatch:{pred.get('seq')}:{i}")
     if pred.get("prev") != prev:
@@ -535,7 +537,7 @@ def _check_line(i: int, line: str, keys: list[Any], prev: str, trust: Trust | No
         policies = trust.quorum_policies if trust else None
         revoked = trust.key_revoked if trust else None
         problems.extend(f"{where}:{p}" for p in check_step(pred, policies, str(pred.get("at")), revoked))
-    return body, problems
+    return problems
 
 
 def _count(value: Any, low: int) -> bool:
@@ -705,13 +707,16 @@ def _cross_checks(bodies: list[tuple[int, dict[str, Any]]], skew: int) -> list[s
     return problems
 
 
-def _check_witnessed(note: str | None, lines: list[str], trust: Trust, failures: list[str]) -> dict[str, Any]:
+def _check_witnessed(note: str | None, lines: list[bytes], trust: Trust, failures: list[str]) -> dict[str, Any]:
     """The witnessed checkpoint against the auditor's pinned tlog-policy and the journal's own lines."""
     from . import witness
 
     if note is None:
         failures.append("witnessed_checkpoint_missing")
         return {"status": "missing"}
+    if not isinstance(note, str):  # a note is text; anything else is no note anyone cosigned
+        failures.append("witnessed_checkpoint_invalid:note_not_text")
+        return {"status": "refused"}
     try:
         verified = witness.verify_note(note, witness.parse_policy(str(trust.witness_policy)))
     except witness.NoteError as exc:
@@ -724,7 +729,7 @@ def _check_witnessed(note: str | None, lines: list[str], trust: Trust, failures:
         failures.append(f"witnessed_checkpoint_beyond_journal:{cp.size}:{len(lines)}")
         out["status"] = "journal_truncated"
         return out
-    leaves = [witness.leaf_hash(line.encode()) for line in lines[:cp.size]]
+    leaves = [witness.leaf_hash(line) for line in lines[:cp.size]]
     if witness.root(leaves) != cp.root:
         failures.append("witnessed_checkpoint_root_mismatch")
         out["status"] = "root_mismatch"
@@ -733,22 +738,69 @@ def _check_witnessed(note: str | None, lines: list[str], trust: Trust, failures:
     return out
 
 
-def _check_custody(checkpoint_env: Mapping[str, Any] | None, signer_ids: set[str],
+def _check_custody(checkpoint: Mapping[str, Any] | None, supplied: bool, signer_ids: set[str],
                    delegations: Mapping[str, Delegation], trust: Trust, failures: list[str]) -> None:
-    """Each signing key the auditor pinned a custody for must name that custody in the checkpoint."""
-    if checkpoint_env is None:
+    """Each signing key the auditor pinned a custody for must name that custody in the checkpoint. ``checkpoint`` is the
+    predicate of the checkpoint ``verify_journal`` verified, None when it did not (the checkpoint check reports why).
+    A ``keyProvenance`` that is not an object, or a delegated one whose ``root`` is not, states no custody."""
+    if not supplied:
         failures.append("key_custody_checkpoint_missing")
         return
-    try:
-        provenance = admitted_loads(unb64(checkpoint_env["payload"]))["predicate"].get("keyProvenance") or {}
-    except (KeyError, TypeError, ValueError):
-        return  # the checkpoint check reports the malformed envelope
+    if checkpoint is None:
+        return
     roots = {delegations[k].root_key_id if k in delegations else k for k in signer_ids}
-    stated = provenance.get("root", provenance) if provenance.get("backend") == "delegated" else provenance
-    for kid in sorted(roots):
-        want = trust.key_custody.get(kid)
-        if want is not None and stated.get("backend") != want:
+    pinned = [(kid, trust.key_custody[kid]) for kid in sorted(roots) if kid in trust.key_custody]
+    if not pinned:
+        return
+    provenance = checkpoint.get("keyProvenance") or {}
+    stated = provenance.get("root") if isinstance(provenance, dict) and provenance.get("backend") == "delegated" \
+        else provenance
+    if not isinstance(stated, dict):
+        failures.append("key_custody_provenance_malformed")
+        return
+    for kid, want in pinned:
+        if stated.get("backend") != want:
             failures.append(f"key_custody_differs:{kid[:12]}:{stated.get('backend')}:{want}")
+
+
+def _checkpoint_against(cp: Mapping[str, Any], count: int, head: str, run: str | None, failures: list[str]) -> str:
+    """A verified checkpoint against the journal: ``matches`` when it counts ``count`` lines ending at ``head``,
+    ``mismatch`` otherwise; a ``run`` it must name and does not is a failure either way."""
+    if cp["count"] != count:
+        failures.append(f"checkpoint_count_mismatch:{cp['count']}:{count}")
+        outcome = "mismatch"
+    elif cp["head"] != head:
+        failures.append("checkpoint_head_mismatch")
+        outcome = "mismatch"
+    else:
+        outcome = "matches"
+    if run is not None and cp.get("run") != run:
+        failures.append(f"checkpoint_run_mismatch:{cp.get('run')}:{run}")
+    return outcome
+
+
+def _checkpoint_signer_problems(cp: Mapping[str, Any], signer_id: str, delegations: Mapping[str, Delegation],
+                                trust: Trust | None) -> list[str]:
+    """Why the trust refuses the checkpoint's signer: the checkpoint is the statement that rules out truncation, so its
+    signer is held to every rule a line's signer is held to (``signer_problems``: a session key's certified window, the
+    key, its permit and its certifying root each revoked at or before the checkpoint's ``at``). Those rules are judged at
+    an instant, so an ``at`` outside the timestamp grammar is refused first (``grant_use_time_invalid``, the code
+    ``check_signed_record`` gives a record whose ``at`` is no instant), never read as some other instant or raised."""
+    try:
+        ts(cp.get("at"))
+    except ValueError:
+        return ["grant_use_time_invalid"]
+    return signer_problems(cp, signer_id, delegations.get(signer_id), trust)
+
+
+@contextmanager
+def _run_stage(failures: list[str]) -> Iterator[None]:
+    """A stage of the run outside the per-line guard: one that raises refuses the run (``record_check_raised``), never a
+    traceback out of the verifier, whatever a record, a checkpoint or a note holds."""
+    try:
+        yield
+    except Exception as exc:  # noqa: BLE001 - fail closed: the run is refused and reports why
+        failures.append(f"record_check_raised:{type(exc).__name__}")
 
 
 def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
@@ -768,13 +820,34 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     A record is a whole line, up to its newline, as the writer and the witness tree count it. Bytes after the last
     newline are an append a writer killed mid-write never finished: not a record, reported as ``tornTail`` and
     ``tornTailBytes``, and they keep the verdict from ``PASS``. ``run`` pins the run the checkpoint must name.
+
+    Revocation is never skipped in silence: ``revocation`` is ``checked`` (``trust.revocations`` is pinned),
+    ``waived`` (the auditor set ``trust.waive_revocation``) or ``not_pinned`` (neither, or no trust at all), and a
+    run whose revocation is ``not_pinned`` is never ``PASS``. With a chain pinned, a line whose ``at`` is later than the
+    chain head's ``issuedAt`` is listed in ``notEstablished`` as ``revocation_not_current`` and keeps the verdict from
+    ``PASS``: no list issued before ``at`` can hold a revocation in force at ``at``. ``revocationHead`` names the head
+    every revocation verdict is relative to.
+
+    The checkpoint is the statement that rules out truncation, so its signer is held to every rule a line's signer is,
+    at the checkpoint's own ``at``: a key the trust refuses as a line signer (revoked by then, a session key outside its
+    certified window or whose root is revoked by then) signs no checkpoint, and an ``at`` outside the timestamp grammar
+    is refused before any of them. Each refusal is a failure ``checkpoint:<code>``, the code a line gets, and the
+    checkpoint is ``invalid``. With a chain pinned, a checkpoint whose ``at`` is later than the chain head's ``issuedAt``
+    is listed in ``notEstablished`` as ``checkpoint:revocation_not_current`` and keeps the verdict from ``PASS``.
+
+    Nothing a record holds makes this raise: a line that is not UTF-8, a checkpoint or note of any shape, a certificate
+    of any content, a check that raises (its line, or the run when the stage is not a line, is refused as
+    ``record_check_raised``). Only the auditor's own mistakes raise: no key pinned, a ``trust`` of the wrong type.
     """
     roots = _keys(public_pems)
     p = Path(path)
     p = p / JOURNAL_FILE if p.is_dir() else p
-    # the lines a writer and the witness tree count: up to the last newline (a torn tail is reported, not read)
+    # The lines a writer and the witness tree count: up to the last newline (a torn tail is reported, not read).
+    # A line stays bytes, as the writer hashed it and the witness tree counts it: a line that is not UTF-8 is a line
+    # ``admitted_loads`` refuses (a failure of that line), never a decoding error out of the verifier. A line is blank
+    # when it holds only ASCII whitespace; any other byte makes it a line, so it counts and is checked.
     raw, torn = _whole_lines(p)
-    lines = [line.decode() for line in raw if line.strip()]
+    lines = [line for line in raw if line.strip()]
     failures: list[str] = []
     delegations = _delegations(p.parent, roots, failures)
     keys = [*roots, *(d.session for d in delegations.values())]
@@ -784,9 +857,11 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     policy_allows = 0
     seen: dict[str, dict[str, Any]] = {}  # grant bodies of the authority chains verified so far, by digest
     counted: dict[str, Approvers] = {}  # permit id -> the approvers its first allow counted
+    not_established: list[str] = []
+    revocation = trust.revocation_status if trust is not None else "not_pinned"
     for i, line in enumerate(lines, 1):
         body, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
-        prev = _line_hash(line.encode())
+        prev = _line_hash(line)
         failures.extend(problems)
         if body is None:
             continue
@@ -794,40 +869,57 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
         if not problems:
             verified += 1
         pred = body.get("predicate", {})
+        if trust is not None and revocation == "checked" and not trust.revocation_current(pred.get("at")):
+            not_established.append(f"line_{i}:revocation_not_current")
         if (pred.get("phase") == "authorize" and pred.get("decision") == "allow"
                 and pred.get("reason") == NO_APPROVAL_REQUIRED):
             policy_allows += 1
-        if pred.get("phase") == "effect" and pred.get("outcome"):
+        if pred.get("phase") == "effect" and isinstance(pred.get("outcome"), str) and pred["outcome"]:
             outcomes[pred["outcome"]] = outcomes.get(pred["outcome"], 0) + 1
-    failures.extend(_cross_checks(bodies, trust.possession_skew_seconds if trust is not None else DEFAULT_SKEW))
+    with _run_stage(failures):
+        failures.extend(_cross_checks(bodies, trust.possession_skew_seconds if trust is not None else DEFAULT_SKEW))
     checkpoint = "not_supplied"
+    cp: dict[str, Any] | None = None
     if checkpoint_env is not None:
-        try:
-            payload, cp_signer = open_envelope(dict(checkpoint_env), keys)
-            signer_ids.add(cp_signer)
-            cp = admitted_loads(payload)["predicate"]
-            if cp["count"] != len(lines):
-                failures.append(f"checkpoint_count_mismatch:{cp['count']}:{len(lines)}")
-                checkpoint = "mismatch"
-            elif cp["head"] != prev:
-                failures.append("checkpoint_head_mismatch")
-                checkpoint = "mismatch"
-            else:
-                checkpoint = "matches"
-            if run is not None and cp.get("run") != run:
-                failures.append(f"checkpoint_run_mismatch:{cp.get('run')}:{run}")
-        except (ValueError, KeyError, TypeError) as exc:
-            failures.append(f"checkpoint_invalid:{exc}")
-            checkpoint = "invalid"
+        checkpoint = "invalid"
+        with _run_stage(failures):
+            try:
+                payload, cp_signer = open_envelope(dict(checkpoint_env), keys)
+                signer_ids.add(cp_signer)
+                signed = admitted_loads(payload)
+                cp = signed.get("predicate") if isinstance(signed, dict) else None
+                if not isinstance(cp, dict):
+                    cp = None
+                    raise ValueError("record_statement_malformed")
+                refused = _checkpoint_signer_problems(cp, cp_signer, delegations, trust)
+                if refused:
+                    # A checkpoint whose signer the trust refuses states nothing: its count, head and custody included.
+                    failures.extend(f"checkpoint:{p}" for p in refused)
+                    cp = None
+                else:
+                    if revocation == "checked" and trust is not None and not trust.revocation_current(cp["at"]):
+                        not_established.append("checkpoint:revocation_not_current")
+                    checkpoint = _checkpoint_against(cp, len(lines), prev, run, failures)
+            except (ValueError, KeyError, TypeError) as exc:
+                failures.append(f"checkpoint_invalid:{exc}")
+                checkpoint = "invalid"
     witnessed = None
     if trust is not None and trust.witness_policy is not None:
-        witnessed = _check_witnessed(witnessed_checkpoint, lines, trust, failures)
+        witnessed = {"status": "refused"}
+        with _run_stage(failures):
+            witnessed = _check_witnessed(witnessed_checkpoint, lines, trust, failures)
     if trust is not None and trust.key_custody:
-        _check_custody(checkpoint_env, signer_ids, delegations, trust, failures)
-    gaps, torn_lines = _loss_report(bodies)
+        with _run_stage(failures):
+            _check_custody(cp, checkpoint_env is not None, signer_ids, delegations, trust, failures)
+    gaps: list[dict[str, Any]] = []
+    torn_lines: list[dict[str, Any]] = []
+    with _run_stage(failures):
+        gaps, torn_lines = _loss_report(bodies)
     torn_tail = {"afterSeq": len(lines), "bytes": torn} if torn else None
     if failures:
         verdict = "FAIL"
+    elif revocation == "not_pinned" or not_established:
+        verdict = "NOT_ESTABLISHED"  # no revocation was checked, or the pinned chain is older than a line it judges
     elif torn_tail is not None:
         verdict = "NOT_ESTABLISHED"  # a writer died mid-line: what it was writing is not in the journal
     elif witnessed is not None and witnessed["status"] != "verified":
@@ -839,4 +931,6 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     return {"verdict": verdict, "records": len(lines), "verified": verified, "failures": failures,
             "checkpoint": checkpoint, "witnessed": witnessed, "outcomes": outcomes, "policyAllows": policy_allows,
             "dropped": sum(g["dropped"] for g in gaps), "gaps": gaps, "tornTails": torn_lines, "tornTail": torn_tail,
-            "tornTailBytes": torn, "statements": [body for _, body in bodies]}
+            "tornTailBytes": torn, "statements": [body for _, body in bodies], "revocation": revocation,
+            "revocationHead": trust.revocation_head() if trust is not None else None,
+            "notEstablished": not_established}

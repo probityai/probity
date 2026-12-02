@@ -21,6 +21,89 @@
   A grant's `certificate` is read as a signed certificate, and the `authority` of a certificate, a grant and a refusal
   as text, before any signature, so a body that carries neither is refused when it is written and when it is read.
   The format is in `docs/instance-renewal.md`; `scripts/mutate_renewal.py` checks that the tests hold every guard.
+- **Changed: revocation is never skipped in silence.** `verify_journal` reports `revocation` as `checked` (a chain is
+  pinned in `Trust.revocations`), `waived` (the new `Trust.waive_revocation`) or `not_pinned`, and a run that is
+  `not_pinned` (no chain, no waiver, or no trust at all) is `NOT_ESTABLISHED`, never `PASS`. A pinned chain whose head
+  was issued before a line's `at` cannot hold a revocation in force at that time: the line is listed in
+  `notEstablished` as `revocation_not_current` and the run is `NOT_ESTABLISHED`. `revocationHead` names the head every
+  revocation verdict is relative to. A trust that both pins and waives is refused.
+- **Fixed: a checkpoint signed by a key the trust refuses ruled out truncation.** The journal checkpoint is the one
+  statement that rules out a cut tail, yet both readers accepted it from any pinned or certified key: a key revoked
+  before the checkpoint's `at`, a session key outside its certified window, or one whose certifying root was revoked
+  signed the checkpoint of a journal whose last lines were deleted, and the run was `PASS` with revocation `checked`.
+  The checkpoint's signer is now held to every rule a line's signer is held to (`signer_problems`), at the checkpoint's
+  own `at`, and an `at` outside the timestamp grammar is refused first. Each refusal is a failure
+  `checkpoint:<code>` (`checkpoint:signer_key_revoked`, `checkpoint:signer_root_key_revoked`,
+  `checkpoint:session_key_used_outside_its_certified_window`, `checkpoint:permit_revoked`,
+  `checkpoint:grant_use_time_invalid`), `checkpoint` is `invalid`, and the custody of a refused checkpoint is not
+  judged. With a chain pinned, a checkpoint whose `at` is later than the chain head is listed in `notEstablished` as
+  `checkpoint:revocation_not_current`. `checkpoint` is a location of the refusal-code grammar, like `line_<n>`. The
+  TypeScript reader applies the same signer rules to the checkpoint, and a checkpoint or a line later than a pinned
+  chain's head keeps its run from `PASS` there too.
+- **Fixed: a session key certified for another hierarchy signed records.** The three hierarchies of
+  `probity-key-delegation/v2` are disjoint, but both record readers took any session key a pinned root certified, so a
+  key certified for `identity`, or for `authority` under customer custody (which gets round "a record root is never
+  customer"), signed records that verified. `verify_journal` and `check_signed_record` now read session keys through
+  one rule, `authority.SessionKeys`: a pinned root signed the certificate and it names `record`. Two certificates that
+  differ for one session key refuse that key whatever order they are given, so a verdict never turns on the order of
+  `keys.jsonl` (`delegation_session_key_ambiguous`; two identical ones are one). `verify_permit` takes only an
+  `authority` session key (`signing.verify_session_key(certificate, roots, hierarchy)`), and a `Journal` refuses to be
+  signed by a key of another hierarchy. A journal or a record that relied on the old reading now fails with
+  `session_key_delegation_invalid:delegation_hierarchy_not_record` or `record_delegation_invalid`.
+- **Fixed: `verify_journal` raised on a line that is not UTF-8, on a checkpoint whose key provenance is not an
+  object, and on a certificate whose declared window is near 2**53 seconds.** A journal line stays bytes, as the writer
+  hashed it, so a line that is not UTF-8 fails as that line and the chain goes on over its bytes; only ASCII
+  whitespace makes a line blank (the TypeScript reader agrees). The custody check reads the predicate of the verified
+  checkpoint and, when a custody is pinned and the checkpoint states none that can be compared, reports
+  `key_custody_provenance_malformed`. `windowS` is compared in whole microseconds, so a window past what a
+  `timedelta` holds is read (shared vector DG32) instead of raising `OverflowError` in `verify_delegation` and
+  `delegate`; DG33 to DG35 hold both readers to the exact microsecond over the whole range a timestamp spells. A
+  checkpoint statement with no `predicate` member is `checkpoint_invalid:record_statement_malformed`, as one whose
+  predicate is not an object. The checkpoint, witness, custody and loss-report stages each refuse the run as
+  `record_check_raised` when they raise. Only the auditor's own mistakes (no key pinned, a trust of the wrong type) still raise.
+- **Changed: a `Trust` is typed.** `waive_revocation` must be a bool (the text `"false"` or a `0` is refused with
+  `TypeError`, in `Trust` and in a trust document), `possession_skew_seconds` a whole number of seconds, 0 or more,
+  and `identity_profile` one of `basic` or `strict`. A second reader reads a trust document's `waiveRevocation` the
+  same way: a value that only looks like a waiver never waives.
+- **Fixed: a malformed exception no longer makes the verifier raise.** The exception body, its scope, its times and
+  its quorum are type-checked before any check reads them and refused as `exception_malformed:<member>`. A journal
+  line whose check raises anyway is refused as `record_check_raised`, and a statement or predicate that is not an
+  object as `record_statement_malformed`.
+- **Fixed: a grant-carried quorum policy can no longer replace the policy the auditor pinned under its id.** It must
+  equal the pinned policy by digest (`quorum_policy_differs_from_pinned`); under an id the auditor did not pin it is
+  still trusted through the verified chain.
+- **Added: `possession_iat_outside_skew`.** A DPoP possession record whose `iat` is further than the pinned
+  `possession_skew_seconds` from the record's `at` is refused.
+- **Added: `authority.check_signed_record`**, the per-record judge: the DSSE envelope under pinned record signers or
+  certified session keys, the signer checks every journal line gets (one shared function), then the authority check.
+  It returns `allow`, `allow_revocation_waived`, `deny` or `not_established`. The shared vectors gain
+  `exceptions.json`, `authority.json` and the seeded `authority_fuzz.json`, which hold a second reader to it.
+- **Registry:** new codes `exception_malformed`, `record_signature_unverified`, `record_delegation_invalid`,
+  `record_statement_malformed`, `record_check_raised`, `possession_iat_outside_skew`, `phase_out_of_scope`,
+  `decision_out_of_scope`, `reason_out_of_scope`, `revocation_not_pinned`, `revocation_not_current`,
+  `key_custody_provenance_malformed`;
+  `authority_args_are_not_the_call_arguments` is retagged `authority.record`, since grant records report it too.
+- **Added: the caller rule of Revocation Check v1 (`probity_records.passport_check`), with a receipt a second reader
+  can verify.** `decide` takes one observation (the revocation responder's answer, the answer already applied, the
+  held Passport, the action and the organisation's limit for an irreversible one) and returns proceed, refetch or
+  deny with a registered reason, applying sections 5.1 to 5.4 of the specification: the answer's body and status,
+  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time held),
+  the reuse of an earlier answer, and the minimum revision. `sign_receipt` and `verify_receipt` record the observation
+  with the decision, and the reader recomputes the decision from the record and refuses one that does not follow.
+  Pinned by 51 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+- **An irreversible action denies a first use of an answer whose `Age` exceeds the organisation's limit**
+  (`passport_check_irreversible_reuse`): section 5.3 computes freshness "including `Age`", so an answer a cache
+  served with `Age: 599` does not pass a limit of 0, while one with `Age: 0` or no `Age` does.
+- **Registered: 23 refusal codes, 17 under `passport.check` and 6 under `passport.receipt`.**
+  - `passport.check`: `passport_check_age_invalid`, `passport_check_body_invalid`,
+    `passport_check_evaluated_in_future`, `passport_check_identity_unresolved`, `passport_check_irreversible_reuse`,
+    `passport_check_issuer_mismatch`, `passport_check_not_reusable`, `passport_check_observation_invalid`,
+    `passport_check_revision_below_floor`, `passport_check_revision_withdrawn`, `passport_check_revoked`,
+    `passport_check_scope_entry`, `passport_check_stale`, `passport_check_status_not_ok`,
+    `passport_check_subject_mismatch`, `passport_check_superseded` and `passport_check_unanswered`.
+  - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
+    `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
+    `passport_receipt_type_unexpected`.
 
 ## 0.16.0 (2026-12-01)
 

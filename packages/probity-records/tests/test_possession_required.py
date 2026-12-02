@@ -39,7 +39,7 @@ def _grant(issuer: Signer, holder: Signer, cnf: dict) -> list[dict]:
 
 
 def _dpop(holder: Signer, jti: str = "proof-1") -> dict:
-    return {"iat": 1780000000, "jkt": cnf_for_signer(holder)["jkt"], "jti": jti, "method": "dpop"}
+    return {"iat": SystemClock().now() // 10**9, "jkt": cnf_for_signer(holder)["jkt"], "jti": jti, "method": "dpop"}
 
 
 def _mtls() -> dict:
@@ -55,7 +55,7 @@ def _verify(tmp_path, chain: list[dict], root: Signer, evidence: dict) -> dict:
         grant_digest=verdict["grantDigest"], run_id="run", tool_call_id="c1", tool="refund",
         args_sha256_hex=args_sha256(CALL), permit_id=permit_id("p", "c1", args_sha256(CALL))))
     return verify_journal(tmp_path, [gate.public_pem()], journal.checkpoint(),
-                          trust=Trust(grant_root_key_ids=frozenset({root.key_id})))
+                          trust=Trust(grant_root_key_ids=frozenset({root.key_id}), waive_revocation=True))
 
 
 def _absent(chain: list[dict], record: dict) -> dict:

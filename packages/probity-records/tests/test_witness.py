@@ -93,7 +93,7 @@ def test_customer_witness_cosigns_and_the_offline_verifier_requires_it(
     note = (
         feed.publish()
     )  # the second checkpoint needed a consistency proof from size 3
-    trust = Trust(witness_policy=policy)
+    trust = Trust(witness_policy=policy, waive_revocation=True)
     out = verify_journal(
         journal.directory,
         [signer.public_pem()],
@@ -139,7 +139,7 @@ def test_a_rewritten_or_truncated_journal_fails_and_a_new_tail_is_not_establishe
     feed = w.Feed(journal, ORIGIN, pairs, policy=w.parse_policy(policy))
     _append(journal, 4)
     note = feed.publish()
-    trust = Trust(witness_policy=policy)
+    trust = Trust(witness_policy=policy, waive_revocation=True)
     _append(journal, 1)
     out = verify_journal(
         journal.directory,

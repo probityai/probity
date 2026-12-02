@@ -10,7 +10,7 @@ const dir = new URL("../../../packages/probity-records/vectors/shared/", import.
 const rows = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
 
 test("strictB64url reads only the canonical unpadded spelling, as unb64url does", () => {
-  for (const text of ["a b", "aaaaa", "aa==", "aé", "aa\n", "Zh", "a", "-_-"]) assert.throws(() => strictB64url(text), undefined, text);
+  for (const text of ["a b", "aaaaa", "aa==", "aé", "aa\n", "Zh", "a", "-_-"]) assert.throws(() => strictB64url(text), /^Error: (not base64url|non-canonical base64url)$/, text);
   assert.deepEqual(strictB64url("YWJj"), Buffer.from("abc"));
   assert.deepEqual(strictB64url(""), Buffer.alloc(0));
 });
