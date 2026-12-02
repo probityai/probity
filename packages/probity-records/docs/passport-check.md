@@ -42,7 +42,7 @@ applied, the new one or a retained one:
 1. `Age` is absent or one value of 1 to 15 digits; anything else denies (`passport_check_age_invalid`).
 2. The lifetime is the first `max-age`. An answer with none, with an unparseable `Cache-Control`, with `max-age=0`, or
    with `no-store` or `no-cache` is single-use: a reuse denies (`passport_check_not_reusable`), and so does any `Age`,
-   since an `Age` says a cache served it (RFC 9111 section 5.1).
+   since an `Age` says a cache sent it (RFC 9111 section 5.1).
 3. Otherwise current age, `Age` plus the time since the caller received it, must stay below the lifetime.
 4. `evaluated_at` may be no older than the lifetime plus 300 seconds of clock skew, and no more than 300 seconds ahead
    of the caller's clock.
@@ -51,10 +51,11 @@ applied, the new one or a retained one:
    plus the time since the caller received it (the caller's own), so a responder clock set ahead, an `Age` or the
    caller's own holding never makes an answer younger.
 6. A first use of an answer for an irreversible action may come with an `Age` no greater than the limit; a larger
-   `Age` denies (`passport_check_irreversible_reuse`). Section 5.3 computes freshness per RFC 9111 "including `Age`",
-   and an `Age` says a cache served a stored answer, that is, reused it. `Age` and the limit are both whole seconds, so
-   `Age: 0` says the answer is under a second old and passes a limit of 0: a shared cache such as Varnish sends `Age`
-   on every response, `Age: 0` on one it fetched for this request. A missing `Age` counts as 0 (RFC 9111 section
+   `Age` denies (`passport_check_irreversible_reuse`). Section 5.3 computes freshness per RFC 9111 "including `Age`".
+   An `Age` field means a cache sent the answer, and its value is how long that answer has been held: an `Age` above 0
+   means the cache served a stored answer, that is, reused it. `Age` and the limit are both whole seconds, so `Age: 0`
+   says the answer is under a second old and passes a limit of 0: a shared cache such as Varnish sends `Age: 0` on an
+   answer it fetched for this request, which is not a stored answer. A missing `Age` counts as 0 (RFC 9111 section
    4.2.3). A malformed `Age` is refused by step 1 before any limit reads it, and a reversible action is not held to
    the limit. A retained answer is always a reuse (step 5), so this step reads only the new answer.
 
