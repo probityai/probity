@@ -2535,6 +2535,108 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/parent_forbids_delegation"
   },
   {
+   "check": "passport.check",
+   "code": "passport_check_age_invalid",
+   "meaning": "the revocation answer's Age is not one value of 1 to 15 digits",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_age_invalid"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_body_invalid",
+   "meaning": "the revocation answer's body is not I-JSON or lacks a required member of its type",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_body_invalid"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_evaluated_in_future",
+   "meaning": "the revocation answer was evaluated more than the clock skew after the caller decided",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_evaluated_in_future"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_identity_unresolved",
+   "meaning": "the revocation answer names no subject: the identity asked about resolved to none, several, or a withdrawn binding",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_identity_unresolved"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_irreversible_reuse",
+   "meaning": "a revocation answer was reused for an irreversible action after the organisation's limit",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_irreversible_reuse"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_issuer_mismatch",
+   "meaning": "the revocation answer came from another issuer's responder than the held Passport's",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_issuer_mismatch"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_not_reusable",
+   "meaning": "a revocation answer with no parseable lifetime, or marked no-store or no-cache, was applied again",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_not_reusable"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_observation_invalid",
+   "meaning": "a member of the observation handed to the caller rule is not of its type or bound, an answer in it was received after the decision, or the earlier applied answer is not a section 5.1 answer",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_observation_invalid"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_revision_below_floor",
+   "meaning": "the held Passport's revision is below the subject's minimum required revision: fetch the current one",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_revision_below_floor"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_revision_withdrawn",
+   "meaning": "after its one refetch the held Passport's revision is still below the minimum required revision",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_revision_withdrawn"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_revoked",
+   "meaning": "the revocation answer says revoked, or does not say the literal false",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_revoked"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_scope_entry",
+   "meaning": "the revocation answer carries a revoked_scopes entry, which this version does not define and so revokes the whole subject",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_scope_entry"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_stale",
+   "meaning": "the revocation answer is past its freshness lifetime at decision time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_stale"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_status_not_ok",
+   "meaning": "the revocation responder answered with a status other than 200",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_status_not_ok"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_subject_mismatch",
+   "meaning": "the revocation answer is about another subject than the one asked about or the held Passport's",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_subject_mismatch"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_superseded",
+   "meaning": "the revocation answer is older than one already applied, and that one is past its directive",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_superseded"
+  },
+  {
+   "check": "passport.check",
+   "code": "passport_check_unanswered",
+   "meaning": "the revocation responder gave no answer: a timeout or no HTTP response",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_check_unanswered"
+  },
+  {
    "code": "passport_disclosure_malformed",
    "check": "registry.passport",
    "meaning": "a disclosure is not salt, name and value with a long enough salt",
@@ -2635,6 +2737,42 @@
    "check": "registry.passport",
    "meaning": "the key binding JWT is not signed by the passport cnf key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_possession_unproven"
+  },
+  {
+   "check": "passport.receipt",
+   "code": "passport_receipt_action_mismatch",
+   "meaning": "the passport-check receipt gates another action than the one the reader expects",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_action_mismatch"
+  },
+  {
+   "check": "passport.receipt",
+   "code": "passport_receipt_decision_mismatch",
+   "meaning": "the passport-check receipt records a decision its own recorded observation does not give",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_decision_mismatch"
+  },
+  {
+   "check": "passport.receipt",
+   "code": "passport_receipt_malformed",
+   "meaning": "the passport-check receipt is not in the exact shape of passport-check/v1",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_malformed"
+  },
+  {
+   "check": "passport.receipt",
+   "code": "passport_receipt_proceed_unsupported",
+   "meaning": "the passport-check receipt records proceed where its recorded observation requires deny or refetch",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_proceed_unsupported"
+  },
+  {
+   "check": "passport.receipt",
+   "code": "passport_receipt_signature_unverified",
+   "meaning": "no given key verifies the passport-check receipt's envelope",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_signature_unverified"
+  },
+  {
+   "check": "passport.receipt",
+   "code": "passport_receipt_type_unexpected",
+   "meaning": "the receipt is not a passport-check/v1 in-toto statement",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_type_unexpected"
   },
   {
    "code": "passport_sd_alg_unsupported",

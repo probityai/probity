@@ -373,16 +373,17 @@ def _visit(scan: _Scan, tree: ast.Module) -> None:
 PACKAGE_CONFIG = Config(
     raisers=frozenset({"RevocationError", "IdentityStringError", "IdentityDigestError@0", "_JwkRefused",
                        "AnchorRefused@0", "AuthorityRegistryError@0", "BundleRefused@0", "RenewalError@0", "RegistryError@0",
-                       "grants.py::ValueError", "NoteError", "WitnessRefused@1"}),
-    refusal_calls=frozenset({"witness.py::_refuse@1"}),  # the witness server's coded answers
+                       "grants.py::ValueError", "NoteError", "WitnessRefused@1", "PassportCheckRefused@0"}),
+    # the witness server's coded answers, and the deny codes of the passport-check caller rule
+    refusal_calls=frozenset({"witness.py::_refuse@1", "passport_check.py::_deny"}),
     exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state"}),  # grades and a
     # state-file path, never refusals
     located_lists=frozenset({"problems", "found", "ignored", "failures"}),
     assigned=frozenset({"result", "problem", "verdict", "outcome"}))
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.
 PACKAGE_MODULES = ("authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints",
-                   "digests", "governance", "grants", "identity", "journal", "oidc_approval", "possession", "quorum",
-                   "registry", "renewal", "revocation", "stamp", "trust_bundle", "verified_identities", "walk",
+                   "digests", "governance", "grants", "identity", "journal", "oidc_approval", "passport_check", "possession",
+                   "quorum", "registry", "renewal", "revocation", "stamp", "trust_bundle", "verified_identities", "walk",
                    "witness")
 #: Every other module of the package, with the reason it holds no identity or authority refusal. A module named in
 #: neither tuple fails ``test_every_module_is_linted_or_excluded_with_a_reason``, so a new check cannot escape the lint
@@ -407,6 +408,7 @@ NOT_LINTED = {
     "grant_body_vectors": "generates vectors from the checks",
     "identifiers": "the host constant and the identifier comparison rule; it builds and compares names and refuses nothing",
     "identity_vectors": "generates vectors from the checks",
+    "passport_check_vectors": "generates vectors from the checks",
     "otel": "the audit-log stream, a record format check outside identity and authority",
     "receipt_map": "the receipt map's proofs, a log check outside identity and authority",
     "records": "record builders; the readers they call are linted where they live",
