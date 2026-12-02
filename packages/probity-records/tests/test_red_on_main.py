@@ -32,7 +32,7 @@ POSITIONAL_KW = "TypeError: f() takes 1 positional argument but 2 positional arg
 @pytest.mark.parametrize(("status", "why", "guard", "expected"), [
     ("failed", "AssertionError: assert 'a' == 'b'", None, "proves"),
     ("failed", "probity_records.renewal.RenewalError: renewal_shape", None, "proves"),
-    ("setup-error", "E   ValueError: a fixture broke", None, "proves-api"),
+    ("setup-error", "E   ValueError: a fixture broke", None, "REFUSED"),
     ("setup-error", "E   ValueError: a fixture broke", "an old rule", "guard"),
     ("error", "a status the record never writes", None, "REFUSED"),
     ("failed", API, None, "proves-api"),
@@ -40,7 +40,7 @@ POSITIONAL_KW = "TypeError: f() takes 1 positional argument but 2 positional arg
     ("failed", "TypeError: f() missing 1 required positional argument: 'x'", None, "proves-api"),
     ("failed", "ImportError: cannot import name 'X' from 'y'", None, "proves-api"),
     ("uncollectable", "E   AttributeError: module 'probity_records.renewal' has no attribute 'DEAD_CODES'", None,
-     "proves-api"),
+     "REFUSED"),
     ("failed", "NameError: name 'LogFacts' is not defined", None, "proves-api"),
     ("failed", "ModuleNotFoundError: No module named 'probity_records.refusal'", None, "proves-api"),
     ("failed", "AttributeError: 'Request' object has no attribute 'epoch'", None, "proves-api"),
@@ -106,16 +106,17 @@ def test_every_added_test_is_judged_and_old_tests_are_not(tmp_path: Path, capsys
             _outcome("t.py::api", "failed", API), _outcome("t.py::guarded", "passed"),
             {"kind": "collect_error", "id": "n.py", "detail": "E   ImportError: cannot import name 'X'"}]  # fmt: skip
     argv = _logs(tmp_path, _head(*ids, guards={"t.py::guarded": "moved here"}), main, [_collected("t.py::old")])
-    assert rom.main(argv) == 0
+    assert rom.main(argv) == 1
     out = capsys.readouterr().out.splitlines()
     assert not any("t.py::old" in line for line in out)
-    assert out[:4] == [
+    assert out[:3] == [
         "RED-RECORD proves     failed        t.py::new  [AssertionError: assert 1 == 2]",
         f"RED-RECORD proves-api failed        t.py::api  [{API}]",
         "RED-RECORD guard      passed        t.py::guarded  [guard: moved here]",
-        "RED-RECORD proves-api uncollectable n.py::a  [E   ImportError: cannot import name 'X']",
     ]
-    assert out[4] == ("RED-RECORD added=4 proves=1 proves-api=2 guard=1 REFUSED=0 "
+    assert out[3].startswith("RED-RECORD REFUSED    uncollectable n.py::a  [uncollectable on the base: its body never ran")
+    assert out[3].endswith("never at module or fixture scope (E   ImportError: cannot import name 'X')]")
+    assert out[4] == ("RED-RECORD added=4 proves=1 proves-api=1 guard=1 REFUSED=1 "
                       "(on the base: failed=2 passed=1 uncollectable=1)")  # fmt: skip
 
 
@@ -138,9 +139,9 @@ def test_the_call_decides_on_the_base_never_the_teardown(tmp_path: Path, capsys:
     assert rom.main(argv) == 1
     out = capsys.readouterr().out.splitlines()
     assert out[0].startswith("RED-RECORD REFUSED    passed        t.py::a  [green on the base")
-    assert out[1] == "RED-RECORD proves-api setup-error   t.py::b  [E   ValueError: no fixture]"
+    assert out[1].startswith("RED-RECORD REFUSED    setup-error   t.py::b  [setup-error on the base: its body never ran")
     assert out[2].startswith("RED-RECORD REFUSED    skipped       t.py::c  [skipped on the base")
-    assert out[3] == ("RED-RECORD added=3 proves=0 proves-api=1 guard=0 REFUSED=2 "
+    assert out[3] == ("RED-RECORD added=3 proves=0 proves-api=0 guard=0 REFUSED=3 "
                       "(on the base: passed=1 setup-error=1 skipped=1)")  # fmt: skip
 
 
@@ -290,3 +291,25 @@ def test_a_real_run_on_head_and_base_gives_each_verdict(tmp_path: Path, capsys: 
     assert "AttributeError: module 'impl' has no attribute 'g'" in out[1]
     assert "[guard: its rule predates the change]" in out[2]
     assert out[-1].startswith("RED-RECORD added=3 proves=1 proves-api=1 guard=1 REFUSED=0")
+
+
+def test_a_new_name_at_module_scope_hides_no_test_green_on_the_base(tmp_path: Path,
+                                                                     capsys: pytest.CaptureFixture[str]) -> None:
+    """One new name at module scope stops the whole file on the base, so a test there that the base passes would read
+    as unjudged proof. It is refused: the new name belongs inside the body of the test that needs it."""
+    head, base = tmp_path / "head", tmp_path / "base"
+    for where, impl in ((head, "def f(): return 2\ndef g(): return 3\n"), (base, "def f(): return 2\n")):
+        where.mkdir()
+        (where / "impl.py").write_text(impl, encoding="utf-8")
+    hidden = "import impl\n\nNEW = impl.g\n\n\ndef test_old_rule():\n    assert impl.f() == 2\n"
+    (head / "test_x.py").write_text(hidden, encoding="utf-8")
+    logs = tmp_path / "logs"
+    logs.mkdir()
+    (logs / "pristine.jsonl").touch()  # the base holds no test_x.py: its pristine collection records nothing
+    _pytest(head, logs / "head.jsonl")
+    (base / "test_x.py").write_text(hidden, encoding="utf-8")
+    _pytest(base, logs / "main.jsonl")
+    assert rom.main([str(logs / "head.jsonl"), str(logs / "main.jsonl"), str(logs / "pristine.jsonl")]) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("RED-RECORD REFUSED    uncollectable test_x.py::test_old_rule  [uncollectable on the base")
+    assert out[-1].startswith("RED-RECORD added=1 proves=0 proves-api=0 guard=0 REFUSED=1")

@@ -28,7 +28,9 @@ An added test either proves the change or is a declared regression guard:
   reason is printed.
 * ``REFUSED``: green on the base without a declaration (it proves nothing about the change), a declared guard that is
   red on the base by its own assertion (it proves the change, so the declaration is false), a declaration with no
-  reason, or a test skipped or never run on the base.
+  reason, a test skipped or never run on the base, or an undeclared test whose body never ran there (an uncollectable
+  file, a failed setup). One new name at module or fixture scope stops every test of the file or fixture, so a test
+  green on the base would hide behind it; a new name belongs inside the test body, where only that test reaches it.
 
 Exit 0 when no added test is refused, 1 when one is, 2 when a log cannot be read or the head's own tests are not all
 green.
@@ -150,6 +152,9 @@ def verdict(status: str, why: str, guard: str | None) -> tuple[str, str]:
     missing_name = status in _NOT_RUN or (red and bool(_MISSING_NAME.match(why)))
     unjudged = f"{status} on the base: it was never judged there"
     if guard is None:
+        if status in _NOT_RUN:
+            return "REFUSED", (f"{status} on the base: its body never ran there, so nothing shows what it proves; reach a"
+                               f" new name inside the test body, never at module or fixture scope ({why})")
         if missing_name:
             return "proves-api", why
         if red:
