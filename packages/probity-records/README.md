@@ -10,16 +10,19 @@ Install: `pip install probity-records`
 
 ```python
 from probity_records import Journal, Signer, verify_journal
+from probity_records.authority import Trust
 from probity_records.clock import SystemClock
 
 signer = Signer.generate()
 journal = Journal("records", signer, clock=SystemClock())
 journal.append("https://example.org/predicate/v1/note", "note", "00" * 32, {"text": "hello"})
-report = verify_journal("records", [signer.public_pem()], journal.checkpoint())
-print(report["verdict"], report["verified"], "of", report["records"])
+# no revocation list is pinned here, so the auditor waives revocation explicitly
+report = verify_journal("records", [signer.public_pem()], journal.checkpoint(), trust=Trust(waive_revocation=True))
+print(report["verdict"], report["verified"], "of", report["records"], "revocation", report["revocation"])
 ```
 
-It prints `PASS 1 of 1`.
+It prints `PASS 1 of 1 revocation waived`. Without a pinned revocation chain (`Trust.revocations`) and without the
+waiver, the verdict is `NOT_ESTABLISHED`: no revocation was checked, so nothing is passed on it.
 
 Every producer takes its time from a `probity_records.clock.Clock` passed in at construction; a test or a
 verifier passes a `FixedClock`, and `python -m probity_records.clock_lint SRC` refuses any direct clock read.
@@ -48,6 +51,12 @@ governance checks from the records and the trust the auditor pins, and re-counts
 (M of N) under the approver keys and threshold the auditor pinned, re-verifying each approver's own
 signature. An export seal is re-checked with `verify_export_seal` or `python -m probity_records
 verify-export`.
+
+## Instance renewal
+
+`renewal` writes and checks the signed records of an agent instance's life: its certificate, each renewal request and
+grant, and the authority's refusal, and it finds offline a key that two parties held. [The format](docs/instance-renewal.md)
+gives each record's members and domain tag, the refusal codes an authority signs, and why log facts are a trust input.
 
 ## Where each identity piece lives
 

@@ -124,7 +124,7 @@ def test_quorum_record_verifies_offline_against_the_pinned_policy(tmp_path) -> N
             **common,
         ),
     )
-    trust = Trust(quorum_policies={"refund-large": policy})
+    trust = Trust(quorum_policies={"refund-large": policy}, waive_revocation=True)
     report = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )
@@ -181,7 +181,7 @@ def test_grant_that_requires_approval_is_satisfied_by_a_quorum(tmp_path) -> None
         )
     ]
     evidence = {
-        **grant_evidence(chain, ARGS, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-1", "method": "dpop"}),
+        **grant_evidence(chain, ARGS, possession={"iat": SystemClock().now() // 10**9, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-1", "method": "dpop"}),
         "quorum": count_votes(
             policy, req, [_vote(keys, "ops", req), _vote(keys, "finance", req)], AT
         ).evidence(policy, req),
@@ -207,6 +207,7 @@ def test_grant_that_requires_approval_is_satisfied_by_a_quorum(tmp_path) -> None
     trust = Trust(
         grant_root_key_ids=frozenset({root.key_id}),
         quorum_policies={"refund-large": policy},
+        waive_revocation=True,
     )
     assert (
         verify_journal(

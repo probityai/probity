@@ -25,6 +25,20 @@
   published suite, refuses a suite with no records, a count that is not an integer and a case directory linked out of
   the suite. Doc: `docs/authority-at-dispatch.md`.
 - `agent_evidence_verify.portable_proof` checks one EIP-191 portable proof envelope from its bytes alone.
+- The package holds no signing code, and a test holds it there. The published test keys that
+  `adversarial_execution_evidence/v1` refuses are written out as raw public keys
+  (`execution_evidence.PUBLISHED_TEST_KEYS`) instead of being derived from their seeds at run time, which needed a
+  private-key object; `published_test_keys()` and `PUBLISHED_TEST_KEY_ROLES` are gone. `tests/test_keyfree.py` reads
+  the syntax tree of every module of the package and of agent-evidence-vocabulary. Outside a fixed list of
+  standard-library modules every import must name an exact entry, the `a2a` and witness extras included, so a
+  dependency module nobody read is refused. Every dependency module, and every standard-library module that can
+  import, spawn or run code, is read only through a fixed attribute table and is never passed, assigned or returned;
+  `importlib.resources.files` and `uvicorn.run`, which import by string when given one, are only called in fixed
+  shapes. Re-exports of those modules (computed from the running interpreter) and private standard-library helpers
+  are refused, a belt still refuses private-key names, `.sign` read in any position and the dynamic routes (`__import__`,
+  `eval`, `exec`, `compile`, `getattr` with a computed name, `sys.modules`, frames, entry points, unsafe YAML loaders),
+  every table entry must be read by some module, and the runtime dependencies are held to the three it has read. One
+  `__import__("json")` in `decision_record` is an ordinary import now.
 - The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
   The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
   needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve

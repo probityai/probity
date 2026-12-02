@@ -52,9 +52,11 @@ from probity_records import (
     verify_journal,
 )
 from probity_records import canonical as jcs
+from probity_records.authority_fuzz_vectors import fuzz_vectors
 from probity_records.authority_registry_vectors import (
     vectors as authority_registry_vectors,
 )
+from probity_records.authority_vectors import authority_vectors, exception_vectors
 from probity_records.canonical_identity_vectors import (
     vectors as canonical_identity_vectors,
 )
@@ -267,7 +269,7 @@ def autonomous_case(
     else:
         chain = [parts[authority]]
         allow = tool_call_predicate(phase="authorize", decision="allow", reason=GRANT_ALLOW,
-                                    authority=grant_evidence(chain, args, ctx, possession=agent_dpop_use()),
+                                    authority=grant_evidence(chain, args, ctx, possession=agent_dpop_use(at=parts["at"])),
                                     grant_digest=grant_digest(chain[-1]["body"]), **common)  # fmt: skip
     j.append(TOOL_CALL_RECORD, "tool-call:c0", digest, allow)
     named = None if authority == "policy" else grant_digest(parts[intent]["body"])
@@ -291,7 +293,7 @@ def autonomous_trust() -> tuple[Trust, dict]:
     trust = Trust(grant_root_key_ids=frozenset({parts["root"]}), identity_profile="strict",
                   identity_issuers={url: frozenset(t) for url, t in parts["pins"].items()},
                   agent_sponsors={agent: frozenset(refs) for agent, refs in sponsors.items()},
-                  standing_grants=((parts["standing"],),))  # fmt: skip
+                  standing_grants=((parts["standing"],),), waive_revocation=True)  # fmt: skip
     doc = {
         "grantRootKeyIds": [parts["root"]],
         "identityProfile": "strict",
@@ -300,6 +302,7 @@ def autonomous_trust() -> tuple[Trust, dict]:
             agent: [list(s) for s in refs] for agent, refs in sponsors.items()
         },
         "standingGrants": [[parts["standing"]]],
+        "waiveRevocation": True,
     }
     return trust, doc
 
@@ -361,10 +364,11 @@ def dpop_use(jti: str, holder: Signer = SUB) -> dict:
     }
 
 
-def agent_dpop_use(jti: str = "proof-a0") -> dict:
-    """The possession record of a DPoP proof by the autonomous family's agent key (its grants' ``AGENT_CNF``)."""
+def agent_dpop_use(jti: str = "proof-a0", *, at: str) -> dict:
+    """The possession record of a DPoP proof by the autonomous family's agent key (its grants' ``AGENT_CNF``), made at
+    ``at``, the record's own time: a proof is fresh only within the possession skew of its use."""
     return {
-        "iat": int(RECORDED_AT.timestamp()),
+        "iat": int(datetime.fromisoformat(at).timestamp()),
         "jkt": AGENT_CNF["jkt"],
         "jti": jti,
         "method": "dpop",
@@ -810,7 +814,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV2",
-            "IPv6 CIDR spellings: compressed, expanded, mixed dotted quad, uppercase, zone id",
+            "IPv6 CIDR spellings: compressed, expanded, mixed dotted quad, uppercase; a zone id is outside",
             {"type": "cidr", "network": "::ffff:0:0/96"},
             [
                 "::ffff:192.0.2.1",
@@ -822,9 +826,9 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV3",
-            "IPv4 CIDR spellings: prefix, netmask, hostmask, leading zeros, a single host",
-            {"type": "cidr", "network": "10.0.0.0/255.0.0.0"},
-            ["10.1.2.3", "11.0.0.1", "010.1.2.3", "10.1.2"],
+            "IPv4 CIDR spellings: a leading zero, three octets and a mapped address are outside",
+            {"type": "cidr", "network": "10.0.0.0/8"},
+            ["10.1.2.3", "11.0.0.1", "010.1.2.3", "10.1.2", "::ffff:10.1.2.3"],
         ),
         row(
             "CV4",
@@ -882,7 +886,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV11",
-            "url_safe: global and private IPv6 and IPv4 literals",
+            "url_safe: every IPv6 and IPv4 literal is refused, global or private; a DNS name and localhost",
             {"type": "url_safe", "schemes": ["http"]},
             [
                 "http://[2001:4860:4860::8888]/",
@@ -897,6 +901,13 @@ def constraint_rows() -> list[tuple[str, str, object]]:
                 "http://192.0.0.9/",
                 "http://198.18.0.1/",
                 "http://localhost/",
+                "http://192.0.0.23/",
+                "http://[5f00::1]/",
+                "http://[64:ff9b::a00:1]/",
+                "http://[64:ff9b::808:808]/",
+                "http://[2001:1::3]/",
+                "http://[fec0::1]/",
+                "http://example.com/",
             ],
         ),
         row(
@@ -2613,11 +2624,13 @@ def identity_trust() -> tuple[Trust, dict]:
         identity_profile="strict",
         identity_issuers={url: frozenset(t) for url, t in pins.items()},
         quorum_policies=policies,
+        waive_revocation=True,
     )
     return trust, {
         "identityProfile": "strict",
         "identityIssuers": pins,
         "quorumPolicies": policies,
+        "waiveRevocation": True,
     }
 
 
@@ -2845,11 +2858,13 @@ def approvers_trust() -> tuple[Trust, dict]:
         identity_profile="strict",
         identity_issuers={url: frozenset(t) for url, t in pins.items()},
         quorum_policies=policies,
+        waive_revocation=True,
     )
     return trust, {
         "identityProfile": "strict",
         "identityIssuers": pins,
         "quorumPolicies": policies,
+        "waiveRevocation": True,
     }
 
 
@@ -3064,7 +3079,9 @@ def approver_rows() -> list[tuple[str, str, object]]:
 
 
 def trust_doc() -> dict:
-    return {"grantRootKeyIds": [ROOT.key_id], "quorumPolicies": {"pay": POLICY, **APOL}}
+    # No family of these journals pins a revocation chain, so the auditor waives revocation explicitly: the waiver is
+    # an input the auditor states, never a default (a trust that neither pins nor waives is ``not_pinned``).
+    return {"grantRootKeyIds": [ROOT.key_id], "quorumPolicies": {"pay": POLICY, **APOL}, "waiveRevocation": True}
 
 
 def main(out: Path) -> None:
@@ -3306,6 +3323,7 @@ def main(out: Path) -> None:
     trust = Trust(
         grant_root_key_ids=frozenset({ROOT.key_id}),
         quorum_policies={"pay": POLICY, **APOL},
+        waive_revocation=True,
     )
     family_trust = {
         "autonomous": autonomous_trust(),
@@ -3383,6 +3401,15 @@ def main(out: Path) -> None:
     )
     (out / "revocation.json").write_text(
         json.dumps(revocation_rows(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "exceptions.json").write_text(
+        json.dumps(exception_vectors(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "authority.json").write_text(
+        json.dumps(authority_vectors(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "authority_fuzz.json").write_text(
+        json.dumps(fuzz_vectors(), indent=2, sort_keys=True) + "\n"
     )
     (out / "verified_identities.json").write_text(
         json.dumps(verified_identity_vectors(), indent=2, sort_keys=True) + "\n"

@@ -7,7 +7,7 @@
 // certificate throws an Error whose message is the code.
 
 import type { KeyObject } from "node:crypto";
-import { canonicalBytes, edOk, isFloat, keyId, rawKey, ts, unb64 } from "./verify.ts";
+import { MICROS, canonicalBytes, edOk, isFloat, keyId, rawKey, ts, unb64 } from "./verify.ts";
 
 type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -54,7 +54,7 @@ export function scopeProblem(hierarchy: J, custody: J, tenant: J, windowS: J, ho
   return null;
 }
 
-function utc(text: J): number {
+function utc(text: J): bigint {
   if (typeof text !== "string" || !text.endsWith("Z")) throw new Error("delegation_time_invalid");
   try { return ts(text); } catch { throw new Error("delegation_time_invalid"); }
 }
@@ -64,10 +64,10 @@ function bodyProblem(body: J): string | null {
   if (keys.length !== MEMBERS.length || keys.some((k, i) => k !== MEMBERS[i])) return "delegation_members_invalid";
   const scope = scopeProblem(body.hierarchy, body.custody, body.tenant, body.windowS, body);
   if (scope) return scope;
-  let start: number, end: number;
+  let start: bigint, end: bigint;
   try { start = utc(body.notBefore); end = utc(body.notAfter); } catch (e) { return (e as Error).message; }
   if (end <= start) return "delegation_window_empty";
-  if (end - start > body.windowS * 1_000_000) return "delegation_window_exceeds_declared";
+  if (end - start > BigInt(body.windowS) * MICROS) return "delegation_window_exceeds_declared";
   if (!isObj(body.rootProvenance)) return "delegation_root_provenance_invalid";
   try { if (unb64(body.sessionKey).length !== 32) return "delegation_session_key_invalid"; }
   catch { return "delegation_session_key_invalid"; }
@@ -101,7 +101,7 @@ export function verifyDelegation(certificate: J, roots: Buffer[]): Delegation {
 
 /** Whether an instant `at` (RFC 3339 with an offset) falls in the half-open window [notBefore, notAfter). */
 export function covers(d: Delegation, at: J): boolean {
-  let moment: number;
+  let moment: bigint;
   try { moment = ts(at); } catch { return false; }
   return ts(d.notBefore) <= moment && moment < ts(d.notAfter);
 }

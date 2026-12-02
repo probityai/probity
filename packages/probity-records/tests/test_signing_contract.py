@@ -237,7 +237,7 @@ def test_a_journal_signed_through_it_verifies_under_its_pins(
 ) -> None:
     journal = Journal(tmp_path, backend.key, clock=SYSTEM_CLOCK)
     journal.append("https://example.test/t", "s", "0" * 64, {"phase": "note"})
-    trust = Trust(key_custody=backend.custody_pin) if backend.custody_pin else None
+    trust = Trust(key_custody=backend.custody_pin or {}, waive_revocation=True)
     out = verify_journal(
         tmp_path, [backend.pinned_pem], journal.checkpoint(), trust=trust
     )
