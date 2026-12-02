@@ -172,8 +172,8 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
       ("    objects = sum(identity_key(fingerprint_input(other)) != own", "    objects = sum(identity_key(other) != own")]),
     ("root-objects-read-in-one-order", MEMBER.format("bound-chain-then-a-widened-root-copy"),
      [('    objects = sum(identity_key(fingerprint_input(other)) != own for other in pool.get(root["uid"], []))\n',
-       "    objects = sum(identity_key(fingerprint_input(other)) != own\n"
-       '                  for other in pool.get(root["uid"], [])[:-1])\n')]),
+       ("    objects = sum(identity_key(fingerprint_input(other)) != own\n"
+        '                  for other in pool.get(root["uid"], [])[:-1])\n'))]),
     ("root-fingerprints-ignored", MEMBER.format("root-bound-elsewhere-by-a-sibling-fingerprint"),
      [('                differing.append({"child_uid": child["uid"], "named_sha256": named.hex()})\n',
        "                pass\n")]),
@@ -207,8 +207,8 @@ MUTATIONS: list[tuple[str, str, list[tuple[str, str]]]] = [
      [('("sha256", "sha256" not in root_pin\n', '("sha256", True\n')]),
     ("root-rule-skipped-under-content-pin", MEMBER.format("widened-root-copy-against-a-content-pin"),
      [("    objects, differing, unreadable = _root_bindings(current, pool)\n",
-       "    objects, differing, unreadable = (_root_bindings(current, pool) if 'sha256' not in root_pin\n"
-       "                                      else (0, [], []))\n")]),
+       ("    objects, differing, unreadable = (_root_bindings(current, pool) if 'sha256' not in root_pin\n"
+        "                                      else (0, [], []))\n"))]),
     ("content-pin-not-a-root-identity", MEMBER.format("record-under-a-root-pinned-by-content"),
      [('    if hop == 0 and "uid" not in root_pin and "sha256" not in root_pin:\n',
        '    if hop == 0 and "uid" not in root_pin:\n')]),
