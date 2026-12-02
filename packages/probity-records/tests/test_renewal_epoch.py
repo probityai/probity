@@ -343,22 +343,28 @@ def _genuine(kind: str) -> tuple[dict[str, Any], list[tuple[str, Any]]]:
     def opened(body: Any) -> dict[str, Any]:
         return {**own, "body": body}
 
-    request = renewal.check_request_body(records["request"]["body"]) if kind == "grant" else None
-    readers: dict[str, list[tuple[str, Any]]] = {
-        "certificate": [("check_certificate_body", renewal.check_certificate_body),
-                        ("open_certificate", lambda b: renewal.open_certificate(opened(b), [root])),
-                        ("verify_chain", lambda b: renewal.verify_chain([opened(b)], [], [root]))],
-        "request": [("check_request_body", renewal.check_request_body),
-                    ("open_request", lambda b: renewal.open_request(opened(b), [key])),
-                    ("verify_chain", lambda b: renewal.verify_chain([records["certificate"]], [opened(b)], [root]))],
-        "grant": [("check_grant_body", renewal.check_grant_body),
-                  ("open_grant", lambda b: renewal.open_grant(opened(b), [root])),
-                  ("granted_successor", lambda b: renewal.granted_successor(b, request, [root]))],
-        "refusal": [("check_refusal_body", renewal.check_refusal_body),
-                    ("open_refusal", lambda b: renewal.open_refusal(opened(b), [root])),
-                    ("dead_requests", lambda b: renewal.dead_requests([opened(b)], [root], "i1"))],
-    }  # fmt: skip
-    return signed["body"], readers[kind]
+    # Only the named kind's readers are reached, so a name the base lacks for another kind never hides this kind's
+    # own verdict on the base (red_on_main judges each id by its own call).
+    if kind == "certificate":
+        return signed["body"], [
+            ("check_certificate_body", renewal.check_certificate_body),
+            ("open_certificate", lambda b: renewal.open_certificate(opened(b), [root])),
+            ("verify_chain", lambda b: renewal.verify_chain([opened(b)], [], [root]))]
+    if kind == "request":
+        return signed["body"], [
+            ("check_request_body", renewal.check_request_body),
+            ("open_request", lambda b: renewal.open_request(opened(b), [key])),
+            ("verify_chain", lambda b: renewal.verify_chain([records["certificate"]], [opened(b)], [root]))]
+    if kind == "grant":
+        request = renewal.check_request_body(records["request"]["body"])
+        return signed["body"], [
+            ("check_grant_body", renewal.check_grant_body),
+            ("open_grant", lambda b: renewal.open_grant(opened(b), [root])),
+            ("granted_successor", lambda b: renewal.granted_successor(b, request, [root]))]
+    return signed["body"], [
+        ("check_refusal_body", renewal.check_refusal_body),
+        ("open_refusal", lambda b: renewal.open_refusal(opened(b), [root])),
+        ("dead_requests", lambda b: renewal.dead_requests([opened(b)], [root], "i1"))]
 
 
 @pytest.mark.parametrize("kind", ["certificate", "request", "grant", "refusal"])
