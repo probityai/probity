@@ -49,6 +49,8 @@ def test_every_malformed_refusal_has_its_own_code() -> None:
         ("renewal_refusal_members_invalid", {k: v for k, v in body.items() if k != "epoch"}),
         ("renewal_refusal_members_invalid", {k: v for k, v in body.items() if k != "type"}),
         ("renewal_refusal_type_invalid", {**body, "type": "instance-renewal-refusal/v2"}),
+        ("renewal_refusal_type_invalid", {**body, "type": "instance-renewal-refusal/v2", "extra": 1}),
+        ("renewal_refusal_type_invalid", {k: v for k, v in {**body, "type": renewal.GRANT_TYPE}.items() if k != "code"}),
         ("renewal_refusal_type_invalid", {**body, "type": renewal.GRANT_TYPE}),
         ("renewal_refusal_code_invalid", {**body, "code": "renewal_shape"}),
         ("renewal_refusal_code_invalid", {**body, "code": "renewal_fork "}),

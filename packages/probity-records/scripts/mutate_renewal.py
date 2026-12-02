@@ -15,6 +15,21 @@ from pathlib import Path
 MODULE = Path("src/probity_records/renewal.py")
 TESTS = ["tests/test_renewal.py", "tests/test_renewal_epoch.py", "tests/test_renewal_refusal.py"]
 BOUND_S = 300
+
+
+def _members_first(kind: str, name: str, what: str) -> tuple[str, str]:
+    """A reader's type check, then its member check, as the module writes them; and the mutant that swaps the two."""
+    check_type = (
+        f"    if not _is(kind, {name}_TYPE):\n"
+        f'        raise RenewalError("renewal_{kind}_type_invalid", "not {what}")\n'
+    )
+    check_members = (
+        f"    if set(body) != _{name}:\n"
+        f'        raise RenewalError("renewal_{kind}_members_invalid", f"members are exactly {{sorted(_{name})}}")\n'
+    )
+    return check_type + check_members, check_members + check_type
+
+
 MUTANTS = {
     # the log's facts
     "facts-keep-closed-epoch": (
@@ -85,21 +100,16 @@ MUTANTS = {
             '    raise RenewalError("renewal_signature_unverified", "no pinned root signed the refusal")'
         ),
     ),
-    # type before members, version 2
-    "type-before-members": (
-        (
-            "    if not _is(kind, REQUEST_TYPE):\n"
-            '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n'
-            "    if set(body) != _REQUEST:\n"
-            '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n'
-        ),
-        (
-            "    if set(body) != _REQUEST:\n"
-            '        raise RenewalError("renewal_request_members_invalid", f"members are exactly {sorted(_REQUEST)}")\n'
-            "    if not _is(kind, REQUEST_TYPE):\n"
-            '        raise RenewalError("renewal_request_type_invalid", "not a renewal request")\n'
-        ),
-    ),
+    # type before members, in every reader
+    **{
+        f"{kind}-type-before-members": _members_first(kind, name, what)
+        for kind, name, what in (
+            ("request", "REQUEST", "a renewal request"),
+            ("grant", "GRANT", "a renewal grant"),
+            ("certificate", "CERTIFICATE", "an instance certificate"),
+            ("refusal", "REFUSAL", "a renewal refusal"),
+        )
+    },
     "request-domain-v1": (
         'REQUEST_DOMAIN = b"probity-instance-renewal-v2\\x00"',
         'REQUEST_DOMAIN = b"probity-instance-renewal-v1\\x00"',

@@ -132,6 +132,21 @@ def test_a_v1_grant_is_refused_by_its_type() -> None:
     assert code_of(renewal.open_grant, v1, [root.key.public_key()]) == "renewal_grant_type_invalid"
 
 
+#: Each reader, the code it gives a record of another type, and a type of another version.
+_OTHER_TYPE = [("certificate", renewal.check_certificate_body, "renewal_certificate_type_invalid", "instance-certificate/v2"),
+               ("request", renewal.check_request_body, "renewal_request_type_invalid", "instance-renewal/v3"),
+               ("grant", renewal.check_grant_body, "renewal_grant_type_invalid", "instance-renewal-grant/v3")]  # fmt: skip
+
+
+@pytest.mark.parametrize(("kind", "reader", "code", "other"), _OTHER_TYPE, ids=[k for k, *_ in _OTHER_TYPE])
+def test_every_reader_names_the_type_before_the_members(kind: str, reader: Any, code: str, other: str) -> None:
+    """A body of another type is refused by its type whatever members it carries, so a record of another version
+    never reads as tampering."""
+    body = json.loads(FIXTURE.read_text("utf-8"))[kind]["body"]
+    for members in ({**body, "extra": 1}, {k: v for k, v in body.items() if k != "counter"}, body):
+        assert code_of(reader, {**members, "type": other}) == code
+
+
 def test_a_v2_request_signed_under_the_v1_domain_is_unverified() -> None:
     records = build_records()
     key, root = _seeded(32), _seeded(0)
