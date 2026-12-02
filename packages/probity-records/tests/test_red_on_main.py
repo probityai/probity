@@ -30,7 +30,10 @@ API = "TypeError: request() got an unexpected keyword argument 'epoch'"
 
 @pytest.mark.parametrize(("status", "why", "guard", "expected"), [
     ("failed", "AssertionError: assert 'a' == 'b'", None, "proves"),
-    ("error", "probity_records.renewal.RenewalError: renewal_shape", None, "proves"),
+    ("failed", "probity_records.renewal.RenewalError: renewal_shape", None, "proves"),
+    ("setup-error", "E   ValueError: a fixture broke", None, "proves-api"),
+    ("setup-error", "E   ValueError: a fixture broke", "an old rule", "guard"),
+    ("error", "a status the record never writes", None, "REFUSED"),
     ("failed", API, None, "proves-api"),
     ("failed", "AttributeError: module 'probity_records.renewal' has no attribute 'LogFacts'", None, "proves-api"),
     ("failed", "TypeError: f() missing 1 required positional argument: 'x'", None, "proves-api"),
@@ -73,8 +76,8 @@ def _collected(ident: str, guard: str | None = None) -> dict[str, Any]:
     return {"kind": "collected", "id": ident, "guard": guard}
 
 
-def _outcome(ident: str, detail: str, reason: str = "") -> dict[str, Any]:
-    return {"kind": "outcome", "id": ident, "detail": detail, "reason": reason}
+def _outcome(ident: str, detail: str, reason: str = "", when: str = "call") -> dict[str, Any]:
+    return {"kind": "outcome", "id": ident, "when": when, "detail": detail, "reason": reason}
 
 
 def _logs(tmp_path: Path, head: list[dict[str, Any]], main: list[dict[str, Any]],
@@ -116,11 +119,29 @@ def test_an_undeclared_test_green_on_the_base_is_refused(tmp_path: Path, capsys:
     assert "REFUSED=2" in out
 
 
+def test_the_call_decides_on_the_base_never_the_teardown(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> None:
+    """A body that passed on the base is green there even when its teardown then errors; a body that never ran (its
+    setup failed) shows nothing of its assertion."""
+    main = [_outcome("t.py::a", "passed"), _outcome("t.py::a", "failed", "E   ValueError: gone", "teardown"),
+            _outcome("t.py::b", "failed", "E   ValueError: no fixture", "setup"),
+            _outcome("t.py::c", "skipped", "Skipped: later", "setup")]  # fmt: skip
+    argv = _logs(tmp_path, _head("t.py::a", "t.py::b", "t.py::c"), main, [])
+    assert rom.main(argv) == 1
+    out = capsys.readouterr().out.splitlines()
+    assert out[0].startswith("RED-RECORD REFUSED    passed        t.py::a  [green on the base")
+    assert out[1] == "RED-RECORD proves-api setup-error   t.py::b  [E   ValueError: no fixture]"
+    assert out[2].startswith("RED-RECORD REFUSED    skipped       t.py::c  [skipped on the base")
+    assert out[3] == ("RED-RECORD added=3 proves=0 proves-api=1 guard=0 REFUSED=2 "
+                      "(on the base: passed=1 setup-error=1 skipped=1)")  # fmt: skip
+
+
 @pytest.mark.parametrize("head", [
     [],
     [_collected("t.py::a")],
     [_collected("t.py::a"), _outcome("t.py::a", "failed", "AssertionError")],
-    [_collected("t.py::a"), _outcome("t.py::a", "passed"), _outcome("t.py::a", "error", "teardown")],
+    [_collected("t.py::a"), _outcome("t.py::a", "passed"), _outcome("t.py::a", "failed", "E   x", "teardown")],
+    [_collected("t.py::a"), _outcome("t.py::a", "failed", "E   x", "setup")],
+    [_collected("t.py::a"), _outcome("t.py::a", "skipped", "Skipped", "setup")],
 ])  # fmt: skip
 def test_a_head_not_all_green_is_no_record(tmp_path: Path, head: list[dict[str, Any]],
                                            capsys: pytest.CaptureFixture[str]) -> None:  # fmt: skip
@@ -128,7 +149,9 @@ def test_a_head_not_all_green_is_no_record(tmp_path: Path, head: list[dict[str, 
     assert "the head's own tests are not all green" in capsys.readouterr().out
 
 
-@pytest.mark.parametrize("text", ["{not json\n", "[1]\n", '{"kind": "collected"}\n', '{"kind": 1, "id": "x"}\n'])
+@pytest.mark.parametrize("text", ["{not json\n", "[1]\n", '{"kind": "collected"}\n', '{"kind": 1, "id": "x"}\n',
+                                  '{"kind": "outcome", "id": "x", "detail": "failed"}\n',
+                                  '{"kind": "outcome", "id": "x", "when": "later", "detail": "failed"}\n'])
 def test_a_log_that_cannot_be_read_is_no_record(tmp_path: Path, text: str, capsys: pytest.CaptureFixture[str]) -> None:
     argv = _logs(tmp_path, _head("t.py::a"), [], [])
     Path(argv[1]).write_text(text, encoding="utf-8")
@@ -197,8 +220,8 @@ def test_the_plugin_records_outcomes_and_first_failure_lines(tmp_path: Path, mon
     rom.pytest_collectreport(SimpleNamespace(failed=True, nodeid="bad.py", longrepr="trace\nE   ImportError: no"))
     assert _records(log) == [
         _outcome("t.py::a", "passed"), _outcome("t.py::a", "failed", API),
-        _outcome("t.py::a", "error", "E   ValueError: x"),
-        _outcome("t.py::a", "skipped", "('f.py', 3, 'Skipped: later')"), _outcome("t.py::a", "failed", ""),
+        _outcome("t.py::a", "failed", "E   ValueError: x", "setup"),
+        _outcome("t.py::a", "skipped", "('f.py', 3, 'Skipped: later')", "setup"), _outcome("t.py::a", "failed", ""),
         {"kind": "collect_error", "id": "bad.py", "detail": "E   ImportError: no"}]  # fmt: skip
 
 

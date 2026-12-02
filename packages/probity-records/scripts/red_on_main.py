@@ -3,24 +3,29 @@
 Two uses, in one file:
 
 * As a pytest plugin (``-p red_on_main`` with ``scripts`` on ``PYTHONPATH`` and ``RED_LOG`` naming a file) it appends one
-  JSON line for each collected test (with its ``regression_guard`` reason, if it declares one), each collection error
-  and each test outcome (with the first line of its failure). It registers the ``regression_guard`` marker itself, so
-  a test file copied onto a base whose ``conftest.py`` does not know the marker still collects under
-  ``--strict-markers``.
+  JSON line for each collected test (with its ``regression_guard`` reason, if it declares one), each collection error,
+  each call outcome and each setup or teardown that did not pass (with the phase and the first line of its failure).
+  It registers the ``regression_guard`` marker itself, so a test file copied onto a base whose ``conftest.py`` does not
+  know the marker still collects under ``--strict-markers``.
 * As a command, ``python scripts/red_on_main.py HEAD_LOG MAIN_LOG PRISTINE_LOG``, it reads three such logs and prints one
   verdict for every test the head adds. HEAD_LOG is the head's own tests run on the head, MAIN_LOG is the same test files
   run on the base commit's source (collection errors continued past), and PRISTINE_LOG is the base commit's own test
   files collected, so a test that already existed is not counted as added.
 
+On the base, a test's status is its call: ``passed``, ``failed`` or ``skipped``. A test whose setup failed never ran its
+body (``setup-error``), one whose file did not collect is ``uncollectable``, and one with no record is ``absent``. A
+teardown never decides it: a body that passed is green, whatever its teardown did. On the head every phase must pass.
+
 An added test either proves the change or is a declared regression guard:
 
-* ``proves``: red on the base by its own assertion (the behaviour it checks is new).
+* ``proves``: its call is red on the base by its own assertion (the behaviour it checks is new).
 * ``proves-api``: red on the base only because the base lacks a name the test calls (a missing keyword argument,
-  module attribute or importable name), or the base cannot collect its file. It cannot pass there, but the record
-  does not show what its assertion would say; the base reason is printed so a reader can judge.
+  module attribute or importable name), or its body never ran there (an uncollectable file, a failed setup). It cannot
+  pass there, but the record does not show what its assertion would say; the base reason is printed so a reader can
+  judge, and a reader should check each one whose subject predates the change.
 * ``guard``: declared with ``@pytest.mark.regression_guard("<reason>")``: its subject predates the change (a case
-  moved from another suite, a new input to an old rule), so it is green on the base, or red there only through a
-  missing name. The reason is printed.
+  moved from another suite, a new input to an old rule), so it is green on the base, or its body cannot run there. The
+  reason is printed.
 * ``REFUSED``: green on the base without a declaration (it proves nothing about the change), a declared guard that is
   red on the base by its own assertion (it proves the change, so the declaration is false), a declaration with no
   reason, or a test skipped or never run on the base.
@@ -46,7 +51,9 @@ _MISSING_NAME = re.compile(
     r"|AttributeError: module '[\w.]+' has no attribute"
     r"|ImportError: cannot import name)"
 )
-_RED = {"failed", "error"}
+_PHASES = ("setup", "call", "teardown")
+#: Base statuses whose test body never ran there.
+_NOT_RUN = {"setup-error", "uncollectable"}
 
 
 def _emit(record: dict[str, Any]) -> None:
@@ -89,23 +96,41 @@ def pytest_collectreport(report: Any) -> None:
 
 
 def pytest_runtest_logreport(report: Any) -> None:
-    if report.when == "call":
-        outcome = report.outcome
-    elif report.outcome != "passed":
-        outcome = "error" if report.outcome == "failed" else report.outcome
-    else:
+    if report.when != "call" and report.outcome == "passed":
         return
-    _emit({"kind": "outcome", "id": report.nodeid, "detail": outcome,
-           "reason": "" if outcome == "passed" else _reason(report)})  # fmt: skip
+    _emit({"kind": "outcome", "id": report.nodeid, "when": report.when, "detail": report.outcome,
+           "reason": "" if report.outcome == "passed" else _reason(report)})  # fmt: skip
 
 
 def _read(path: str) -> list[dict[str, Any]]:
     records = [json.loads(line) for line in Path(path).read_text(encoding="utf-8").splitlines() if line]
     for record in records:
         shaped = isinstance(record, dict) and isinstance(record.get("kind"), str) and isinstance(record.get("id"), str)
-        if not shaped:
+        if not shaped or (record["kind"] == "outcome" and record.get("when") not in _PHASES):
             raise ValueError(f"not a red_on_main record: {record!r}")
     return records
+
+
+def _phases(log: list[dict[str, Any]]) -> dict[str, dict[str, tuple[str, str]]]:
+    """Each test's recorded phases: the call always, a setup or teardown only when it did not pass."""
+    out: dict[str, dict[str, tuple[str, str]]] = {}
+    for r in log:
+        if r["kind"] == "outcome":
+            out.setdefault(r["id"], {})[r["when"]] = (str(r.get("detail", "")), str(r.get("reason", "")))
+    return out
+
+
+def _green(phases: dict[str, tuple[str, str]]) -> bool:
+    return "call" in phases and all(detail == "passed" for detail, _ in phases.values())
+
+
+def _base_status(phases: dict[str, tuple[str, str]]) -> tuple[str, str] | None:
+    if "call" in phases:
+        return phases["call"]
+    if "setup" in phases:
+        detail, why = phases["setup"]
+        return ("setup-error" if detail == "failed" else detail), why
+    return None
 
 
 def _file(nodeid: str) -> str:
@@ -115,11 +140,11 @@ def _file(nodeid: str) -> str:
 def verdict(status: str, why: str, guard: str | None) -> tuple[str, str]:
     """The verdict on one added test, and the text printed beside it.
 
-    ``status`` is its outcome on the base (``passed``, ``failed``, ``error``, ``skipped``, ``uncollectable`` or
+    ``status`` is its status on the base (``passed``, ``failed``, ``skipped``, ``setup-error``, ``uncollectable`` or
     ``absent``), ``why`` the base's first failure line, ``guard`` its ``regression_guard`` reason (None when it declares
     none)."""
-    red = status in _RED
-    missing_name = status == "uncollectable" or (red and bool(_MISSING_NAME.match(why)))
+    red = status == "failed"
+    missing_name = status in _NOT_RUN or (red and bool(_MISSING_NAME.match(why)))
     unjudged = f"{status} on the base: it was never judged there"
     if guard is None:
         if missing_name:
@@ -149,19 +174,20 @@ def main(argv: list[str]) -> int:
         return 2
     head = [r["id"] for r in head_log if r["kind"] == "collected"]
     guards = {r["id"]: r.get("guard") for r in head_log if r["kind"] == "collected"}
-    head_out = {r["id"]: r.get("detail") for r in head_log if r["kind"] == "outcome"}
-    if not head or any(head_out.get(i) != "passed" for i in head):
+    head_phases = _phases(head_log)
+    if not head or not all(_green(head_phases.get(i, {})) for i in head):
         print("RED-RECORD the head's own tests are not all green")
         return 2
     pristine = {r["id"] for r in pristine_log if r["kind"] == "collected"}
-    outcome = {r["id"]: (r.get("detail", ""), r.get("reason", "")) for r in main_log if r["kind"] == "outcome"}
-    broken = {r["id"]: r.get("detail", "") for r in main_log if r["kind"] == "collect_error"}
+    base_phases = _phases(main_log)
+    broken = {r["id"]: str(r.get("detail", "")) for r in main_log if r["kind"] == "collect_error"}
     added = [i for i in head if i not in pristine]
     verdicts: dict[str, int] = {}
     statuses: dict[str, int] = {}
     for ident in added:
-        if ident in outcome:
-            status, why = outcome[ident]
+        found_status = _base_status(base_phases.get(ident, {}))
+        if found_status is not None:
+            status, why = found_status
         elif _file(ident) in broken:
             status, why = "uncollectable", broken[_file(ident)]
         else:
