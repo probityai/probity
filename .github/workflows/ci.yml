@@ -1373,12 +1373,22 @@ jobs:
         working-directory: packages/agent-evidence-observer/selected-adk
         run: |
           set -euo pipefail
-          # The selected ADK commit ships no lock and asks for daytona>=0.191 with no ceiling, so an
-          # unbounded lock follows PyPI. The daytona 2.x SDK removed root exports the e94 tests import
-          # (2.1.0 reached this lock on 2026-11-20). Hold daytona at 0.233.0, the version in the last
-          # green run's retained lock (run 44677148481). A pin by -P is not a lock setting, so tox's
-          # `uv sync --locked` accepts the lock; a global --exclude-newer is, and was refused there.
-          "$RUNNER_TEMP/adk-tox/bin/uv" lock --upgrade-package 'daytona==0.233.0' 2>&1 | tee "$RUNNER_TEMP/full-lock-${{ matrix.tox }}.log"
+          # The selected ADK commit ships no lock and follows PyPI for two dependencies it does not bound.
+          # Each is held at the version in the last green run's retained lock (run 46437645830, 2026-11-30),
+          # because a newer release changed what an e94 test or import expects:
+          #   daytona: asks for >=0.191 with no ceiling; the 2.x SDK removed root exports the e94 tests
+          #     import (2.1.0 reached this lock on 2026-11-20). Held at 0.233.0.
+          #   httpx2: reached through mcp (>=2.10.0) and anthropic (<3). The 2.17.0 release (2026-11-30)
+          #     makes httpx2.Timeout raise TypeError for a value that is not a number, None, a tuple or a
+          #     Timeout, where 2.16.2 stored it whole. The e94 test
+          #     tests/unittests/tools/mcp_tool/test_dependencies_httpx.py::TestPortableTimeout::
+          #     test_a_constructor_that_does_not_recognize_it_reads_it_anyway builds that very input to
+          #     show the defect its shim removes, so it fails on 2.17.0 and passes on 2.16.2 (py311 and
+          #     later; py310 cannot install httpx2 and was never affected). Held at 2.16.2.
+          # A pin by -P is not a lock setting, so tox's `uv sync --locked` accepts the lock; a global
+          # --exclude-newer is, and was refused there. Lift a hold only by changing the selected commit
+          # to one whose tests pass on the newer release.
+          "$RUNNER_TEMP/adk-tox/bin/uv" lock --upgrade-package 'daytona==0.233.0' --upgrade-package 'httpx2==2.16.2' 2>&1 | tee "$RUNNER_TEMP/full-lock-${{ matrix.tox }}.log"
       - name: Run unchanged tox on the recorded patched ADK source and sample
         working-directory: packages/agent-evidence-observer/selected-adk
         run: |
