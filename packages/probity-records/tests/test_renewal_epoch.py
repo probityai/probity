@@ -8,9 +8,11 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 from pathlib import Path
 from typing import Any
 
+import jcs_admit
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
     Ed25519PrivateKey,
@@ -288,6 +290,14 @@ def _with(body: dict[str, Any], path: str, value: Any) -> dict[str, Any]:
     return out
 
 
+def _nested(depth: int) -> Any:
+    """A value of ``depth`` nested lists."""
+    out: Any = 1
+    for _ in range(depth):
+        out = [out]
+    return out
+
+
 def _expected(kind: str, path: str, rule: str, value: Any) -> str:
     """The code the format gives one member set to one hostile value."""
     members, wrong_type = _CODES[kind]
@@ -381,6 +391,14 @@ def test_every_member_of_every_record_is_read(kind: str) -> None:
              "renewal_certificate_type_invalid"),
             ("a bad authority", {**signed_cert, "body": {**signed_cert["body"], "authority": 5}},
              "renewal_text_invalid"),
+            # a value with no JCS form inside the certificate member: read as a certificate, before any JCS
+            ("a lone surrogate", {"body": {"x": "\ud800"}, "sig": "AA=="}, "renewal_certificate_members_invalid"),
+            ("NaN", {"body": {"x": math.nan}, "sig": "AA=="}, "renewal_certificate_members_invalid"),
+            ("infinity", {"body": {"x": math.inf}, "sig": "AA=="}, "renewal_certificate_members_invalid"),
+            ("2**53", {"body": {"x": 2**53}, "sig": "AA=="}, "renewal_certificate_members_invalid"),
+            ("too deep", {"body": {"x": _nested(jcs_admit.DEFAULT_MAX_DEPTH)}, "sig": "AA=="},
+             "renewal_record_malformed"),
+            ("a non-string name", {"body": {"x": {1: "a"}}, "sig": "AA=="}, "renewal_record_malformed"),
         ):  # fmt: skip
             cases.append(("certificate", label, _with(genuine, "certificate", value), code))
     for path, shown, hostile, want in cases:
