@@ -11,6 +11,7 @@ import math
 from importlib import resources
 from typing import Any
 
+import jcs_admit
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from probity_records import renewal
@@ -18,6 +19,13 @@ from probity_records.core import Signer, key_id
 from test_renewal import LEASE, T0, World, code_of
 
 DIGEST = "sha256:" + "d" * 64
+#: The code sets, written out rather than read from the module: a test that reads a name the base lacks at module
+#: scope stops its whole file on the base, so the record could not judge any test in it.
+DEAD = ("attestation_nonce_unknown", "clock_skew_exceeded", "renewal_epoch_stale", "rotation_pending",
+        "rotation_too_early")  # fmt: skip
+STOP = ("attestation_measurement_mismatch", "authority_revoked", "instance_draining", "instance_revoked",
+        "renewal_fork", "renewal_replayed", "renewal_wrong_audience", "rotation_key_reused", "standing_revoked",
+        "standing_unknown")  # fmt: skip
 
 
 def _refusal(world: World, **kw: Any) -> dict[str, Any]:
@@ -115,6 +123,7 @@ def test_the_writer_refuses_an_unregistered_code() -> None:
 
 
 def test_the_code_sets_partition_refusal_codes() -> None:
+    assert renewal.DEAD_CODES == DEAD and renewal.STOP_CODES == STOP
     assert renewal.REFUSAL_CODES == renewal.DEAD_CODES + renewal.STOP_CODES
     assert not set(renewal.DEAD_CODES) & set(renewal.STOP_CODES)
     assert len(set(renewal.REFUSAL_CODES)) == len(renewal.REFUSAL_CODES) == 15
@@ -142,20 +151,25 @@ def _no_jcs(name: str) -> Any:
     if name != "too-deep":
         return _NO_JCS[name]
     deep: Any = 1
-    for _ in range(renewal._MAX_DEPTH):
+    for _ in range(jcs_admit.DEFAULT_MAX_DEPTH):
         deep = [deep]
     return deep
 
 
-def _signed_records(world: World) -> dict[str, tuple[dict[str, Any], Any, tuple[Any, ...]]]:
-    req = world.request(1, world.cert.digest, T0 + 1000)
-    grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest, lease=LEASE,
-                          certificate_signed=None, issued_at=T0, epoch=0)
+def _signed_record(world: World, record: str) -> tuple[dict[str, Any], bytes, Any, tuple[Any, ...]]:
+    """One signed record of the named kind, the domain it signs under, the reader that opens it and that reader's
+    other arguments. Each test builds only its own kind, so a name the base lacks stops no other kind's case."""
     roots = [world.root.public]
-    return {"request": (req, renewal.open_request, ([world.key.public_key()],)),
-            "grant": (grant, renewal.open_grant, (roots,)),
-            "refusal": (_refusal(world), renewal.open_refusal, (roots,)),
-            "certificate": (world.signed_cert, renewal.open_certificate, (roots,))}
+    if record == "request":
+        return (world.request(1, world.cert.digest, T0 + 1000), renewal.REQUEST_DOMAIN, renewal.open_request,
+                ([world.key.public_key()],))  # fmt: skip
+    if record == "grant":
+        grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=world.cert.digest, lease=LEASE,
+                              certificate_signed=None, issued_at=T0, epoch=0)
+        return grant, renewal.GRANT_DOMAIN, renewal.open_grant, (roots,)
+    if record == "refusal":
+        return _refusal(world), renewal.REFUSAL_DOMAIN, renewal.open_refusal, (roots,)
+    return world.signed_cert, renewal.CERTIFICATE_DOMAIN, renewal.open_certificate, (roots,)
 
 
 @pytest.mark.parametrize("value", list(_NO_JCS))
@@ -165,9 +179,9 @@ def test_a_body_with_no_jcs_form_is_malformed(record: str, value: str) -> None:
     signer and the digest refuse it as ``renewal_record_malformed``, and a reader refuses the body before its
     signature, by the walk of member names and depth or by the member check that sees it first."""
     world = World()
-    signed, reader, rest = _signed_records(world)[record]
+    signed, domain, reader, rest = _signed_record(world, record)
     hostile = {**signed["body"], "note": _no_jcs(value)}
-    assert code_of(renewal.sign, world.root, renewal.REFUSAL_DOMAIN, hostile) == "renewal_record_malformed"
+    assert code_of(renewal.sign, world.root, domain, hostile) == "renewal_record_malformed"
     assert code_of(renewal.body_digest, hostile) == "renewal_record_malformed"
     walked = value in ("too-deep", "non-string-name")
     members = f"renewal_{record}_members_invalid"
@@ -179,7 +193,7 @@ def test_a_body_with_no_jcs_form_is_malformed(record: str, value: str) -> None:
 def test_a_grant_certificate_member_with_no_jcs_form_is_malformed(value: str) -> None:
     """The grant's ``certificate`` member is read as a record of its own only later, so JCS is what refuses it here."""
     world = World()
-    grant = _signed_records(world)["grant"][0]
+    grant = _signed_record(world, "grant")[0]
     hostile = {"body": {**grant["body"], "certificate": {"body": {"x": _no_jcs(value)}, "sig": "AA=="}},
                "sig": grant["sig"]}
     assert code_of(renewal.open_grant, hostile, [world.root.public]) == "renewal_record_malformed"
@@ -197,7 +211,7 @@ def _naming(world: World, signed: dict[str, Any], code: str, **kw: Any) -> dict[
     return _refusal(world, request_digest=renewal.body_digest(signed["body"]), code=code, **kw)
 
 
-@pytest.mark.parametrize("code", renewal.DEAD_CODES)
+@pytest.mark.parametrize("code", DEAD)
 def test_a_root_signed_dead_refusal_sets_the_rebuilt_request_aside(code: str) -> None:
     world = World()
     dead, rebuilt = _rebuilt(world)
@@ -208,7 +222,7 @@ def test_a_root_signed_dead_refusal_sets_the_rebuilt_request_aside(code: str) ->
     assert renewal.fork_proven(dead, rebuilt, [world.signed_cert], roots, [_naming(world, dead, code)]) is None
 
 
-@pytest.mark.parametrize("code", renewal.STOP_CODES)
+@pytest.mark.parametrize("code", STOP)
 def test_a_stop_code_refusal_does_not_set_a_request_aside(code: str) -> None:
     world = World()
     one, two = _rebuilt(world)
