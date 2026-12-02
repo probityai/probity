@@ -301,7 +301,16 @@ def test_grant_round_trip() -> None:
     assert renewal.open_grant(grant, [world.root.public])["lease"] == LEASE
 
 
-_NAMES = pytest.mark.parametrize("name", [1, True, None, 1.5, ("t",)], ids=["int", "true", "none", "float", "tuple"])
+_NAME_CASES = {"int": 1, "true": True, "none": None, "float": 1.5, "tuple": ("t",)}
+_NAMES = pytest.mark.parametrize("name", list(_NAME_CASES.values()), ids=list(_NAME_CASES))
+#: A tuple has no JSON form at all, so canonical JSON already refused one in a grant or certificate body before the
+#: name walk (0.16.0 gives ``renewal_record_malformed`` there; a request's member checks ran first and named another
+#: code). Those two cases guard the old refusal; every other name would have printed as a string.
+_TUPLE_GUARD = pytest.mark.regression_guard("a tuple name has no JSON form, so 0.16.0 already refused it in this record")
+_KIND_NAMES = pytest.mark.parametrize(("kind", "name"), [
+    pytest.param(kind, name, id=f"{kind}-{label}",
+                 marks=[_TUPLE_GUARD] if label == "tuple" and kind != "request" else [])
+    for kind in ("request", "grant", "certificate") for label, name in _NAME_CASES.items()])  # fmt: skip
 
 
 def _reader(world: World, kind: str) -> tuple[Any, dict[str, Any], tuple[Any, ...]]:
@@ -316,8 +325,7 @@ def _reader(world: World, kind: str) -> tuple[Any, dict[str, Any], tuple[Any, ..
     return renewal.open_certificate, world.signed_cert, (roots,)
 
 
-@_NAMES
-@pytest.mark.parametrize("kind", ["request", "grant", "certificate"])
+@_KIND_NAMES
 def test_a_body_with_a_non_string_member_name_is_malformed(kind: str, name: Any) -> None:
     """``{1: "a"}`` would print as ``{"1": "a"}``: a reader refuses the name at any depth before any other check, and
     a writer refuses it before it signs. JSON text cannot carry such a name, so the TypeScript twin has no such input."""
