@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { covers, verifyDelegation } from "../src/delegation.ts";
 import { judgeVerified } from "../src/verified.ts";
-import { bodyProblem, canonicalBytes, canonicalOfReceived, chainDigests, checkPrincipals, judgeDigest, judgeIdentity, parsePy, verifyGrantAllow, verifyJournal } from "../src/verify.ts";
+import { bodyProblem, callArgsOf, canonicalBytes, canonicalOfReceived, chainDigests, checkPrincipals, judgeDigest, judgeIdentity, parsePy, parseReceived, verifyGrantAllow, verifyJournal } from "../src/verify.ts";
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
 const load = (name: string) => JSON.parse(readFileSync(new URL(name, dir), "utf8"));
@@ -44,10 +44,18 @@ const loadPy = (name: string) => parsePy(readFileSync(new URL(name, dir), "utf8"
 for (const v of loadPy("grant_bodies.json")) {
   test(`${v.id} ${v.description}`, () => assert.equal(bodyProblem(v.body), v.expected));
 }
+// A call case may carry the bytes a verifier receives (chainB64, argsB64): both are read through jcs-admit first, as
+// grant_body_vectors.received reads them, and a refusal there is the case's verdict.
 for (const v of loadPy("grant_calls.json")) {
   test(`${v.id} ${v.description}`, () => {
-    const { decision, reason } = verifyGrantAllow(v.chain, v.tool, v.args, v.at, new Set(v.roots), v.ctx);
-    assert.deepEqual({ decision, reason }, v.expected);
+    let got: object;
+    try {
+      const chain = "chainB64" in v ? v.chainB64.map((t: string) => parseReceived(Buffer.from(t, "base64"))) : v.chain;
+      const args = "argsB64" in v ? callArgsOf({ argsB64: v.argsB64 })[1] : v.args;
+      const { decision, reason } = verifyGrantAllow(chain, v.tool, args, v.at, new Set(v.roots), v.ctx);
+      got = { decision, reason };
+    } catch (e) { got = { refused: (e as Error).message }; }
+    assert.deepEqual(got, v.expected);
   });
 }
 

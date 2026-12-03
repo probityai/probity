@@ -1,5 +1,210 @@
 [
   {
+    "argsB64": "eyJuYW1lIjoi8J2QgGJjIn0=",
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "the argument bytes hold U+1D400 as raw UTF-8",
+    "expected": {
+      "decision": "allow",
+      "reason": "ok"
+    },
+    "id": "GCR6",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "argsB64": "eyJuYW1lIjoiXHVkODM1XHVkYzAwYmMifQ==",
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "the argument bytes hold U+1D400 as an escaped surrogate pair: the same value as GCR6",
+    "expected": {
+      "decision": "allow",
+      "reason": "ok"
+    },
+    "id": "GCR7",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "argsB64": "eyJuYW1lIjoiXHVkODM1In0=",
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "the argument bytes hold an escaped lone high surrogate: refused at admission",
+    "expected": {
+      "refused": "jcs_refused:StringNotScalar"
+    },
+    "id": "GCR8",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "argsB64": "eyJuYW1lIjoiQVx1ZGMwMCJ9",
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "the argument bytes hold an escaped lone low surrogate after a capital: refused at admission",
+    "expected": {
+      "refused": "jcs_refused:StringNotScalar"
+    },
+    "id": "GCR9",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "argsB64": "eyJuYW1lIjoiXHVkODM1XHVkYzAwYmMifQ==",
+    "at": "2026-06-01T00:00:00Z",
+    "chainB64": [
+      "eyJib2R5Ijp7ImNuZiI6eyJqa3QiOiJTSHdjeGpKQkJXZlQtdkNaZXBEdDhqV25aS05VUUFYQ1VoNUpVTkZCRFhFIn0sImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLWNhbGwtcngiLCJob2xkZXJLZXkiOiJIVzh1WlVNY2xmdk5DSXRDTlFnQklhSCtRaE01aWdvVnkyVXNJS002VU1vPSIsImlzc3VlcktleSI6IkF0ZE53NHQzcFhtRWpDR0NNajVIMytVYlpTbnhxRCtCbkI3L3dGWk1PZHc9IiwibWF4RGVwdGgiOjAsIm5vdEJlZm9yZSI6IjIwMjYtMDEtMDFUMDA6MDA6MDBaIiwicGFyZW50IjpudWxsLCJ0b29scyI6eyJsYWJlbCI6eyJhcmdzIjp7Im5hbWUiOnsidHlwZSI6InJlZ2V4IiwicmVnZXgiOiJcXHB7THV9XFxwe0xsfSoifX19fX0sInNpZyI6IkpCeHppUkpuV2ZYQVFFZC83cFZYVUNUWkR6VG5lU01DaGduNnl6aTVSMzF2Y3BNN0kwNnpmaFlnVFRLMkpYcGwvS0swTGpyOWs1ZWVSVGs1UmV5U0NnPT0ifQ=="
+    ],
+    "ctx": {},
+    "description": "the grant record as received bytes, every non-ASCII code point escaped: admitted",
+    "expected": {
+      "decision": "allow",
+      "reason": "ok"
+    },
+    "id": "GCR10",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "argsB64": "eyJuYW1lIjoiQWIifQ==",
+    "at": "2026-06-01T00:00:00Z",
+    "chainB64": [
+      "eyJib2R5Ijp7ImNuZiI6eyJqa3QiOiJTSHdjeGpKQkJXZlQtdkNaZXBEdDhqV25aS05VUUFYQ1VoNUpVTkZCRFhFIn0sImNvbnRleHQiOnt9LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLWNhbGwtcngiLCJob2xkZXJLZXkiOiJIVzh1WlVNY2xmdk5DSXRDTlFnQklhSCtRaE01aWdvVnkyVXNJS002VU1vPSIsImlzc3VlcktleSI6IkF0ZE53NHQzcFhtRWpDR0NNajVIMytVYlpTbnhxRCtCbkI3L3dGWk1PZHc9IiwibWF4RGVwdGgiOjAsIm5vdEJlZm9yZSI6IjIwMjYtMDEtMDFUMDA6MDA6MDBaIiwicGFyZW50IjpudWxsLCJ0b29scyI6eyJsYWJlbCI6eyJhcmdzIjp7Im5hbWUiOnsidHlwZSI6InJlZ2V4IiwicmVnZXgiOiJcdWQ4MDBcXHB7TGx9KiJ9fX19fSwic2lnIjoiSkJ4emlSSm5XZlhBUUVkLzdwVlhVQ1RaRHpUbmVTTUNoZ242eXppNVIzMXZjcE03STA2emZoWWdUVEsySlhwbC9LSzBManI5azVlZVJUazVSZXlTQ2c9PSJ9"
+    ],
+    "ctx": {},
+    "description": "a grant record whose regex text holds an escaped lone surrogate: refused at admission",
+    "expected": {
+      "refused": "jcs_refused:StringNotScalar"
+    },
+    "id": "GCR11",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
     "args": {
       "name": "\ud835\udc00bc"
     },

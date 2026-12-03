@@ -24,8 +24,12 @@ from typing import Any
 
 # The constraint's definition (iregexp.py and iregexp.ts must agree with these).
 UNICODE = "18.0.0"
-MAX_PATTERN, MAX_DEPTH, MAX_QUANT_DIGITS, MAX_QUANT, MAX_POSITIONS = 1024, 32, 4, 1000, 4096
+MAX_PATTERN, MAX_DEPTH, MAX_QUANT_DIGITS, MAX_QUANT, MAX_POSITIONS, MAX_STATES = 1024, 32, 4, 1000, 4096, 8192
 WORK_BUDGET = 1 << 18
+# MAX_STATES patterns: the state count (rule in iregexp.py) is 1000 per (){0,1000} and 1 per ()?, so these two have
+# exactly MAX_STATES and MAX_STATES + 1 states and no position at all.
+AT_STATES = "(){0,1000}" * (MAX_STATES // 1000) + f"(){{0,{MAX_STATES % 1000}}}"
+OVER_STATES = AT_STATES + "()?"
 BAD = "constraint_regex_invalid"
 UNDECIDED = "undecided"
 NAMES = ["L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "S", "Sm", "Sc", "Sk", "So", "Z", "Zs", "Zl", "Zp", "C", "Cc", "Cf", "Cn", "Co"]
@@ -74,6 +78,21 @@ def _refused() -> list[tuple[str, str | list[list[Any]]]]:
         ("100000 open brackets, refused without a stack overflow", [["(", 100000]]),
         ("a lone surrogate in the pattern", "\ud800"),
         ("a lone low surrogate in the pattern", "a[\udc00]"),
+    ]
+    # Group R, states: an empty group or an empty branch has no position, but every copy a quantifier makes of it, and
+    # every branch, is a state the matcher walks. Each of these is under MAX_POSITIONS and over MAX_STATES.
+    out += [
+        ("an empty group repeated in a repeat: 1,001,000 states and no position", "((){0,1000}){0,1000}"),
+        ("three levels of repeats over an empty group: about 10^9 states", "(((){0,1000}){0,1000}){0,1000}"),
+        ("an empty alternation repeated in a repeat: 2,001,000 states", "((|){0,1000}){0,1000}"),
+        ("a starred repeat of an empty group in a repeat: 1,002,000 states", "(((){0,1000})*){0,1000}"),
+        ("500 empty branches repeated 1000 times: 501,000 states", [["(", 1], ["|", 500], ["){0,1000}", 1]]),
+        ("1,001,002 states over two positions under a star", "(((){0,1000}){0,1000}a)*"),
+        ("an empty group repeated in an exact repeat: 1,000,000 states", "((){0,1000}){1000}"),
+        ("an empty group repeated in an open repeat with a minimum: 9001 states", "((){0,1000}){9,}"),
+        ("a starred empty group repeated: 10,000 states", "((()*){0,1000}){5}"),
+        ("ten branches, nine empty, repeated 1000 times: 1000 positions and 10,000 states", "(a|||||||||){1000}"),
+        ("one state over the state limit, with no position", OVER_STATES),
     ]
     return out
 
@@ -184,6 +203,17 @@ def _check_cases() -> list[dict[str, Any]]:
     add("(a{1000}){4}", None, UNDECIDED, value_rep=[[a, b // 4000 + 1]])
     add("a*", None, True, value_rep=[[a, b // 2]])
     add("a*", None, UNDECIDED, value_rep=[[a, b // 2 + 1]])
+    # Group L, states: the budget counts states (a, a a, one SPLIT for the branch and one for the loop: 5), so a pattern
+    # with no position is budgeted too, and the pattern at exactly MAX_STATES is admitted.
+    add("(a|aa)*", None, True, value_rep=[[a, b // 5]])
+    add("(a|aa)*", None, UNDECIDED, value_rep=[[a, b // 5 + 1]])
+    add("(){0,1000}", "", True)
+    add("(){0,1000}", None, False, value_rep=[[a, b // 1000]])
+    add("(){0,1000}", None, UNDECIDED, value_rep=[[a, b // 1000 + 1]])
+    add(AT_STATES, "", True)
+    add(AT_STATES, None, False, value_rep=[[a, b // MAX_STATES]])
+    add(AT_STATES, None, UNDECIDED, value_rep=[[a, b // MAX_STATES + 1]])
+    add("(a|||||||||){819}", "a" * 3, True)
     return [{"regex": r, "expect": e, **({} if "value_rep" in x else {"value": v}), **x} for r, v, e, x in rows]
 
 
@@ -234,7 +264,7 @@ def vectors() -> dict[str, Any]:
     header = {
         "unicode": UNICODE, "table_sha256": table["table_sha256"], "max_pattern": MAX_PATTERN, "max_depth": MAX_DEPTH,
         "max_quant_digits": MAX_QUANT_DIGITS, "max_quant": MAX_QUANT, "max_positions": MAX_POSITIONS,
-        "work_budget": WORK_BUDGET, "names": NAMES,
+        "max_states": MAX_STATES, "work_budget": WORK_BUDGET, "names": NAMES,
     }
     checks = _check_cases() + _category_cases()
     cases: list[dict[str, Any]] = []

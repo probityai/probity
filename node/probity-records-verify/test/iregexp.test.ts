@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { CACHE_SIZE, CHAR_PROPS, MAX_DEPTH, MAX_PATTERN, MAX_POSITIONS, MAX_QUANT, MAX_QUANT_DIGITS, WORK_BUDGET, matches, problem } from "../src/iregexp.ts";
+import { CACHE_SIZE, CHAR_PROPS, Compiled, MAX_DEPTH, MAX_PATTERN, MAX_POSITIONS, MAX_QUANT, MAX_QUANT_DIGITS, MAX_STATES, Refused, WORK_BUDGET, compile, matches, problem, type Node } from "../src/iregexp.ts";
 import { IREGEXP_CATEGORIES, IREGEXP_SOURCE_SHA256, IREGEXP_TABLE_SHA256, IREGEXP_UNICODE } from "../src/iregexp-categories.ts";
 import { check, constraintProblem } from "../src/verify.ts";
 
@@ -44,7 +44,7 @@ test("the header repeats the definition", () => {
   assert.equal(header.unicode, "18.0.0");
   assert.equal(header.table_sha256, IREGEXP_TABLE_SHA256);
   assert.deepEqual([header.max_pattern, header.max_depth, header.max_quant_digits, header.max_quant], [MAX_PATTERN, MAX_DEPTH, MAX_QUANT_DIGITS, MAX_QUANT]);
-  assert.deepEqual([header.max_positions, header.work_budget], [MAX_POSITIONS, WORK_BUDGET]);
+  assert.deepEqual([header.max_positions, header.max_states, header.work_budget], [MAX_POSITIONS, MAX_STATES, WORK_BUDGET]);
   assert.deepEqual(header.names, CHAR_PROPS);
 });
 
@@ -90,6 +90,75 @@ test("adversarial patterns finish in linear time", () => {
   for (const [p, n] of [["(a|aa)*", WORK_BUDGET / 4], ["([\\p{L}a]|a)*", Math.floor(WORK_BUDGET / 3)], ["(a?){64}a{64}", Math.floor(WORK_BUDGET / 192)], ["(a*)*b", 40]] as [string, number][]) {
     const t = performance.now();
     matches(p, "a".repeat(n) + (p.endsWith("b") ? "c" : ""));
+    assert.ok(performance.now() - t < 5000, p);
+  }
+});
+
+// Patterns that are short, under MAX_POSITIONS and far over MAX_STATES: each must be refused before any state is built.
+const STATE_ATTACKS = [
+  "((){0,1000}){0,1000}", "(((){0,1000}){0,1000}){0,1000}", "((|){0,1000}){0,1000}", "(((){0,1000})*){0,1000}",
+  "(" + "|".repeat(500) + "){0,1000}", "(((){0,1000}){0,1000}a)*", "((){0,1000}){1000}", "((){0,1000}){9,}",
+  "((()*){0,1000}){5}", "(a|||||||||){1000}", "(".repeat(30) + "(){0,1000}" + "){0,1000}".repeat(30),
+];
+
+test("the state rule counts exactly the states the compiler builds, for every admitted vector pattern", () => {
+  const admitted = new Set(cases.filter((c) => c.op === "problem" && c.expect === null).map((c) => text(c, "regex") as string));
+  for (const p of admitted) {
+    const c = compile(p);
+    assert.equal(c.states, c.kinds.length - 1, p);
+    assert.ok(c.states <= MAX_STATES, p);
+  }
+});
+
+test("the state rule on each construct", () => {
+  const rows: [string, number][] = [
+    ["", 0], ["a", 1], ["ab", 2], ["a|b", 3], ["a||", 3], ["()", 0], ["(|)", 1], ["a*", 2], ["a+", 2], ["a?", 2],
+    ["()*", 1], ["(){0,1000}", 1000], ["a{3}", 3], ["a{2,5}", 8], ["a{0,}", 2], ["a{4,}", 5], ["(ab){3,}", 7],
+    ["(a|b){2}", 6], ["((){0,1000}){8}", 8000], ["(a|||||||||){819}", 8190],
+  ];
+  for (const [p, n] of rows) {
+    const c = compile(p);
+    assert.equal(c.states, n, p);
+    assert.equal(c.kinds.length - 1, n, p);
+  }
+});
+
+test("a pattern over the state limit is refused in milliseconds", () => {
+  for (const p of STATE_ATTACKS) {
+    const t = performance.now();
+    assert.equal(problem(p), "constraint_regex_invalid", p);
+    assert.equal(constraintProblem({ type: "regex", regex: p }), "constraint_regex_invalid", p);
+    assert.ok(performance.now() - t < 100, p);
+  }
+});
+
+test("the position limit still refuses what the state limit admits", () => {
+  for (const p of ["(a{1000}){5}", "a{1000}b{1000}c{1000}d{1000}e{1000}"]) assert.equal(problem(p), "constraint_regex_invalid", p);
+});
+
+test("the compiler refuses past the state limit even when the parse gate is skipped", () => {
+  const empty: Node = ["alt", [["seq", []]]];
+  const t = performance.now();
+  assert.throws(() => new Compiled(["rep", ["rep", empty, 0, 1000], 0, 1000], 0), Refused);
+  assert.ok(performance.now() - t < 500);
+  const parts: Node[] = Array.from({ length: Math.floor(MAX_STATES / 1000) }, (): Node => ["rep", empty, 0, 1000]);
+  parts.push(["rep", empty, 0, MAX_STATES % 1000]);
+  assert.equal(new Compiled(["seq", parts], MAX_STATES).kinds.length, MAX_STATES + 1);
+});
+
+test("the budget counts states, not positions", () => {
+  assert.equal(matches("(){0,1000}", "a".repeat(Math.floor(WORK_BUDGET / 1000))), false);
+  assert.equal(matches("(){0,1000}", "a".repeat(Math.floor(WORK_BUDGET / 1000) + 1)), null);
+  assert.equal(matches("(a|aa)*", "a".repeat(Math.floor(WORK_BUDGET / 5) + 1)), null);
+});
+
+test("a wide class costs one state step, not one step per member", () => {
+  const cjk = Array.from({ length: 900 }, (_, i) => String.fromCodePoint(0x4e00 + 2 * i)).join("");
+  for (const p of ["([^" + "\\p{L}".repeat(195) + "]?){1000}", "([^" + "b".repeat(900) + "]?){1000}", "([^" + cjk + "]?){1000}",
+    "([" + "\\P{Lu}\\P{Ll}".repeat(95) + "]?){1000}"]) {
+    const n = Math.floor(WORK_BUDGET / compile(p).states);
+    const t = performance.now();
+    assert.equal(matches(p, "1".repeat(n)), true, p);
     assert.ok(performance.now() - t < 5000, p);
   }
 });

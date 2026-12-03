@@ -64,7 +64,8 @@ def test_header_repeats_the_definition() -> None:
     assert HEADER["table_sha256"] == TABLE["table_sha256"]
     assert (HEADER["max_pattern"], HEADER["max_depth"], HEADER["max_quant_digits"], HEADER["max_quant"]) == (
         iregexp.MAX_PATTERN, iregexp.MAX_DEPTH, iregexp.MAX_QUANT_DIGITS, iregexp.MAX_QUANT)
-    assert (HEADER["max_positions"], HEADER["work_budget"]) == (iregexp.MAX_POSITIONS, iregexp.WORK_BUDGET)
+    assert (HEADER["max_positions"], HEADER["max_states"], HEADER["work_budget"]) == (
+        iregexp.MAX_POSITIONS, iregexp.MAX_STATES, iregexp.WORK_BUDGET)
     assert HEADER["names"] == iregexp.CHAR_PROPS
 
 
@@ -127,3 +128,76 @@ def test_adversarial_patterns_finish_in_linear_time(pattern: str, length: int) -
     started = time.perf_counter()
     iregexp.matches(pattern, "a" * length + ("c" if pattern.endswith("b") else ""))
     assert time.perf_counter() - started < 5.0  # the benchmark records the real time; this only catches a backtracker
+
+
+# Patterns that are short, under MAX_POSITIONS and far over MAX_STATES: each must be refused before any state is built.
+STATE_ATTACKS = [
+    "((){0,1000}){0,1000}", "(((){0,1000}){0,1000}){0,1000}", "((|){0,1000}){0,1000}", "(((){0,1000})*){0,1000}",
+    "(" + "|" * 500 + "){0,1000}", "(((){0,1000}){0,1000}a)*", "((){0,1000}){1000}", "((){0,1000}){9,}",
+    "((()*){0,1000}){5}", "(a|||||||||){1000}", "(" * 30 + "(){0,1000}" + "){0,1000}" * 30,
+]
+
+
+def admitted_patterns() -> list[str]:
+    return sorted({text(c, "regex") for c in CASES if c["op"] == "problem" and c["expect"] is None})
+
+
+def test_the_state_rule_counts_exactly_the_states_the_compiler_builds() -> None:
+    """atom 1; k branches add k - 1; x{n,m} is n*s + (m-n)*(s+1); x{n,} is max(n,1)*s + 1; x*, x+ and x? are s + 1."""
+    for pattern in admitted_patterns():
+        compiled = iregexp._compile(pattern)
+        assert compiled.states == len(compiled.kinds) - 1 <= iregexp.MAX_STATES, pattern
+
+
+@pytest.mark.parametrize(("pattern", "states"), [
+    ("", 0), ("a", 1), ("ab", 2), ("a|b", 3), ("a||", 3), ("()", 0), ("(|)", 1), ("a*", 2), ("a+", 2), ("a?", 2),
+    ("()*", 1), ("(){0,1000}", 1000), ("a{3}", 3), ("a{2,5}", 2 + 3 * 2), ("a{0,}", 2), ("a{4,}", 5), ("(ab){3,}", 7),
+    ("(a|b){2}", 6), ("((){0,1000}){8}", 8000), ("(a|||||||||){819}", 8190),
+])
+def test_the_state_rule_on_each_construct(pattern: str, states: int) -> None:
+    compiled = iregexp._compile(pattern)
+    assert compiled.states == states == len(compiled.kinds) - 1
+
+
+@pytest.mark.parametrize("pattern", STATE_ATTACKS)
+def test_a_pattern_over_the_state_limit_is_refused_in_milliseconds(pattern: str) -> None:
+    started = time.perf_counter()
+    assert iregexp.problem(pattern) == "constraint_regex_invalid"
+    assert constraints.problem({"type": "regex", "regex": pattern}) == "constraint_regex_invalid"
+    assert time.perf_counter() - started < 0.1
+
+
+def test_the_position_limit_still_refuses_what_the_state_limit_admits() -> None:
+    for pattern in ("(a{1000}){5}", "a{1000}b{1000}c{1000}d{1000}e{1000}"):
+        assert iregexp.problem(pattern) == "constraint_regex_invalid"
+
+
+def test_the_compiler_refuses_past_the_state_limit_even_when_the_parse_gate_is_skipped() -> None:
+    """The backstop: a tree the parser would refuse, handed straight to the compiler, stops at MAX_STATES."""
+    empty = ("alt", [("seq", [])])
+    tree = ("rep", ("rep", empty, 0, 1000), 0, 1000)
+    started = time.perf_counter()
+    with pytest.raises(iregexp._Refused):
+        iregexp._Compiled(tree, 0)
+    assert time.perf_counter() - started < 0.5
+    edge = ("seq", [("rep", empty, 0, 1000)] * (iregexp.MAX_STATES // 1000) + [("rep", empty, 0, iregexp.MAX_STATES % 1000)])
+    assert len(iregexp._Compiled(edge, iregexp.MAX_STATES).kinds) == iregexp.MAX_STATES + 1
+
+
+def test_the_budget_counts_states_not_positions() -> None:
+    assert iregexp.matches("(){0,1000}", "a" * (iregexp.WORK_BUDGET // 1000)) is False
+    assert iregexp.matches("(){0,1000}", "a" * (iregexp.WORK_BUDGET // 1000 + 1)) is None
+    assert iregexp.matches("(a|aa)*", "a" * (iregexp.WORK_BUDGET // 5 + 1)) is None
+
+
+@pytest.mark.parametrize("pattern", [
+    "([^" + r"\p{L}" * 195 + "]?){1000}", "([^" + "b" * 900 + "]?){1000}", "([^" + "".join(chr(0x4E00 + 2 * i) for i in range(900)) + "]?){1000}",
+    "([" + r"\P{Lu}\P{Ll}" * 95 + "]?){1000}",
+])
+def test_a_wide_class_costs_one_state_step_not_one_step_per_member(pattern: str) -> None:
+    """A class is one sorted range list and one category mask, so a step over it costs one lookup, whatever its width."""
+    compiled = iregexp._compile(pattern)
+    length = iregexp.WORK_BUDGET // compiled.states
+    started = time.perf_counter()
+    assert iregexp.matches(pattern, "1" * length) is True
+    assert time.perf_counter() - started < 5.0  # the benchmark records the real time; at the head this took ~130 s

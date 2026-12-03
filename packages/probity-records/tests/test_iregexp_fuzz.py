@@ -5,6 +5,11 @@ token, a flipped escape, a digit run), and values drawn from the pattern's own a
 boundaries. Every batch goes through JSON text both ways, so the decoders of the two runtimes are part of the test, and
 the Python twin is run on the decoded text. One Node child process answers a whole batch. A disagreement found here
 becomes a fixed vector in ``regex_vectors.py``.
+
+Equality alone cannot see a pattern on which both twins hang, so each draw also has two oracles of its own: ``problem``
+answers in bounded time, and an admitted pattern's state count is exactly what the compiler builds and at most
+``MAX_STATES``. Empty groups, empty branches and wide bounded repeats are drawn on purpose, since those are the shapes
+whose states outnumber their positions.
 """
 
 from __future__ import annotations
@@ -12,6 +17,7 @@ from __future__ import annotations
 import json
 import shutil
 import subprocess
+import time
 from pathlib import Path
 from typing import Any
 
@@ -37,8 +43,10 @@ cc_member = st.one_of(
 )
 char_class = st.tuples(st.booleans(), st.lists(cc_member, min_size=1, max_size=4), st.sampled_from(["", "-"]), st.booleans()).map(
     lambda t: "[" + ("^" if t[0] else "") + ("-" if t[3] and not t[2] else "") + "".join(t[1]) + t[2] + "]")
-atom_leaf = st.one_of(st.sampled_from(LITERALS), st.sampled_from(ESCAPES), st.sampled_from(PROPS), st.just("."), char_class)
-quantifier = st.sampled_from(["", "", "", "*", "+", "?", "{2}", "{0}", "{1,}", "{1,3}", "{0,2}", "{007}", "{1000}", "{3,2}", "{00001}"])
+atom_leaf = st.one_of(st.sampled_from(LITERALS), st.sampled_from(ESCAPES), st.sampled_from(PROPS), st.just("."), char_class,
+                      st.sampled_from(["()", "(|)", "(||)"]))
+quantifier = st.sampled_from(["", "", "", "*", "+", "?", "{2}", "{0}", "{1,}", "{1,3}", "{0,2}", "{007}", "{1000}", "{3,2}", "{00001}",
+                              "{0,1000}", "{0,500}", "{9,}", "{90}"])
 
 
 def pieces(inner: st.SearchStrategy[str]) -> st.SearchStrategy[str]:
@@ -78,8 +86,14 @@ def values(draw: st.DrawFn) -> str:
 
 
 def python_answer(regex: str, value: str) -> dict[str, Any]:
+    started = time.perf_counter()
     found = iregexp.problem(regex)
-    return {"problem": found, "matches": None if found else iregexp.matches(regex, value)}
+    assert time.perf_counter() - started < 2.0, regex
+    if found is not None:
+        return {"problem": found, "states": None, "matches": None}
+    compiled = iregexp._compile(regex)
+    assert compiled.states == len(compiled.kinds) - 1 <= iregexp.MAX_STATES, regex
+    return {"problem": None, "states": compiled.states, "matches": iregexp.matches(regex, value)}
 
 
 @settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
