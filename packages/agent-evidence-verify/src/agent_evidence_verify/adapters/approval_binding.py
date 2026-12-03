@@ -28,7 +28,9 @@ digest and expiry would accept.
   approval issued at or after that instant is refused (``key_retired``).
 
 This reader reads members more strictly than the reference reader and the
-TypeScript reader, and each rule below denies a record one of them allows:
+TypeScript reader. Most rules below deny a record one of them allows; the
+I-JSON rule turns a raise into a deny, and per-check typing changes which check
+names the reason, never allow into deny:
 
 * Each member is type-checked inside the check that first reads it, so the
   first failing check in contract order names the reason; a member of the wrong
@@ -46,10 +48,13 @@ TypeScript reader, and each rule below denies a record one of them allows:
 * Every instant is an RFC 3339 date-time with an explicit offset, at most six
   fraction digits, years 0001 to 9999 (the TypeScript reader's ``TIMESTAMP``
   grammar), read as integer microseconds since the epoch. A naive time names no
-  instant. ``graceSeconds`` is a JSON integer. Integer arithmetic cannot
-  overflow, so no instant or grace makes the reader raise.
+  instant. ``graceSeconds`` is a JSON integer from 0 to ``MAX_GRACE_SECONDS``
+  (366 days); a negative or larger grace is malformed. Integer arithmetic
+  cannot overflow, so no instant or grace makes the reader raise, and a valid
+  instant in year 9999 is judged like any other.
 * A document that is not I-JSON (a member named twice, an integer outside
-  +-(2**53 - 1)) is denied as ``approval_binding_malformed``, not raised.
+  +-(2**53 - 1)) is denied as ``approval_binding_malformed``; the other two
+  readers raise on it.
 
 The reference reader raises on most of these records, and the TypeScript reader
 coerces lookup keys with ``String()``, reads ``graceSeconds`` with ``Number()``,
@@ -86,6 +91,9 @@ PAYLOAD_FILE_UNSAFE = "payload_file_unsafe"
 MALFORMED = "approval_binding_malformed"
 MAX_RECORD_BYTES = 1 << 20
 MAX_PAYLOAD_BYTES = 1 << 24
+# The longest grace a policy release may declare: a year and a day. The contract states no bound;
+# this one is ours, and a grace outside 0..MAX_GRACE_SECONDS is malformed, never extended.
+MAX_GRACE_SECONDS = 366 * 86400
 CHECKS = (
     "contract_id_missing", "contract_id_unknown", "approval_not_cited", "approval_not_issued",
     "approval_id_ambiguous", "approval_request_completed_twice", "approval_not_granted",
@@ -159,9 +167,11 @@ def _when(value: Any) -> int:
     return seconds * _MICROS + int(fraction.ljust(6, "0"))
 
 
-def _seconds(value: Any, where: str) -> int:
-    if not isinstance(value, int) or isinstance(value, bool):
-        raise Malformed(f"{where}: expected a JSON integer")
+def _grace(value: Any) -> int:
+    if not isinstance(value, int) or isinstance(value, bool) or not (
+            0 <= value <= MAX_GRACE_SECONDS):
+        raise Malformed(f"policyRelease.graceSeconds: expected a JSON integer from 0 to "
+                        f"{MAX_GRACE_SECONDS}, got {value!r:.40}")
     return value
 
 
@@ -305,7 +315,7 @@ def _policy_release(record: dict[str, Any]) -> dict[str, Any]:
 
 def _served(record: dict[str, Any]) -> bool:
     release, decided = _policy_release(record), _when(record["decisionTime"])
-    grace = _seconds(release["graceSeconds"], "policyRelease.graceSeconds") * _MICROS
+    grace = _grace(release["graceSeconds"]) * _MICROS
     return _when(release["firstServedAt"]) <= decided <= _when(release["lastServedAt"]) + grace
 
 

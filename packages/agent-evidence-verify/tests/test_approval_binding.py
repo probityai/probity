@@ -303,32 +303,34 @@ def test_a_string_effect_key_is_looked_up(edit, expected, tmp_path: Path) -> Non
 
 # F2: graceSeconds is a JSON integer and instants are integer microseconds, so no grace and no
 # far-future instant makes the reader raise; the TypeScript reader allows the far-future records.
-@pytest.mark.parametrize("grace", [1e300, 1e12, -1e15, 300.0, "300", True, None],
+@pytest.mark.parametrize("grace", [1e300, 1e12, -1e15, 300.0, "300", True, None, -1,
+                                   ab.MAX_GRACE_SECONDS + 1, 2 ** 53 - 1],
                          ids=["1e300", "1e12", "negative-huge", "integral-float", "string", "bool",
-                              "null"])
-def test_a_grace_that_is_not_a_json_integer_is_malformed(grace: Any, tmp_path: Path) -> None:
+                              "null", "negative", "past-the-bound", "max-safe-integer"])
+def test_a_grace_outside_the_declared_integer_range_is_malformed(
+        grace: Any, tmp_path: Path) -> None:
     assert _judged(tmp_path, _set("policyRelease.graceSeconds", grace)) == (ab.DENY, ab.MALFORMED)
 
 
 @pytest.mark.parametrize("edit", [
     _set("policyRelease.lastServedAt", "9999-12-31T23:59:59Z"),
     _set("approval.expiresAt", "9999-12-31T23:59:59Z"),
-    _set("policyRelease.graceSeconds", 2 ** 53 - 1),
+    _set("policyRelease.graceSeconds", ab.MAX_GRACE_SECONDS),
     _set("policyRelease.graceSeconds", 0),
     _both(_set("approval.expiresAt", "9999-12-31T23:59:59.999999Z"),
           _set("policyRelease.lastServedAt", "9999-12-31T23:59:59.999999Z"),
-          _set("policyRelease.graceSeconds", 2 ** 53 - 1)),
-], ids=["last-served-9999", "expires-9999", "grace-max-safe", "grace-zero", "all-far-future"])
+          _set("policyRelease.graceSeconds", ab.MAX_GRACE_SECONDS)),
+], ids=["last-served-9999", "expires-9999", "grace-at-the-bound", "grace-zero", "all-far-future"])
 def test_a_far_future_instant_or_a_large_grace_is_judged_not_raised(edit, tmp_path: Path) -> None:
     assert _judged(tmp_path, edit) == (ab.ALLOW, ab.ACCEPTED)
 
 
-def test_a_grace_past_any_json_integer_does_not_overflow() -> None:
+def test_a_grace_past_any_json_integer_is_malformed_not_raised() -> None:
     record, used = _record()
-    record["policyRelease"]["graceSeconds"] = 10 ** 30
-    assert ab.first_failure(record, used) is None
-    record["policyRelease"]["graceSeconds"] = -(10 ** 30)
-    assert ab.first_failure(record, used) == "release_not_served_at_decision"
+    for grace in (10 ** 30, -(10 ** 30)):
+        record["policyRelease"]["graceSeconds"] = grace
+        with pytest.raises(ab.Malformed):
+            ab.first_failure(record, used)
 
 
 # F3: every instant is RFC 3339 with an offset, the TypeScript reader's TIMESTAMP grammar.

@@ -203,14 +203,14 @@ reference reader, `contract_id_missing` to `release_not_served_at_decision`, and
 once, the outcome is a grant, the enforcement mode is `enforce`, every transition naming the approval has a status
 the contract defines, and a key listed in `retiredKeys` signed before the earliest instant any entry retires it.
 
-This reader is stricter than the reference reader and the TypeScript reader on records outside the corpus, and each
-rule denies a record one of them allows. A member is type-checked in the check that first reads it, so the first
+This reader is stricter than the reference reader and the TypeScript reader on records outside the corpus: most of
+these rules deny a record one of them allows, and per-check typing changes which check names the reason. A member is type-checked in the check that first reads it, so the first
 failing check in contract order names the reason, and a member of the wrong JSON type is denied there as
 `approval_binding_malformed`: registers are lists, `trustedKeys`, `retiredKeys`, `effectRegistry` and
 `policyRelease` are objects, and every identifier a check looks something up by (`approvalId`, `requestId`,
 `approver`, `keyId`, a retired entry's `keyId`, a renewal's predecessor identifier, `effectKey`) is a non-empty
 string. Every instant is RFC 3339 with an explicit offset and at most six fraction digits, compared as integer
-microseconds, and `graceSeconds` is a JSON integer. A `payloadFile` must be a plain file name naming a regular file of
+microseconds, and `graceSeconds` is a JSON integer from 0 to 31622400 (366 days). A `payloadFile` must be a plain file name naming a regular file of
 at most 16 MiB in the record's directory, opened without following a symbolic link; any other is denied
 `payload_file_unsafe` and never read, and there is no default name. The TypeScript reader still coerces lookup keys
 with `String()`, reads `graceSeconds` with `Number()`, searches a string register by substring and defaults the

@@ -12,15 +12,17 @@
   `retiredKeys`. All 47 members of `vectors-approval-binding` at agent-evidence-vectors 0.39.0 agree; the copy of the
   0.37 corpus in `tests/data/approval-binding` is gone, and the tests read the pinned release.
 - `approval-binding/v1` reads hostile records more strictly than the reference reader and the TypeScript reader in
-  `node/probity-records-verify`, and each rule denies a record at least one of them allows. 0.11.0 allowed a record
+  `node/probity-records-verify`. Most of these rules deny a record one of them allows; the I-JSON rule turns their
+  raise into a deny, and per-check typing changes which check names the reason. 0.11.0 allowed a record
   whose `use.effectKey` was a number or a boolean even when the effect registry held that key as `CONSUMED` (JSON
   object keys are strings, so the lookup never matched and `effect_already_closed` was skipped); every identifier a
   check looks something up by (`approvalId`, `requestId`, `approver`, `keyId`, a retired entry's `keyId`, a renewal's
   predecessor identifier, `effectKey`) must now be a non-empty string. Every instant must be RFC 3339 with an
   explicit offset and at most six fraction digits, the TypeScript reader's grammar; 0.11.0 read naive times, the
   basic format, week dates and other `datetime.fromisoformat` spellings. Instants are integer microseconds and
-  `graceSeconds` must be a JSON integer, so a grace of `1e300` or a `lastServedAt` in year 9999 no longer raises
-  `OverflowError`, which stopped corpus mode with no line for any member. A member's type is checked in the check
+  `graceSeconds` must be a JSON integer from 0 to 31622400 (366 days), so a grace of `1e300` is denied and a
+  `lastServedAt` in year 9999 is judged, where both raised `OverflowError` and stopped corpus mode with no line for any
+  member. A member's type is checked in the check
   that first reads it, so an earlier check in contract order names the reason. A register must be a list and
   `trustedKeys`, `retiredKeys`, `effectRegistry` and `policyRelease` objects; a member of another type, and a
   document that is not I-JSON, is denied `approval_binding_malformed`. A `payloadFile` must be a plain file name
