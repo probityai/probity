@@ -87,9 +87,11 @@ test("the cache is bounded and a miss changes nothing", () => {
 });
 
 test("adversarial patterns finish in linear time", () => {
-  for (const [p, n] of [["(a|aa)*", WORK_BUDGET / 4], ["([\\p{L}a]|a)*", Math.floor(WORK_BUDGET / 3)], ["(a?){64}a{64}", Math.floor(WORK_BUDGET / 192)], ["(a*)*b", 40]] as [string, number][]) {
+  // Each runs on the longest value the budget admits (one code point less for the trailing c), so the matcher runs.
+  for (const p of ["(a|aa)*", "([\\p{L}a]|a)*", "(a?){64}a{64}", "(a*)*b"]) {
+    const n = Math.floor(WORK_BUDGET / compile(p).states) - 1;
     const t = performance.now();
-    matches(p, "a".repeat(n) + (p.endsWith("b") ? "c" : ""));
+    assert.notEqual(matches(p, "a".repeat(n) + (p.endsWith("b") ? "c" : "")), null, p);
     assert.ok(performance.now() - t < 5000, p);
   }
 });

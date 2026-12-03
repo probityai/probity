@@ -119,14 +119,12 @@ def test_the_cache_is_bounded_and_a_miss_changes_nothing() -> None:
     assert iregexp.matches("x0", "x0") is True  # evicted: recompiled, same verdict
 
 
-@pytest.mark.parametrize(
-    ("pattern", "length"),
-    [("(a|aa)*", iregexp.WORK_BUDGET // 4), (r"([\p{L}a]|a)*", iregexp.WORK_BUDGET // 3),
-     ("(a?){64}a{64}", iregexp.WORK_BUDGET // 192), ("(a*)*b", 40)],
-)
-def test_adversarial_patterns_finish_in_linear_time(pattern: str, length: int) -> None:
+@pytest.mark.parametrize("pattern", ["(a|aa)*", r"([\p{L}a]|a)*", "(a?){64}a{64}", "(a*)*b"])
+def test_adversarial_patterns_finish_in_linear_time(pattern: str) -> None:
+    """Each runs on the longest value the budget admits (one code point less for the trailing c), so the matcher runs."""
+    length = iregexp.WORK_BUDGET // iregexp._compile(pattern).states - 1
     started = time.perf_counter()
-    iregexp.matches(pattern, "a" * length + ("c" if pattern.endswith("b") else ""))
+    assert iregexp.matches(pattern, "a" * length + ("c" if pattern.endswith("b") else "")) is not None
     assert time.perf_counter() - started < 5.0  # the benchmark records the real time; this only catches a backtracker
 
 
