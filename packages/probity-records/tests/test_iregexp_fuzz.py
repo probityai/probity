@@ -141,7 +141,7 @@ _SPEC = importlib.util.spec_from_file_location("iregexp_r2_reference", PKG / "te
 assert _SPEC is not None and _SPEC.loader is not None
 R2: Any = importlib.util.module_from_spec(_SPEC)
 _SPEC.loader.exec_module(R2)
-R2_STATES = 200_000  # the largest round 2 compile the reference runs (a fraction of a second)
+R2_STATES = 200_000  # the largest round 2 compile (states, and compiler visits) the reference runs
 
 
 def reference(pattern: str, value: str) -> bool:
@@ -153,55 +153,62 @@ def reference(pattern: str, value: str) -> bool:
 
 
 class R2Parser(iregexp._Parser):
-    """Round 2's count, with no rewrite and no limit: a test-only reference for which patterns round 4 moved."""
+    """Round 2's count, with no rewrite and no limit: a test-only reference for which patterns round 4 moved. Each
+    production returns (visits, positions, states): visits are the calls round 2's compiler makes on the subtree, which
+    bound how long the round 2 engine takes to compile it (a node that is not a group counts one)."""
 
     def alt(self, depth: int) -> tuple[Any, int, int]:
-        branches: list[Any] = []
-        pos = states = 0
+        visits, pos, states, first = 1, 0, 0, True
         while True:
-            node, p, s = self.seq(depth)
-            states += s + (1 if branches else 0)
-            branches.append(node)
+            v, p, s = self.seq(depth)
+            states += s + (0 if first else 1)
+            first = False
+            visits += v
             pos += p
             if self.peek() != ord("|"):
-                return ("alt", branches), pos, states
+                return visits, pos, states
             self.i += 1
 
     def seq(self, depth: int) -> tuple[Any, int, int]:
-        items: list[Any] = []
-        pos = states = 0
+        visits, pos, states = 1, 0, 0
         while self.peek() not in (None, ord("|"), ord(")")):
-            node, p, s = self.piece(depth)
-            items.append(node)
+            v, p, s = self.piece(depth)
+            visits += v
             pos += p
             states += s
-        return ("seq", items), pos, states
+        return visits, pos, states
 
     def piece(self, depth: int) -> tuple[Any, int, int]:
         node, p, s = self.atom(depth)
+        v = node if isinstance(node, int) else 1
         c = self.peek()
         if c in (ord("*"), ord("+"), ord("?")):
             self.i += 1
-            return node, p + 1, s + 1
+            return v + 1, p + 1, s + 1
         if c != ord("{"):
-            return node, p, s
+            return v, p, s
         self.i += 1
         lo, hi = self.quantity()
         if hi is None:
-            return node, p * (lo + 1), max(lo, 1) * s + 1
-        return node, p * hi, lo * s + (hi - lo) * (s + 1)
+            return 1 + max(lo, 1) * v, p * (lo + 1), max(lo, 1) * s + 1
+        return 1 + hi * v, p * hi, lo * s + (hi - lo) * (s + 1)
 
 
-def r2_count(pattern: str) -> tuple[int, int] | None:
-    """Round 2's (positions, states) for a pattern the grammar reads, else None."""
+def r2_count(pattern: str) -> tuple[int, int, int] | None:
+    """Round 2's (positions, states, compile visits) for a pattern the grammar reads, else None."""
     if any(0xD800 <= ord(c) <= 0xDFFF for c in pattern) or len(pattern) > iregexp.MAX_PATTERN:
         return None
     parser = R2Parser([ord(c) for c in pattern])
     try:
-        _, pos, states = parser.alt(0)
+        visits, pos, states = parser.alt(0)
     except iregexp._Refused:
         return None
-    return (pos, states) if parser.peek() is None else None
+    return (pos, states, visits) if parser.peek() is None else None
+
+
+def r2_runs(old: tuple[int, int, int] | None) -> bool:
+    """Whether the round 2 engine compiles the pattern in well under a second (states and visits both bounded)."""
+    return old is not None and old[1] <= R2_STATES and old[2] <= R2_STATES
 
 
 @settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
@@ -219,7 +226,7 @@ def test_round_4_moves_only_refusals_and_each_mover_keeps_its_language(batch: li
         if r2_admits:
             assert now is None, regex
         elif now is None:
-            movers.append({"regex": regex, "value": value, "small": old[1] <= R2_STATES})
+            movers.append({"regex": regex, "value": value, "small": r2_runs(old)})
     if not movers:
         return
     theirs = run_node(CHILD, [{"regex": m["regex"], "value": m["value"]} for m in movers])
@@ -245,8 +252,7 @@ def test_moved_patterns_agree_with_the_reference_in_both_twins(drawn: list[str])
             assert ours["matches"] is None, d
             continue
         assert ours["matches"] is reference(d["regex"], value), d
-        old = r2_count(d["regex"])
-        if old is not None and old[1] <= R2_STATES:
+        if r2_runs(r2_count(d["regex"])):
             assert ours["matches"] is R2.matches(d["regex"], value), d
         if d["regex"] in HOST_REFERENCE:
             assert ours["matches"] is (re.fullmatch(d["regex"], value) is not None), d
