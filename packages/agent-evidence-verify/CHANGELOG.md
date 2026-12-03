@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.12.0 (unreleased)
 
 - `approval-binding/v1` runs the 22 checks of the published reference reader in its order, where it ran 16.
   0.11.0 allowed four records the published corpus denies (an approval the server never issued, a request answered
