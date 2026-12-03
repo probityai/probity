@@ -31,6 +31,9 @@ REASONS: Final = frozenset({"no_passport_issued", "no_active_passport", "withdra
                             "governance_withdrawn", "revision_withdrawn", "unresolved_identity", "ambiguous_identity",
                             "binding_revoked", "parent_revoked"})  # fmt: skip
 _ABSOLUTE_URI: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:[^\s]+")
+#: RFC 3986 section 3.4: the characters a query component holds. ``#`` ends it and ``[``, ``]`` belong to the host, so a
+#: query holding any of them, or any character outside the URI set, is not one this responder reads.
+_QUERY: Final = re.compile(r"[A-Za-z0-9\-._~!$&'()*+,;=:@/?%]+")
 _BY_SUBJECT: Final = frozenset({"subject"})
 _BY_IDENTITY: Final = frozenset({"authority", "identifier"})
 
@@ -94,7 +97,7 @@ def parameters(query: str) -> dict[str, str] | None:
     None when it is not one: an empty member, a member without ``=``, an empty value, a name or value that does not
     percent-decode (``percent_decoded``), or a name that appears twice. Reading the wire form here, rather than a
     mapping a framework built, is what makes a repeated parameter a 400: a mapping has already kept one of the two."""
-    if not isinstance(query, str) or not query:
+    if not isinstance(query, str) or not _QUERY.fullmatch(query):
         return None
     found: dict[str, str] = {}
     for member in query.split("&"):

@@ -89,7 +89,7 @@ def jws(passport: dict[str, Any], header: dict[str, Any] | bytes, key: ec.Ellipt
 
 
 def raw_of(passport: dict[str, Any], key: ec.EllipticCurvePrivateKey = KEY) -> bytes:
-    return json.dumps(ap.sign(passport, key, "k1")).encode()
+    return json.dumps(ap.sign(passport, key, "k1", now_us=NOW)).encode()
 
 
 def answer(subject: str | None = "alice", _received: int = NOW, **over: Any) -> pc.Response:
@@ -145,7 +145,7 @@ def test_the_issuer_canonical_form_and_content_hash_match_the_suite(vector: dict
 def test_signing_p01_reproduces_its_canonical_form_and_verifies() -> None:
     p01 = _suite()["vectors"][0]
     unsigned = {k: v for k, v in p01["input"]["passport"].items() if k != "signatures"}
-    signed = ap.sign(unsigned, KEY, "k1")
+    signed = ap.sign(unsigned, KEY, "k1", now_us=NOW)
     assert canonical({k: v for k, v in signed.items() if k != "signatures"}).decode() == p01["expected"]["canonical"]
     verdict = check(json.dumps(signed).encode(), revocation=answer(p01["input"]["passport"]["subject"]))
     assert got(verdict) == ("accept", "revocation")
@@ -188,7 +188,7 @@ def test_a_denied_verdict_attributes_no_one() -> None:
         "kid-nonchar", "lone-surrogate"])  # fmt: skip
 def test_sign_refuses_what_the_verifier_would_reject(passport: dict[str, Any], kid: str, typ: str) -> None:
     with pytest.raises(ValueError):
-        ap.sign(passport, KEY, kid, typ)
+        ap.sign(passport, KEY, kid, typ, now_us=NOW)
 
 
 @pytest.mark.parametrize("over", [
@@ -202,26 +202,26 @@ def test_sign_refuses_what_the_verifier_would_reject(passport: dict[str, Any], k
 ], ids=["other-subject", "http", "dot-segment", "no-query", "no-mechanism", "parent-other-issuer", "parent-empty"])
 def test_sign_refuses_a_passport_every_verifier_would_deny(over: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
-        ap.sign(body(**over), KEY, "k1")
+        ap.sign(body(**over), KEY, "k1", now_us=NOW)
 
 
 def test_sign_accepts_a_status_uri_on_a_responder_the_verifier_configures() -> None:
-    signed = ap.sign(body(status={"revocation_check": {"uri": RESPONDER + "?subject={subject}"}}), KEY, "k1")
+    signed = ap.sign(body(status={"revocation_check": {"uri": RESPONDER + "?subject={subject}"}}), KEY, "k1", now_us=NOW)
     assert got(check(json.dumps(signed).encode(), anchors(responders=(RESPONDER,)))) == ("accept", "revocation")
     assert got(check(json.dumps(signed).encode())) == ("deny", "status")
 
 
 def test_sign_refuses_a_key_off_p256() -> None:
     with pytest.raises(ValueError):
-        ap.sign(body(), ec.generate_private_key(ec.SECP384R1()), "k1")
+        ap.sign(body(), ec.generate_private_key(ec.SECP384R1()), "k1", now_us=NOW)
     with pytest.raises(ValueError):
-        ap.sign(body(), "not a key", "k1")  # type: ignore[arg-type]
+        ap.sign(body(), "not a key", "k1", now_us=NOW)  # type: ignore[arg-type]
 
 
 @pytest.mark.parametrize("typ", ["ai-passport+jws", "AI-Passport+JWS", "application/ai-passport+jws", "JOSE",
                                  "application/jose"])  # fmt: skip
 def test_every_section_4_typ_signs_and_verifies(typ: str) -> None:
-    assert got(check(json.dumps(ap.sign(body(), KEY, "k1", typ)).encode())) == ("accept", "revocation")
+    assert got(check(json.dumps(ap.sign(body(), KEY, "k1", typ, now_us=NOW)).encode())) == ("accept", "revocation")
 
 
 # --- the protected header ---------------------------------------------------------------------------------------------
@@ -269,7 +269,7 @@ def test_a_signature_entry_with_other_members_is_refused(entry: dict[str, Any]) 
 
 
 def test_exactly_one_signature() -> None:
-    signed = ap.sign(body(), KEY, "k1")
+    signed = ap.sign(body(), KEY, "k1", now_us=NOW)
     signed["signatures"] = signed["signatures"] * 2
     assert got(check(json.dumps(signed).encode())) == ("reject", "signature")
     signed["signatures"] = []
@@ -278,7 +278,7 @@ def test_exactly_one_signature() -> None:
 
 @pytest.mark.parametrize("change", ["padded", "standard-alphabet", "short"])
 def test_a_signature_in_another_spelling_is_refused(change: str) -> None:
-    signed = ap.sign(body(), KEY, "k1")
+    signed = ap.sign(body(), KEY, "k1", now_us=NOW)
     sig = signed["signatures"][0]["signature"]
     sig = {"padded": sig + "=", "standard-alphabet": sig.replace("-", "+").replace("_", "/") + "+",
            "short": sig[:-4]}[change]  # fmt: skip
@@ -318,7 +318,7 @@ def test_bytes_that_are_not_one_bounded_i_json_object_are_refused(raw: bytes) ->
 
 
 def test_a_received_value_that_is_not_bytes_is_refused() -> None:
-    assert got(check(json.dumps(ap.sign(body(), KEY, "k1")))) == ("reject", "signature")  # type: ignore[arg-type]
+    assert got(check(json.dumps(ap.sign(body(), KEY, "k1", now_us=NOW)))) == ("reject", "signature")  # type: ignore[arg-type]
 
 
 def test_a_nesting_deeper_than_the_walk_is_refused() -> None:
@@ -712,3 +712,89 @@ def test_a_jwks_entry_that_is_not_one_p256_public_key_is_refused(jwks: Any) -> N
 
 def test_ranked_applies_one_order_to_each_authority() -> None:
     assert ap.ranked([ISS, ISS2], [AUTH, "https://b.example"]) == {AUTH: (ISS, ISS2), "https://b.example": (ISS, ISS2)}
+
+
+# --- verify round 1 repairs: each probe input of the r1 verdict is a test ---------------------------------------------
+
+
+@pytest.mark.parametrize("path", ["/revocation/..;/admin", "/revocation/..%3b/admin", "/revocation/..%3B/admin",
+                                  "/revocation/%252e%252e/admin", "/revocation/%c0%ae%c0%ae/admin", "/revocation;x/a",
+                                  "/revocation/a%20b", "/revocation/a@b", "/revocation/a:b", "/revocation/a!b",
+                                  "/revocation/%41"])  # fmt: skip
+def test_a_status_path_outside_the_unreserved_allowlist_denies(path: str) -> None:
+    uri = "https://status.example.net" + path + "?subject={subject}"
+    raw = jws(body(status={"revocation_check": {"uri": uri}}), {"alg": "ES256", "kid": "k1"})
+    assert got(check(raw, anchors(responders=(RESPONDER,)))) == ("deny", "status")
+
+
+@pytest.mark.parametrize("prefix", ["https://status.example.net/revocation;x", "https://status.example.net/a%2Fb",
+                                    "https://status.example.net/..;", "https://status.example.net/a%41"])  # fmt: skip
+def test_a_responder_prefix_outside_the_allowlist_is_refused_when_built(prefix: str) -> None:
+    with pytest.raises(ap.AnchorsInvalid):
+        anchors(responders=(prefix,))
+
+
+def test_a_responder_prefix_with_a_trailing_slash_matches_its_segments() -> None:
+    raw = raw_of(body(status={"revocation_check": {"uri": RESPONDER + "/v1?subject={subject}"}}))
+    assert got(check(raw, anchors(responders=(RESPONDER + "/",)))) == ("accept", "revocation")
+
+
+def test_sign_refuses_a_window_that_has_ended() -> None:
+    passport = body(valid_from="2000-01-01T00:00:00Z", valid_to="2000-01-02T00:00:00Z")
+    with pytest.raises(ValueError):
+        ap.sign(passport, KEY, "k1", now_us=NOW)
+    with pytest.raises(ValueError):
+        ap.sign(body(), KEY, "k1", now_us=micros("2026-12-30T00:00:00Z"))
+    with pytest.raises(TypeError):
+        ap.sign(body(), KEY, "k1", now_us=float(NOW))  # type: ignore[arg-type]
+
+
+def test_sign_accepts_a_window_that_has_not_started() -> None:
+    signed = ap.sign(body(valid_from="2026-11-01T00:00:00Z"), KEY, "k1", now_us=NOW)
+    assert got(check(json.dumps(signed).encode())) == ("reject", "validity")
+
+
+@pytest.mark.parametrize("member, value", [("subject", "s" * 2049), ("issuer", ISS + "/" + "i" * 2048)])
+def test_a_subject_or_issuer_beyond_the_caller_rules_bound_rejects_at_members(member: str, value: str) -> None:
+    with pytest.raises(ValueError):
+        ap.sign(body(**{member: value}), KEY, "k1", now_us=NOW)
+    a = ap.Anchors({value: ap.IssuerAnchor(value, {"k1": PUB})}) if member == "issuer" else anchors()
+    raw = jws(body(**{member: value}), {"alg": "ES256", "kid": "k1"})
+    assert got(check(raw, a, revocation=answer(value if member == "subject" else "alice"))) == ("reject", "members")
+
+
+def test_a_subject_at_the_bound_is_read() -> None:
+    subject = "s" * 2048
+    assert got(check(raw_of(body(subject=subject)), revocation=answer(subject))) == ("accept", "revocation")
+
+
+@pytest.mark.parametrize("presenter", [ap.Presenter(AUTH, "i" * 2049), ap.Presenter(AUTH + "/" + "a" * 2048, "x")],
+                         ids=["identifier", "authority"])  # fmt: skip
+def test_a_presenter_field_beyond_the_bound_denies_at_bindings(presenter: ap.Presenter) -> None:
+    assert got(check(raw_of(body()), presenter=presenter)) == ("deny", "bindings")
+
+
+@pytest.mark.parametrize("received", [None, 1.5, "now"])
+def test_a_revocation_answer_with_no_integer_receipt_time_denies_and_never_raises(received: Any) -> None:
+    response = pc.Response(200, GOOD.body, (), (), received)
+    assert got(check(raw_of(body()), revocation=response)) == ("deny", "revocation")
+
+
+@pytest.mark.parametrize("spelling", [b"0.1", b"0.10000000000000000001", b"0.1000000000000000055511151231257827021181583404541015625",
+                                      b"1e-1", b"0.10e0"])  # fmt: skip
+def test_jcs_reads_every_spelling_of_one_double_as_the_signed_value(spelling: bytes) -> None:
+    """RFC 8785 by design: the verified value is the parsed double. This is the documented behaviour, not a refusal."""
+    raw = raw_of(body(x=0.1)).replace(b'"x": 0.1', b'"x": ' + spelling)
+    verdict = check(raw)
+    assert got(verdict) == ("accept", "revocation") and verdict.passport is not None and verdict.passport["x"] == 0.1
+
+
+def test_an_inexact_spelling_below_the_bound_reads_as_the_signed_integer() -> None:
+    raw = raw_of(body(x=9007199254740991)).replace(b'"x": 9007199254740991', b'"x": 9007199254740991.4')
+    assert got(check(raw)) == ("accept", "revocation")
+
+
+@pytest.mark.parametrize("number", [b"9007199254740991.5", b"9007199254740992.0", b"9007199254740993", b"1e16"])
+def test_a_spelling_at_or_beyond_the_bound_rejects(number: bytes) -> None:
+    raw = raw_of(body(x=1)).replace(b'"x": 1', b'"x": ' + number)
+    assert got(check(raw)) == ("reject", "signature")

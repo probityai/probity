@@ -87,7 +87,8 @@ def body_of(query: str, records: dict[str, ar.Subject] | None = None, **kw: Any)
     "authority=https%3A%2F%2Fidp.example.net%2Ftenant-42&identifier=a1&identifier=a1", "", "subject", "subject=",
     "subject=alice&", "&subject=alice", "subject=al%ZZ", "subject=al%", "subject=%ff", "subject=a b", "subject=é",
     "subject=alice&authority=x&identifier=y", "authority=https%3A%2F%2Fidp.example.net", "identifier=a1", "x=1",
-    "=alice",
+    "=alice", "subject=c#frag", "subject=c%23x#", "subject=[c]", "subject=c&%73ubject=c", "subject=x%2",
+    "subject=%c0%ae", "SUBJECT=c", "subject=c&authority=x",
 ])  # fmt: skip
 def test_a_request_outside_section_4_is_400(query: str) -> None:
     reply = ar.answer(_records(), query, NOW)
@@ -218,3 +219,10 @@ def test_a_revoked_child_keeps_its_own_reason_over_its_parents() -> None:
     records = {"child": ar.Subject((ar.Issued(1),), 4, row, parent="p"),
                "p": ar.Subject((ar.Issued(1),), 7, (ar.Revocation("governance_withdrawn", T0 - S),))}  # fmt: skip
     assert body_of("subject=child", records)[1]["reason"] == "withdrawn_by_operator"
+
+
+@pytest.mark.parametrize("query, subject", [("subject=x%20y", "x y"), ("subject=c;subject=d", "c;subject=d"),
+                                            ("subject=%00", "\x00"), ("subject=c%23frag", "c#frag")])  # fmt: skip
+def test_a_query_value_is_read_whole_and_decoded_once(query: str, subject: str) -> None:
+    status, got = body_of(query)
+    assert status == 200 and got["subject"] == subject

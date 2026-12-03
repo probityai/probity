@@ -67,10 +67,12 @@ MAX_PASSPORT_BYTES: Final = 1 << 20
 MAX_HEADER_BYTES: Final = 4096
 #: I-JSON (RFC 7493 section 2.2): the integers IEEE 754 double precision represents exactly.
 MAX_INT: Final = 2**53 - 1
-#: The magnitude from which a double no longer holds every integer. A number at or above it is refused whatever its
-#: spelling: ``9007199254740993.0`` parses to the double 2^53, so a signature over the canonical form would verify a
-#: value other than the received text for any reader that keeps the decimal. This refuses ``1e20`` too, deliberately:
-#: no member of a Passport carries such a number.
+#: The magnitude from which a double no longer holds every integer. A number at or above it is refused, as an integer
+#: or a float, so a reader that parses integers exactly and one that parses doubles read the same value for every
+#: number this verifier admits (I-JSON, RFC 7493 section 2.2). It does NOT make the received text the signed text:
+#: RFC 8785 canonicalizes the parsed double, so ``0.1``, ``1e-1`` and ``0.10000000000000000001`` share one canonical
+#: form, and a reader that keeps the decimal text of a received Passport may see a spelling the issuer never wrote.
+#: The verified value is the parsed one, handed to policy as ``Verdict.passport`` (section 4, last rule).
 FLOAT_BOUND: Final = float(2**53)
 
 SCHEMA_VERSION: Final = "1"
@@ -89,9 +91,10 @@ _ABSOLUTE_URI: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:[^\s]+")
 #: The characters RFC 3986 allows in a URI. ``urlsplit`` silently drops tab, CR and LF, so a URI holding any character
 #: outside this set is refused before it is split rather than read as another URI.
 _URI_CHARS: Final = re.compile(r"[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+")
-#: A path that could name a place other than its spelling: a dot segment, or a percent-encoded ``.``, ``/`` or ``\``
-#: (RFC 3986 section 3.3, 6.2.2.2), or a backslash some servers read as ``/``.
-_PATH_ESCAPE: Final = re.compile(r"%(?:2[eEfF]|5[cC])|\\")
+#: A path segment this verifier calls: RFC 3986 unreserved characters only. An allowlist, because every blocklist of
+#: spellings a server normalizes into ``..`` has missed one (``..;``, ``..%3b``, ``%252e%252e``, ``%c0%ae``): no ``%``,
+#: no ``;``, no sub-delimiter, nothing a server may decode or strip.
+_SEGMENT: Final = re.compile(r"[A-Za-z0-9\-._~]*")
 _PERCENT_BAD: Final = re.compile(r"%(?![0-9A-Fa-f]{2})")
 #: Section 7: the template token RFC 6570 simple expansion replaces with the percent-encoded subject.
 SUBJECT_TOKEN: Final = "{subject}"
@@ -322,12 +325,14 @@ def _origin(url: Any) -> tuple[str, str, int] | None:
 
 
 def _plain_path(path: str) -> bool:
-    """A path that names only its spelling: no dot segment, no percent-encoded ``.``, ``/`` or ``\\``, no backslash,
-    no brace and no malformed percent sign. Anything else could be normalized, by the caller's HTTP stack or the
-    server, into a path outside the prefix it was matched against."""
-    if _PATH_ESCAPE.search(path) or _PERCENT_BAD.search(path) or "{" in path or "}" in path:
+    """A path that names only its spelling: empty, or ``/`` followed by segments each made of unreserved characters
+    (``_SEGMENT``) and none of them ``.`` or ``..``. Nothing in it can be decoded, stripped or normalized, by the
+    caller's HTTP stack or the server, into a path outside the prefix it was matched against."""
+    if path == "":
+        return True
+    if not path.startswith("/"):
         return False
-    return not any(segment in (".", "..") for segment in path.split("/"))
+    return all(_SEGMENT.fullmatch(segment) and segment not in (".", "..") for segment in path[1:].split("/"))
 
 
 def _responder_prefix(url: Any) -> tuple[tuple[str, str, int], str] | None:
@@ -423,6 +428,13 @@ def _text(value: Any) -> bool:
     return isinstance(value, str) and value != ""
 
 
+def _bounded(value: Any) -> bool:
+    """A non-empty string within ``passport_check.MAX_TEXT``: the bound the caller rule admits for every text it reads
+    (the held subject and issuer, the asked pair), so a value the verifier hands it is never refused there instead of
+    at the step that read it."""
+    return _text(value) and len(value) <= passport_check.MAX_TEXT
+
+
 def _one_of(value: Any, allowed: frozenset[str]) -> bool:
     """Membership for a received value: a string first, so a list or object never reaches a hash (it would raise)."""
     return isinstance(value, str) and value in allowed
@@ -461,12 +473,12 @@ def members_of(passport: Any) -> str | None:
         return "a Passport is a JSON object"
     if passport.get("schema_version") != SCHEMA_VERSION:
         return "schema_version is not the supported '1'"
-    if not _text(passport.get("subject")):
-        return "subject is not a non-empty string"
+    if not _bounded(passport.get("subject")):
+        return "subject is not a non-empty string of at most 2048 characters"
     if not _one_of(passport.get("subject_type"), SUBJECT_TYPES):
         return "subject_type is absent or not a recognized value"
-    if _origin(passport.get("issuer")) is None:
-        return "issuer is not an https URL"
+    if _origin(passport.get("issuer")) is None or not _bounded(passport.get("issuer")):
+        return "issuer is not an https URL of at most 2048 characters"
     revision = passport.get("revision")
     if not (isinstance(revision, int) and exact_int(revision) and revision >= 1):
         return "revision is not an integer of 1 or more"
@@ -556,10 +568,10 @@ def _presenter_ok(presenter: Any) -> str | None:
         return "the presenter was not authenticated; a Passport is not a credential"
     if not _one_of(presenter.resolved_by, RESOLVED_BY):
         return "the presenter's identifier was not resolved by its authentication or a configured mapping"
-    if not (_text(presenter.authority) and _ABSOLUTE_URI.fullmatch(presenter.authority)):
-        return "the presenter's authority is not an absolute URI"
-    if not _text(presenter.identifier):
-        return "the presenter's identifier is not a non-empty string"
+    if not (_bounded(presenter.authority) and _ABSOLUTE_URI.fullmatch(presenter.authority)):
+        return "the presenter's authority is not an absolute URI of at most 2048 characters"
+    if not _bounded(presenter.identifier):
+        return "the presenter's identifier is not a non-empty string of at most 2048 characters"
     if presenter.tenant is not None and not _text(presenter.tenant):
         return "the presenter's tenant is neither absent nor a non-empty string"
     return None
@@ -643,7 +655,9 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
            ) -> Verdict:  # fmt: skip
     """AI Passport v1 section 1 and 11 over the received bytes of one Passport at ``now_us`` (microseconds since the
     epoch). ``revocation`` is what the configured responder answered (section 7, 9.1); ``refetched`` is true when this
-    Passport is already the verification's one refetch (section 10); ``higher_ranked`` maps each higher-ranked issuer to
+    Passport is already the verification's one refetch (section 10), which includes a first retrieval made by the
+    presenter's authenticated pair (section 10 counts that retrieval as the refetch, so a pair then missing from
+    bindings denies rather than refetching again); ``higher_ranked`` maps each higher-ranked issuer to
     the answer its responder gave to the presenter's pair (section 9.2). ``presenter`` None skips section 1 step 4: the
     verdict then attributes no one (``Verdict.attributed`` None), and an ``accept`` is no statement about the caller."""
     if not isinstance(anchors, Anchors) or not exact_int(now_us):
@@ -672,8 +686,6 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
         return Verdict(DENY, "status", "no revocation_check uri this verifier may call (section 7, 9.1)")
     held = passport_check.Held(passport["issuer"], passport["subject"], passport["revision"],
                                hashlib.sha256(canon).hexdigest(), refetched)  # fmt: skip
-    if isinstance(revocation, passport_check.Response) and revocation.received_at_us > now_us:
-        return Verdict(DENY, "revocation", "the revocation answer was received after the decision")
     decision = passport_check.decide(passport_check.Observation(
         asked={"subject": passport["subject"]}, held=held, answered_by=passport["issuer"], received=revocation,
         applied=None, decided_at_us=now_us, reused=False, irreversible=False))  # fmt: skip
@@ -683,19 +695,25 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
 
 
 def sign(passport: Mapping[str, Any], private_key: ec.EllipticCurvePrivateKey, kid: str,
-         typ: str = "ai-passport+jws") -> dict[str, Any]:  # fmt: skip
+         typ: str = "ai-passport+jws", *, now_us: int) -> dict[str, Any]:  # fmt: skip
     """The issuer's signing step (section 4): the Passport with one ES256 detached-content JWS over its RFC 8785 form.
     A Passport ``members_of`` rejects, one that already carries ``signatures``, or a key not on P-256 raises
     ``ValueError``, and so does a ``parent`` under another issuer or a status URI no verifier may call (which origin
-    is allowed is each verifier's configuration, so only the form is checked here). The result is then read back by the verifier's own signature step, under an anchor holding only
-    this key, so the header rules (``typ``, I-JSON of ``kid``) and the body rules (I-JSON) have one owner: an issuer
-    never signs what a verifier must reject."""
+    is allowed is each verifier's configuration, so only the form is checked here), and so does a window that has
+    ended at ``now_us``, the issuer's clock. The result is read back by the verifier's own signature step, under an
+    anchor holding only this key, so the header rules (``typ``, I-JSON of ``kid``) and the body rules (I-JSON) have one
+    owner. What ``sign`` cannot know is each verifier's own configuration (its responders, the authorities it accepts
+    from this issuer) and its later clock and revocation answer; those steps can still deny a signed Passport."""
+    if not exact_int(now_us):
+        raise TypeError("sign takes an integer instant")
     body = dict(passport)
     if "signatures" in body:
         raise ValueError("the Passport to sign already carries signatures")
     problem = members_of(body)
     if problem is not None:
         raise ValueError(problem)
+    if micros(body["valid_to"]) <= now_us:
+        raise ValueError("valid_to has passed; every verifier would reject this Passport at validity")
     unresolvable = _parent(body)
     if unresolvable is not None:
         raise ValueError(unresolvable)
