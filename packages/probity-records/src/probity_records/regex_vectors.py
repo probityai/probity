@@ -1,0 +1,258 @@
+"""Shared vectors for the ``regex`` constraint (I-Regexp, RFC 9485): ``vectors/shared/regex.json``.
+
+Both verifier twins (``iregexp.py`` and ``iregexp.ts``) read this file and must give each case its ``expect``. The
+expectations are written by hand from RFC 9485 and from the pinned Unicode 18.0.0 table, never computed by an
+implementation; only the per-category boundary cases read the table, as data. The header repeats the constraint's
+definition (the pin and every limit) so that both twins' tests can assert it; it does not set it.
+
+A case is ``{id, op, ...}``:
+
+* ``problem``: ``regex`` (or ``regex_rep``); ``expect`` is null or ``constraint_regex_invalid``.
+* ``check``: ``regex`` and ``value`` (or ``value_rep``); the primitive's tri-state ``expect``: true, false or
+  ``"undecided"``. A non-string ``value`` is allowed.
+* ``judge``: ``constraint`` and ``value``; ``expect`` is the boolean ``constraints.check`` admits.
+
+``*_rep`` is a list of ``[text, count]`` pairs joined in order, so that a limit case does not carry a megabyte.
+Every ``check`` case's regex also gets a generated ``problem`` case that expects null.
+"""
+
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any
+
+# The constraint's definition (iregexp.py and iregexp.ts must agree with these).
+UNICODE = "18.0.0"
+MAX_PATTERN, MAX_DEPTH, MAX_QUANT_DIGITS, MAX_QUANT, MAX_POSITIONS = 1024, 32, 4, 1000, 4096
+WORK_BUDGET = 1 << 18
+BAD = "constraint_regex_invalid"
+UNDECIDED = "undecided"
+NAMES = (
+    "L Lu Ll Lt Lm Lo M Mn Mc Me N Nd Nl No P Pc Pd Ps Pe Pi Pf Po S Sm Sc Sk So Z Zs Zl Zp C Cc Cf Cn Co"
+).split()
+_UNION = {
+    "L": "Lu Ll Lt Lm Lo", "M": "Mn Mc Me", "N": "Nd Nl No", "P": "Pc Pd Ps Pe Pi Pf Po", "S": "Sm Sc Sk So",
+    "Z": "Zs Zl Zp", "C": "Cc Cf Cs Co Cn",
+}
+TABLE = Path(__file__).with_name("iregexp_categories.json")
+
+
+def _rx(pattern: str) -> dict[str, Any]:
+    return {"regex": pattern}
+
+
+def _refused() -> list[tuple[str, str | list[list[Any]]]]:
+    """(description, pattern) pairs that are not I-Regexps within the limits."""
+    prop = [
+        r"\pL", r"\p{l}", r"\p{lu}", r"\p{}", r"\p{L", r"\p{Lx}", r"\p{LC}", r"\p{L&}", r"\p{Cs}", r"\p{Any}",
+        r"\p{IsBasicLatin}", r"\p{Latin}", r"\p{Script=Latin}", r"\p{gc=L}", r"\p{General_Category=L}", r"\p{ L}",
+        r"\P{}", r"\p{L}{,2}",
+    ]
+    escapes = [
+        r"\d", r"\D", r"\w", r"\W", r"\s", r"\S", r"\b", r"\B", r"\A", r"\z", r"\Z", r"\x41", r"\u0041", r"\u{41}",
+        r"\0", r"\1", r"\/", r"\$", r"\a", r"\e", r"\f", r"\v", r"\i", r"\c", "\\",
+    ]
+    groups = [r"(?:a)", r"(?P<n>a)", r"(?<n>a)", r"(?=a)", r"(?!a)", r"(?<=a)", r"(?<!a)", r"(?i)a", r"(?i:a)", r"(a)\1"]
+    quant = [
+        "a{2,1}", "a{1001}", "a{0,1001}", "a{,3}", "a{}", "a{x}", "a**", "a+?", "a*+", "*a", "+", "?", "{1}",
+        "(a{1000}){5}", "a{1000}b{1000}c{1000}d{1000}e{1000}", "a{00001}", "a{99999999999999999999}",
+        "a{1,99999999999999999999}",
+    ]
+    classes = [
+        r"[\--\/]", "[^]", "[]", "[a-b-c]", "[--a]", "[z-a]", r"[a-\p{L}]", r"[\p{L}-z]", "[a-[b]]", "[[a]]", "[a",
+        "a]", r"[\d]",
+    ]
+    brackets = ["(", ")", "(a", "a)", "{", "}", "|*"]
+    out: list[tuple[str, str | list[list[Any]]]] = [("a property written in a form I-Regexp does not have", p) for p in prop]
+    out += [("an escape that only a host engine reads", p) for p in escapes]
+    out += [("a group form or flag that I-Regexp does not have", p) for p in groups]
+    out += [("a quantifier that is malformed or over a limit", p) for p in quant]
+    out += [("a malformed character class", p) for p in classes]
+    out += [("an unbalanced or stray bracket", p) for p in brackets]
+    out += [
+        ("1025 code points, one over the pattern limit", [["a", MAX_PATTERN + 1]]),
+        ("groups nested one deeper than the limit", [["(", MAX_DEPTH + 1], ["a", 1], [")", MAX_DEPTH + 1]]),
+        ("100000 open brackets, refused without a stack overflow", [["(", 100000]]),
+        ("a lone surrogate in the pattern", "\ud800"),
+        ("a lone low surrogate in the pattern", "a[\udc00]"),
+    ]
+    return out
+
+
+def _check_cases() -> list[dict[str, Any]]:
+    """Check cases: (regex, value, expect) with an optional value or regex repeat."""
+    a = "a"
+    b = WORK_BUDGET
+    rows: list[tuple[Any, ...]] = []
+
+    def add(rx: str, value: Any, expect: Any, **extra: Any) -> None:
+        rows.append((rx, value, expect, extra))
+
+    # Group P: \p and \P
+    add(r"\p{L}", "a", True)
+    add(r"\p{L}", "1", False)
+    add(r"\p{Lu}", "\U0001d400", True)
+    add(r"\p{Lu}*", "\udc00\ud835", UNDECIDED)
+    add(".", "\U0001d400", True)
+    add("..", "\U0001d400", False)
+    add(r"\p{Nd}", "\u0661", True)
+    add("[0-9]", "\u0661", False)
+    add(r"\p{N}", "\u2167", True)
+    add(r"\P{L}", "a", False)
+    add(r"\P{L}", "1", True)
+    add(r"[\P{L}a]", "a", True)
+    add(r"[\P{L}a]", "b", False)
+    add(r"[^\p{L}]", "b", False)
+    add(r"[^\p{L}]", "-", True)
+    add(r"[^\P{L}]", "b", True)
+    add(r"[\p{Lu}\p{Nd}]+", "A1\u0661", True)
+    add(r"\p{Co}", "\ue000", True)
+    add(r"\p{Co}", "\U000f0000", True)
+    add(r"\p{Cc}", "\x00", True)
+    add(r"\p{Cc}", "\x7f", True)
+    add(r"\p{Cf}", "\u200d", True)
+    add(r"\p{Cn}", "\u0378", True)
+    add(r"\p{Cn}", "\U0010ffff", True)
+    add(r"\p{C}", "\u0378", True)
+    add(r"\p{Zs}", "\u3000", True)
+    add(r"\p{Zs}", "\t", False)
+    add(r"\p{Zl}", "\u2028", True)
+    add(r"\p{Pd}", "-", True)
+    add(r"\p{Sc}", "$", True)
+    add(r"\p{Lt}", "\u01c5", True)
+    add(r"\p{Mn}", "\u0301", True)
+    add(r"\p{L}\p{Mn}", "e\u0301", True)
+    add(r"\p{L}", "e\u0301", False)
+    add(r"\p{L}", "\u00e9", True)
+    add(r"\p{L}*", "", True)
+    add(r"\p{L}{2,3}", "abcd", False)
+    # Group U: the pin is the only source of these answers
+    add(r"\p{Lu}", "\ua7dd", True)
+    add(r"\p{Cn}", "\ua7dd", False)
+    add(r"\p{Lu}", "\u1c89", True)
+    add(r"\P{Cn}", "\u1c89", True)
+    # Group S: literal semantics where host engines disagree with I-Regexp
+    add("^a$", "^a$", True)
+    add("^a$", "a", False)
+    add("a$", "a\n", False)
+    add(".", "\n", False)
+    add(".", "\r", False)
+    add(".", "\u2028", True)
+    add(".", "\u0085", True)
+    add("[^a]", "\n", True)
+    add(r"\n", "\n", True)
+    add(r"\^", "^", True)
+    add("[a^]", "^", True)
+    add("[^-]", "-", False)
+    add("[--]", "-", True)
+    add("[a-]", "-", True)
+    add("[-a]", "-", True)
+    add("[a-c]", "b", True)
+    add("[a-c]", "d", False)
+    add("(a*)*b", "a" * 40 + "c", False)
+    add("(a*)*b", "a" * 40 + "b", True)
+    add("a{0}", "", True)
+    add("a{0}", "a", False)
+    add("a{3,}", "aaaaa", True)
+    add("a{3,}", "aa", False)
+    add("a{2,4}", "aaa", True)
+    add("a{007}", "a" * 7, True)
+    add("", "", True)
+    add("", "a", False)
+    add(".*", "x\ud800", UNDECIDED)
+    add(".*", 1, False)
+    add("a|", "", True)
+    add("a|", "a", True)
+    add(r"a\|b", "a|b", True)
+    add(r"a\|b", "a", False)
+    add(r"a\|b", "b", False)
+    add("a[|]b", "a|b", True)
+    add("(a|aa)*", None, True, value_rep=[[a, 5000]])
+    add("|", "", True)
+    add("|", "|", False)
+    add("(a|b)+c?", "abba", True)
+    add("(ab)*", "ababab", True)
+    add("(ab)*", "ababa", False)
+    # Group L: limits admitted at the edge
+    add("a" * MAX_PATTERN, "a" * (b // MAX_PATTERN), False)
+    add("a" * MAX_PATTERN, "a" * (b // MAX_PATTERN + 1), UNDECIDED)
+    add("(" * MAX_DEPTH + "a" + ")" * MAX_DEPTH, "a", True)
+    add("a{0001}", "a", True)
+    add("a{500}", None, True, value_rep=[[a, 500]])
+    add("a{1000}", None, False, value_rep=[[a, b // 1000]])
+    add("a{1000}", None, UNDECIDED, value_rep=[[a, b // 1000 + 1]])
+    add("(a{1000}){4}", None, False, value_rep=[[a, b // 4000]])
+    add("(a{1000}){4}", None, UNDECIDED, value_rep=[[a, b // 4000 + 1]])
+    add("a*", None, True, value_rep=[[a, b // 2]])
+    add("a*", None, UNDECIDED, value_rep=[[a, b // 2 + 1]])
+    return [{"regex": r, "expect": e, **({} if "value_rep" in x else {"value": v}), **x} for r, v, e, x in rows]
+
+
+def _judge_cases() -> list[dict[str, Any]]:
+    """Composites keep the budget and the surrogate rule fail closed: ``expect`` is what ``check`` admits."""
+    over = [["a", WORK_BUDGET // 8 + 1]]
+    star_over = [["a", WORK_BUDGET // 2 + 1]]
+    secret = {"type": "regex", "regex": "secret.*"}
+    star = {"type": "regex", "regex": "a*"}
+    dots = {"type": "regex", "regex": ".*"}
+    rows: list[tuple[dict[str, Any], dict[str, Any], bool]] = [
+        ({"type": "not", "of": secret}, {"value_rep": over}, False),
+        ({"type": "not", "of": secret}, {"value": "public"}, True),
+        ({"type": "not", "of": dots}, {"value": "x\ud800"}, False),
+        ({"type": "any", "of": [star, {"type": "exact", "value": "zzz"}]}, {"value_rep": star_over}, False),
+        ({"type": "any", "of": [star, {"type": "wildcard"}]}, {"value_rep": star_over}, True),
+        ({"type": "all", "of": [dots, dots]}, {"value": "x\ud800"}, False),
+        ({"type": "all", "of": [star, {"type": "wildcard"}]}, {"value_rep": star_over}, False),
+        ({"type": "not", "of": {"type": "not", "of": star}}, {"value_rep": star_over}, False),
+        ({"type": "not", "of": star}, {"value": "b"}, True),
+    ]
+    return [{"constraint": c, "expect": e, **v} for c, v, e in rows]
+
+
+def _category_cases() -> list[dict[str, Any]]:
+    """For each of the 36 property names: the lowest code point in it matches, the lowest outside it does not."""
+    table = json.loads(TABLE.read_text(encoding="utf-8"))["categories"]
+    out: list[dict[str, Any]] = []
+    for name in NAMES:
+        members = _UNION.get(name, name).split()
+        spans = sorted(r for m in members for r in table[m])
+        inside = spans[0][0]
+        outside = 0
+        for lo, hi in spans:  # the first code point not covered
+            if lo > outside:
+                break
+            outside = hi + 1
+        assert not (0xD800 <= inside <= 0xDFFF or 0xD800 <= outside <= 0xDFFF), name
+        out.append({"regex": rf"\p{{{name}}}", "value": chr(inside), "expect": True})
+        out.append({"regex": rf"\p{{{name}}}", "value": chr(outside), "expect": False})
+        out.append({"regex": rf"\P{{{name}}}", "value": chr(inside), "expect": False})
+        out.append({"regex": rf"\P{{{name}}}", "value": chr(outside), "expect": True})
+    return out
+
+
+def vectors() -> dict[str, Any]:
+    table = json.loads(TABLE.read_text(encoding="utf-8"))
+    header = {
+        "unicode": UNICODE, "table_sha256": table["table_sha256"], "max_pattern": MAX_PATTERN, "max_depth": MAX_DEPTH,
+        "max_quant_digits": MAX_QUANT_DIGITS, "max_quant": MAX_QUANT, "max_positions": MAX_POSITIONS,
+        "work_budget": WORK_BUDGET, "names": NAMES,
+    }
+    checks = _check_cases() + _category_cases()
+    cases: list[dict[str, Any]] = []
+    seen: set[str] = set()
+    for row in checks:
+        regex = row["regex"]
+        if regex not in seen:
+            seen.add(regex)
+            cases.append({"op": "problem", "regex": regex, "expect": None, "note": "a regex a check case uses is valid"})
+    for row in checks:
+        cases.append({"op": "check", **row})
+    for desc, pattern in _refused():
+        key = "regex_rep" if isinstance(pattern, list) else "regex"
+        cases.append({"op": "problem", key: pattern, "expect": BAD, "note": desc})
+    for row in _judge_cases():
+        cases.append({"op": "judge", **row})
+    for i, case in enumerate(cases, start=1):
+        case["id"] = f"RX{i:03d}"
+    return {"header": header, "cases": cases}

@@ -4301,5 +4301,209 @@
     "description": "a malformed constraint at the deepest admitted depth names its own defect",
     "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_range_unbounded",
     "id": "GBN6"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "regex": "\\p{Lu}[\\p{Nd}-]*",
+              "type": "regex"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a regex constraint that names a Unicode property, which the pinned I-Regexp tables read",
+    "expected": null,
+    "id": "GBR1"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "regex": "a\\d",
+              "type": "regex"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a regex constraint with \\d, which a host engine reads and I-Regexp does not",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_regex_invalid",
+    "id": "GBR2"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "regex": "\\p{Cs}",
+              "type": "regex"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a regex constraint with a property that RFC 9485 does not list (Cs)",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_regex_invalid",
+    "id": "GBR3"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "regex": "(?P<n>a)",
+              "type": "regex"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a regex constraint with a named group",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_regex_invalid",
+    "id": "GBR4"
   }
 ]

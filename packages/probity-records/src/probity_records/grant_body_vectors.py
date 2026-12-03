@@ -220,6 +220,14 @@ def bodies() -> list[dict[str, Any]]:
          _arg(nested("not", 33, leaf=5)), ARG + "constraint_member_invalid:not.of"),
         ("GBN6", "a malformed constraint at the deepest admitted depth names its own defect",
          _arg(nested("all", 32, leaf={"type": "range"})), ARG + "constraint_range_unbounded"),
+        ("GBR1", "a regex constraint that names a Unicode property, which the pinned I-Regexp tables read",
+         _arg({"type": "regex", "regex": "\\p{Lu}[\\p{Nd}-]*"}), None),
+        ("GBR2", "a regex constraint with \\d, which a host engine reads and I-Regexp does not",
+         _arg({"type": "regex", "regex": "a\\d"}), ARG + "constraint_regex_invalid"),
+        ("GBR3", "a regex constraint with a property that RFC 9485 does not list (Cs)",
+         _arg({"type": "regex", "regex": "\\p{Cs}"}), ARG + "constraint_regex_invalid"),
+        ("GBR4", "a regex constraint with a named group", _arg({"type": "regex", "regex": "(?P<n>a)"}),
+         ARG + "constraint_regex_invalid"),
     ]
     return [{"id": vid, "description": d, "body": body, "expected": expected} for vid, d, body, expected in cases]
 
@@ -244,7 +252,28 @@ def calls() -> list[dict[str, Any]]:
     ]
     from .grants import verify_grant_allow
 
+    letters = issue_grant(ROOT, grant_id="g-call-rx", holder_key=raw_public(AGENT), cnf=cnf_for_signer(AGENT),
+                          tools={"label": {"args": {"name": {"type": "regex", "regex": "\\p{Lu}\\p{Ll}*"}}}},
+                          not_before=NB, expires_at=EXP, context={})
+    rx_chain, rx_roots = [letters], [ROOT.key_id]
+    rx_cases = [
+        ("GCR1", "a regex constraint over an astral capital letter (U+1D400) with lowercase after it", "label",
+         {"name": "\U0001d400bc"}, ("allow", "ok")),
+        ("GCR2", "a regex constraint over a capital letter that only Unicode 18.0.0 names (U+A7DD)", "label",
+         {"name": "\ua7dd"}, ("allow", "ok")),
+        ("GCR3", "a regex constraint over a Cyrillic capital letter that CPython reads as unassigned (U+1C89)", "label",
+         {"name": "\u1c89"}, ("allow", "ok")),
+        ("GCR4", "a regex constraint over text that starts in lowercase", "label", {"name": "abc"},
+         ("deny", "constraint_violation:name")),
+        ("GCR5", "a regex constraint over a value that is not text", "label", {"name": 7},
+         ("deny", "constraint_violation:name")),
+    ]
     out = []
+    for vid, description, tool, args, (decision, reason) in rx_cases:
+        got = verify_grant_allow(rx_chain, tool, args, AT, set(rx_roots), ctx={})
+        assert (got["decision"], got["reason"]) == (decision, reason), (vid, got)
+        out.append({"id": vid, "description": description, "chain": rx_chain, "roots": rx_roots, "tool": tool,
+                    "args": args, "ctx": {}, "at": AT, "expected": {"decision": decision, "reason": reason}})
     for vid, description, tool, args, ctx, (decision, reason) in cases:
         got = verify_grant_allow(chain, tool, args, AT, set(roots), ctx=ctx)
         assert (got["decision"], got["reason"]) == (decision, reason), (vid, got)

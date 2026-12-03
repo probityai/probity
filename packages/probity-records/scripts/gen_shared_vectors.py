@@ -96,6 +96,7 @@ from probity_records.quorum import (
     sign_deputy,
     sign_vote,
 )
+from probity_records.regex_vectors import vectors as regex_vectors
 from probity_records.revocation import DIGEST_KINDS, REVOCATION_DOMAIN
 from probity_records.verified_identities_vectors import (
     vectors as verified_identity_vectors,
@@ -3392,6 +3393,9 @@ def main(out: Path) -> None:
     )
     (out / "authority_registry.json").write_text(
         json.dumps(authority_registry_vectors(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "regex.json").write_text(
+        json.dumps(regex_vectors(), indent=2, sort_keys=True) + "\n"
     )
     (out / "canonical.json").write_text(
         json.dumps(canonical_rows(), indent=2, sort_keys=True) + "\n"

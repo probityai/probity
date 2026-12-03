@@ -1,6 +1,231 @@
 [
   {
     "args": {
+      "name": "\ud835\udc00bc"
+    },
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "a regex constraint over an astral capital letter (U+1D400) with lowercase after it",
+    "expected": {
+      "decision": "allow",
+      "reason": "ok"
+    },
+    "id": "GCR1",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "args": {
+      "name": "\ua7dd"
+    },
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "a regex constraint over a capital letter that only Unicode 18.0.0 names (U+A7DD)",
+    "expected": {
+      "decision": "allow",
+      "reason": "ok"
+    },
+    "id": "GCR2",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "args": {
+      "name": "\u1c89"
+    },
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "a regex constraint over a Cyrillic capital letter that CPython reads as unassigned (U+1C89)",
+    "expected": {
+      "decision": "allow",
+      "reason": "ok"
+    },
+    "id": "GCR3",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "args": {
+      "name": "abc"
+    },
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "a regex constraint over text that starts in lowercase",
+    "expected": {
+      "decision": "deny",
+      "reason": "constraint_violation:name"
+    },
+    "id": "GCR4",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "args": {
+      "name": 7
+    },
+    "at": "2026-06-01T00:00:00Z",
+    "chain": [
+      {
+        "body": {
+          "cnf": {
+            "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+          },
+          "context": {},
+          "expiresAt": "2099-12-31T00:00:00Z",
+          "grantId": "g-call-rx",
+          "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+          "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+          "maxDepth": 0,
+          "notBefore": "2026-01-01T00:00:00Z",
+          "parent": null,
+          "tools": {
+            "label": {
+              "args": {
+                "name": {
+                  "regex": "\\p{Lu}\\p{Ll}*",
+                  "type": "regex"
+                }
+              }
+            }
+          }
+        },
+        "sig": "JBxziRJnWfXAQEd/7pVXUCTZDzTneSMChgn6yzi5R31vcpM7I06zfhYgTTK2JXpl/KK0Ljr9k5eeRTk5ReySCg=="
+      }
+    ],
+    "ctx": {},
+    "description": "a regex constraint over a value that is not text",
+    "expected": {
+      "decision": "deny",
+      "reason": "constraint_violation:name"
+    },
+    "id": "GCR5",
+    "roots": [
+      "b8739473b1dd4035dc6b1035e25803d4346caf0da120773a3ee7c85aacd8bc02"
+    ],
+    "tool": "label"
+  },
+  {
+    "args": {
       "alpha": 1,
       "zeta": 1
     },
