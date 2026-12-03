@@ -19,7 +19,13 @@ One owner per fact:
   verifier rejects.
 
 Nothing here fetches: the caller hands in the revocation answer it received, and the answers higher-ranked issuers
-gave (section 9.2). Business context is returned to policy as received; reading it (section 8.5) is the policy's.
+gave (section 9.2); ``revocation_uri`` names the one URI the status step allows, expanded for the subject, so the caller
+asks exactly what was checked. Business context is returned to policy as received; reading it (section 8.5) is the
+policy's.
+
+An ``accept`` says the Passport holds and its subject stands. It attributes the party in front of the verifier only when
+``Verdict.attributed`` names that party's pair: with no presenter, section 1 step 4 does not run, the verdict is
+``accept`` with ``attributed`` None, and nothing about the caller follows from it.
 """
 
 from __future__ import annotations
@@ -31,7 +37,7 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any, Final
-from urllib.parse import urlsplit
+from urllib.parse import quote, urlsplit
 
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
@@ -58,6 +64,11 @@ MAX_PASSPORT_BYTES: Final = 1 << 20
 MAX_HEADER_BYTES: Final = 4096
 #: I-JSON (RFC 7493 section 2.2): the integers IEEE 754 double precision represents exactly.
 MAX_INT: Final = 2**53 - 1
+#: The magnitude from which a double no longer holds every integer. A number at or above it is refused whatever its
+#: spelling: ``9007199254740993.0`` parses to the double 2^53, so a signature over the canonical form would verify a
+#: value other than the received text for any reader that keeps the decimal. This refuses ``1e20`` too, deliberately:
+#: no member of a Passport carries such a number.
+FLOAT_BOUND: Final = float(2**53)
 
 SCHEMA_VERSION: Final = "1"
 SUBJECT_TYPES: Final = frozenset({"agent", "harness", "tool_server", "model_endpoint"})
@@ -72,6 +83,15 @@ _SIGNATURE_MEMBERS: Final = frozenset({"protected", "signature"})
 _B64URL: Final = re.compile(r"[A-Za-z0-9_-]*")
 #: RFC 3986 section 3.1: an absolute URI starts with a scheme and a colon, and has something after it.
 _ABSOLUTE_URI: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:[^\s]+")
+#: The characters RFC 3986 allows in a URI. ``urlsplit`` silently drops tab, CR and LF, so a URI holding any character
+#: outside this set is refused before it is split rather than read as another URI.
+_URI_CHARS: Final = re.compile(r"[A-Za-z0-9\-._~:/?#\[\]@!$&'()*+,;=%]+")
+#: A path that could name a place other than its spelling: a dot segment, or a percent-encoded ``.``, ``/`` or ``\``
+#: (RFC 3986 section 3.3, 6.2.2.2), or a backslash some servers read as ``/``.
+_PATH_ESCAPE: Final = re.compile(r"%(?:2[eEfF]|5[cC])|\\")
+_PERCENT_BAD: Final = re.compile(r"%(?![0-9A-Fa-f]{2})")
+#: Section 7: the template token RFC 6570 simple expansion replaces with the percent-encoded subject.
+SUBJECT_TOKEN: Final = "{subject}"
 #: How a presenter's identifier was resolved (section 3.3). A value the presenter chose never resolves one.
 RESOLVED_BY: Final = frozenset({"authentication", "configured_mapping"})
 UNRESOLVED_IDENTITY: Final = "unresolved_identity"
@@ -80,12 +100,15 @@ UNRESOLVED_IDENTITY: Final = "unresolved_identity"
 @dataclass(frozen=True)
 class Verdict:
     """The outcome, the step that decided it, and a sentence for a person. ``passport`` is the verified object, set
-    only on ``accept``: the one policy may read (section 4)."""
+    only on ``accept``: the one policy may read (section 4). ``attributed`` is the presenter's (authority, identifier)
+    pair, set only on an ``accept`` that matched it to a binding (section 3.3); an ``accept`` with ``attributed`` None
+    was asked about no presenter and authorizes none."""
 
     outcome: str
     step: str
     why: str = ""
     passport: Mapping[str, Any] | None = field(default=None, compare=False, repr=False)
+    attributed: tuple[str, str] | None = None
 
 
 class AnchorsInvalid(ValueError):
@@ -131,31 +154,60 @@ class Anchors:
     rank: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        """Every member of its type, checked once: a configuration that would raise or mislead at decision time is
+        refused here, so ``verify`` never meets one."""
+        if not isinstance(self.issuers, Mapping) or not isinstance(self.rank, Mapping):
+            raise AnchorsInvalid("issuers and rank are mappings")
         for name, anchor in self.issuers.items():
-            if not isinstance(anchor, IssuerAnchor) or anchor.issuer != name:
+            if not isinstance(name, str) or not isinstance(anchor, IssuerAnchor) or anchor.issuer != name:
                 raise AnchorsInvalid(f"anchor for {name!r} names another issuer")
-            if _origin(name) is None:
-                raise AnchorsInvalid(f"issuer {name!r} is not an https URL")
-            for kid, key in anchor.keys.items():
-                if not isinstance(key, Key) or key.kid != kid or key.alg != ALG:
-                    raise AnchorsInvalid(f"key {kid!r} of {name!r} is not an ES256 key under its own kid")
-                if not isinstance(key.public.curve, ec.SECP256R1):
-                    raise AnchorsInvalid(f"key {kid!r} of {name!r} is not on P-256")
-            for responder in anchor.responders:
-                if _responder_prefix(responder) is None:
-                    raise AnchorsInvalid(f"responder {responder!r} of {name!r} is not an https origin")
-            for grant in anchor.grants or ():
-                if not isinstance(grant, Grant) or not _ABSOLUTE_URI.fullmatch(grant.authority):
-                    raise AnchorsInvalid(f"authority {grant!r} of {name!r} is not an absolute URI")
+            _check_anchor(anchor)
         for authority, order in self.rank.items():
+            if not (isinstance(authority, str) and _ABSOLUTE_URI.fullmatch(authority)):
+                raise AnchorsInvalid(f"rank key {authority!r} is not an absolute URI")
+            if not isinstance(order, tuple) or not all(isinstance(issuer, str) for issuer in order):
+                raise AnchorsInvalid(f"rank for {authority!r} is not a tuple of issuer strings")
             if len(set(order)) != len(order) or any(issuer not in self.issuers for issuer in order):
                 raise AnchorsInvalid(f"rank for {authority!r} repeats an issuer or names one not configured")
+
+
+def _check_anchor(anchor: IssuerAnchor) -> None:
+    name = anchor.issuer
+    if _origin(name) is None:
+        raise AnchorsInvalid(f"issuer {name!r} is not an https URL")
+    if not isinstance(anchor.keys, Mapping):
+        raise AnchorsInvalid(f"keys of {name!r} is not a mapping")
+    for kid, key in anchor.keys.items():
+        if not isinstance(key, Key) or not _text(kid) or key.kid != kid or key.alg != ALG:
+            raise AnchorsInvalid(f"key {kid!r} of {name!r} is not an ES256 key under its own kid")
+        if not isinstance(key.public, ec.EllipticCurvePublicKey) or not isinstance(key.public.curve, ec.SECP256R1):
+            raise AnchorsInvalid(f"key {kid!r} of {name!r} is not on P-256")
+    if not isinstance(anchor.responders, tuple):
+        raise AnchorsInvalid(f"responders of {name!r} is not a tuple")
+    for responder in anchor.responders:
+        if _responder_prefix(responder) is None:
+            raise AnchorsInvalid(f"responder {responder!r} of {name!r} is not an https origin with a plain path")
+    if anchor.grants is None:
+        return
+    if not isinstance(anchor.grants, tuple):
+        raise AnchorsInvalid(f"grants of {name!r} is not a tuple or None")
+    seen: set[str] = set()
+    for grant in anchor.grants:
+        if not isinstance(grant, Grant) or not isinstance(grant.authority, str):
+            raise AnchorsInvalid(f"grant {grant!r} of {name!r} is not a Grant")
+        if not _ABSOLUTE_URI.fullmatch(grant.authority) or grant.authority in seen:
+            raise AnchorsInvalid(f"authority {grant.authority!r} of {name!r} is not an absolute URI, or repeats")
+        seen.add(grant.authority)
+        tenants = grant.tenants
+        if tenants is not None and not (isinstance(tenants, frozenset) and all(_text(t) for t in tenants)):
+            raise AnchorsInvalid(f"tenants of {grant.authority!r} under {name!r} is not a frozenset of strings")
 
 
 @dataclass(frozen=True)
 class Presenter:
     """The party in front of the verifier, as its authentication resolved it (section 3.3). ``tenant`` is the tenant or
-    account the authentication established, for a shared authority."""
+    account the authentication established, for a shared authority. Every field is read as received: one of another
+    type (a list, an object, the string ``"false"``) is denied at ``bindings``, never hashed or read as true."""
 
     authority: str
     identifier: str
@@ -222,14 +274,17 @@ def _noncharacter(text: str) -> bool:
 
 
 def _ijson(value: Any, depth: int = 0) -> bool:
-    """The I-JSON rules jcs-admit leaves to the profile: no noncharacter in a string or member name, and every integer
-    within +-(2^53-1). Lone surrogates, duplicates and non-finite numbers were refused by jcs-admit already."""
+    """The I-JSON rules jcs-admit leaves to the profile: no noncharacter in a string or member name, every integer
+    within +-(2^53-1), and every other number below 2^53 in magnitude (``FLOAT_BOUND``). Lone surrogates, duplicates
+    and non-finite numbers were refused by jcs-admit already."""
     if depth > 64:
         return False
     if isinstance(value, str):
         return not _noncharacter(value)
-    if isinstance(value, bool) or value is None or isinstance(value, float):
+    if isinstance(value, bool) or value is None:
         return True
+    if isinstance(value, float):
+        return abs(value) < FLOAT_BOUND
     if isinstance(value, int):
         return -MAX_INT <= value <= MAX_INT
     if isinstance(value, list):
@@ -251,7 +306,7 @@ def _admitted(raw: bytes, limit: int) -> Any:
 
 def _origin(url: Any) -> tuple[str, str, int] | None:
     """The (scheme, host, port) of an https URL with no user information, or None."""
-    if not isinstance(url, str) or not url.isascii():
+    if not isinstance(url, str) or not _URI_CHARS.fullmatch(url):
         return None
     try:
         parts = urlsplit(url)
@@ -263,25 +318,74 @@ def _origin(url: Any) -> tuple[str, str, int] | None:
     return ("https", parts.hostname, 443 if port is None else port)
 
 
-def _responder_prefix(url: str) -> tuple[tuple[str, str, int], str] | None:
+def _plain_path(path: str) -> bool:
+    """A path that names only its spelling: no dot segment, no percent-encoded ``.``, ``/`` or ``\\``, no backslash,
+    no brace and no malformed percent sign. Anything else could be normalized, by the caller's HTTP stack or the
+    server, into a path outside the prefix it was matched against."""
+    if _PATH_ESCAPE.search(path) or _PERCENT_BAD.search(path) or "{" in path or "}" in path:
+        return False
+    return not any(segment in (".", "..") for segment in path.split("/"))
+
+
+def _responder_prefix(url: Any) -> tuple[tuple[str, str, int], str] | None:
     origin = _origin(url)
     if origin is None:
         return None
     parts = urlsplit(url)
-    if parts.query or parts.fragment:
+    if parts.query or parts.fragment or "#" in url or "?" in url or not _plain_path(parts.path):
         return None
     return origin, parts.path.rstrip("/")
 
 
-def _status_allowed(uri: str, anchor: IssuerAnchor) -> bool:
+def percent_decoded(value: str) -> str | None:
+    """A URI component as sent, percent-decoded (RFC 3986 section 2.1) and read as UTF-8; None when it holds a
+    character outside the URI set, a ``%`` not followed by two hex digits, or decodes to bytes that are not UTF-8.
+    ``+`` is a plus, not a space. The verifier's status step and the responder read query values with this one
+    function."""
+    if not isinstance(value, str) or (value and not _URI_CHARS.fullmatch(value)) or _PERCENT_BAD.search(value):
+        return None
+    raw = bytearray()
+    at = 0
+    while at < len(value):
+        if value[at] == "%":
+            raw.append(int(value[at + 1 : at + 3], 16))
+            at += 3
+        else:
+            raw.append(ord(value[at]))
+            at += 1
+    try:
+        return raw.decode("utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def _subject_query(query: str, subject: str) -> bool:
+    """Section 7 and Revocation Check v1 section 4: the query is exactly one ``subject`` parameter whose value is the
+    template token or a spelling of this Passport's own subject. A query naming another subject, a second parameter
+    or a token anywhere else would make the caller ask about something other than the Passport it holds."""
+    name, equals, value = query.partition("=")
+    if "&" in query or not equals or name != "subject":
+        return False
+    return value == SUBJECT_TOKEN or percent_decoded(value) == subject
+
+
+def _status_allowed(uri: str, anchor: IssuerAnchor, subject: str) -> bool:
     """Section 9.1: an https URI on the issuer's origin, or under a responder configured for this issuer, matched by
-    scheme, host, port and path prefix (whole segments). No fragment, no user information."""
-    origin = _origin(uri)
-    if origin is None or urlsplit(uri).fragment:
+    scheme, host, port and path prefix (whole segments), with a plain path and the subject query of section 7. No
+    fragment, no user information."""
+    if not isinstance(uri, str) or "#" in uri:
+        return False
+    base, mark, query = uri.partition("?")
+    if not mark or not _subject_query(query, subject):
+        return False
+    origin = _origin(base)
+    if origin is None:
+        return False
+    path = urlsplit(base).path
+    if not _plain_path(path):
         return False
     if origin == _origin(anchor.issuer):
         return True
-    path = urlsplit(uri).path
     for responder in anchor.responders:
         configured = _responder_prefix(responder)
         if configured is not None and configured[0] == origin:
@@ -289,6 +393,20 @@ def _status_allowed(uri: str, anchor: IssuerAnchor) -> bool:
             if not prefix or path == prefix or path.startswith(prefix + "/"):
                 return True
     return False
+
+
+def revocation_uri(passport: Mapping[str, Any]) -> str | None:
+    """The URI to ask for a verified Passport's revocation state: ``status.revocation_check.uri`` with ``{subject}``
+    replaced by the percent-encoded subject, every reserved character included (section 7, RFC 6570 simple
+    expansion), or the URI as given when it is filled in already. Call it only on a Passport ``verify`` accepted or
+    denied at ``revocation``, whose URI the status step allowed."""
+    status = passport.get("status")
+    check = status.get("revocation_check") if isinstance(status, Mapping) else None
+    uri = check.get("uri") if isinstance(check, Mapping) else None
+    subject = passport.get("subject")
+    if not isinstance(uri, str) or not isinstance(subject, str):
+        return None
+    return uri.replace(SUBJECT_TOKEN, quote(subject, safe=""))
 
 
 def _text(value: Any) -> bool:
@@ -420,9 +538,26 @@ def _signature(raw: bytes, anchors: Anchors) -> tuple[dict[str, Any], bytes] | s
     return passport, canon
 
 
+def _presenter_ok(presenter: Any) -> str | None:
+    """Every field of the presenter of its type before any is compared or hashed, or why not (section 3.3)."""
+    if not isinstance(presenter, Presenter):
+        return "the presenter is not a Presenter"
+    if presenter.authenticated is not True:
+        return "the presenter was not authenticated; a Passport is not a credential"
+    if not _one_of(presenter.resolved_by, RESOLVED_BY):
+        return "the presenter's identifier was not resolved by its authentication or a configured mapping"
+    if not (_text(presenter.authority) and _ABSOLUTE_URI.fullmatch(presenter.authority)):
+        return "the presenter's authority is not an absolute URI"
+    if not _text(presenter.identifier):
+        return "the presenter's identifier is not a non-empty string"
+    if presenter.tenant is not None and not _text(presenter.tenant):
+        return "the presenter's tenant is neither absent nor a non-empty string"
+    return None
+
+
 def _accepts(anchor: IssuerAnchor, presenter: Presenter) -> bool:
     """Section 9.2: this issuer may bind the presenter's authority, and for a shared one the tenant the authentication
-    established."""
+    established. The presenter passed ``_presenter_ok``."""
     if anchor.grants is None:
         return True
     for grant in anchor.grants:
@@ -431,29 +566,31 @@ def _accepts(anchor: IssuerAnchor, presenter: Presenter) -> bool:
     return False
 
 
-def _unresolved(answer: passport_check.Response | passport_check.Unanswered) -> bool:
-    """Section 9.2 and Revocation Check v1 section 5.5: only a 200 whose body is a valid answer with ``subject`` null
-    and ``reason`` exactly ``unresolved_identity`` lets the verifier pass to a lower-ranked issuer."""
-    if not isinstance(answer, passport_check.Response) or answer.status != 200:
+def _unresolved(issuer: str, presenter: Presenter, answer: Any, now_us: int) -> bool:
+    """Section 9.2: whether a higher-ranked issuer's responder said it holds no subject for the presenter's pair. The
+    answer is judged by the caller rule itself, asked by identity at ``now_us`` (so its freshness, its ``Age``, its
+    ``evaluated_at`` and when it was received hold as for any answer: section 9.2, last rule), and only the rule's
+    ``passport_check_identity_unresolved`` with ``reason`` exactly ``unresolved_identity`` passes. Anything else,
+    ``binding_revoked``, ``ambiguous_identity``, an answer for a subject, an absent reason, a stale answer, a status
+    other than 200 or no answer, means that issuer may hold the pair."""
+    decision = passport_check.decide(passport_check.Observation(
+        asked={"authority": presenter.authority, "identifier": presenter.identifier}, held=None, answered_by=issuer,
+        received=answer, applied=None, decided_at_us=now_us, reused=False, irreversible=False))  # fmt: skip
+    if decision.code != "passport_check_identity_unresolved":
         return False
-    read = passport_check.answer_of(answer.body)
-    if read is None or read.subject is not None:
-        return False
-    stated = admitted_loads(answer.body, max_bytes=None).get("reason")
-    return bool(stated == UNRESOLVED_IDENTITY)
+    body = admitted_loads(answer.body, max_bytes=None)
+    return isinstance(body, dict) and body.get("reason") == UNRESOLVED_IDENTITY
 
 
-def _bindings(passport: dict[str, Any], anchors: Anchors, anchor: IssuerAnchor, presenter: Presenter | None,
-              refetched: bool,
-              asked: Mapping[str, passport_check.Response | passport_check.Unanswered]) -> Verdict | None:  # fmt: skip
-    """Sections 3.3 and 9.2: None when no presenter is to be attributed, or when the presenter is attributed to this
-    Passport; otherwise the verdict."""
+def _bindings(passport: dict[str, Any], anchors: Anchors, anchor: IssuerAnchor, presenter: Any, refetched: bool,
+              asked: Mapping[str, Any], now_us: int) -> Verdict | tuple[str, str] | None:  # fmt: skip
+    """Sections 3.3 and 9.2: None when there is no presenter, the attributed (authority, identifier) pair when the
+    presenter is attributed to this Passport, otherwise the verdict."""
     if presenter is None:
         return None
-    if not presenter.authenticated:
-        return Verdict(DENY, "bindings", "the presenter was not authenticated; a Passport is not a credential")
-    if not _one_of(presenter.resolved_by, RESOLVED_BY):
-        return Verdict(DENY, "bindings", "the presenter's identifier was not resolved by its authentication")
+    refused = _presenter_ok(presenter)
+    if refused is not None:
+        return Verdict(DENY, "bindings", refused)
     if not _accepts(anchor, presenter):
         return Verdict(DENY, "bindings", "this issuer may not bind the presenter's authority or tenant")
     co = [name for name, other in anchors.issuers.items() if _accepts(other, presenter)]
@@ -462,11 +599,12 @@ def _bindings(passport: dict[str, Any], anchors: Anchors, anchor: IssuerAnchor, 
         if any(name not in order for name in co):
             return Verdict(DENY, "bindings", "several issuers accept this authority and the configuration ranks none")
         for higher in order[: order.index(anchor.issuer)]:
-            if higher in co and not _unresolved(asked.get(higher, passport_check.Unanswered("unreachable"))):
+            answer = asked.get(higher, passport_check.Unanswered("unreachable"))
+            if higher in co and not _unresolved(higher, presenter, answer, now_us):
                 return Verdict(DENY, "bindings", f"higher-ranked issuer {higher} may hold this identity")
     pair = (presenter.authority, presenter.identifier)
     if any((entry["authority"].get("id"), entry["identifier"]) == pair for entry in passport["bindings"]):
-        return None
+        return pair
     if refetched:
         return Verdict(DENY, "bindings", "the presenter is not in bindings after the one refetch")
     return Verdict(REFETCH, "bindings", "the presenter is not in bindings: fetch the current Passport by its pair")
@@ -492,9 +630,11 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
     """AI Passport v1 section 1 and 11 over the received bytes of one Passport at ``now_us`` (microseconds since the
     epoch). ``revocation`` is what the configured responder answered (section 7, 9.1); ``refetched`` is true when this
     Passport is already the verification's one refetch (section 10); ``higher_ranked`` maps each higher-ranked issuer to
-    the answer its responder gave to the presenter's pair (section 9.2)."""
+    the answer its responder gave to the presenter's pair (section 9.2). ``presenter`` None skips section 1 step 4: the
+    verdict then attributes no one (``Verdict.attributed`` None), and an ``accept`` is no statement about the caller."""
     if not isinstance(anchors, Anchors) or not exact_int(now_us):
         raise TypeError("verify takes Anchors and an integer instant")
+    refetched = refetched is True
     signed = _signature(raw, anchors)
     if isinstance(signed, str):
         return Verdict(REJECT, "signature", signed)
@@ -505,15 +645,16 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
     if not micros(passport["valid_from"]) <= now_us < micros(passport["valid_to"]):
         return Verdict(REJECT, "validity", "now is outside valid_from..valid_to")
     anchor = anchors.issuers[passport["issuer"]]
-    attributed = _bindings(passport, anchors, anchor, presenter, refetched, higher_ranked or {})
-    if attributed is not None:
+    attributed = _bindings(passport, anchors, anchor, presenter, refetched,
+                           higher_ranked if isinstance(higher_ranked, Mapping) else {}, now_us)  # fmt: skip
+    if isinstance(attributed, Verdict):
         return attributed
     unresolvable = _parent(passport)
     if unresolvable is not None:
         return Verdict(DENY, "parent", unresolvable)
     check = passport["status"].get("revocation_check")
     uri = check.get("uri") if isinstance(check, dict) else None
-    if not isinstance(uri, str) or not _status_allowed(uri, anchor):
+    if not isinstance(uri, str) or not _status_allowed(uri, anchor, passport["subject"]):
         return Verdict(DENY, "status", "no revocation_check uri this verifier may call (section 7, 9.1)")
     held = passport_check.Held(passport["issuer"], passport["subject"], passport["revision"],
                                hashlib.sha256(canon).hexdigest(), refetched)  # fmt: skip
@@ -523,7 +664,7 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
         asked={"subject": passport["subject"]}, held=held, answered_by=passport["issuer"], received=revocation,
         applied=None, decided_at_us=now_us, reused=False, irreversible=False))  # fmt: skip
     if decision.outcome == passport_check.PROCEED:
-        return Verdict(ACCEPT, "revocation", "", passport)
+        return Verdict(ACCEPT, "revocation", "", passport, attributed)
     return Verdict(decision.outcome, "revocation", decision.code)
 
 
@@ -531,19 +672,30 @@ def sign(passport: Mapping[str, Any], private_key: ec.EllipticCurvePrivateKey, k
          typ: str = "ai-passport+jws") -> dict[str, Any]:  # fmt: skip
     """The issuer's signing step (section 4): the Passport with one ES256 detached-content JWS over its RFC 8785 form.
     A Passport ``members_of`` rejects, one that already carries ``signatures``, or a key not on P-256 raises
-    ``ValueError``: an issuer never signs what a verifier must reject."""
+    ``ValueError``. The result is then read back by the verifier's own signature step, under an anchor holding only
+    this key, so the header rules (``typ``, I-JSON of ``kid``) and the body rules (I-JSON) have one owner: an issuer
+    never signs what a verifier must reject."""
     body = dict(passport)
     if "signatures" in body:
         raise ValueError("the Passport to sign already carries signatures")
     problem = members_of(body)
     if problem is not None:
         raise ValueError(problem)
-    if not isinstance(private_key.curve, ec.SECP256R1) or not _text(kid):
-        raise ValueError("ES256 signs with a P-256 key under a non-empty kid")
-    protected = _b64url(canonical({"alg": ALG, "kid": kid, "typ": typ}))
-    signing_input = protected.encode("ascii") + b"." + _b64url(canonical(body)).encode("ascii")
+    if not isinstance(private_key, ec.EllipticCurvePrivateKey) or not isinstance(private_key.curve, ec.SECP256R1):
+        raise ValueError("ES256 signs with a P-256 key")
+    if not _text(kid) or not isinstance(typ, str):
+        raise ValueError("ES256 signs under a non-empty kid and a typ string")
+    try:
+        protected = _b64url(canonical({"alg": ALG, "kid": kid, "typ": typ}))
+        signing_input = protected.encode("ascii") + b"." + _b64url(canonical(body)).encode("ascii")
+    except (ValueError, TypeError) as exc:
+        raise ValueError("the Passport or its header has no RFC 8785 form") from exc
     r, s = decode_dss_signature(private_key.sign(signing_input, ec.ECDSA(hashes.SHA256())))
     body["signatures"] = [{"protected": protected, "signature": _b64url(r.to_bytes(32) + s.to_bytes(32))}]
+    own = Anchors({body["issuer"]: IssuerAnchor(body["issuer"], {kid: Key(kid, ALG, private_key.public_key())})})
+    read = _signature(canonical(body), own)
+    if isinstance(read, str):
+        raise ValueError(f"the verifier would reject this Passport: {read}")
     return body
 
 

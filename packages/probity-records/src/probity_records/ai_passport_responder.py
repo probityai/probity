@@ -19,6 +19,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass
 from typing import Any, Final
 
+from .ai_passport import percent_decoded
 from .grants import micros
 
 #: A parent the issuer's records name but this responder cannot resolve (section 3.2): revoked.
@@ -30,7 +31,6 @@ REASONS: Final = frozenset({"no_passport_issued", "no_active_passport", "withdra
                             "governance_withdrawn", "revision_withdrawn", "unresolved_identity", "ambiguous_identity",
                             "binding_revoked", "parent_revoked"})  # fmt: skip
 _ABSOLUTE_URI: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:[^\s]+")
-_PERCENT: Final = re.compile(r"%(?![0-9A-Fa-f]{2})")
 _BY_SUBJECT: Final = frozenset({"subject"})
 _BY_IDENTITY: Final = frozenset({"authority", "identifier"})
 
@@ -89,24 +89,21 @@ class Reply:
         return json.loads(self.body) if self.body else None
 
 
-def _decoded(value: Any) -> str | None:
-    """A query value as sent on the wire, percent-decoded (RFC 3986 section 2.1) and read as UTF-8; None when it is not
-    a string, has a ``%`` not followed by two hex digits, or decodes to bytes that are not UTF-8. ``+`` is a plus."""
-    if not isinstance(value, str) or not value.isascii() or _PERCENT.search(value):
+def parameters(query: str) -> dict[str, str] | None:
+    """The query component of the request as sent (after ``?``, before any ``#``) as decoded name to decoded value, or
+    None when it is not one: an empty member, a member without ``=``, an empty value, a name or value that does not
+    percent-decode (``percent_decoded``), or a name that appears twice. Reading the wire form here, rather than a
+    mapping a framework built, is what makes a repeated parameter a 400: a mapping has already kept one of the two."""
+    if not isinstance(query, str) or not query:
         return None
-    raw = bytearray()
-    at = 0
-    while at < len(value):
-        if value[at] == "%":
-            raw.append(int(value[at + 1 : at + 3], 16))
-            at += 3
-        else:
-            raw.append(ord(value[at]))
-            at += 1
-    try:
-        return raw.decode("utf-8")
-    except UnicodeDecodeError:
-        return None
+    found: dict[str, str] = {}
+    for member in query.split("&"):
+        name, equals, value = member.partition("=")
+        key, text = percent_decoded(name), percent_decoded(value)
+        if not equals or not key or not text or key in found:
+            return None
+        found[key] = text
+    return found
 
 
 def _bad() -> Reply:
@@ -187,25 +184,23 @@ def _identity(records: Mapping[str, Subject], authority: str, identifier: str) -
     return _State(True, 0, 0, "binding_revoked" if withdrawn else "unresolved_identity")
 
 
-def answer(records: Mapping[str, Subject], query: Mapping[str, str], now: str, *, by_identity: bool = True,
+def answer(records: Mapping[str, Subject], query: str, now: str, *, by_identity: bool = True,
            max_age_s: int = DEFAULT_MAX_AGE_S) -> Reply:  # fmt: skip
-    """The responder's reply to ``GET /revocation`` with ``query`` (parameter name to value as sent, percent-encoded)
-    at ``now`` (RFC 3339). Section 4: exactly ``subject``, or exactly ``authority`` and ``identifier`` where the
-    responder answers by identity; any other combination, an empty or malformed value, is 400."""
+    """The responder's reply to ``GET /revocation?<query>`` at ``now`` (RFC 3339), ``query`` the query component as
+    sent. Section 4: exactly ``subject``, or exactly ``authority`` and ``identifier`` where the responder answers by
+    identity; any other combination, a repeated parameter, an empty or malformed value, is 400."""
     now_us = micros(now)
-    names = frozenset(query)
-    values = {name: _decoded(query[name]) for name in names}
-    if any(not value for value in values.values()):
+    values = parameters(query)
+    if values is None:
         return _bad()
+    names = frozenset(values)
     if names == _BY_SUBJECT:
         subject = values["subject"]
-        assert subject is not None
         if subject not in records:
             return _ok(_body(subject, _State(True, 0, 0, "no_passport_issued"), now), max_age_s)
         return _ok(_body(subject, _state(records, subject, now_us), now), max_age_s)
     if names == _BY_IDENTITY and by_identity:
         authority, identifier = values["authority"], values["identifier"]
-        assert authority is not None and identifier is not None
         resolved = _identity(records, authority, identifier)
         if isinstance(resolved, _State):
             return _ok(_body(None, resolved, now), max_age_s)

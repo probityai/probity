@@ -34,6 +34,7 @@ from __future__ import annotations
 import json
 import sys
 from typing import Any
+from urllib.parse import quote
 
 from probity_records import ai_passport, ai_passport_responder
 from probity_records.grants import micros
@@ -144,7 +145,7 @@ def anchors_of(msg: dict[str, Any]) -> ai_passport.Anchors:
     ``issuer_rank`` is one list for the vectors; it ranks every authority the issuers share."""
     inp = msg["input"]
     configured = inp.get("trust_anchors") or {msg["issuer"]: {"jwks": msg["jwks"]}}
-    issuers = {}
+    issuers: dict[str, ai_passport.IssuerAnchor] = {}
     for name, entry in configured.items():
         grants = None
         if "authorities" in entry:
@@ -156,7 +157,7 @@ def anchors_of(msg: dict[str, Any]) -> ai_passport.Anchors:
     authorities = {grant.authority for anchor in issuers.values() for grant in anchor.grants or ()}
     if inp.get("presenter"):
         authorities.add(inp["presenter"]["authority"])
-    rank = ai_passport.ranked(inp.get("issuer_rank", ()), sorted(authorities)) if inp.get("issuer_rank") else {}
+    rank = ai_passport.ranked(inp["issuer_rank"], sorted(authorities)) if inp.get("issuer_rank") else {}
     return ai_passport.Anchors(issuers, rank)
 
 
@@ -179,7 +180,7 @@ def verify_case(msg: dict[str, Any]) -> dict[str, Any]:
 
 def records_of(state: dict[str, Any]) -> dict[str, ai_passport_responder.Subject]:
     """A responder case's ``state`` as the issuer's records."""
-    records = {}
+    records: dict[str, ai_passport_responder.Subject] = {}
     for name, entry in state["subjects"].items():
         issued = tuple(ai_passport_responder.Issued(p["revision"], micros(p["valid_to"]) if "valid_to" in p else None,
                                                     bool(p.get("superseded")))
@@ -199,7 +200,11 @@ def records_of(state: dict[str, Any]) -> dict[str, ai_passport_responder.Subject
 
 def respond_case(msg: dict[str, Any]) -> dict[str, Any]:
     state = msg["state"]
-    reply = ai_passport_responder.answer(records_of(state), msg["request"].get("query") or {}, state["now"],
+    # The suite gives the query as a mapping of decoded values, except that a malformed percent sign (R19) is kept as
+    # sent. A client percent-encodes every value it sends, so each is encoded here with ``%`` left as it is, and the
+    # responder reads the query component itself.
+    query = "&".join(f"{name}={quote(value, safe='%')}" for name, value in (msg["request"].get("query") or {}).items())
+    reply = ai_passport_responder.answer(records_of(state), query, state["now"],
                                          by_identity=state.get("answers_by_identity", True))  # fmt: skip
     return {"status": reply.status, "headers": dict(reply.headers), "body": reply.json()}
 
