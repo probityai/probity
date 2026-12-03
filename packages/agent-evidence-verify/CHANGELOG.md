@@ -9,19 +9,37 @@
   and named `key_not_bound` where the corpus names `key_retired`. The new checks are `approval_not_issued`,
   `approval_request_completed_twice`, `approval_not_granted`, `approval_not_enforced`,
   `transition_status_unknown` and `key_retired`; `key_not_bound` admits a key listed for the approver in
-  `retiredKeys`. A `payloadFile` that is not a plain file name in the record's directory is denied
-  `payload_file_unsafe` and never opened (0.11.0 opened an absolute or `..` path), and a record whose members do not
-  have the shapes the checks read is denied `approval_binding_malformed`, as the TypeScript reader does. All 47
-  members of `vectors-approval-binding` at agent-evidence-vectors 0.39.0 agree; the copy of the 0.37 corpus in
-  `tests/data/approval-binding` is gone, and the tests read the pinned release.
-- Corpus mode no longer answers `agent-payment-mandate/v1`; its members are answered `not-applicable`. The published
-  corpus signs its mandates, receipts and agent proofs, and the adapter reads the earlier unsigned form, so 0.11.0
-  agreed with 1 of its 62 members. The adapter and its tests over the earlier form are unchanged.
+  `retiredKeys`. All 47 members of `vectors-approval-binding` at agent-evidence-vectors 0.39.0 agree; the copy of the
+  0.37 corpus in `tests/data/approval-binding` is gone, and the tests read the pinned release.
+- `approval-binding/v1` reads hostile records more strictly than the reference reader and the TypeScript reader in
+  `node/probity-records-verify`, and each rule denies a record at least one of them allows. 0.11.0 allowed a record
+  whose `use.effectKey` was a number or a boolean even when the effect registry held that key as `CONSUMED` (JSON
+  object keys are strings, so the lookup never matched and `effect_already_closed` was skipped); every identifier a
+  check looks something up by (`approvalId`, `requestId`, `approver`, `keyId`, a retired entry's `keyId`, a renewal's
+  predecessor identifier, `effectKey`) must now be a non-empty string. Every instant must be RFC 3339 with an
+  explicit offset and at most six fraction digits, the TypeScript reader's grammar; 0.11.0 read naive times, the
+  basic format, week dates and other `datetime.fromisoformat` spellings. Instants are integer microseconds and
+  `graceSeconds` must be a JSON integer, so a grace of `1e300` or a `lastServedAt` in year 9999 no longer raises
+  `OverflowError`, which stopped corpus mode with no line for any member. A member's type is checked in the check
+  that first reads it, so an earlier check in contract order names the reason. A register must be a list and
+  `trustedKeys`, `retiredKeys`, `effectRegistry` and `policyRelease` objects; a member of another type, and a
+  document that is not I-JSON, is denied `approval_binding_malformed`. A `payloadFile` must be a plain file name
+  naming a regular file of at most 16 MiB in the record's directory, opened there without following a symbolic link;
+  any other name or file, a missing one included, is denied `payload_file_unsafe` and never read (0.11.0 opened an
+  absolute or `..` path, followed a link out of the directory, and blocked on a FIFO). There is no default name.
+  The TypeScript reader still allows several of these records; porting the rules to it is a separate change.
+- Corpus mode no longer answers `agent-payment-mandate/v1`; its members are answered `not-applicable` with reason
+  `contract-version-not-read`. The published corpus signs its mandates, receipts and agent proofs, and the adapter
+  reads the earlier unsigned form, so 0.11.0 agreed with 1 of its 62 members. The adapter and its tests over the
+  earlier form are unchanged.
+- Corpus mode writes one line for every member: a member whose answer raises any exception is an `error` line naming
+  it, and never takes the other members' lines with it.
 - `corpus.SUITES` is the one list of the suites corpus mode answers. `scripts/check-corpus-agreement.py` runs the
   verifier's corpus mode over the corpus of every suite on it, from the agent-evidence-vectors release the lock pins,
   and fails on any member whose verdict, result or normative reason differs from its manifest, on a claimed suite
   answered `not-applicable` or `error`, and on a claimed suite with no published corpus. CI runs it on every change
-  to this package, and the release workflow runs it against the built wheel before publishing.
+  to this package, and the release workflow runs it against the built wheel before publishing. Its per-suite
+  `N of M agree` line counts members, not failure lines.
 
 - `delegation_chain_binding/v1` checks the OCSF delegation an audit record carries, hop by hop, up to a root issued
   by the pinned issuer: each parent is the delegation in the export whose SHA-256 over its RFC 8785 bytes (the
