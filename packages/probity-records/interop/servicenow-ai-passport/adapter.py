@@ -1,9 +1,17 @@
-"""The AI Passport conformance suite's caller role, answered by ``probity_records.passport_check.decide``.
+"""The AI Passport conformance suite's three roles, answered by probity_records.
 
 The suite (github.com/ServiceNow/ai-passport, conformance/, Apache-2.0) starts this command once and writes one JSON
-request per line; each answer is one JSON line. Only the caller role is answered here::
+request per line; each answer is one JSON line::
 
-    python3 run.py --role caller --adapter "python3 <this file>"
+    python3 run.py --role verifier  --adapter "python3 <this file>"   # ai_passport.verify
+    python3 run.py --role responder --adapter "python3 <this file>"   # ai_passport_responder.answer
+    python3 run.py --role caller    --adapter "python3 <this file>"   # passport_check.decide
+
+This file translates the suite's messages into the package's typed inputs and decides nothing itself. A verifier case's
+configuration becomes ``Anchors`` (the case's ``trust_anchors``, or its ``issuer`` with ``jwks``), its Passport the bytes
+the verifier parses (``passport_text`` as given, ``passport`` serialized), and its revocation answer a ``Response`` read
+by the same caller rule. A responder case's ``state`` becomes the issuer's records; the suite marks it a test hook, and
+so is this translation.
 
 ``translate`` turns a caller case's ``input`` into the ``Observation`` a passport-check/v1 receipt records, so every
 case the suite runs is a receipt the rule would have to accept or refuse:
@@ -26,7 +34,9 @@ from __future__ import annotations
 import json
 import sys
 from typing import Any
+from urllib.parse import quote
 
+from probity_records import ai_passport, ai_passport_responder
 from probity_records.grants import micros
 from probity_records.passport_check import (
     Applied,
@@ -115,8 +125,97 @@ def translate(inp: dict[str, Any]) -> Observation:
                        decided_at_us=now, reused=reused, irreversible=bool(received.get("irreversible")))
 
 
+def received_of(value: dict[str, Any], now: int) -> Response | Unanswered:
+    """A revocation answer as the suite gives it (``{"status", "body"}``, ``{"status"}`` or ``{"error"}``), received
+    at ``now``."""
+    if "error" in value:
+        return Unanswered("timeout")
+    if "body_text" in value:
+        body = value["body_text"].encode("utf-8", "surrogatepass")
+    elif "body" in value:
+        body = json.dumps(value["body"]).encode("utf-8")
+    else:
+        body = b""
+    headers = value.get("headers") or {}
+    return Response(value["status"], body, _values(headers, "cache-control"), _values(headers, "age"), now)
+
+
+def anchors_of(msg: dict[str, Any]) -> ai_passport.Anchors:
+    """A verifier case's configuration: ``trust_anchors`` where present, else the one ``issuer`` with ``jwks``.
+    ``issuer_rank`` is one list for the vectors; it ranks every authority the issuers share."""
+    inp = msg["input"]
+    configured = inp.get("trust_anchors") or {msg["issuer"]: {"jwks": msg["jwks"]}}
+    issuers: dict[str, ai_passport.IssuerAnchor] = {}
+    for name, entry in configured.items():
+        grants = None
+        if "authorities" in entry:
+            grants = tuple(ai_passport.Grant(item) if isinstance(item, str)
+                           else ai_passport.Grant(item["id"], frozenset(item["tenants"]))
+                           for item in entry["authorities"])  # fmt: skip
+        issuers[name] = ai_passport.IssuerAnchor(name, ai_passport.keys_of_jwks(entry["jwks"]),
+                                                 tuple(entry.get("responders", ())), grants)  # fmt: skip
+    authorities = {grant.authority for anchor in issuers.values() for grant in anchor.grants or ()}
+    if inp.get("presenter"):
+        authorities.add(inp["presenter"]["authority"])
+    rank = ai_passport.ranked(inp["issuer_rank"], sorted(authorities)) if inp.get("issuer_rank") else {}
+    return ai_passport.Anchors(issuers, rank)
+
+
+def verify_case(msg: dict[str, Any]) -> dict[str, Any]:
+    inp = msg["input"]
+    now = micros(inp["now"])
+    raw = (inp["passport_text"].encode("utf-8", "surrogatepass") if "passport_text" in inp
+           else json.dumps(inp["passport"]).encode("utf-8"))  # fmt: skip
+    presenter = None
+    if inp.get("presenter"):
+        p = inp["presenter"]
+        presenter = ai_passport.Presenter(p["authority"], p["identifier"], p.get("authenticated", True),
+                                          p.get("resolved_by", "authentication"), p.get("tenant"))  # fmt: skip
+    higher = {name: received_of(answer, now) for name, answer in (inp.get("higher_ranked_answers") or {}).items()}
+    verdict = ai_passport.verify(raw, anchors=anchors_of(msg), now_us=now, revocation=received_of(inp["revocation"], now),
+                                 presenter=presenter, higher_ranked=higher,
+                                 refetched=bool(inp.get("refetched") or inp.get("fetched_by_presenter_identity")))  # fmt: skip
+    return {"outcome": verdict.outcome, "step": verdict.step, "why": verdict.why}
+
+
+def records_of(state: dict[str, Any]) -> dict[str, ai_passport_responder.Subject]:
+    """A responder case's ``state`` as the issuer's records."""
+    records: dict[str, ai_passport_responder.Subject] = {}
+    for name, entry in state["subjects"].items():
+        issued = tuple(ai_passport_responder.Issued(p["revision"], micros(p["valid_to"]) if "valid_to" in p else None,
+                                                    bool(p.get("superseded")))
+                       for p in entry.get("passports", ()))  # fmt: skip
+        rows = tuple(ai_passport_responder.Revocation(r["reason"], micros(r["created_at"]),
+                                                      micros(r["lifted_at"]) if r.get("lifted_at") else None)
+                     for r in entry.get("revocations", ()))  # fmt: skip
+        bindings = tuple(ai_passport_responder.Binding(b["authority"].get("id"), b["identifier"], bool(b.get("withdrawn")))
+                         for b in entry.get("bindings", ()))  # fmt: skip
+        parent = entry.get("parent")
+        if parent is not None and not isinstance(parent, str):
+            parent = ai_passport_responder.UNRESOLVABLE
+        records[name] = ai_passport_responder.Subject(issued, entry["state_version"], rows,
+                                                      entry.get("min_required_revision", 1), bindings, parent)  # fmt: skip
+    return records
+
+
+def respond_case(msg: dict[str, Any]) -> dict[str, Any]:
+    state = msg["state"]
+    # The suite gives the query as a mapping of decoded values, except that a malformed percent sign (R19) is kept as
+    # sent. A client percent-encodes every value it sends, so each is encoded here with ``%`` left as it is, and the
+    # responder reads the query component itself.
+    query = "&".join(f"{name}={quote(value, safe='%')}" for name, value in (msg["request"].get("query") or {}).items())
+    reply = ai_passport_responder.answer(records_of(state), query, state["now"],
+                                         by_identity=state.get("answers_by_identity", True))  # fmt: skip
+    return {"status": reply.status, "headers": dict(reply.headers), "body": reply.json()}
+
+
 def handle(msg: dict[str, Any]) -> dict[str, Any]:
-    if msg.get("role") != "caller" or msg.get("mode") == "http":
+    role = msg.get("role")
+    if role == "verifier":
+        return verify_case(msg)
+    if role == "responder":
+        return respond_case(msg)
+    if role != "caller" or msg.get("mode") == "http":
         return {"error": "this adapter answers the caller role from recorded inputs only"}
     return {"outcome": decide(translate(msg["input"])).outcome}
 

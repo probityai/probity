@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2989,
+      "path": "events.json",
+      "sha256": "97526404e151e7e015974c29d525dd323cd963aadbffbf784976ba57ab8a6ac3"
+    }
+  },
+  "case_id": "over-scoped-leaf",
+  "schema_version": "probity-case/v1"
+}

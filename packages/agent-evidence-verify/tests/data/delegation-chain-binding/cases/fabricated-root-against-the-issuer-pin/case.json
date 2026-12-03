@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2863,
+      "path": "events.json",
+      "sha256": "c12f57fd9925b5bac70701538ae8f7e3b3defb1ac7aaf5717a4a72ebcef8c4b5"
+    }
+  },
+  "case_id": "fabricated-root-against-the-issuer-pin",
+  "schema_version": "probity-case/v1"
+}

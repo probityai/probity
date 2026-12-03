@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 1961,
+      "path": "events.json",
+      "sha256": "cd89150a410cd09e815a07f5d7bd83637f672a2772346b66a1f95315c72f9b76"
+    }
+  },
+  "case_id": "record-delegation-differs-from-the-pinned-root-by-number-type",
+  "schema_version": "probity-case/v1"
+}

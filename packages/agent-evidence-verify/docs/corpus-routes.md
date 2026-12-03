@@ -190,29 +190,56 @@ agent co-signature, a replayed challenge, an expired result, another audience an
 ## Corpus-mode routes
 
 These suites are judged by `agent-evidence-verify corpus DIR`, which prints one verdict line per member in the
-shared verdict-line format, and not yet by a claim type.
+shared verdict-line format, and not yet by a claim type. `corpus.SUITES` is the one list of the suites corpus mode
+answers, and `scripts/check-corpus-agreement.py` holds every suite on it to the corpus of the pinned
+agent-evidence-vectors release: CI and the release workflow fail when any member's verdict or normative reason
+differs from the one its manifest declares.
 
-### `agent-payment-mandate/v1` and `status-receipt-binding/v1`
+### `approval-binding/v1` (`vectors-approval-binding`, 47 members)
 
-The corpus's `accepted` and `accept` read as `accept`, `rejected` and `reject` as `reject`, and the reason is the
-corpus's refusal code.
+Each member is `cases/<id>/record.json` with the payload bytes beside it. The 22 checks run in the order of the
+reference reader, `contract_id_missing` to `release_not_served_at_decision`, and a record that passes them all is
+`allow` / `bound`. Among them: the approval is one the server issued (`issuedApprovalIds`), one request is answered
+once, the outcome is a grant, the enforcement mode is `enforce`, every transition naming the approval has a status
+the contract defines, and a key listed in `retiredKeys` signed before the earliest instant any entry retires it.
 
-- `agent-payment-mandate/v1` (`vectors-agent-payment-mandate`, 36 members). A card-side record is held to its mandate
-  digest, the credential's binding, expiry, ceiling, currency, merchant, token, receipt and post-checkout actions. An
-  x402 record (`scheme: x402-exact-evm-eip3009`) carries the facilitator request in v2 field names. The reader
-  recomputes the EIP-712 digest of the EIP-3009 authorization under the requirement's token domain and recovers the
-  signer from the signature; `payload.signer` and any other field naming a signer are never read. It then holds the
-  authorization to the requirement and the mandate, and the settled transfer, the consumed nonce and the
-  facilitator's response to the authorization. The first failing rule is the reason, in the order of
-  `PROFILE_CHECKS` (18 codes). Permit2, ERC-7710, `upto` and smart-wallet signatures are outside the corpus.
-- `status-receipt-binding/v1` (`vectors-status-receipt-binding`, 24 members). The receipt's one signature is
-  verified under the authority key the case supplies, never a key the receipt or the credential names. The receipt
-  must name the credential by the SHA-256 of its payload, so a swapped capability set or key list is refused even
-  when the credential's own signature verifies. Ten checks run in order, `receipt_malformed` to
-  `credential_not_active`, and a case that passes all of them is `credential_bound`.
+This reader is stricter than the reference reader and the TypeScript reader on records outside the corpus: most of
+these rules deny a record one of them allows, and per-check typing changes which check names the reason. A member is type-checked in the check that first reads it, so the first
+failing check in contract order names the reason, and a member of the wrong JSON type is denied there as
+`approval_binding_malformed`: registers are lists, `trustedKeys`, `retiredKeys`, `effectRegistry` and
+`policyRelease` are objects, and every identifier a check looks something up by (`approvalId`, `requestId`,
+`approver`, `keyId`, a retired entry's `keyId`, a renewal's predecessor identifier, `effectKey`) is a non-empty
+string. Every instant is RFC 3339 with an explicit offset and at most six fraction digits, compared as integer
+microseconds, and `graceSeconds` is a JSON integer from 0 to 31622400 (366 days). A `payloadFile` must be a plain file name naming a regular file of
+at most 16 MiB in the record's directory, opened without following a symbolic link; any other is denied
+`payload_file_unsafe` and never read, and there is no default name. The TypeScript reader still coerces lookup keys
+with `String()`, reads `graceSeconds` with `Number()`, searches a string register by substring and defaults the
+payload name to `payload.bin`.
+
+### `status-receipt-binding/v1` (`vectors-status-receipt-binding`, 24 members)
+
+The corpus's `accept` reads as `accept` and `reject` as `reject`, and the reason is the corpus's refusal code. The
+receipt's one signature is verified under the authority key the case supplies, never a key the receipt or the
+credential names. The receipt must name the credential by the SHA-256 of its payload, so a swapped capability set or
+key list is refused even when the credential's own signature verifies. Ten checks run in order, `receipt_malformed`
+to `credential_not_active`, and a case that passes all of them is `credential_bound`.
 
 A member whose bytes the strict reader refuses (a repeated member, an integer outside the double range) is an `error`
 line, never an accept.
+
+### `agent-payment-mandate/v1`: not answered in corpus mode
+
+Corpus mode answers every member of `agent-payment-mandate/v1` `not-applicable` with reason
+`contract-version-not-read` (a suite with no reader at all is `suite-not-implemented`). The published corpus
+(`vectors-agent-payment-mandate`, 62 members at agent-evidence-vectors 0.39.0) signs its mandates, receipts and
+agent proofs and states key rotation and revocation; the payment-mandate adapter reads the earlier form, whose
+mandate carries only a signature digest, and agrees with 1 of the 62 published answers. The adapter is held to its
+copy of that earlier form (`tests/data/payment-mandate`, 36 members) by its own tests. A card-side record is held to
+its mandate digest, the credential's binding, expiry, ceiling, currency, merchant, token, receipt and post-checkout
+actions. An x402 record (`scheme: x402-exact-evm-eip3009`) carries the facilitator request in v2 field names; the
+reader recomputes the EIP-712 digest of the EIP-3009 authorization under the requirement's token domain and recovers
+the signer from the signature, and never reads `payload.signer` or any other field naming a signer. Corpus mode
+answers the suite again when the adapter reads the signed form and agrees with every published member.
 
 ### `agent-identity-statement/v1` (`vectors-agent-identity-statement`, 46 members)
 

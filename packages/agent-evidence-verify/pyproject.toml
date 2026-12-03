@@ -30,10 +30,27 @@ Issues = "https://github.com/probityai/probity/issues"
 "Agent guide" = "https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/llms.txt"
 
 [project.optional-dependencies]
-test = ["pytest>=9.2.0,<10", "hypothesis>=6.170.14,<7", "poc-evidence-vectors==0.1.0"]
+# agent-evidence-vectors carries the published corpora that tests/test_corpus_agreement.py and
+# scripts/check-corpus-agreement.py hold corpus mode to; uv.lock pins the tested release.
+test = ["pytest>=9.2.0,<10", "hypothesis>=6.170.14,<7", "poc-evidence-vectors==0.1.0",
+        "agent-evidence-vectors>=0.39.0,<1"]
 # Ranges, not exact pins: uv.lock holds the tested versions, and Dependabot moves only the lock
 # (versioning-strategy lockfile-only), so an exact pin here made every new release unresolvable.
 a2a = ["a2a-sdk[http-server]>=1.3.1,<2", "uvicorn>=0.54.0,<1"]
+
+[dependency-groups]
+# The linter and type checker for this member's sources, scripts and tests; a group, so it is never
+# published metadata. ruff matches the workspace's dev group.
+lint = ["mypy==2.4.1", "ruff==0.17.3"]
+
+[tool.mypy]
+strict = true
+python_version = "3.12"
+
+[[tool.mypy.overrides]]
+# The vectors package ships no type information; its corpora and checker are read as data.
+module = ["agent_evidence_vectors", "agent_evidence_vectors.*"]
+ignore_missing_imports = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "vectors-source-coverage/tests", "vectors-operand-lineage/tests",

@@ -1,10 +1,14 @@
-"""The patched-ADK full tox job holds the two dependencies the selected ADK commit leaves unbounded.
+"""The patched-ADK full tox job holds the dependencies the selected ADK commit leaves unbounded.
 
 The selected commit ships no lock, so the job writes one with ``uv lock`` and the lock follows PyPI. Two releases
-broke that job without any change here: daytona 2.1.0 (2026-11-20) and httpx2 2.17.0 (2026-11-30). httpx2 2.17.0
+broke that job without any change here: daytona 2.1.0 (2026-11-20), httpx2 2.17.0 (2026-11-30) and google-auth
+2.63.2 (2026-12-02). httpx2 2.17.0
 makes ``Timeout`` raise ``TypeError`` for a value that is not a number, ``None``, a tuple or a ``Timeout``; the
 selected commit's ``TestPortableTimeout`` builds exactly that input and expects it stored whole, so four of the five
-matrix legs failed on it and dropped a pull request from the merge queue. The job holds each package at the version
+matrix legs failed on it and dropped a pull request from the merge queue. google-auth 2.63.2 makes impersonated
+credentials validate the source credentials' ``universe_domain`` at construction, and the selected commit's
+``TestEventarcClient.test_get_credential_id`` passes a bare mock there, so all five legs failed on it and dropped a
+pull request again. The job holds each package at the version
 in the last green run's lock with ``uv lock --upgrade-package``, which tox's ``uv sync --locked`` accepts.
 
 These checks read the workflow with a YAML parser and the step's shell words with ``shlex``, so a hold survives a
@@ -23,7 +27,7 @@ ROOT = Path(__file__).resolve().parent.parent
 JOB = "observer-adk-current-consumer-upstream-full-tox"
 LOCK_STEP = "Generate the missing upstream dependency lock without changing tox"
 TOX_STEP = "Run unchanged tox on the recorded patched ADK source and sample"
-HOLDS = {"daytona": "0.233.0", "httpx2": "2.16.2"}
+HOLDS = {"daytona": "0.233.0", "httpx2": "2.16.2", "google-auth": "2.63.1"}
 
 
 def _steps() -> list[dict]:

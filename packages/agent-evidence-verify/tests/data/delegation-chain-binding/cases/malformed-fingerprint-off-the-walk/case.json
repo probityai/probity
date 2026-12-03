@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 3683,
+      "path": "events.json",
+      "sha256": "9b8314b83be4499dc4c3174b789e28ca3ef3804b405b3cfd3883180fd52548e0"
+    }
+  },
+  "case_id": "malformed-fingerprint-off-the-walk",
+  "schema_version": "probity-case/v1"
+}

@@ -394,6 +394,8 @@ NOT_LINTED = {
     "certificate": "the DER outline of a certificate; its callers report dpop_x5c_invalid or mtls_certificate_invalid",
     "__init__": "re-exports only",
     "__main__": "the command line; it prints what the checks return",
+    "ai_passport": "the AI Passport v1 verifier; it returns the specification's outcome and deciding step (accept, reject, deny, refetch), not a registered refusal code",
+    "ai_passport_responder": "the Revocation Check v1 responder; it answers revoked or not from the issuer's records and raises no registered refusal code",
     "authority_registry_vectors": "generates vectors from the checks",
     "authority_vectors": "generates vectors from the checks",
     "authority_fuzz_vectors": "generates vectors from the checks",
