@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { CACHE_SIZE, CHAR_PROPS, Compiled, MAX_DEPTH, MAX_PATTERN, MAX_POSITIONS, MAX_QUANT, MAX_QUANT_DIGITS, MAX_STATES, Refused, WORK_BUDGET, compile, matches, problem, type Node } from "../src/iregexp.ts";
+import { CACHE_SIZE, CHAR_PROPS, Compiled, MAX_DEPTH, MAX_PATTERN, MAX_POSITIONS, MAX_QUANT, MAX_QUANT_DIGITS, MAX_STATES, Refused, WORK_BUDGET, compile, matches, parse, problem, type Node } from "../src/iregexp.ts";
 import { IREGEXP_CATEGORIES, IREGEXP_SOURCE_SHA256, IREGEXP_TABLE_SHA256, IREGEXP_UNICODE } from "../src/iregexp-categories.ts";
 import { check, constraintProblem } from "../src/verify.ts";
 
@@ -125,6 +125,7 @@ test("the state rule on each construct", () => {
 
 test("a pattern over the state limit is refused in milliseconds", () => {
   for (const p of STATE_ATTACKS) {
+    assert.throws(() => parse(p), Refused, p);  // by the parser's count, before the compiler's backstop is reached
     const t = performance.now();
     assert.equal(problem(p), "constraint_regex_invalid", p);
     assert.equal(constraintProblem({ type: "regex", regex: p }), "constraint_regex_invalid", p);

@@ -356,8 +356,8 @@ export class Compiled {
   }
 }
 
-/** The parse tree and its state count. */
-function parse(pattern: string): [Node, number] {
+/** The parse tree and its state count; throws Refused. Exported for the test that the parser's count refuses first. */
+export function parse(pattern: string): [Node, number] {
   const cps = Array.from(pattern, (ch) => ch.codePointAt(0)!);  // an unpaired surrogate is its own code point
   if (cps.some((c) => c >= 0xd800 && c <= 0xdfff) || cps.length > MAX_PATTERN) throw new Refused();
   const parser = new Parser(cps);

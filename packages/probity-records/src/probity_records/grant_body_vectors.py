@@ -46,10 +46,11 @@ QUORUM = {"approvers": {"ops": raw_public(OPS)}, "policyId": "pay", "proposerBou
 
 def base() -> dict[str, Any]:
     """A well-formed root grant body with a context, a budget and a condition."""
-    return issue_grant(ROOT, grant_id="g-root", holder_key=raw_public(AGENT), cnf=cnf_for_signer(AGENT),
+    body: dict[str, Any] = issue_grant(ROOT, grant_id="g-root", holder_key=raw_public(AGENT), cnf=cnf_for_signer(AGENT),
                        tools=copy.deepcopy(TOOLS), not_before=NB, expires_at=EXP, max_depth=1,
                        context={"workflowId": {"type": "pattern", "pattern": "refunds-*"}},
                        budget={"uses": 5, "spend": {"arg": "amount_cents", "max": 10000}})["body"]
+    return body
 
 
 def _with(**members: Any) -> dict[str, Any]:

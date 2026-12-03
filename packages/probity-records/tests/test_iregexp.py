@@ -161,6 +161,8 @@ def test_the_state_rule_on_each_construct(pattern: str, states: int) -> None:
 
 @pytest.mark.parametrize("pattern", STATE_ATTACKS)
 def test_a_pattern_over_the_state_limit_is_refused_in_milliseconds(pattern: str) -> None:
+    with pytest.raises(iregexp._Refused):  # by the parser's count, before the compiler's backstop is reached
+        iregexp._parse(pattern)
     started = time.perf_counter()
     assert iregexp.problem(pattern) == "constraint_regex_invalid"
     assert constraints.problem({"type": "regex", "regex": pattern}) == "constraint_regex_invalid"
@@ -174,7 +176,7 @@ def test_the_position_limit_still_refuses_what_the_state_limit_admits() -> None:
 
 def test_the_compiler_refuses_past_the_state_limit_even_when_the_parse_gate_is_skipped() -> None:
     """The backstop: a tree the parser would refuse, handed straight to the compiler, stops at MAX_STATES."""
-    empty = ("alt", [("seq", [])])
+    empty: Any = ("alt", [("seq", [])])
     tree = ("rep", ("rep", empty, 0, 1000), 0, 1000)
     started = time.perf_counter()
     with pytest.raises(iregexp._Refused):
