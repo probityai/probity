@@ -145,6 +145,9 @@ jobs:
       - run: uv run --frozen --extra test python vectors-done-checks/check_vectors.py --verifier 'agent-evidence-verify'
       - run: uv run --frozen --extra test python vectors-web-bot-auth/gen_vectors.py --check
       - run: uv run --frozen --extra test python vectors-web-bot-auth/check_vectors.py --verifier 'agent-evidence-verify'
+      # Corpus mode against every published corpus of every suite in corpus.SUITES, from the locked
+      # agent-evidence-vectors release: one disagreeing member fails the job.
+      - run: uv run --frozen --extra test python scripts/check-corpus-agreement.py --verifier 'agent-evidence-verify'
 
   # EXTERNAL witness scope is earned only from a witness co-signature, checked by
   # agent-evidence-observer's witness module. That module needs the jcs-admit

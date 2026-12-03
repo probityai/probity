@@ -14,7 +14,6 @@ https://probityai.github.io/agent-evidence-vectors/predicate/v2/agent-audit-reco
 https://probityai.github.io/agent-evidence-vectors/predicate/v2/launch-chain
 
 # Negative vectors: named so that a verifier refuses them as unknown; they must never resolve.
-https://probityai.github.io/agent-evidence-vectors/contract/approval-binding/v0
 https://probityai.github.io/agent-evidence-vectors/contract/v0/uncertain-effect
 https://probityai.github.io/agent-evidence-vectors/predicate/v1/actor-marker-survivax
 https://probityai.github.io/agent-evidence-vectors/predicate/v1/other

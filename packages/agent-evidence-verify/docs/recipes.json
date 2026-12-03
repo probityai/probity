@@ -123,8 +123,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/approval_binding.py",
-      "bytes": 6521,
-      "sha256": "45e026f2c1fe62fae01c99afe60cadbac81a36e484f3287cd64a0bd38cd5c7c8"
+      "bytes": 20827,
+      "sha256": "eead41f7b421b1981498c735c6a815f887d8c1d5334f9f2fae6c0fa3c2299a8d"
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_principal.py",
@@ -363,8 +363,8 @@
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
-      "bytes": 8072,
-      "sha256": "6b53faf9c62e6bf843ab5199950d2e84a45e0d4b41db706e7241c58b697809ee"
+      "bytes": 10214,
+      "sha256": "6025221ce51fd67c7441b884fac2bc501dcfa9184cc4287a2f0619d7afdf16ec"
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
