@@ -586,8 +586,8 @@ _RUNTIME_GATE_MEANINGS = {
     "allowance_not_compiled": ("brokered", "only a compiled allowance"),
     "rail_fenced": ("revoke of the mandate was requested", "no new transfer"),
     "stamp_missing": ("actor stamp digest", "calldata"),
-    "recipient_not_allowed": ("not one the allowance names", "contract reverts"),
-    "amount_invalid": ("canonical decimal string of base units", "contract reverts"),
+    "recipient_not_allowed": ("not one the allowance names", "before submitting"),
+    "amount_invalid": ("canonical decimal string of base units", "before submitting"),
     "card_unknown_authorization": ("no hold under the authorization id",),
     "card_stamp_missing": ("actor stamp digest",),
     "card_amount_invalid": ("positive whole number of minor units", "2^53 - 1"),
@@ -598,6 +598,187 @@ _RUNTIME_GATE_MEANINGS = {
     "card_capture_over_hold": ("at most the hold's amount",),
     "card_settled_is_final": ("settled", "only from the network"),
 }
+#: Each runtime gate code's meaning, and each meaning this registry widened to more readers, word for word. A meaning
+#: that drops a disjunct or turns an "or" into an "and" keeps every phrase pinned above, so only the whole text
+#: holds it: a change to a published meaning is a change to this table too.
+_RUNTIME_GATE_MEANING_TEXTS = {
+    "allowance_malformed": (
+        "an allowance does not hold exactly the approve arguments, or its pauser is not an address (the zero address "
+        "names none)"
+    ),
+    "allowance_not_compiled": (
+        "the rail is given a brokered capability result, or one with no allowance document, to install; it installs "
+        "only a compiled allowance"
+    ),
+    "amount_invalid": (
+        "the transfer's amount is not a canonical decimal string of base units (no sign, space or leading zero) "
+        "within the token's 256-bit range; the rail refuses it before submitting"
+    ),
+    "authority_chain_violation": (
+        "the authority-chain guard refuses the chain an action rests on: the router refuses a delivery whose grant "
+        "chain crosses a data role, and the tool gate refuses a tool call whose chain the guard refuses"
+    ),
+    "call_not_derived": "a tool call or message is not the one an accepted action of the agent named",
+    "card_amount_invalid": "an authorization's amount is not a positive whole number of minor units at most 2^53 - 1",
+    "card_capture_not_admitted": (
+        "a capture is asked of a hold that is not authorized and uncaptured: it is void-pending, voided or already "
+        "captured"
+    ),
+    "card_capture_over_hold": (
+        "a capture amount is not a positive whole number of minor units at most the hold's amount"
+    ),
+    "card_currency_mismatch": (
+        "an authorization's currency is not three upper-case letters, or is not the mandate's currency"
+    ),
+    "card_network_failed": (
+        "the card network's authorize or capture call failed; no hold or capture is assumed and nothing changed"
+    ),
+    "card_over_mandate": "an authorization's amount is above the mandate's cap",
+    "card_settled_is_final": (
+        "the proxy is asked to reverse a settled card payment; a reversal comes only from the network, as a new "
+        "linked event"
+    ),
+    "card_stamp_missing": (
+        "an authorization does not carry the actor stamp digest (64 lower-case hex digits) for the network's metadata"
+    ),
+    "card_unknown_authorization": "the card proxy holds no hold under the authorization id named",
+    "chain_hash_malformed": (
+        "a block hash the chain answered the revoke adapter (in its view, an ancestor read, a receipt or a transfer) "
+        "is not 0x and 64 hex digits, so it is read as neither a match nor a reorg"
+    ),
+    "chain_id_malformed": "the chain id the revoke adapter is given is not one token of visible ASCII",
+    "chain_view_malformed": (
+        "the chain's view names a head or finalized block whose height is not a whole number of zero or more"
+    ),
+    "credential_rotated": "the credential was issued at or before a rotation of its subject, so it is the replaced one",
+    "data_rooted": "the authority chain of a tool call crosses a data role, so data and not a principal asked for it",
+    "instance_certificate_malformed": (
+        "the instance certificate header is not base64url JSON within the size bound, or the certificate it carries "
+        "is malformed"
+    ),
+    "instance_certificate_untrusted": (
+        "the instance certificate is not signed by a lifecycle authority the tenant pins, or the tenant pins none"
+    ),
+    "instance_key_not_confirmed": "the agent token does not confirm the key the instance certificate certifies",
+    "instance_malformed": "a decision record's instance member is not exactly the instance format",
+    "instance_missing": (
+        "a decision record names no instance where the tenant pins a lifecycle authority or the block names a "
+        "standing grant"
+    ),
+    "instance_not_this_agent": (
+        "the instance certificate certifies another agent than the one the request authenticates as"
+    ),
+    "instance_outside_window": "the call's instant is outside the instance certificate's validity window",
+    "key_ambiguous": "the run's key binding binds the written key to two agents",
+    "key_bound_to_other_writer": "the run's key binding binds the written key to another agent than the writer",
+    "key_unbound": "the run's key binding binds the written key to no agent of the mesh",
+    "permit_authority_mismatch": "the permit names another authority root than the one that certified its window key",
+    "permit_effect_binding_malformed": "an effect permit's effect binding is not exactly the format",
+    "permit_effect_binding_missing": "an effect is presented with a permit that binds no effect",
+    "permit_epoch_unavailable": "the current revocation epoch of the effect's subjects cannot be read",
+    "permit_malformed": "the permit is not an object with claims",
+    "permit_no_window_key": "no window key covers the instant a permit would be issued",
+    "permit_store_full": "the permit store holds only live spends and cannot record the permit",
+    "permit_store_rolled_back": "the permit store is behind its anchor, so the permit's spend cannot be trusted",
+    "permit_window_refused": (
+        "the permit's window certificate does not verify under a pinned authority root at its issue instant"
+    ),
+    "principal_agent_not_active": "the agent's registry entry is not active",
+    "principal_agent_not_autonomous": (
+        "an autonomous request names an agent the registry does not allow to run autonomously"
+    ),
+    "principal_agent_not_registered": "the agent the credential names is not in the agent registry",
+    "principal_agent_revoked": "the agent is revoked",
+    "principal_credential_unexpected": (
+        "a request carries a sponsor credential where the sponsor comes from the registry"
+    ),
+    "principal_instance_missing": (
+        "a request presents no instance certificate where the tenant pins a lifecycle authority or the request names "
+        "a session"
+    ),
+    "principal_instance_revoked": "the key of the instance that sent the request is revoked",
+    "principal_sponsor_departed": "the sponsor the call answers to has departed or is revoked",
+    "principal_standing_grant_revoked": "the agent's standing grant, or the grant root that signed it, is revoked",
+    "principals_differ_from_permit": (
+        "a later record of a permit names other parties than the allow it rests on; the mesh write gate refuses with "
+        "it a write whose verified principals are another agent's, or whose permit binds other principals than the "
+        "ones verified for the write"
+    ),
+    "principals_missing": (
+        "principals are missing where a reader requires them: the decision record reader refuses a decision record "
+        "that carries no principals block where the identity profile requires one; the gateway's call stage refuses, "
+        "on a tenant that checks identity, a call that carries no verified principals; the deferred-work dispatch "
+        "refuses deferred work that carries no principals; and the mesh write gate refuses, on a run that checks "
+        "delegation, an agent's write that names no verified principals"
+    ),
+    "principals_need_act_chain": (
+        "under the strict profile, the user token carries no act claim, the RFC 8693 delegation chain"
+    ),
+    "principals_one_token_under_two_token": (
+        "under two-token presentation the user and the agent present the same token"
+    ),
+    "principals_session_not_the_instance_session": (
+        "the session the request names is not the session its instance certificate certifies"
+    ),
+    "principals_two_tokens": "a one-token request also carries a separate agent token",
+    "rail_fenced": "a revoke of the mandate was requested, so the rail submits no new transfer",
+    "reader_not_bound": (
+        "on a run whose writes are bound, an agent of the run reads a store the read binding does not name it for, so "
+        "the value is withheld"
+    ),
+    "recipient_not_allowed": (
+        "the transfer's recipient is not one the allowance names; the rail refuses it before submitting"
+    ),
+    "revocation_unevaluable": "no revocation list has been proved in force recently enough to judge the work",
+    "revoke_already_tracked": (
+        "the revoke adapter already tracks another revoke of its mandate, and that revoke is included or has not "
+        "reverted in a block the chain's head holds"
+    ),
+    "revoke_not_for_mandate": (
+        "the transaction handed to the revoke adapter is not a revoke of the one mandate the adapter tracks"
+    ),
+    "rotation_chain_fork": "a served rotation chain holds another notice at the sequence the reader already holds",
+    "rotation_chain_gap": (
+        "a served rotation chain skips a sequence number, or a notice does not name its predecessor's digest"
+    ),
+    "rotation_chain_malformed": "the served rotations are not an array of signed notices",
+    "rotation_chain_rollback": "a served rotation chain ends before the notice the reader already holds",
+    "rotation_chain_unverified": "a notice of a served rotation chain is refused, so the whole chain is",
+    "rotation_notice_malformed": "a rotation notice is not exactly the format",
+    "rotation_notice_past_hold": "a rotation notice arrives after its hold has passed, so the fence does not take it",
+    "rotation_notice_signer_not_a_root": "a rotation notice is not signed by a pinned root",
+    "rotation_notice_unverified": "a rotation notice's signature does not verify",
+    "rotation_notice_wrong_list": "a rotation notice names another revocation list than the one the reader holds",
+    "route_malformed": (
+        "a revoke's submission route is not exactly \"public\" or \"private:<relay>\" with one lower-case relay token"
+    ),
+    "route_not_private": (
+        "the revoke adapter is set to send the revoke through the public pool, where it can be front-run, and the "
+        "public route was not allowed explicitly"
+    ),
+    "screen_held": "a result screen held the tool's output, so it is not delivered",
+    "session_changed": "an MCP session already bound to one certified session presents another",
+    "session_model_changed": (
+        "a certified session presents another model than the one it first ran; the gateway's identity gate refuses "
+        "the call, and the lifecycle authority refuses to certify the session"
+    ),
+    "stamp_missing": "a transfer does not carry the actor stamp digest (64 lower-case hex digits) for its calldata",
+    "stamp_no_sponsor": "an autonomous stamp or release names no sponsor the agent answers to",
+    "stamp_no_window_key": (
+        "no window key covers the instant the release would be stamped, so nothing is stamped or released"
+    ),
+    "stamp_sponsor_replaced": "the stamp names another sponsor than the one the request arrived for",
+    "store_name_not_canonical": (
+        "a write or read names a store the journal cannot state exactly: the name is empty, holds a character outside "
+        "printable ASCII, or is longer than 300 characters"
+    ),
+    "value_not_last_written": "the value read back is not the one last written to that store key",
+    "value_unwritten": "a value is read back from a store key no write ran to",
+    "writer_unattributed": (
+        "on a run that checks delegation, the value read back was written by an agent whose write named no principals"
+    ),
+    "writer_without_rule": "the value read back was written by an agent the reader has no rule for",
+}  # fmt: skip
 
 
 def test_the_runtime_gate_codes_are_registered_under_their_checks() -> None:
@@ -648,23 +829,46 @@ def test_every_rail_and_store_code_has_its_meaning_pinned() -> None:
     assert added == set(_RUNTIME_GATE_MEANINGS)
 
 
-@pytest.mark.parametrize(
-    ("code", "check", "first", "second"),
-    [
-        ("principals_missing", "identity.principals", "decision record", "mesh write gate"),
-        ("principals_differ_from_permit", "journal.verify", "later record of a permit", "mesh write gate"),
-        ("authority_chain_violation", "mesh.route", "router refuses a delivery", "tool gate refuses a tool call"),
-    ],
-)  # fmt: skip
-def test_a_code_with_two_refusing_readers_names_both(
-    code: str, check: str, first: str, second: str
-) -> None:
-    """A code that two readers refuse under keeps its check, and its meaning names both readers, so a reader of a
-    published refusal knows either may have refused."""
+#: Each registered code that more than one reader refuses under, with its check and every reader its meaning names.
+_REFUSING_READERS = {
+    "principals_missing": ("identity.principals", ("decision record reader", "gateway's call stage",
+                                                   "deferred-work dispatch", "mesh write gate")),
+    "principals_differ_from_permit": ("journal.verify", ("later record of a permit", "mesh write gate")),
+    "authority_chain_violation": ("mesh.route", ("router refuses a delivery", "tool gate refuses a tool call")),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("code", sorted(_RUNTIME_GATE_MEANING_TEXTS))
+def test_each_runtime_gate_meaning_is_its_pinned_text_word_for_word(code: str) -> None:
+    """A published meaning is exactly the text pinned for it: a narrowed, widened or reworded meaning fails here."""
+    assert refusal_codes.lookup(code).meaning == _RUNTIME_GATE_MEANING_TEXTS[code]
+
+
+def test_every_runtime_gate_and_widened_code_has_its_whole_meaning_pinned() -> None:
+    """A runtime gate code, or a code widened to another reader, whose meaning is not pinned word for word is a
+    meaning nobody judged."""
+    table = {c for codes in _RUNTIME_GATE_CODES.values() for c in codes}
+    assert table | set(_REFUSING_READERS) == set(_RUNTIME_GATE_MEANING_TEXTS)
+
+
+@pytest.mark.parametrize("code", ["amount_invalid", "recipient_not_allowed"])
+def test_a_stablecoin_refusal_speaks_for_the_rail_not_the_contract(code: str) -> None:
+    """The rail refuses a malformed amount or a recipient the allowance does not name before it submits the transfer.
+    A reason the chain's contract writes in a receipt is not a refusal code, so neither meaning speaks for it."""
+    meaning = refusal_codes.lookup(code).meaning
+    assert "before submitting" in meaning
+    assert "contract" not in meaning
+
+
+@pytest.mark.parametrize("code", sorted(_REFUSING_READERS))
+def test_a_code_several_readers_refuse_names_every_reader(code: str) -> None:
+    """A code that several readers refuse under keeps its check, and its meaning names every one of them, so a reader
+    of a published refusal knows which of them may have refused."""
+    check, readers = _REFUSING_READERS[code]
     entry = refusal_codes.lookup(code)
     assert entry.check == check
-    assert first in entry.meaning
-    assert second in entry.meaning
+    for reader in readers:
+        assert reader in entry.meaning, (code, reader)
 
 
 _PASSPORT_CODES = {
