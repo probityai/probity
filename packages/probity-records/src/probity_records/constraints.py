@@ -15,7 +15,7 @@ import shlex
 from collections.abc import Callable
 from typing import Any
 
-from . import addresses, celexpr
+from . import addresses, celexpr, iregexp
 from .core import ascii_lower, decimal, value_key
 
 TYPES = ("wildcard", "exact", "one_of", "not_one_of", "range", "pattern", "regex", "cidr", "url_pattern",
@@ -224,7 +224,7 @@ _CHECKS: dict[str, Callable[[dict[str, Any], Any], bool | None]] = {
     "not_one_of": lambda c, v: _keys([v]) is not None and not _member(v, c["values"]),
     "range": _check_range,
     "pattern": lambda c, v: isinstance(v, str) and fnmatch.fnmatchcase(v, c["pattern"]),
-    "regex": lambda c, v: isinstance(v, str) and re.fullmatch(c["regex"], v) is not None,
+    "regex": lambda c, v: iregexp.matches(c["regex"], v),
     "cidr": _check_cidr,
     "url_pattern": _check_url_pattern,
     "url_safe": _check_url_safe,
@@ -327,10 +327,9 @@ def problem(c: Any, depth: int = 1) -> str | None:
         if found:
             return found
     if kind == "regex":
-        try:
-            re.compile(c["regex"])
-        except Exception:  # noqa: BLE001 - re.error is not a ValueError; any refusal to compile is the one defect
-            return "constraint_regex_invalid"
+        found = iregexp.problem(c["regex"])
+        if found:
+            return found
     if kind == "cidr" and addresses.parse_network(c["network"]) is None:
         return "constraint_cidr_invalid"
     if kind == "cel":

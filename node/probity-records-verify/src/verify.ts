@@ -15,6 +15,7 @@
 import { createHash, createPublicKey, verify as edVerify, type KeyObject } from "node:crypto";
 import { celEnv, isCelError, parse as celParse, plan as celPlan } from "@bufbuild/cel";
 import { admit, JcsError } from "jcs-admit";
+import { matches as iregexpMatches, problem as iregexpProblem } from "./iregexp.ts";
 import { inNetwork, networkWithin, parseAddress, parseNetwork } from "./addresses.ts";
 import { canonicalIdentifier, identifier, sameIdentifier } from "./identifiers.ts";
 import { applyRevocationList, newRevocationState, revoked, revokedAt, type RevocationState } from "./revocation.ts";
@@ -481,7 +482,7 @@ const CHECKS: Record<string, (c: J, v: J, vf: boolean) => boolean | null> = {
   not_one_of: (c, v) => readable(v) && !c.values.some((x: J) => same(v, x)),
   range: (c, v) => num(v) && (!("min" in c) || v >= c.min) && (!("max" in c) || v <= c.max),
   pattern: (c, v) => typeof v === "string" && fnmatch(v, c.pattern),
-  regex: (c, v) => typeof v === "string" && new RegExp("^(?:" + c.regex + ")$").test(v),
+  regex: (c, v) => iregexpMatches(c.regex, v),
   cidr: (c, v) => cidrOk(c.network, v),
   url_pattern: (c, v) => {
     const p = urlParts(v); if (!p) return null;  // undecided, as constraints._check_url_pattern
@@ -550,7 +551,7 @@ export function constraintProblem(c: J, depth: number = 1): string | null {
     const found = constraintProblem(nested, depth + 1);
     if (found) return found;
   }
-  if (t === "regex") { try { new RegExp(c.regex); } catch { return "constraint_regex_invalid"; } }
+  if (t === "regex") { const found = iregexpProblem(c.regex); if (found) return found; }
   if (t === "cidr" && parseNetwork(c.network) === null) return "constraint_cidr_invalid";
   if (t === "cel") return celSyntaxProblem(c.expr);
   return null;
