@@ -95,7 +95,7 @@ def _refused() -> list[tuple[str, str | list[list[Any]]]]:
         ("500 empty branches repeated 1000 times: 501,000 states", [["(", 1], ["|", 500], ["){0,1000}", 1]]),
         ("ten branches, nine empty, repeated 1000 times: 1000 positions and 10,000 states", "(a|||||||||){1000}"),
         ("an empty alternation in three levels of exact repeats: 1,000,000,000 states", "(((|){1000}){1000}){1000}"),
-        ("one state over the state limit, with no position", OVER_STATES),
+        ("one state over the state limit, under the position limit", OVER_STATES),
     ]
     return out
 
@@ -228,6 +228,11 @@ def _check_cases() -> list[dict[str, Any]]:
     add("a(){0,1000}b", "ab", True)
     add("(a" + "()" * 100 + "){10}", "a" * 10, True)  # 10 states: the empty groups drop out of the sequence
     add("((((((((a)))))))){200}", None, True, value_rep=[[a, 200]])  # 200 states: one-branch groups are their item
+    # Visit-bound edges: exact repeats emit no state of their own, so their copies must number two or more.
+    add("((|){2}){2}", "", True)  # 4 states
+    add("(" * 13 + "(|)" + "){2}" * 13, "", True)  # exactly MAX_STATES (2^13 SPLITs) and 4 * MAX_STATES - 1 visits
+    add("(" * 31 + "a" + "){1}" * 30 + "){200}", None, True, value_rep=[[a, 200]])  # x{1} is x: 200 states
+    add("(a(){0,1000}){9}", "a" * 9, True)  # 9 states; round 2 counted 9009 and refused it
     add(AT_STATES, "", False)  # it needs at least "aa"
     add(AT_STATES, None, True, value_rep=[[a, b // MAX_STATES]])
     add(AT_STATES, None, UNDECIDED, value_rep=[[a, b // MAX_STATES + 1]])

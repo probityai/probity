@@ -22,10 +22,11 @@
 //
 // A subtree with no states (an empty group, or anything under {0}) matches only the empty string, and so does every
 // repeat of it. The parser therefore makes any repeat whose operand has 0 states, or whose upper bound is 0, the empty
-// sequence; drops 0-state items from a sequence; and keeps a one-item sequence or one-branch alternation as that item.
-// Then every node the compiler visits emits a state, except an empty branch of an alternation (whose SPLITs pay for it)
-// or an empty whole pattern, so the compiler makes at most 3 * states + 1 visits. It counts them and refuses past
-// 3 * MAX_STATES + 1, a second backstop that sees work which emits nothing.
+// sequence; drops 0-state items from a sequence; keeps a one-item sequence or one-branch alternation as that item; and
+// keeps x{1} and x{1,1} as x. Then a visited node with one child emits a state of its own, a node with no state of its
+// own has at least two children, and an empty leaf is a branch of an alternation (whose k-1 SPLITs pay for its k
+// branches), so the compiler makes at most 4 * states + 1 visits. It counts them and refuses past 4 * MAX_STATES + 1,
+// a second backstop that sees work which emits nothing.
 //
 // A step of the matcher visits each state at most once and tests a class with one lookup (a class is one sorted range
 // list and one bit mask over the 30 general categories, however many members it was written with), so the work of a
@@ -161,6 +162,7 @@ class Parser {
       else { pos = p * hi; states = lo * s + (hi - lo) * (s + 1); }
     } else return [node, p, s];
     if (s === 0 || hi === 0) return [["seq", []], 0, 0];  // matches only "", with no state and no compile work
+    if (lo === 1 && hi === 1) return [node, p, s];  // x{1} is x
     limit(pos, states);
     return [["rep", node, lo, hi], pos, states];
   }
@@ -285,7 +287,7 @@ export class Compiled {
   kinds: number[] = []; a: number[] = []; b: number[] = []; fn: (((c: number) => boolean) | null)[] = []; hi: number[] = [];
   start: number;
   states: number;
-  calls = 0;  // visits of comp: at most 3 * states + 1 for a parsed tree
+  calls = 0;  // visits of comp: at most 4 * states + 1 for a parsed tree
   constructor(tree: Node, states: number) {
     this.states = states;
     const accept = this.emit(MATCH, -1, -1, null);
@@ -297,7 +299,7 @@ export class Compiled {
     return this.kinds.length - 1;
   }
   comp(node: Node, nxt: number): number {
-    if (++this.calls > 3 * MAX_STATES + 1) throw new Refused();  // the second backstop: work that emits no state
+    if (++this.calls > 4 * MAX_STATES + 1) throw new Refused();  // the second backstop: work that emits no state
     switch (node[0]) {
       case "m": {
         const m = node[1];

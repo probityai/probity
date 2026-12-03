@@ -115,7 +115,7 @@ test("the state rule counts exactly the states the compiler builds, for every ad
     const c = compile(p);
     assert.equal(c.states, c.kinds.length - 1, p);
     assert.ok(c.states <= MAX_STATES, p);
-    assert.ok(c.calls <= 3 * c.states + 1, p);  // every visit emits, or is an empty branch
+    assert.ok(c.calls <= 4 * c.states + 1, p);  // every visit emits, or is an empty branch
   }
 });
 

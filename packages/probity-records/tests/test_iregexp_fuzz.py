@@ -52,7 +52,7 @@ char_class = st.tuples(st.booleans(), st.lists(cc_member, min_size=1, max_size=4
 atom_leaf = st.one_of(st.sampled_from(LITERALS), st.sampled_from(ESCAPES), st.sampled_from(PROPS), st.just("."), char_class,
                       st.sampled_from(["()", "(|)", "(||)"]))
 quantifier = st.sampled_from(["", "", "", "*", "+", "?", "{2}", "{0}", "{1,}", "{1,3}", "{0,2}", "{007}", "{1000}", "{3,2}", "{00001}",
-                              "{0,1000}", "{0,500}", "{9,}", "{90}"])
+                              "{0,1000}", "{0,500}", "{9,}", "{90}", "{1}", "{1,1}"])
 
 
 def pieces(inner: st.SearchStrategy[str]) -> st.SearchStrategy[str]:
@@ -99,7 +99,7 @@ def python_answer(regex: str, value: str) -> dict[str, Any]:
         return {"problem": found, "states": None, "matches": None}
     compiled = iregexp._compile(regex)
     assert compiled.states == len(compiled.kinds) - 1 <= iregexp.MAX_STATES, regex
-    assert compiled.calls <= 3 * compiled.states + 1, regex
+    assert compiled.calls <= 4 * compiled.states + 1, regex
     return {"problem": None, "states": compiled.states, "matches": iregexp.matches(regex, value)}
 
 
@@ -132,6 +132,7 @@ MOVED = [
     "((){0,1000}){9,}", "((()*){0,1000}){5}", "((){1000}){1000}", "(((){1000}){100}){100}", "(((){1000}){1000}){1000}",
     "((((){1000}){1000}){1000}){1000}", "((((a){0}){1000}){1000}){1000}", "((((){1}){1000}){1000}){1000}",
     "((){1000,}){1000}", "(" * 31 + "(){1000}" + "){1000}" * 31, "(((){0,1000}){0,1000}a)*",
+    "(a(){0,1000}){9}", "(ab(){0,1000}|c){9}",
 ]
 HOST_REFERENCE = {"((){0,1000}){0,1000}", "((){0,1000}){1000}", "((){0,1000}){9,}", "((()*){0,1000}){5}",
                   "((){1000}){1000}"}
@@ -140,7 +141,90 @@ HOST_REFERENCE = {"((){0,1000}){0,1000}", "((){0,1000}){1000}", "((){0,1000}){9,
 def reference(pattern: str, value: str) -> bool:
     if pattern == "(((){0,1000}){0,1000}a)*":
         return set(value) <= {"a"}
+    if pattern in ("(a(){0,1000}){9}", "(ab(){0,1000}|c){9}"):
+        return re.fullmatch(pattern, value) is not None
     return value == ""
+
+
+class R2Parser(iregexp._Parser):
+    """Round 2's count, with no rewrite and no limit: a test-only reference for which patterns round 4 moved."""
+
+    def alt(self, depth: int) -> tuple[Any, int, int]:
+        branches: list[Any] = []
+        pos = states = 0
+        while True:
+            node, p, s = self.seq(depth)
+            states += s + (1 if branches else 0)
+            branches.append(node)
+            pos += p
+            if self.peek() != ord("|"):
+                return ("alt", branches), pos, states
+            self.i += 1
+
+    def seq(self, depth: int) -> tuple[Any, int, int]:
+        items: list[Any] = []
+        pos = states = 0
+        while self.peek() not in (None, ord("|"), ord(")")):
+            node, p, s = self.piece(depth)
+            items.append(node)
+            pos += p
+            states += s
+        return ("seq", items), pos, states
+
+    def piece(self, depth: int) -> tuple[Any, int, int]:
+        node, p, s = self.atom(depth)
+        c = self.peek()
+        if c in (ord("*"), ord("+"), ord("?")):
+            self.i += 1
+            return node, p + 1, s + 1
+        if c != ord("{"):
+            return node, p, s
+        self.i += 1
+        lo, hi = self.quantity()
+        if hi is None:
+            return node, p * (lo + 1), max(lo, 1) * s + 1
+        return node, p * hi, lo * s + (hi - lo) * (s + 1)
+
+
+def r2_count(pattern: str) -> tuple[int, int] | None:
+    """Round 2's (positions, states) for a pattern the grammar reads, else None."""
+    if any(0xD800 <= ord(c) <= 0xDFFF for c in pattern) or len(pattern) > iregexp.MAX_PATTERN:
+        return None
+    parser = R2Parser([ord(c) for c in pattern])
+    try:
+        _, pos, states = parser.alt(0)
+    except iregexp._Refused:
+        return None
+    return (pos, states) if parser.peek() is None else None
+
+
+HOST_READABLE = re.compile(r"\\[pP]|[.^$]")
+
+
+@settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
+@given(st.lists(st.tuples(patterns(), values()), min_size=20, max_size=60))
+def test_round_4_moves_only_refusals_and_each_mover_keeps_its_language(batch: list[tuple[str, str]]) -> None:
+    """Against round 2's count: no pattern round 2 admitted is refused now; a pattern round 2 refused only by its state
+    count and admitted now is checked in both twins, and against Python's re where re reads it the same way."""
+    movers = []
+    for regex, value in batch:
+        old = r2_count(regex)
+        now = iregexp.problem(regex)
+        if old is None:
+            continue
+        r2_admits = old[0] <= iregexp.MAX_POSITIONS and old[1] <= iregexp.MAX_STATES
+        if r2_admits:
+            assert now is None, regex
+        elif now is None:
+            movers.append({"regex": regex, "value": value, "small": old[1] <= 10**6})
+    if not movers:
+        return
+    theirs = run_node(CHILD, [{"regex": m["regex"], "value": m["value"]} for m in movers])
+    for m, other in zip(movers, theirs, strict=True):
+        ours = python_answer(m["regex"], m["value"])
+        assert ours == other, (m, ours, other)
+        if (m["small"] and ours["matches"] is not None and not HOST_READABLE.search(m["regex"])):
+            assert ours["matches"] is (re.fullmatch(m["regex"], m["value"]) is not None), m
 
 
 @settings(max_examples=10, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
@@ -172,6 +256,7 @@ def test_signed_grant_calls_agree_on_drawn_regexes(batch: list[tuple[str, str]])
     """Each admitted draw is signed into a grant whose argument v carries the regex; both twins read the grant record
     and the call's argument bytes through jcs-admit (escaped lone surrogates included) and judge the call."""
     cases: list[dict[str, Any]] = []
+    batch = [(r"\p{Lu}\p{Ll}*", "\ud800"), (r"\p{Lu}\p{Ll}*", "\U0001d400bc"), *batch]  # always one of each
     for regex, value in batch:
         if iregexp.problem(regex) is not None or len(cases) >= 16:
             continue

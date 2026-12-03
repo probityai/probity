@@ -151,7 +151,7 @@ def test_the_state_rule_counts_exactly_the_states_the_compiler_builds() -> None:
     for pattern in admitted_patterns():
         compiled = iregexp._compile(pattern)
         assert compiled.states == len(compiled.kinds) - 1 <= iregexp.MAX_STATES, pattern
-        assert compiled.calls <= 3 * compiled.states + 1, pattern  # every visit emits, or is an empty branch
+        assert compiled.calls <= 4 * compiled.states + 1, pattern  # every visit emits, or is an empty branch
 
 
 @pytest.mark.parametrize(("pattern", "states"), [
