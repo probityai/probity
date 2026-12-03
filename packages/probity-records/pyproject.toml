@@ -35,4 +35,4 @@ dev = [
 ]
 
 [tool.setuptools.package-data]
-probity_records = ["refusal_codes.json"]
+probity_records = ["refusal_codes.json", "iregexp_categories.json"]
