@@ -194,7 +194,7 @@ def test_the_compiler_refuses_past_the_state_limit_even_when_the_parse_gate_is_s
 
 def test_the_compiler_refuses_past_the_visit_limit_on_work_that_emits_nothing() -> None:
     """The second backstop: exact repeats of the empty sequence emit no state, so only a count of visits sees them."""
-    tree: Any = ("rep", ("rep", ("rep", ("seq", []), 1000, 1000), 1000, 1000), 1000, 1000)
+    tree: Any = ("rep", ("rep", ("seq", []), 1000, 1000), 1000, 1000)
     started = time.perf_counter()
     with pytest.raises(iregexp._Refused):
         iregexp._Compiled(tree, 0)

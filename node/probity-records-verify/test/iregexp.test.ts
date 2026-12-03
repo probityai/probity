@@ -159,7 +159,7 @@ test("the compiler refuses past the state limit even when the parse gate is skip
 
 test("the compiler refuses past the visit limit on work that emits nothing", () => {
   const t = performance.now();
-  assert.throws(() => new Compiled(["rep", ["rep", ["rep", ["seq", []], 1000, 1000], 1000, 1000], 1000, 1000], 0), Refused);
+  assert.throws(() => new Compiled(["rep", ["rep", ["seq", []], 1000, 1000], 1000, 1000], 0), Refused);
   assert.ok(performance.now() - t < 500);
 });
 

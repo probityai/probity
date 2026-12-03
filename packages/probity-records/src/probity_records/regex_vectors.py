@@ -226,6 +226,8 @@ def _check_cases() -> list[dict[str, Any]]:
         add(pattern, "a", False)
     add("(((){0,1000}){0,1000}a)*", None, True, value_rep=[[a, b // 2]])  # the empty part drops: (a)*, 2 states
     add("a(){0,1000}b", "ab", True)
+    add("(a" + "()" * 100 + "){10}", "a" * 10, True)  # 10 states: the empty groups drop out of the sequence
+    add("((((((((a)))))))){200}", None, True, value_rep=[[a, 200]])  # 200 states: one-branch groups are their item
     add(AT_STATES, "", False)  # it needs at least "aa"
     add(AT_STATES, None, True, value_rep=[[a, b // MAX_STATES]])
     add(AT_STATES, None, UNDECIDED, value_rep=[[a, b // MAX_STATES + 1]])

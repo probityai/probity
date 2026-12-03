@@ -586,977 +586,991 @@
       "id": "RX084",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "(a|){0,1000}(a|){0,1000}(a|){0,730}aa"
+      "regex": "(a()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()){10}"
     },
     {
       "expect": null,
       "id": "RX085",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "(a|||||||||){819}"
+      "regex": "((((((((a)))))))){200}"
     },
     {
       "expect": null,
       "id": "RX086",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Lu}"
+      "regex": "(a|){0,1000}(a|){0,1000}(a|){0,730}aa"
     },
     {
       "expect": null,
       "id": "RX087",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Ll}"
+      "regex": "(a|||||||||){819}"
     },
     {
       "expect": null,
       "id": "RX088",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Ll}"
+      "regex": "\\P{Lu}"
     },
     {
       "expect": null,
       "id": "RX089",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Lt}"
+      "regex": "\\p{Ll}"
     },
     {
       "expect": null,
       "id": "RX090",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Lm}"
+      "regex": "\\P{Ll}"
     },
     {
       "expect": null,
       "id": "RX091",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Lm}"
+      "regex": "\\P{Lt}"
     },
     {
       "expect": null,
       "id": "RX092",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Lo}"
+      "regex": "\\p{Lm}"
     },
     {
       "expect": null,
       "id": "RX093",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Lo}"
+      "regex": "\\P{Lm}"
     },
     {
       "expect": null,
       "id": "RX094",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{M}"
+      "regex": "\\p{Lo}"
     },
     {
       "expect": null,
       "id": "RX095",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{M}"
+      "regex": "\\P{Lo}"
     },
     {
       "expect": null,
       "id": "RX096",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Mn}"
+      "regex": "\\p{M}"
     },
     {
       "expect": null,
       "id": "RX097",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Mc}"
+      "regex": "\\P{M}"
     },
     {
       "expect": null,
       "id": "RX098",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Mc}"
+      "regex": "\\P{Mn}"
     },
     {
       "expect": null,
       "id": "RX099",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Me}"
+      "regex": "\\p{Mc}"
     },
     {
       "expect": null,
       "id": "RX100",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Me}"
+      "regex": "\\P{Mc}"
     },
     {
       "expect": null,
       "id": "RX101",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{N}"
+      "regex": "\\p{Me}"
     },
     {
       "expect": null,
       "id": "RX102",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Nd}"
+      "regex": "\\P{Me}"
     },
     {
       "expect": null,
       "id": "RX103",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Nl}"
+      "regex": "\\P{N}"
     },
     {
       "expect": null,
       "id": "RX104",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Nl}"
+      "regex": "\\P{Nd}"
     },
     {
       "expect": null,
       "id": "RX105",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{No}"
+      "regex": "\\p{Nl}"
     },
     {
       "expect": null,
       "id": "RX106",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{No}"
+      "regex": "\\P{Nl}"
     },
     {
       "expect": null,
       "id": "RX107",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{P}"
+      "regex": "\\p{No}"
     },
     {
       "expect": null,
       "id": "RX108",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{P}"
+      "regex": "\\P{No}"
     },
     {
       "expect": null,
       "id": "RX109",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Pc}"
+      "regex": "\\p{P}"
     },
     {
       "expect": null,
       "id": "RX110",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Pc}"
+      "regex": "\\P{P}"
     },
     {
       "expect": null,
       "id": "RX111",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Pd}"
+      "regex": "\\p{Pc}"
     },
     {
       "expect": null,
       "id": "RX112",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Ps}"
+      "regex": "\\P{Pc}"
     },
     {
       "expect": null,
       "id": "RX113",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Ps}"
+      "regex": "\\P{Pd}"
     },
     {
       "expect": null,
       "id": "RX114",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Pe}"
+      "regex": "\\p{Ps}"
     },
     {
       "expect": null,
       "id": "RX115",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Pe}"
+      "regex": "\\P{Ps}"
     },
     {
       "expect": null,
       "id": "RX116",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Pi}"
+      "regex": "\\p{Pe}"
     },
     {
       "expect": null,
       "id": "RX117",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Pi}"
+      "regex": "\\P{Pe}"
     },
     {
       "expect": null,
       "id": "RX118",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Pf}"
+      "regex": "\\p{Pi}"
     },
     {
       "expect": null,
       "id": "RX119",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Pf}"
+      "regex": "\\P{Pi}"
     },
     {
       "expect": null,
       "id": "RX120",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Po}"
+      "regex": "\\p{Pf}"
     },
     {
       "expect": null,
       "id": "RX121",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Po}"
+      "regex": "\\P{Pf}"
     },
     {
       "expect": null,
       "id": "RX122",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{S}"
+      "regex": "\\p{Po}"
     },
     {
       "expect": null,
       "id": "RX123",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{S}"
+      "regex": "\\P{Po}"
     },
     {
       "expect": null,
       "id": "RX124",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Sm}"
+      "regex": "\\p{S}"
     },
     {
       "expect": null,
       "id": "RX125",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Sm}"
+      "regex": "\\P{S}"
     },
     {
       "expect": null,
       "id": "RX126",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Sc}"
+      "regex": "\\p{Sm}"
     },
     {
       "expect": null,
       "id": "RX127",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Sk}"
+      "regex": "\\P{Sm}"
     },
     {
       "expect": null,
       "id": "RX128",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Sk}"
+      "regex": "\\P{Sc}"
     },
     {
       "expect": null,
       "id": "RX129",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{So}"
+      "regex": "\\p{Sk}"
     },
     {
       "expect": null,
       "id": "RX130",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{So}"
+      "regex": "\\P{Sk}"
     },
     {
       "expect": null,
       "id": "RX131",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Z}"
+      "regex": "\\p{So}"
     },
     {
       "expect": null,
       "id": "RX132",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Z}"
+      "regex": "\\P{So}"
     },
     {
       "expect": null,
       "id": "RX133",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Zs}"
+      "regex": "\\p{Z}"
     },
     {
       "expect": null,
       "id": "RX134",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Zl}"
+      "regex": "\\P{Z}"
     },
     {
       "expect": null,
       "id": "RX135",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\p{Zp}"
+      "regex": "\\P{Zs}"
     },
     {
       "expect": null,
       "id": "RX136",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Zp}"
+      "regex": "\\P{Zl}"
     },
     {
       "expect": null,
       "id": "RX137",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{C}"
+      "regex": "\\p{Zp}"
     },
     {
       "expect": null,
       "id": "RX138",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Cc}"
+      "regex": "\\P{Zp}"
     },
     {
       "expect": null,
       "id": "RX139",
       "note": "a regex a check case uses is valid",
       "op": "problem",
-      "regex": "\\P{Cf}"
+      "regex": "\\P{C}"
     },
     {
       "expect": null,
       "id": "RX140",
       "note": "a regex a check case uses is valid",
       "op": "problem",
+      "regex": "\\P{Cc}"
+    },
+    {
+      "expect": null,
+      "id": "RX141",
+      "note": "a regex a check case uses is valid",
+      "op": "problem",
+      "regex": "\\P{Cf}"
+    },
+    {
+      "expect": null,
+      "id": "RX142",
+      "note": "a regex a check case uses is valid",
+      "op": "problem",
       "regex": "\\P{Co}"
     },
     {
       "expect": true,
-      "id": "RX141",
+      "id": "RX143",
       "op": "check",
       "regex": "\\p{L}",
       "value": "a"
     },
     {
       "expect": false,
-      "id": "RX142",
+      "id": "RX144",
       "op": "check",
       "regex": "\\p{L}",
       "value": "1"
     },
     {
       "expect": true,
-      "id": "RX143",
+      "id": "RX145",
       "op": "check",
       "regex": "\\p{Lu}",
       "value": "\ud835\udc00"
     },
     {
       "expect": "undecided",
-      "id": "RX144",
+      "id": "RX146",
       "op": "check",
       "regex": "\\p{Lu}*",
       "value": "\udc00\ud835"
     },
     {
       "expect": true,
-      "id": "RX145",
+      "id": "RX147",
       "op": "check",
       "regex": ".",
       "value": "\ud835\udc00"
     },
     {
       "expect": false,
-      "id": "RX146",
+      "id": "RX148",
       "op": "check",
       "regex": "..",
       "value": "\ud835\udc00"
     },
     {
       "expect": true,
-      "id": "RX147",
+      "id": "RX149",
       "op": "check",
       "regex": "\\p{Nd}",
       "value": "\u0661"
     },
     {
       "expect": false,
-      "id": "RX148",
+      "id": "RX150",
       "op": "check",
       "regex": "[0-9]",
       "value": "\u0661"
     },
     {
       "expect": true,
-      "id": "RX149",
+      "id": "RX151",
       "op": "check",
       "regex": "\\p{N}",
       "value": "\u2167"
     },
     {
       "expect": false,
-      "id": "RX150",
+      "id": "RX152",
       "op": "check",
       "regex": "\\P{L}",
       "value": "a"
     },
     {
       "expect": true,
-      "id": "RX151",
+      "id": "RX153",
       "op": "check",
       "regex": "\\P{L}",
       "value": "1"
     },
     {
       "expect": true,
-      "id": "RX152",
+      "id": "RX154",
       "op": "check",
       "regex": "[\\P{L}a]",
       "value": "a"
     },
     {
       "expect": false,
-      "id": "RX153",
+      "id": "RX155",
       "op": "check",
       "regex": "[\\P{L}a]",
       "value": "b"
     },
     {
       "expect": false,
-      "id": "RX154",
-      "op": "check",
-      "regex": "[^\\p{L}]",
-      "value": "b"
-    },
-    {
-      "expect": true,
-      "id": "RX155",
-      "op": "check",
-      "regex": "[^\\p{L}]",
-      "value": "-"
-    },
-    {
-      "expect": true,
       "id": "RX156",
       "op": "check",
-      "regex": "[^\\P{L}]",
+      "regex": "[^\\p{L}]",
       "value": "b"
     },
     {
       "expect": true,
       "id": "RX157",
       "op": "check",
+      "regex": "[^\\p{L}]",
+      "value": "-"
+    },
+    {
+      "expect": true,
+      "id": "RX158",
+      "op": "check",
+      "regex": "[^\\P{L}]",
+      "value": "b"
+    },
+    {
+      "expect": true,
+      "id": "RX159",
+      "op": "check",
       "regex": "[\\p{Lu}\\p{Nd}]+",
       "value": "A1\u0661"
     },
     {
       "expect": true,
-      "id": "RX158",
+      "id": "RX160",
       "op": "check",
       "regex": "\\p{Co}",
       "value": "\ue000"
     },
     {
       "expect": true,
-      "id": "RX159",
+      "id": "RX161",
       "op": "check",
       "regex": "\\p{Co}",
       "value": "\udb80\udc00"
     },
     {
       "expect": true,
-      "id": "RX160",
+      "id": "RX162",
       "op": "check",
       "regex": "\\p{Cc}",
       "value": "\u0000"
     },
     {
       "expect": true,
-      "id": "RX161",
+      "id": "RX163",
       "op": "check",
       "regex": "\\p{Cc}",
       "value": "\u007f"
     },
     {
       "expect": true,
-      "id": "RX162",
+      "id": "RX164",
       "op": "check",
       "regex": "\\p{Cf}",
       "value": "\u200d"
     },
     {
       "expect": true,
-      "id": "RX163",
-      "op": "check",
-      "regex": "\\p{Cn}",
-      "value": "\u0378"
-    },
-    {
-      "expect": true,
-      "id": "RX164",
-      "op": "check",
-      "regex": "\\p{Cn}",
-      "value": "\udbff\udfff"
-    },
-    {
-      "expect": true,
       "id": "RX165",
       "op": "check",
-      "regex": "\\p{C}",
+      "regex": "\\p{Cn}",
       "value": "\u0378"
     },
     {
       "expect": true,
       "id": "RX166",
       "op": "check",
+      "regex": "\\p{Cn}",
+      "value": "\udbff\udfff"
+    },
+    {
+      "expect": true,
+      "id": "RX167",
+      "op": "check",
+      "regex": "\\p{C}",
+      "value": "\u0378"
+    },
+    {
+      "expect": true,
+      "id": "RX168",
+      "op": "check",
       "regex": "\\p{Zs}",
       "value": "\u3000"
     },
     {
       "expect": false,
-      "id": "RX167",
+      "id": "RX169",
       "op": "check",
       "regex": "\\p{Zs}",
       "value": "\t"
     },
     {
       "expect": true,
-      "id": "RX168",
+      "id": "RX170",
       "op": "check",
       "regex": "\\p{Zl}",
       "value": "\u2028"
     },
     {
       "expect": true,
-      "id": "RX169",
+      "id": "RX171",
       "op": "check",
       "regex": "\\p{Pd}",
       "value": "-"
     },
     {
       "expect": true,
-      "id": "RX170",
+      "id": "RX172",
       "op": "check",
       "regex": "\\p{Sc}",
       "value": "$"
     },
     {
       "expect": true,
-      "id": "RX171",
+      "id": "RX173",
       "op": "check",
       "regex": "\\p{Lt}",
       "value": "\u01c5"
     },
     {
       "expect": true,
-      "id": "RX172",
+      "id": "RX174",
       "op": "check",
       "regex": "\\p{Mn}",
       "value": "\u0301"
     },
     {
       "expect": true,
-      "id": "RX173",
+      "id": "RX175",
       "op": "check",
       "regex": "\\p{L}\\p{Mn}",
       "value": "e\u0301"
     },
     {
       "expect": false,
-      "id": "RX174",
+      "id": "RX176",
       "op": "check",
       "regex": "\\p{L}",
       "value": "e\u0301"
     },
     {
       "expect": true,
-      "id": "RX175",
+      "id": "RX177",
       "op": "check",
       "regex": "\\p{L}",
       "value": "\u00e9"
     },
     {
       "expect": true,
-      "id": "RX176",
+      "id": "RX178",
       "op": "check",
       "regex": "\\p{L}*",
       "value": ""
     },
     {
       "expect": false,
-      "id": "RX177",
+      "id": "RX179",
       "op": "check",
       "regex": "\\p{L}{2,3}",
       "value": "abcd"
     },
     {
       "expect": true,
-      "id": "RX178",
+      "id": "RX180",
       "op": "check",
       "regex": "\\p{Lu}",
       "value": "\ua7dd"
     },
     {
       "expect": false,
-      "id": "RX179",
+      "id": "RX181",
       "op": "check",
       "regex": "\\p{Cn}",
       "value": "\ua7dd"
     },
     {
       "expect": true,
-      "id": "RX180",
+      "id": "RX182",
       "op": "check",
       "regex": "\\p{Lu}",
       "value": "\u1c89"
     },
     {
       "expect": true,
-      "id": "RX181",
+      "id": "RX183",
       "op": "check",
       "regex": "\\P{Cn}",
       "value": "\u1c89"
     },
     {
       "expect": true,
-      "id": "RX182",
+      "id": "RX184",
       "op": "check",
       "regex": "^a$",
       "value": "^a$"
     },
     {
       "expect": false,
-      "id": "RX183",
+      "id": "RX185",
       "op": "check",
       "regex": "^a$",
       "value": "a"
     },
     {
       "expect": false,
-      "id": "RX184",
+      "id": "RX186",
       "op": "check",
       "regex": "a$",
       "value": "a\n"
     },
     {
       "expect": false,
-      "id": "RX185",
+      "id": "RX187",
       "op": "check",
       "regex": ".",
       "value": "\n"
     },
     {
       "expect": false,
-      "id": "RX186",
+      "id": "RX188",
       "op": "check",
       "regex": ".",
       "value": "\r"
     },
     {
       "expect": true,
-      "id": "RX187",
+      "id": "RX189",
       "op": "check",
       "regex": ".",
       "value": "\u2028"
     },
     {
       "expect": true,
-      "id": "RX188",
+      "id": "RX190",
       "op": "check",
       "regex": ".",
       "value": "\u0085"
     },
     {
       "expect": true,
-      "id": "RX189",
+      "id": "RX191",
       "op": "check",
       "regex": "[^a]",
       "value": "\n"
     },
     {
       "expect": true,
-      "id": "RX190",
+      "id": "RX192",
       "op": "check",
       "regex": "\\n",
       "value": "\n"
     },
     {
       "expect": true,
-      "id": "RX191",
+      "id": "RX193",
       "op": "check",
       "regex": "\\^",
       "value": "^"
     },
     {
       "expect": true,
-      "id": "RX192",
+      "id": "RX194",
       "op": "check",
       "regex": "[a^]",
       "value": "^"
     },
     {
       "expect": false,
-      "id": "RX193",
+      "id": "RX195",
       "op": "check",
       "regex": "[^-]",
       "value": "-"
     },
     {
       "expect": true,
-      "id": "RX194",
+      "id": "RX196",
       "op": "check",
       "regex": "[--]",
       "value": "-"
     },
     {
       "expect": true,
-      "id": "RX195",
+      "id": "RX197",
       "op": "check",
       "regex": "[a-]",
       "value": "-"
     },
     {
       "expect": true,
-      "id": "RX196",
+      "id": "RX198",
       "op": "check",
       "regex": "[-a]",
       "value": "-"
     },
     {
       "expect": true,
-      "id": "RX197",
+      "id": "RX199",
       "op": "check",
       "regex": "[a-c]",
       "value": "b"
     },
     {
       "expect": false,
-      "id": "RX198",
+      "id": "RX200",
       "op": "check",
       "regex": "[a-c]",
       "value": "d"
     },
     {
       "expect": true,
-      "id": "RX199",
+      "id": "RX201",
       "op": "check",
       "regex": "[a-zc]",
       "value": "x"
     },
     {
       "expect": true,
-      "id": "RX200",
+      "id": "RX202",
       "op": "check",
       "regex": "[c-ea-z]",
       "value": "y"
     },
     {
       "expect": true,
-      "id": "RX201",
+      "id": "RX203",
       "op": "check",
       "regex": "[a-cd-f]",
       "value": "d"
     },
     {
       "expect": true,
-      "id": "RX202",
+      "id": "RX204",
       "op": "check",
       "regex": "[^a-cd-f]",
       "value": "g"
     },
     {
       "expect": true,
-      "id": "RX203",
+      "id": "RX205",
       "op": "check",
       "regex": "[\\p{Lu}\\P{Lu}]",
       "value": "1"
     },
     {
       "expect": false,
-      "id": "RX204",
+      "id": "RX206",
       "op": "check",
       "regex": "[^\\p{L}\\P{L}]",
       "value": "a"
     },
     {
       "expect": false,
-      "id": "RX205",
+      "id": "RX207",
       "op": "check",
       "regex": "(a*)*b",
       "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaac"
     },
     {
       "expect": true,
-      "id": "RX206",
+      "id": "RX208",
       "op": "check",
       "regex": "(a*)*b",
       "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaab"
     },
     {
       "expect": true,
-      "id": "RX207",
+      "id": "RX209",
       "op": "check",
       "regex": "a{0}",
       "value": ""
     },
     {
       "expect": false,
-      "id": "RX208",
+      "id": "RX210",
       "op": "check",
       "regex": "a{0}",
       "value": "a"
     },
     {
       "expect": true,
-      "id": "RX209",
+      "id": "RX211",
       "op": "check",
       "regex": "a{3,}",
       "value": "aaaaa"
     },
     {
       "expect": false,
-      "id": "RX210",
+      "id": "RX212",
       "op": "check",
       "regex": "a{3,}",
       "value": "aa"
     },
     {
       "expect": true,
-      "id": "RX211",
+      "id": "RX213",
       "op": "check",
       "regex": "a{2,4}",
       "value": "aaa"
     },
     {
       "expect": true,
-      "id": "RX212",
+      "id": "RX214",
       "op": "check",
       "regex": "a{007}",
       "value": "aaaaaaa"
     },
     {
       "expect": true,
-      "id": "RX213",
+      "id": "RX215",
       "op": "check",
       "regex": "",
       "value": ""
     },
     {
       "expect": false,
-      "id": "RX214",
+      "id": "RX216",
       "op": "check",
       "regex": "",
       "value": "a"
     },
     {
       "expect": "undecided",
-      "id": "RX215",
+      "id": "RX217",
       "op": "check",
       "regex": ".*",
       "value": "x\ud800"
     },
     {
       "expect": false,
-      "id": "RX216",
+      "id": "RX218",
       "op": "check",
       "regex": ".*",
       "value": 1
     },
     {
       "expect": true,
-      "id": "RX217",
+      "id": "RX219",
       "op": "check",
       "regex": "a|",
       "value": ""
     },
     {
       "expect": true,
-      "id": "RX218",
+      "id": "RX220",
       "op": "check",
       "regex": "a|",
       "value": "a"
     },
     {
       "expect": true,
-      "id": "RX219",
+      "id": "RX221",
       "op": "check",
       "regex": "a\\|b",
       "value": "a|b"
     },
     {
       "expect": false,
-      "id": "RX220",
+      "id": "RX222",
       "op": "check",
       "regex": "a\\|b",
       "value": "a"
     },
     {
       "expect": false,
-      "id": "RX221",
+      "id": "RX223",
       "op": "check",
       "regex": "a\\|b",
       "value": "b"
     },
     {
       "expect": true,
-      "id": "RX222",
+      "id": "RX224",
       "op": "check",
       "regex": "a[|]b",
       "value": "a|b"
     },
     {
       "expect": true,
-      "id": "RX223",
+      "id": "RX225",
       "op": "check",
       "regex": "(a|aa)*",
       "value_rep": [
@@ -1568,70 +1582,70 @@
     },
     {
       "expect": true,
-      "id": "RX224",
+      "id": "RX226",
       "op": "check",
       "regex": "|",
       "value": ""
     },
     {
       "expect": false,
-      "id": "RX225",
+      "id": "RX227",
       "op": "check",
       "regex": "|",
       "value": "|"
     },
     {
       "expect": true,
-      "id": "RX226",
+      "id": "RX228",
       "op": "check",
       "regex": "(a|b)+c?",
       "value": "abba"
     },
     {
       "expect": true,
-      "id": "RX227",
+      "id": "RX229",
       "op": "check",
       "regex": "(ab)*",
       "value": "ababab"
     },
     {
       "expect": false,
-      "id": "RX228",
+      "id": "RX230",
       "op": "check",
       "regex": "(ab)*",
       "value": "ababa"
     },
     {
       "expect": false,
-      "id": "RX229",
+      "id": "RX231",
       "op": "check",
       "regex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
     {
       "expect": "undecided",
-      "id": "RX230",
+      "id": "RX232",
       "op": "check",
       "regex": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
       "value": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
     },
     {
       "expect": true,
-      "id": "RX231",
+      "id": "RX233",
       "op": "check",
       "regex": "((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))",
       "value": "a"
     },
     {
       "expect": true,
-      "id": "RX232",
+      "id": "RX234",
       "op": "check",
       "regex": "a{0001}",
       "value": "a"
     },
     {
       "expect": true,
-      "id": "RX233",
+      "id": "RX235",
       "op": "check",
       "regex": "a{500}",
       "value_rep": [
@@ -1643,7 +1657,7 @@
     },
     {
       "expect": false,
-      "id": "RX234",
+      "id": "RX236",
       "op": "check",
       "regex": "a{1000}",
       "value_rep": [
@@ -1655,7 +1669,7 @@
     },
     {
       "expect": "undecided",
-      "id": "RX235",
+      "id": "RX237",
       "op": "check",
       "regex": "a{1000}",
       "value_rep": [
@@ -1667,7 +1681,7 @@
     },
     {
       "expect": false,
-      "id": "RX236",
+      "id": "RX238",
       "op": "check",
       "regex": "(a{1000}){4}",
       "value_rep": [
@@ -1679,7 +1693,7 @@
     },
     {
       "expect": "undecided",
-      "id": "RX237",
+      "id": "RX239",
       "op": "check",
       "regex": "(a{1000}){4}",
       "value_rep": [
@@ -1691,7 +1705,7 @@
     },
     {
       "expect": true,
-      "id": "RX238",
+      "id": "RX240",
       "op": "check",
       "regex": "a*",
       "value_rep": [
@@ -1703,7 +1717,7 @@
     },
     {
       "expect": "undecided",
-      "id": "RX239",
+      "id": "RX241",
       "op": "check",
       "regex": "a*",
       "value_rep": [
@@ -1715,7 +1729,7 @@
     },
     {
       "expect": true,
-      "id": "RX240",
+      "id": "RX242",
       "op": "check",
       "regex": "(a|aa)*",
       "value_rep": [
@@ -1727,7 +1741,7 @@
     },
     {
       "expect": "undecided",
-      "id": "RX241",
+      "id": "RX243",
       "op": "check",
       "regex": "(a|aa)*",
       "value_rep": [
@@ -1739,14 +1753,14 @@
     },
     {
       "expect": true,
-      "id": "RX242",
+      "id": "RX244",
       "op": "check",
       "regex": "(|){0,1000}",
       "value": ""
     },
     {
       "expect": false,
-      "id": "RX243",
+      "id": "RX245",
       "op": "check",
       "regex": "(|){0,1000}",
       "value_rep": [
@@ -1758,7 +1772,7 @@
     },
     {
       "expect": "undecided",
-      "id": "RX244",
+      "id": "RX246",
       "op": "check",
       "regex": "(|){0,1000}",
       "value_rep": [
@@ -1770,203 +1784,203 @@
     },
     {
       "expect": true,
-      "id": "RX245",
-      "op": "check",
-      "regex": "((){0,1000}){0,1000}",
-      "value": ""
-    },
-    {
-      "expect": false,
-      "id": "RX246",
-      "op": "check",
-      "regex": "((){0,1000}){0,1000}",
-      "value": "a"
-    },
-    {
-      "expect": true,
       "id": "RX247",
       "op": "check",
-      "regex": "(((){0,1000}){0,1000}){0,1000}",
+      "regex": "((){0,1000}){0,1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX248",
       "op": "check",
-      "regex": "(((){0,1000}){0,1000}){0,1000}",
+      "regex": "((){0,1000}){0,1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX249",
       "op": "check",
-      "regex": "(((){0,1000})*){0,1000}",
+      "regex": "(((){0,1000}){0,1000}){0,1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX250",
       "op": "check",
-      "regex": "(((){0,1000})*){0,1000}",
+      "regex": "(((){0,1000}){0,1000}){0,1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX251",
       "op": "check",
-      "regex": "((){0,1000}){1000}",
+      "regex": "(((){0,1000})*){0,1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX252",
       "op": "check",
-      "regex": "((){0,1000}){1000}",
+      "regex": "(((){0,1000})*){0,1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX253",
       "op": "check",
-      "regex": "((){0,1000}){9,}",
+      "regex": "((){0,1000}){1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX254",
       "op": "check",
-      "regex": "((){0,1000}){9,}",
+      "regex": "((){0,1000}){1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX255",
       "op": "check",
-      "regex": "((()*){0,1000}){5}",
+      "regex": "((){0,1000}){9,}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX256",
       "op": "check",
-      "regex": "((()*){0,1000}){5}",
+      "regex": "((){0,1000}){9,}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX257",
       "op": "check",
-      "regex": "((){1000}){1000}",
+      "regex": "((()*){0,1000}){5}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX258",
       "op": "check",
-      "regex": "((){1000}){1000}",
+      "regex": "((()*){0,1000}){5}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX259",
       "op": "check",
-      "regex": "(((){1000}){100}){100}",
+      "regex": "((){1000}){1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX260",
       "op": "check",
-      "regex": "(((){1000}){100}){100}",
+      "regex": "((){1000}){1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX261",
       "op": "check",
-      "regex": "(((){1000}){1000}){1000}",
+      "regex": "(((){1000}){100}){100}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX262",
       "op": "check",
-      "regex": "(((){1000}){1000}){1000}",
+      "regex": "(((){1000}){100}){100}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX263",
       "op": "check",
-      "regex": "((((){1000}){1000}){1000}){1000}",
+      "regex": "(((){1000}){1000}){1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX264",
       "op": "check",
-      "regex": "((((){1000}){1000}){1000}){1000}",
+      "regex": "(((){1000}){1000}){1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX265",
       "op": "check",
-      "regex": "((((a){0}){1000}){1000}){1000}",
+      "regex": "((((){1000}){1000}){1000}){1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX266",
       "op": "check",
-      "regex": "((((a){0}){1000}){1000}){1000}",
+      "regex": "((((){1000}){1000}){1000}){1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX267",
       "op": "check",
-      "regex": "((((){1}){1000}){1000}){1000}",
+      "regex": "((((a){0}){1000}){1000}){1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX268",
       "op": "check",
-      "regex": "((((){1}){1000}){1000}){1000}",
+      "regex": "((((a){0}){1000}){1000}){1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX269",
       "op": "check",
-      "regex": "((){1000,}){1000}",
+      "regex": "((((){1}){1000}){1000}){1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX270",
       "op": "check",
-      "regex": "((){1000,}){1000}",
+      "regex": "((((){1}){1000}){1000}){1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX271",
       "op": "check",
-      "regex": "((((((((((((((((((((((((((((((((){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}",
+      "regex": "((){1000,}){1000}",
       "value": ""
     },
     {
       "expect": false,
       "id": "RX272",
       "op": "check",
-      "regex": "((((((((((((((((((((((((((((((((){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}",
+      "regex": "((){1000,}){1000}",
       "value": "a"
     },
     {
       "expect": true,
       "id": "RX273",
+      "op": "check",
+      "regex": "((((((((((((((((((((((((((((((((){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}",
+      "value": ""
+    },
+    {
+      "expect": false,
+      "id": "RX274",
+      "op": "check",
+      "regex": "((((((((((((((((((((((((((((((((){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}){1000}",
+      "value": "a"
+    },
+    {
+      "expect": true,
+      "id": "RX275",
       "op": "check",
       "regex": "(((){0,1000}){0,1000}a)*",
       "value_rep": [
@@ -1978,21 +1992,40 @@
     },
     {
       "expect": true,
-      "id": "RX274",
+      "id": "RX276",
       "op": "check",
       "regex": "a(){0,1000}b",
       "value": "ab"
     },
     {
+      "expect": true,
+      "id": "RX277",
+      "op": "check",
+      "regex": "(a()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()()){10}",
+      "value": "aaaaaaaaaa"
+    },
+    {
+      "expect": true,
+      "id": "RX278",
+      "op": "check",
+      "regex": "((((((((a)))))))){200}",
+      "value_rep": [
+        [
+          "a",
+          200
+        ]
+      ]
+    },
+    {
       "expect": false,
-      "id": "RX275",
+      "id": "RX279",
       "op": "check",
       "regex": "(a|){0,1000}(a|){0,1000}(a|){0,730}aa",
       "value": ""
     },
     {
       "expect": true,
-      "id": "RX276",
+      "id": "RX280",
       "op": "check",
       "regex": "(a|){0,1000}(a|){0,1000}(a|){0,730}aa",
       "value_rep": [
@@ -2004,7 +2037,7 @@
     },
     {
       "expect": "undecided",
-      "id": "RX277",
+      "id": "RX281",
       "op": "check",
       "regex": "(a|){0,1000}(a|){0,1000}(a|){0,730}aa",
       "value_rep": [
@@ -2016,1659 +2049,1659 @@
     },
     {
       "expect": true,
-      "id": "RX278",
+      "id": "RX282",
       "op": "check",
       "regex": "(a|||||||||){819}",
       "value": "aaa"
     },
     {
       "expect": true,
-      "id": "RX279",
-      "op": "check",
-      "regex": "\\p{L}",
-      "value": "A"
-    },
-    {
-      "expect": false,
-      "id": "RX280",
-      "op": "check",
-      "regex": "\\p{L}",
-      "value": "\u0000"
-    },
-    {
-      "expect": false,
-      "id": "RX281",
-      "op": "check",
-      "regex": "\\P{L}",
-      "value": "A"
-    },
-    {
-      "expect": true,
-      "id": "RX282",
-      "op": "check",
-      "regex": "\\P{L}",
-      "value": "\u0000"
-    },
-    {
-      "expect": true,
       "id": "RX283",
       "op": "check",
-      "regex": "\\p{Lu}",
+      "regex": "\\p{L}",
       "value": "A"
     },
     {
       "expect": false,
       "id": "RX284",
       "op": "check",
-      "regex": "\\p{Lu}",
+      "regex": "\\p{L}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX285",
       "op": "check",
-      "regex": "\\P{Lu}",
+      "regex": "\\P{L}",
       "value": "A"
     },
     {
       "expect": true,
       "id": "RX286",
       "op": "check",
-      "regex": "\\P{Lu}",
+      "regex": "\\P{L}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX287",
       "op": "check",
-      "regex": "\\p{Ll}",
-      "value": "a"
+      "regex": "\\p{Lu}",
+      "value": "A"
     },
     {
       "expect": false,
       "id": "RX288",
       "op": "check",
-      "regex": "\\p{Ll}",
+      "regex": "\\p{Lu}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX289",
       "op": "check",
-      "regex": "\\P{Ll}",
-      "value": "a"
+      "regex": "\\P{Lu}",
+      "value": "A"
     },
     {
       "expect": true,
       "id": "RX290",
       "op": "check",
-      "regex": "\\P{Ll}",
+      "regex": "\\P{Lu}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX291",
       "op": "check",
-      "regex": "\\p{Lt}",
-      "value": "\u01c5"
+      "regex": "\\p{Ll}",
+      "value": "a"
     },
     {
       "expect": false,
       "id": "RX292",
       "op": "check",
-      "regex": "\\p{Lt}",
+      "regex": "\\p{Ll}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX293",
       "op": "check",
-      "regex": "\\P{Lt}",
-      "value": "\u01c5"
+      "regex": "\\P{Ll}",
+      "value": "a"
     },
     {
       "expect": true,
       "id": "RX294",
       "op": "check",
-      "regex": "\\P{Lt}",
+      "regex": "\\P{Ll}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX295",
       "op": "check",
-      "regex": "\\p{Lm}",
-      "value": "\u02b0"
+      "regex": "\\p{Lt}",
+      "value": "\u01c5"
     },
     {
       "expect": false,
       "id": "RX296",
       "op": "check",
-      "regex": "\\p{Lm}",
+      "regex": "\\p{Lt}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX297",
       "op": "check",
-      "regex": "\\P{Lm}",
-      "value": "\u02b0"
+      "regex": "\\P{Lt}",
+      "value": "\u01c5"
     },
     {
       "expect": true,
       "id": "RX298",
       "op": "check",
-      "regex": "\\P{Lm}",
+      "regex": "\\P{Lt}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX299",
       "op": "check",
-      "regex": "\\p{Lo}",
-      "value": "\u00aa"
+      "regex": "\\p{Lm}",
+      "value": "\u02b0"
     },
     {
       "expect": false,
       "id": "RX300",
       "op": "check",
-      "regex": "\\p{Lo}",
+      "regex": "\\p{Lm}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX301",
       "op": "check",
-      "regex": "\\P{Lo}",
-      "value": "\u00aa"
+      "regex": "\\P{Lm}",
+      "value": "\u02b0"
     },
     {
       "expect": true,
       "id": "RX302",
       "op": "check",
-      "regex": "\\P{Lo}",
+      "regex": "\\P{Lm}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX303",
       "op": "check",
-      "regex": "\\p{M}",
-      "value": "\u0300"
+      "regex": "\\p{Lo}",
+      "value": "\u00aa"
     },
     {
       "expect": false,
       "id": "RX304",
       "op": "check",
-      "regex": "\\p{M}",
+      "regex": "\\p{Lo}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX305",
       "op": "check",
-      "regex": "\\P{M}",
-      "value": "\u0300"
+      "regex": "\\P{Lo}",
+      "value": "\u00aa"
     },
     {
       "expect": true,
       "id": "RX306",
       "op": "check",
-      "regex": "\\P{M}",
+      "regex": "\\P{Lo}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX307",
       "op": "check",
-      "regex": "\\p{Mn}",
+      "regex": "\\p{M}",
       "value": "\u0300"
     },
     {
       "expect": false,
       "id": "RX308",
       "op": "check",
-      "regex": "\\p{Mn}",
+      "regex": "\\p{M}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX309",
       "op": "check",
-      "regex": "\\P{Mn}",
+      "regex": "\\P{M}",
       "value": "\u0300"
     },
     {
       "expect": true,
       "id": "RX310",
       "op": "check",
-      "regex": "\\P{Mn}",
+      "regex": "\\P{M}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX311",
       "op": "check",
-      "regex": "\\p{Mc}",
-      "value": "\u0903"
+      "regex": "\\p{Mn}",
+      "value": "\u0300"
     },
     {
       "expect": false,
       "id": "RX312",
       "op": "check",
-      "regex": "\\p{Mc}",
+      "regex": "\\p{Mn}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX313",
       "op": "check",
-      "regex": "\\P{Mc}",
-      "value": "\u0903"
+      "regex": "\\P{Mn}",
+      "value": "\u0300"
     },
     {
       "expect": true,
       "id": "RX314",
       "op": "check",
-      "regex": "\\P{Mc}",
+      "regex": "\\P{Mn}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX315",
       "op": "check",
-      "regex": "\\p{Me}",
-      "value": "\u0488"
+      "regex": "\\p{Mc}",
+      "value": "\u0903"
     },
     {
       "expect": false,
       "id": "RX316",
       "op": "check",
-      "regex": "\\p{Me}",
+      "regex": "\\p{Mc}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX317",
       "op": "check",
-      "regex": "\\P{Me}",
-      "value": "\u0488"
+      "regex": "\\P{Mc}",
+      "value": "\u0903"
     },
     {
       "expect": true,
       "id": "RX318",
       "op": "check",
-      "regex": "\\P{Me}",
+      "regex": "\\P{Mc}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX319",
       "op": "check",
-      "regex": "\\p{N}",
-      "value": "0"
+      "regex": "\\p{Me}",
+      "value": "\u0488"
     },
     {
       "expect": false,
       "id": "RX320",
       "op": "check",
-      "regex": "\\p{N}",
+      "regex": "\\p{Me}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX321",
       "op": "check",
-      "regex": "\\P{N}",
-      "value": "0"
+      "regex": "\\P{Me}",
+      "value": "\u0488"
     },
     {
       "expect": true,
       "id": "RX322",
       "op": "check",
-      "regex": "\\P{N}",
+      "regex": "\\P{Me}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX323",
       "op": "check",
-      "regex": "\\p{Nd}",
+      "regex": "\\p{N}",
       "value": "0"
     },
     {
       "expect": false,
       "id": "RX324",
       "op": "check",
-      "regex": "\\p{Nd}",
+      "regex": "\\p{N}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX325",
       "op": "check",
-      "regex": "\\P{Nd}",
+      "regex": "\\P{N}",
       "value": "0"
     },
     {
       "expect": true,
       "id": "RX326",
       "op": "check",
-      "regex": "\\P{Nd}",
+      "regex": "\\P{N}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX327",
       "op": "check",
-      "regex": "\\p{Nl}",
-      "value": "\u16ee"
+      "regex": "\\p{Nd}",
+      "value": "0"
     },
     {
       "expect": false,
       "id": "RX328",
       "op": "check",
-      "regex": "\\p{Nl}",
+      "regex": "\\p{Nd}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX329",
       "op": "check",
-      "regex": "\\P{Nl}",
-      "value": "\u16ee"
+      "regex": "\\P{Nd}",
+      "value": "0"
     },
     {
       "expect": true,
       "id": "RX330",
       "op": "check",
-      "regex": "\\P{Nl}",
+      "regex": "\\P{Nd}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX331",
       "op": "check",
-      "regex": "\\p{No}",
-      "value": "\u00b2"
+      "regex": "\\p{Nl}",
+      "value": "\u16ee"
     },
     {
       "expect": false,
       "id": "RX332",
       "op": "check",
-      "regex": "\\p{No}",
+      "regex": "\\p{Nl}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX333",
       "op": "check",
-      "regex": "\\P{No}",
-      "value": "\u00b2"
+      "regex": "\\P{Nl}",
+      "value": "\u16ee"
     },
     {
       "expect": true,
       "id": "RX334",
       "op": "check",
-      "regex": "\\P{No}",
+      "regex": "\\P{Nl}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX335",
       "op": "check",
-      "regex": "\\p{P}",
-      "value": "!"
+      "regex": "\\p{No}",
+      "value": "\u00b2"
     },
     {
       "expect": false,
       "id": "RX336",
       "op": "check",
-      "regex": "\\p{P}",
+      "regex": "\\p{No}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX337",
       "op": "check",
-      "regex": "\\P{P}",
-      "value": "!"
+      "regex": "\\P{No}",
+      "value": "\u00b2"
     },
     {
       "expect": true,
       "id": "RX338",
       "op": "check",
-      "regex": "\\P{P}",
+      "regex": "\\P{No}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX339",
       "op": "check",
-      "regex": "\\p{Pc}",
-      "value": "_"
+      "regex": "\\p{P}",
+      "value": "!"
     },
     {
       "expect": false,
       "id": "RX340",
       "op": "check",
-      "regex": "\\p{Pc}",
+      "regex": "\\p{P}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX341",
       "op": "check",
-      "regex": "\\P{Pc}",
-      "value": "_"
+      "regex": "\\P{P}",
+      "value": "!"
     },
     {
       "expect": true,
       "id": "RX342",
       "op": "check",
-      "regex": "\\P{Pc}",
+      "regex": "\\P{P}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX343",
       "op": "check",
-      "regex": "\\p{Pd}",
-      "value": "-"
+      "regex": "\\p{Pc}",
+      "value": "_"
     },
     {
       "expect": false,
       "id": "RX344",
       "op": "check",
-      "regex": "\\p{Pd}",
+      "regex": "\\p{Pc}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX345",
       "op": "check",
-      "regex": "\\P{Pd}",
-      "value": "-"
+      "regex": "\\P{Pc}",
+      "value": "_"
     },
     {
       "expect": true,
       "id": "RX346",
       "op": "check",
-      "regex": "\\P{Pd}",
+      "regex": "\\P{Pc}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX347",
       "op": "check",
-      "regex": "\\p{Ps}",
-      "value": "("
+      "regex": "\\p{Pd}",
+      "value": "-"
     },
     {
       "expect": false,
       "id": "RX348",
       "op": "check",
-      "regex": "\\p{Ps}",
+      "regex": "\\p{Pd}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX349",
       "op": "check",
-      "regex": "\\P{Ps}",
-      "value": "("
+      "regex": "\\P{Pd}",
+      "value": "-"
     },
     {
       "expect": true,
       "id": "RX350",
       "op": "check",
-      "regex": "\\P{Ps}",
+      "regex": "\\P{Pd}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX351",
       "op": "check",
-      "regex": "\\p{Pe}",
-      "value": ")"
+      "regex": "\\p{Ps}",
+      "value": "("
     },
     {
       "expect": false,
       "id": "RX352",
       "op": "check",
-      "regex": "\\p{Pe}",
+      "regex": "\\p{Ps}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX353",
       "op": "check",
-      "regex": "\\P{Pe}",
-      "value": ")"
+      "regex": "\\P{Ps}",
+      "value": "("
     },
     {
       "expect": true,
       "id": "RX354",
       "op": "check",
-      "regex": "\\P{Pe}",
+      "regex": "\\P{Ps}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX355",
       "op": "check",
-      "regex": "\\p{Pi}",
-      "value": "\u00ab"
+      "regex": "\\p{Pe}",
+      "value": ")"
     },
     {
       "expect": false,
       "id": "RX356",
       "op": "check",
-      "regex": "\\p{Pi}",
+      "regex": "\\p{Pe}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX357",
       "op": "check",
-      "regex": "\\P{Pi}",
-      "value": "\u00ab"
+      "regex": "\\P{Pe}",
+      "value": ")"
     },
     {
       "expect": true,
       "id": "RX358",
       "op": "check",
-      "regex": "\\P{Pi}",
+      "regex": "\\P{Pe}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX359",
       "op": "check",
-      "regex": "\\p{Pf}",
-      "value": "\u00bb"
+      "regex": "\\p{Pi}",
+      "value": "\u00ab"
     },
     {
       "expect": false,
       "id": "RX360",
       "op": "check",
-      "regex": "\\p{Pf}",
+      "regex": "\\p{Pi}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX361",
       "op": "check",
-      "regex": "\\P{Pf}",
-      "value": "\u00bb"
+      "regex": "\\P{Pi}",
+      "value": "\u00ab"
     },
     {
       "expect": true,
       "id": "RX362",
       "op": "check",
-      "regex": "\\P{Pf}",
+      "regex": "\\P{Pi}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX363",
       "op": "check",
-      "regex": "\\p{Po}",
-      "value": "!"
+      "regex": "\\p{Pf}",
+      "value": "\u00bb"
     },
     {
       "expect": false,
       "id": "RX364",
       "op": "check",
-      "regex": "\\p{Po}",
+      "regex": "\\p{Pf}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX365",
       "op": "check",
-      "regex": "\\P{Po}",
-      "value": "!"
+      "regex": "\\P{Pf}",
+      "value": "\u00bb"
     },
     {
       "expect": true,
       "id": "RX366",
       "op": "check",
-      "regex": "\\P{Po}",
+      "regex": "\\P{Pf}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX367",
       "op": "check",
-      "regex": "\\p{S}",
-      "value": "$"
+      "regex": "\\p{Po}",
+      "value": "!"
     },
     {
       "expect": false,
       "id": "RX368",
       "op": "check",
-      "regex": "\\p{S}",
+      "regex": "\\p{Po}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX369",
       "op": "check",
-      "regex": "\\P{S}",
-      "value": "$"
+      "regex": "\\P{Po}",
+      "value": "!"
     },
     {
       "expect": true,
       "id": "RX370",
       "op": "check",
-      "regex": "\\P{S}",
+      "regex": "\\P{Po}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX371",
       "op": "check",
-      "regex": "\\p{Sm}",
-      "value": "+"
+      "regex": "\\p{S}",
+      "value": "$"
     },
     {
       "expect": false,
       "id": "RX372",
       "op": "check",
-      "regex": "\\p{Sm}",
+      "regex": "\\p{S}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX373",
       "op": "check",
-      "regex": "\\P{Sm}",
-      "value": "+"
+      "regex": "\\P{S}",
+      "value": "$"
     },
     {
       "expect": true,
       "id": "RX374",
       "op": "check",
-      "regex": "\\P{Sm}",
+      "regex": "\\P{S}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX375",
       "op": "check",
-      "regex": "\\p{Sc}",
-      "value": "$"
+      "regex": "\\p{Sm}",
+      "value": "+"
     },
     {
       "expect": false,
       "id": "RX376",
       "op": "check",
-      "regex": "\\p{Sc}",
+      "regex": "\\p{Sm}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX377",
       "op": "check",
-      "regex": "\\P{Sc}",
-      "value": "$"
+      "regex": "\\P{Sm}",
+      "value": "+"
     },
     {
       "expect": true,
       "id": "RX378",
       "op": "check",
-      "regex": "\\P{Sc}",
+      "regex": "\\P{Sm}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX379",
       "op": "check",
-      "regex": "\\p{Sk}",
-      "value": "^"
+      "regex": "\\p{Sc}",
+      "value": "$"
     },
     {
       "expect": false,
       "id": "RX380",
       "op": "check",
-      "regex": "\\p{Sk}",
+      "regex": "\\p{Sc}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX381",
       "op": "check",
-      "regex": "\\P{Sk}",
-      "value": "^"
+      "regex": "\\P{Sc}",
+      "value": "$"
     },
     {
       "expect": true,
       "id": "RX382",
       "op": "check",
-      "regex": "\\P{Sk}",
+      "regex": "\\P{Sc}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX383",
       "op": "check",
-      "regex": "\\p{So}",
-      "value": "\u00a6"
+      "regex": "\\p{Sk}",
+      "value": "^"
     },
     {
       "expect": false,
       "id": "RX384",
       "op": "check",
-      "regex": "\\p{So}",
+      "regex": "\\p{Sk}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX385",
       "op": "check",
-      "regex": "\\P{So}",
-      "value": "\u00a6"
+      "regex": "\\P{Sk}",
+      "value": "^"
     },
     {
       "expect": true,
       "id": "RX386",
       "op": "check",
-      "regex": "\\P{So}",
+      "regex": "\\P{Sk}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX387",
       "op": "check",
-      "regex": "\\p{Z}",
-      "value": " "
+      "regex": "\\p{So}",
+      "value": "\u00a6"
     },
     {
       "expect": false,
       "id": "RX388",
       "op": "check",
-      "regex": "\\p{Z}",
+      "regex": "\\p{So}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX389",
       "op": "check",
-      "regex": "\\P{Z}",
-      "value": " "
+      "regex": "\\P{So}",
+      "value": "\u00a6"
     },
     {
       "expect": true,
       "id": "RX390",
       "op": "check",
-      "regex": "\\P{Z}",
+      "regex": "\\P{So}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX391",
       "op": "check",
-      "regex": "\\p{Zs}",
+      "regex": "\\p{Z}",
       "value": " "
     },
     {
       "expect": false,
       "id": "RX392",
       "op": "check",
-      "regex": "\\p{Zs}",
+      "regex": "\\p{Z}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX393",
       "op": "check",
-      "regex": "\\P{Zs}",
+      "regex": "\\P{Z}",
       "value": " "
     },
     {
       "expect": true,
       "id": "RX394",
       "op": "check",
-      "regex": "\\P{Zs}",
+      "regex": "\\P{Z}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX395",
       "op": "check",
-      "regex": "\\p{Zl}",
-      "value": "\u2028"
+      "regex": "\\p{Zs}",
+      "value": " "
     },
     {
       "expect": false,
       "id": "RX396",
       "op": "check",
-      "regex": "\\p{Zl}",
+      "regex": "\\p{Zs}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX397",
       "op": "check",
-      "regex": "\\P{Zl}",
-      "value": "\u2028"
+      "regex": "\\P{Zs}",
+      "value": " "
     },
     {
       "expect": true,
       "id": "RX398",
       "op": "check",
-      "regex": "\\P{Zl}",
+      "regex": "\\P{Zs}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX399",
       "op": "check",
-      "regex": "\\p{Zp}",
-      "value": "\u2029"
+      "regex": "\\p{Zl}",
+      "value": "\u2028"
     },
     {
       "expect": false,
       "id": "RX400",
       "op": "check",
-      "regex": "\\p{Zp}",
+      "regex": "\\p{Zl}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX401",
       "op": "check",
-      "regex": "\\P{Zp}",
-      "value": "\u2029"
+      "regex": "\\P{Zl}",
+      "value": "\u2028"
     },
     {
       "expect": true,
       "id": "RX402",
       "op": "check",
-      "regex": "\\P{Zp}",
+      "regex": "\\P{Zl}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX403",
       "op": "check",
-      "regex": "\\p{C}",
-      "value": "\u0000"
+      "regex": "\\p{Zp}",
+      "value": "\u2029"
     },
     {
       "expect": false,
       "id": "RX404",
       "op": "check",
-      "regex": "\\p{C}",
-      "value": " "
+      "regex": "\\p{Zp}",
+      "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX405",
       "op": "check",
-      "regex": "\\P{C}",
-      "value": "\u0000"
+      "regex": "\\P{Zp}",
+      "value": "\u2029"
     },
     {
       "expect": true,
       "id": "RX406",
       "op": "check",
-      "regex": "\\P{C}",
-      "value": " "
+      "regex": "\\P{Zp}",
+      "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX407",
       "op": "check",
-      "regex": "\\p{Cc}",
+      "regex": "\\p{C}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX408",
       "op": "check",
-      "regex": "\\p{Cc}",
+      "regex": "\\p{C}",
       "value": " "
     },
     {
       "expect": false,
       "id": "RX409",
       "op": "check",
-      "regex": "\\P{Cc}",
+      "regex": "\\P{C}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX410",
       "op": "check",
-      "regex": "\\P{Cc}",
+      "regex": "\\P{C}",
       "value": " "
     },
     {
       "expect": true,
       "id": "RX411",
       "op": "check",
-      "regex": "\\p{Cf}",
-      "value": "\u00ad"
+      "regex": "\\p{Cc}",
+      "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX412",
       "op": "check",
-      "regex": "\\p{Cf}",
-      "value": "\u0000"
+      "regex": "\\p{Cc}",
+      "value": " "
     },
     {
       "expect": false,
       "id": "RX413",
       "op": "check",
-      "regex": "\\P{Cf}",
-      "value": "\u00ad"
+      "regex": "\\P{Cc}",
+      "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX414",
       "op": "check",
-      "regex": "\\P{Cf}",
-      "value": "\u0000"
+      "regex": "\\P{Cc}",
+      "value": " "
     },
     {
       "expect": true,
       "id": "RX415",
       "op": "check",
-      "regex": "\\p{Cn}",
-      "value": "\u0378"
+      "regex": "\\p{Cf}",
+      "value": "\u00ad"
     },
     {
       "expect": false,
       "id": "RX416",
       "op": "check",
-      "regex": "\\p{Cn}",
+      "regex": "\\p{Cf}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX417",
       "op": "check",
-      "regex": "\\P{Cn}",
-      "value": "\u0378"
+      "regex": "\\P{Cf}",
+      "value": "\u00ad"
     },
     {
       "expect": true,
       "id": "RX418",
       "op": "check",
-      "regex": "\\P{Cn}",
+      "regex": "\\P{Cf}",
       "value": "\u0000"
     },
     {
       "expect": true,
       "id": "RX419",
       "op": "check",
-      "regex": "\\p{Co}",
-      "value": "\ue000"
+      "regex": "\\p{Cn}",
+      "value": "\u0378"
     },
     {
       "expect": false,
       "id": "RX420",
       "op": "check",
-      "regex": "\\p{Co}",
+      "regex": "\\p{Cn}",
       "value": "\u0000"
     },
     {
       "expect": false,
       "id": "RX421",
       "op": "check",
+      "regex": "\\P{Cn}",
+      "value": "\u0378"
+    },
+    {
+      "expect": true,
+      "id": "RX422",
+      "op": "check",
+      "regex": "\\P{Cn}",
+      "value": "\u0000"
+    },
+    {
+      "expect": true,
+      "id": "RX423",
+      "op": "check",
+      "regex": "\\p{Co}",
+      "value": "\ue000"
+    },
+    {
+      "expect": false,
+      "id": "RX424",
+      "op": "check",
+      "regex": "\\p{Co}",
+      "value": "\u0000"
+    },
+    {
+      "expect": false,
+      "id": "RX425",
+      "op": "check",
       "regex": "\\P{Co}",
       "value": "\ue000"
     },
     {
       "expect": true,
-      "id": "RX422",
+      "id": "RX426",
       "op": "check",
       "regex": "\\P{Co}",
       "value": "\u0000"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX423",
+      "id": "RX427",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\pL"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX424",
+      "id": "RX428",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{l}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX425",
+      "id": "RX429",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{lu}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX426",
+      "id": "RX430",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX427",
+      "id": "RX431",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{L"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX428",
+      "id": "RX432",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{Lx}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX429",
+      "id": "RX433",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{LC}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX430",
+      "id": "RX434",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{L&}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX431",
+      "id": "RX435",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{Cs}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX432",
+      "id": "RX436",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{Any}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX433",
+      "id": "RX437",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{IsBasicLatin}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX434",
+      "id": "RX438",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{Latin}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX435",
+      "id": "RX439",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{Script=Latin}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX436",
+      "id": "RX440",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{gc=L}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX437",
+      "id": "RX441",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{General_Category=L}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX438",
+      "id": "RX442",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{ L}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX439",
+      "id": "RX443",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\P{}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX440",
+      "id": "RX444",
       "note": "a property written in a form I-Regexp does not have",
       "op": "problem",
       "regex": "\\p{L}{,2}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX441",
+      "id": "RX445",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\d"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX442",
+      "id": "RX446",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\D"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX443",
+      "id": "RX447",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\w"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX444",
+      "id": "RX448",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\W"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX445",
+      "id": "RX449",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\s"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX446",
+      "id": "RX450",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\S"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX447",
+      "id": "RX451",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\b"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX448",
+      "id": "RX452",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\B"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX449",
+      "id": "RX453",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\A"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX450",
+      "id": "RX454",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\z"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX451",
+      "id": "RX455",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\Z"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX452",
+      "id": "RX456",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\x41"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX453",
+      "id": "RX457",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\u0041"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX454",
+      "id": "RX458",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\u{41}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX455",
+      "id": "RX459",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\0"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX456",
+      "id": "RX460",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\1"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX457",
+      "id": "RX461",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\/"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX458",
+      "id": "RX462",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\$"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX459",
+      "id": "RX463",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\a"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX460",
+      "id": "RX464",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\e"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX461",
+      "id": "RX465",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\f"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX462",
+      "id": "RX466",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\v"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX463",
+      "id": "RX467",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\i"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX464",
+      "id": "RX468",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\c"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX465",
+      "id": "RX469",
       "note": "an escape that only a host engine reads",
       "op": "problem",
       "regex": "\\"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX466",
+      "id": "RX470",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?:a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX467",
+      "id": "RX471",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?P<n>a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX468",
+      "id": "RX472",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?<n>a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX469",
+      "id": "RX473",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?=a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX470",
+      "id": "RX474",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?!a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX471",
+      "id": "RX475",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?<=a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX472",
+      "id": "RX476",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?<!a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX473",
+      "id": "RX477",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?i)a"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX474",
+      "id": "RX478",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(?i:a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX475",
+      "id": "RX479",
       "note": "a group form or flag that I-Regexp does not have",
       "op": "problem",
       "regex": "(a)\\1"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX476",
+      "id": "RX480",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{2,1}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX477",
+      "id": "RX481",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{1001}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX478",
+      "id": "RX482",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{0,1001}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX479",
+      "id": "RX483",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{,3}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX480",
+      "id": "RX484",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX481",
+      "id": "RX485",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{x}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX482",
+      "id": "RX486",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a**"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX483",
+      "id": "RX487",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a+?"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX484",
+      "id": "RX488",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a*+"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX485",
+      "id": "RX489",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "*a"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX486",
+      "id": "RX490",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "+"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX487",
+      "id": "RX491",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "?"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX488",
+      "id": "RX492",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "{1}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX489",
+      "id": "RX493",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "(a{1000}){5}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX490",
+      "id": "RX494",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{1000}b{1000}c{1000}d{1000}e{1000}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX491",
+      "id": "RX495",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{00001}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX492",
+      "id": "RX496",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{99999999999999999999}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX493",
+      "id": "RX497",
       "note": "a quantifier that is malformed or over a limit",
       "op": "problem",
       "regex": "a{1,99999999999999999999}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX494",
+      "id": "RX498",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[\\--\\/]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX495",
+      "id": "RX499",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[^]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX496",
+      "id": "RX500",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX497",
+      "id": "RX501",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[a-b-c]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX498",
+      "id": "RX502",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[--a]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX499",
+      "id": "RX503",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[z-a]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX500",
+      "id": "RX504",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[a-\\p{L}]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX501",
+      "id": "RX505",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[\\p{L}-z]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX502",
+      "id": "RX506",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[a-[b]]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX503",
+      "id": "RX507",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[[a]]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX504",
+      "id": "RX508",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[a"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX505",
+      "id": "RX509",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "a]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX506",
+      "id": "RX510",
       "note": "a malformed character class",
       "op": "problem",
       "regex": "[\\d]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX507",
+      "id": "RX511",
       "note": "an unbalanced or stray bracket",
       "op": "problem",
       "regex": "("
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX508",
+      "id": "RX512",
       "note": "an unbalanced or stray bracket",
       "op": "problem",
       "regex": ")"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX509",
+      "id": "RX513",
       "note": "an unbalanced or stray bracket",
       "op": "problem",
       "regex": "(a"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX510",
+      "id": "RX514",
       "note": "an unbalanced or stray bracket",
       "op": "problem",
       "regex": "a)"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX511",
+      "id": "RX515",
       "note": "an unbalanced or stray bracket",
       "op": "problem",
       "regex": "{"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX512",
+      "id": "RX516",
       "note": "an unbalanced or stray bracket",
       "op": "problem",
       "regex": "}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX513",
+      "id": "RX517",
       "note": "an unbalanced or stray bracket",
       "op": "problem",
       "regex": "|*"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX514",
+      "id": "RX518",
       "note": "1025 code points, one over the pattern limit",
       "op": "problem",
       "regex_rep": [
@@ -3680,7 +3713,7 @@
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX515",
+      "id": "RX519",
       "note": "groups nested one deeper than the limit",
       "op": "problem",
       "regex_rep": [
@@ -3700,7 +3733,7 @@
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX516",
+      "id": "RX520",
       "note": "100000 open brackets, refused without a stack overflow",
       "op": "problem",
       "regex_rep": [
@@ -3712,28 +3745,28 @@
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX517",
+      "id": "RX521",
       "note": "a lone surrogate in the pattern",
       "op": "problem",
       "regex": "\ud800"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX518",
+      "id": "RX522",
       "note": "a lone low surrogate in the pattern",
       "op": "problem",
       "regex": "a[\udc00]"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX519",
+      "id": "RX523",
       "note": "an empty alternation repeated in a repeat: 2,001,000 states",
       "op": "problem",
       "regex": "((|){0,1000}){0,1000}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX520",
+      "id": "RX524",
       "note": "500 empty branches repeated 1000 times: 501,000 states",
       "op": "problem",
       "regex_rep": [
@@ -3753,21 +3786,21 @@
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX521",
+      "id": "RX525",
       "note": "ten branches, nine empty, repeated 1000 times: 1000 positions and 10,000 states",
       "op": "problem",
       "regex": "(a|||||||||){1000}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX522",
+      "id": "RX526",
       "note": "an empty alternation in three levels of exact repeats: 1,000,000,000 states",
       "op": "problem",
       "regex": "(((|){1000}){1000}){1000}"
     },
     {
       "expect": "constraint_regex_invalid",
-      "id": "RX523",
+      "id": "RX527",
       "note": "one state over the state limit, with no position",
       "op": "problem",
       "regex": "(a|){0,1000}(a|){0,1000}(a|){0,730}aaa"
@@ -3781,7 +3814,7 @@
         "type": "not"
       },
       "expect": false,
-      "id": "RX524",
+      "id": "RX528",
       "op": "judge",
       "value_rep": [
         [
@@ -3799,7 +3832,7 @@
         "type": "not"
       },
       "expect": true,
-      "id": "RX525",
+      "id": "RX529",
       "op": "judge",
       "value": "public"
     },
@@ -3812,7 +3845,7 @@
         "type": "not"
       },
       "expect": false,
-      "id": "RX526",
+      "id": "RX530",
       "op": "judge",
       "value": "x\ud800"
     },
@@ -3831,7 +3864,7 @@
         "type": "any"
       },
       "expect": false,
-      "id": "RX527",
+      "id": "RX531",
       "op": "judge",
       "value_rep": [
         [
@@ -3854,7 +3887,7 @@
         "type": "any"
       },
       "expect": true,
-      "id": "RX528",
+      "id": "RX532",
       "op": "judge",
       "value_rep": [
         [
@@ -3878,7 +3911,7 @@
         "type": "all"
       },
       "expect": false,
-      "id": "RX529",
+      "id": "RX533",
       "op": "judge",
       "value": "x\ud800"
     },
@@ -3896,7 +3929,7 @@
         "type": "all"
       },
       "expect": false,
-      "id": "RX530",
+      "id": "RX534",
       "op": "judge",
       "value_rep": [
         [
@@ -3917,7 +3950,7 @@
         "type": "not"
       },
       "expect": false,
-      "id": "RX531",
+      "id": "RX535",
       "op": "judge",
       "value_rep": [
         [
@@ -3935,7 +3968,7 @@
         "type": "not"
       },
       "expect": true,
-      "id": "RX532",
+      "id": "RX536",
       "op": "judge",
       "value": "b"
     }
