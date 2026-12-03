@@ -20,6 +20,13 @@
 // sum plus k-1; x{n,m} n*s + (m-n)*(s+1); x{n,} max(n,1)*s + 1; x*, x+ and x? s+1. The compiler also counts each state
 // it emits and refuses past MAX_STATES, so a rule that undercounted could still never build more.
 //
+// A subtree with no states (an empty group, or anything under {0}) matches only the empty string, and so does every
+// repeat of it. The parser therefore makes any repeat whose operand has 0 states, or whose upper bound is 0, the empty
+// sequence; drops 0-state items from a sequence; and keeps a one-item sequence or one-branch alternation as that item.
+// Then every node the compiler visits emits a state, except an empty branch of an alternation (whose SPLITs pay for it)
+// or an empty whole pattern, so the compiler makes at most 3 * states + 1 visits. It counts them and refuses past
+// 3 * MAX_STATES + 1, a second backstop that sees work which emits nothing.
+//
 // A step of the matcher visits each state at most once and tests a class with one lookup (a class is one sorted range
 // list and one bit mask over the 30 general categories, however many members it was written with), so the work of a
 // check is states times the value's code points. matches answers null (undecided, never false) when that product exceeds
@@ -34,6 +41,7 @@ export const MAX_POSITIONS = 4096;
 export const MAX_STATES = 8192;
 export const WORK_BUDGET = 1 << 18;
 export const CACHE_SIZE = 256;
+export const CACHE_STATES = 2 ** 20;  // the cache holds at most this many states in total (256 x 4096)
 export const INVALID = "constraint_regex_invalid";
 
 export const CHAR_PROPS: readonly string[] = (
@@ -120,7 +128,7 @@ class Parser {
       branches.push(node);
       pos += p;
       limit(pos, states);
-      if (this.peek() !== cp("|")) return [["alt", branches], pos, states];
+      if (this.peek() !== cp("|")) return [branches.length === 1 ? branches[0] : ["alt", branches], pos, states];
       this.i++;
     }
   }
@@ -131,12 +139,12 @@ class Parser {
       const c = this.peek();
       if (c === null || c === cp("|") || c === cp(")")) break;
       const [node, p, s] = this.piece(depth);
-      items.push(node);
+      if (s) items.push(node);  // a 0-state item matches only "" and adds nothing to a sequence
       pos += p;
       states += s;
       limit(pos, states);
     }
-    return [["seq", items], pos, states];
+    return [items.length === 1 ? items[0] : ["seq", items], pos, states];
   }
   piece(depth: number): [Node, number, number] {
     const [node, p, s] = this.atom(depth);
@@ -152,6 +160,7 @@ class Parser {
       if (hi === null) { pos = p * (lo + 1); states = Math.max(lo, 1) * s + 1; }
       else { pos = p * hi; states = lo * s + (hi - lo) * (s + 1); }
     } else return [node, p, s];
+    if (s === 0 || hi === 0) return [["seq", []], 0, 0];  // matches only "", with no state and no compile work
     limit(pos, states);
     return [["rep", node, lo, hi], pos, states];
   }
@@ -276,6 +285,7 @@ export class Compiled {
   kinds: number[] = []; a: number[] = []; b: number[] = []; fn: (((c: number) => boolean) | null)[] = []; hi: number[] = [];
   start: number;
   states: number;
+  calls = 0;  // visits of comp: at most 3 * states + 1 for a parsed tree
   constructor(tree: Node, states: number) {
     this.states = states;
     const accept = this.emit(MATCH, -1, -1, null);
@@ -287,6 +297,7 @@ export class Compiled {
     return this.kinds.length - 1;
   }
   comp(node: Node, nxt: number): number {
+    if (++this.calls > 3 * MAX_STATES + 1) throw new Refused();  // the second backstop: work that emits no state
     switch (node[0]) {
       case "m": {
         const m = node[1];
@@ -367,6 +378,10 @@ export function parse(pattern: string): [Node, number] {
 }
 
 const CACHE = new Map<string, Compiled>();
+let held = 0;  // the states the cache holds
+/** The states the cache holds, and its entries (for the cache bound test). */
+export const cachedStates = (): number => held;
+export const cacheEntries = (): Compiled[] => [...CACHE.values()];
 /** The compiled pattern; throws Error(constraint_regex_invalid) when it is not an I-Regexp. A miss recompiles. */
 export function compile(pattern: string): Compiled {
   const hit = CACHE.get(pattern);
@@ -374,7 +389,12 @@ export function compile(pattern: string): Compiled {
   let compiled: Compiled;
   try { compiled = new Compiled(...parse(pattern)); } catch (e) { if (e instanceof Refused) throw new Error(INVALID); throw e; }
   CACHE.set(pattern, compiled);
-  if (CACHE.size > CACHE_SIZE) CACHE.delete(CACHE.keys().next().value!);
+  held += compiled.states;
+  while (CACHE.size > CACHE_SIZE || held > CACHE_STATES) {  // least recently used first
+    const [oldest, gone] = CACHE.entries().next().value!;
+    CACHE.delete(oldest);
+    held -= gone.states;
+  }
   return compiled;
 }
 

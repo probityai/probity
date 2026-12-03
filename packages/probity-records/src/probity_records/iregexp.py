@@ -22,6 +22,13 @@ branches the sum plus k-1; ``x{n,m}`` n*s + (m-n)*(s+1); ``x{n,}`` max(n,1)*s + 
 The compiler also counts each state it emits and refuses past ``MAX_STATES``, so a rule that undercounted could still
 never build more.
 
+A subtree with no states (an empty group, or anything under ``{0}``) matches only the empty string, and so does every
+repeat of it. The parser therefore makes any repeat whose operand has 0 states, or whose upper bound is 0, the empty
+sequence; drops 0-state items from a sequence; and keeps a one-item sequence or one-branch alternation as that item.
+Then every node the compiler visits emits a state, except an empty branch of an alternation (whose SPLITs pay for it)
+or an empty whole pattern, so the compiler makes at most 3 * states + 1 visits. It counts them and refuses past
+3 * ``MAX_STATES`` + 1, a second backstop that sees work which emits nothing.
+
 A step of the matcher visits each state at most once and tests a class with one lookup (a class is one sorted range
 list and one bit mask over the 30 general categories, however many members it was written with), so the work of a
 check is states times the value's code points. ``matches`` answers ``None`` (undecided, never False) when that product
@@ -47,6 +54,7 @@ MAX_POSITIONS = 4096
 MAX_STATES = 8192
 WORK_BUDGET = 1 << 18
 CACHE_SIZE = 256
+CACHE_STATES = 1 << 20  # the cache holds at most this many states in total (256 x 4096), however large each pattern
 INVALID = "constraint_regex_invalid"
 
 CHAR_PROPS = ["L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "S", "Sm", "Sc", "Sk", "So", "Z", "Zs", "Zl", "Zp", "C", "Cc", "Cf", "Cn", "Co"]
@@ -153,7 +161,7 @@ class _Parser:
             pos += p
             _limit(pos, states)
             if self.peek() != ord("|"):
-                return ("alt", branches), pos, states
+                return (branches[0] if len(branches) == 1 else ("alt", branches)), pos, states
             self.i += 1
 
     def seq(self, depth: int) -> tuple[Any, int, int]:
@@ -161,11 +169,12 @@ class _Parser:
         pos = states = 0
         while self.peek() not in (None, ord("|"), ord(")")):
             node, p, s = self.piece(depth)
-            items.append(node)
+            if s:  # a 0-state item matches only "" and adds nothing to a sequence
+                items.append(node)
             pos += p
             states += s
             _limit(pos, states)
-        return ("seq", items), pos, states
+        return (items[0] if len(items) == 1 else ("seq", items)), pos, states
 
     def piece(self, depth: int) -> tuple[Any, int, int]:
         node, p, s = self.atom(depth)
@@ -183,6 +192,8 @@ class _Parser:
                 pos, states = p * hi, lo * s + (hi - lo) * (s + 1)
         else:
             return node, p, s
+        if s == 0 or hi == 0:  # matches only "", as the empty sequence does, with no state and no compile work
+            return ("seq", []), 0, 0
         _limit(pos, states)
         return ("rep", node, lo, hi), pos, states
 
@@ -332,6 +343,7 @@ class _Compiled:
 
     def __init__(self, tree: Any, states: int) -> None:
         self.states = states
+        self.calls = 0  # visits of _comp: at most 3 * states + 1 for a parsed tree
         self.kinds: list[int] = []
         self.a: list[int] = []
         self.b: list[int] = []
@@ -351,6 +363,9 @@ class _Compiled:
         return len(self.kinds) - 1
 
     def _comp(self, node: Any, nxt: int) -> int:
+        self.calls += 1
+        if self.calls > 3 * MAX_STATES + 1:  # the second backstop: work that emits no state
+            raise _Refused
         t = node[0]
         if t == "m":
             m = node[1]
@@ -440,6 +455,11 @@ def _parse(pattern: str) -> tuple[Any, int]:
 
 
 _CACHE: OrderedDict[str, _Compiled] = OrderedDict()
+_HELD = [0]  # the states the cache holds
+
+
+def _cached_states() -> int:
+    return _HELD[0]
 
 
 def _compile(pattern: str) -> _Compiled:
@@ -453,8 +473,9 @@ def _compile(pattern: str) -> _Compiled:
     except _Refused:
         raise ValueError(INVALID) from None
     _CACHE[pattern] = compiled
-    if len(_CACHE) > CACHE_SIZE:
-        _CACHE.popitem(last=False)
+    _HELD[0] += compiled.states
+    while len(_CACHE) > CACHE_SIZE or _HELD[0] > CACHE_STATES:  # least recently used first
+        _HELD[0] -= _CACHE.popitem(last=False)[1].states
     return compiled
 
 
