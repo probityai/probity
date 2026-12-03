@@ -57,7 +57,7 @@ test("there are 36 property names and the vectors cover each", () => {
 test("the table's recorded hash is the hash of its canonical JSON, and the python twin's file has the same one", () => {
   const sorted = Object.fromEntries(Object.keys(IREGEXP_CATEGORIES).sort().map((k) => [k, IREGEXP_CATEGORIES[k]]));
   assert.equal(createHash("sha256").update(JSON.stringify(sorted)).digest("hex"), IREGEXP_TABLE_SHA256);
-  const py = JSON.parse(readFileSync(new URL("../src/probity_records/iregexp_categories.json", new URL("../../../packages/probity-records/", import.meta.url)), "utf8"));
+  const py = JSON.parse(readFileSync(new URL("../../../packages/probity-records/src/probity_records/iregexp_categories.json", import.meta.url), "utf8"));
   assert.equal(py.table_sha256, IREGEXP_TABLE_SHA256);
   assert.equal(py.source_sha256, IREGEXP_SOURCE_SHA256);
   assert.equal(Object.keys(IREGEXP_CATEGORIES).length, 30);

@@ -35,9 +35,7 @@ WORK_BUDGET = 1 << 18
 CACHE_SIZE = 256
 INVALID = "constraint_regex_invalid"
 
-CHAR_PROPS = (
-    "L Lu Ll Lt Lm Lo M Mn Mc Me N Nd Nl No P Pc Pd Ps Pe Pi Pf Po S Sm Sc Sk So Z Zs Zl Zp C Cc Cf Cn Co"
-).split()
+CHAR_PROPS = ["L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "S", "Sm", "Sc", "Sk", "So", "Z", "Zs", "Zl", "Zp", "C", "Cc", "Cf", "Cn", "Co"]
 _UNION = {
     "L": ("Lu", "Ll", "Lt", "Lm", "Lo"), "M": ("Mn", "Mc", "Me"), "N": ("Nd", "Nl", "No"),
     "P": ("Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po"), "S": ("Sm", "Sc", "Sk", "So"), "Z": ("Zs", "Zl", "Zp"),
@@ -51,7 +49,7 @@ _CHAR, _SPLIT, _MATCH, _LIT = 0, 1, 2, 3
 _Matcher = Callable[[int], bool]
 
 
-class _Refused(Exception):  # noqa: N818 - an internal signal, never raised out of this module
+class _Refused(Exception):
     """The pattern is not an I-Regexp within the limits."""
 
 
@@ -240,7 +238,7 @@ class _Parser:
         self.i += 1
         return c
 
-    def char_class(self) -> _Matcher:
+    def char_class(self) -> _Matcher | tuple[int, int]:
         neg = self.peek() == ord("^")
         if neg:
             self.i += 1

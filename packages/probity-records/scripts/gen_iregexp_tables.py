@@ -29,9 +29,7 @@ ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "vectors" / "ucd" / "DerivedGeneralCategory-18.0.0.txt"
 SOURCE_SHA256 = "d6b151d2d40ee9b1876d26f417980f45ffae47b6055ccf7203cb31f07a030f94"
 UNICODE = "18.0.0"
-CATEGORIES = (
-    "Lu Ll Lt Lm Lo Mn Mc Me Nd Nl No Pc Pd Ps Pe Pi Pf Po Sm Sc Sk So Zs Zl Zp Cc Cf Cs Co Cn"
-).split()
+CATEGORIES = ["Lu", "Ll", "Lt", "Lm", "Lo", "Mn", "Mc", "Me", "Nd", "Nl", "No", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "Sm", "Sc", "Sk", "So", "Zs", "Zl", "Zp", "Cc", "Cf", "Cs", "Co", "Cn"]
 LAST = 0x10FFFF
 PY_OUT = ROOT / "src" / "probity_records" / "iregexp_categories.json"
 TS_OUT = ROOT.parents[1] / "node" / "probity-records-verify" / "src" / "iregexp-categories.ts"

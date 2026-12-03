@@ -5,6 +5,7 @@ from __future__ import annotations
 
 import hashlib
 import importlib.util
+import itertools
 import json
 import time
 from pathlib import Path
@@ -85,7 +86,7 @@ def test_the_table_is_the_pinned_source_and_matches_its_recorded_hash() -> None:
 def test_the_table_covers_every_code_point_once() -> None:
     spans = sorted(r for ranges in TABLE["categories"].values() for r in ranges)
     assert spans[0][0] == 0 and spans[-1][1] == 0x10FFFF
-    assert all(a[1] + 1 == b[0] for a, b in zip(spans, spans[1:], strict=False))
+    assert all(a[1] + 1 == b[0] for a, b in itertools.pairwise(spans))
 
 
 def test_the_generator_reproduces_both_generated_files(tmp_path: Path) -> None:

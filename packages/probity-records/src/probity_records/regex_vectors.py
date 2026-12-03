@@ -28,9 +28,7 @@ MAX_PATTERN, MAX_DEPTH, MAX_QUANT_DIGITS, MAX_QUANT, MAX_POSITIONS = 1024, 32, 4
 WORK_BUDGET = 1 << 18
 BAD = "constraint_regex_invalid"
 UNDECIDED = "undecided"
-NAMES = (
-    "L Lu Ll Lt Lm Lo M Mn Mc Me N Nd Nl No P Pc Pd Ps Pe Pi Pf Po S Sm Sc Sk So Z Zs Zl Zp C Cc Cf Cn Co"
-).split()
+NAMES = ["L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "S", "Sm", "Sc", "Sk", "So", "Z", "Zs", "Zl", "Zp", "C", "Cc", "Cf", "Cn", "Co"]
 _UNION = {
     "L": "Lu Ll Lt Lm Lo", "M": "Mn Mc Me", "N": "Nd Nl No", "P": "Pc Pd Ps Pe Pi Pf Po", "S": "Sm Sc Sk So",
     "Z": "Zs Zl Zp", "C": "Cc Cf Cs Co Cn",
