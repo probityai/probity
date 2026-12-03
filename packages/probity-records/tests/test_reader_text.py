@@ -33,6 +33,8 @@ PY_NOT_READERS = ("__init__", "__main__", "authority_fuzz_vectors", "authority_r
 #: (journal, quorum, authority, governance, oidc_approval, otel, exports) still turn received members into text; they
 #: have no generated differential yet and are tracked as their own item.
 PY_PINNED: dict[str, dict[str, int]] = {
+    'ai_passport': {'\\d in a pattern': 1, 'int()': 2, 'platform parser': 3},  # reads a received passport and its signature members
+    'ai_passport_responder': {'\\d in a pattern': 1},  # parses a request path and body
     'authority': {'str()': 9},  # the signer checks moved here from journal, which fell by four
     'bundle': {},
     'canonical_identity': {'int()': 1},
