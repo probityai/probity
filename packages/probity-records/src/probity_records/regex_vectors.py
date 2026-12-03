@@ -167,6 +167,12 @@ def _check_cases() -> list[dict[str, Any]]:
     add("[-a]", "-", True)
     add("[a-c]", "b", True)
     add("[a-c]", "d", False)
+    add("[a-zc]", "x", True)  # a member inside an earlier range: merging keeps the wider end
+    add("[c-ea-z]", "y", True)
+    add("[a-cd-f]", "d", True)  # adjacent ranges
+    add("[^a-cd-f]", "g", True)
+    add(r"[\p{Lu}\P{Lu}]", "1", True)  # a property and its complement cover every scalar value
+    add(r"[^\p{L}\P{L}]", "a", False)
     add("(a*)*b", "a" * 40 + "c", False)
     add("(a*)*b", "a" * 40 + "b", True)
     add("a{0}", "", True)
