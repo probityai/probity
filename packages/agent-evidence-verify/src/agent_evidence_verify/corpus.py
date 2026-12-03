@@ -22,11 +22,16 @@ Suites answered here by this package's own implementations, the keys of ``SUITES
   read only when its SHA-256 is the manifest's ``trustSha256``.
 
 Every member of any other suite is answered ``not-applicable``, member by member,
-so the output always covers the whole manifest and never reads as a pass. That
-includes ``agent-payment-mandate/v1``: the published corpus signs its mandates,
-receipts and agent proofs and states key rotation and revocation, and the
-payment-mandate adapter reads the earlier unsigned form, so its answers would be
-those of another contract.
+so the output always covers the whole manifest and never reads as a pass. The
+reason is ``suite-not-implemented`` for a suite this package has no reader for,
+and the suite's entry in ``UNREAD_CONTRACTS`` for a suite whose published
+contract version the package's reader does not read. ``agent-payment-mandate/v1``
+is one: the published corpus signs its mandates, receipts and agent proofs and
+states key rotation and revocation, and the payment-mandate adapter reads the
+earlier unsigned form, so its answers would be those of another contract.
+
+A member whose answer raises is an ``error`` line naming the exception; it never
+takes the other members' lines with it.
 """
 
 from __future__ import annotations
@@ -154,12 +159,20 @@ SUITES: dict[str, Handler] = {
 }
 
 
+# Suites this package has a reader for whose published contract version that reader does not
+# read; each is answered not-applicable with the reason named here, not with
+# suite-not-implemented, so a reader of the line is told why.
+UNREAD_CONTRACTS: dict[str, str] = {
+    "agent-payment-mandate/v1": "contract-version-not-read",
+}
+
+
 def _answer(suite: str, root: Path, entry: dict[str, Any],
             trust: dict[str, Any] | None) -> Answer:
     """(verdict, reason, result) for one member; ``trust`` is set for the actor-marker suite."""
     handler = SUITES.get(suite)
     if handler is None:
-        return "not-applicable", "suite-not-implemented", None
+        return "not-applicable", UNREAD_CONTRACTS.get(suite, "suite-not-implemented"), None
     return handler(root, entry, trust)
 
 
@@ -173,12 +186,15 @@ def lines(root: Path) -> list[dict[str, Any]]:
     trust = _actor_trust(root, manifest) if suite == actor_marker.SUITE else None
     out = []
     for entry in entries:
+        vector = entry.get("id") if isinstance(entry, dict) else None
+        if not isinstance(vector, str) or not vector:
+            raise TypeError(f"{root}/MANIFEST.json lists a member with no id: {entry!r:.200}")
         try:
             verdict, reason, result = _answer(suite, root, entry, trust)
-        except (OSError, ValueError, KeyError, TypeError, AttributeError) as exc:
-            verdict, reason, result = "error", f"{type(exc).__name__}: {exc}", None
+        except Exception as exc:  # noqa: BLE001 - one member's failure is that member's error line
+            verdict, reason, result = "error", f"{type(exc).__name__}: {exc}"[:500], None
         line: dict[str, Any] = {"schema": SCHEMA_ID, "suite": suite, "corpusDigest": digest,
-                                "vector": entry["id"], "verdict": verdict, "reason": reason,
+                                "vector": vector, "verdict": verdict, "reason": reason,
                                 "verifier": verifier}
         if result is not None:
             line["result"] = result

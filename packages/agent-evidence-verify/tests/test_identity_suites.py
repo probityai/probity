@@ -61,7 +61,8 @@ def test_corpus_mode_does_not_answer_the_payment_suite(capsys) -> None:
     printed = _printed(capsys)
     assert len(printed) == len(manifest["vectors"])
     assert {(ln["verdict"], ln["reason"]) for ln in printed} == {
-        ("not-applicable", "suite-not-implemented")}
+        ("not-applicable", "contract-version-not-read")}
+    assert corpus.UNREAD_CONTRACTS["agent-payment-mandate/v1"] == "contract-version-not-read"
 
 
 # Adversarial cases: each edits an accepted member and must fail closed with the named reason.

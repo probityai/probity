@@ -31,7 +31,6 @@ import json
 import shlex
 import subprocess
 import sys
-from collections import Counter
 from importlib.resources import files
 from pathlib import Path
 from typing import Any
@@ -125,6 +124,20 @@ def suite_corpora(root: Path, suites: set[str]) -> dict[str, list[Path]]:
     return found
 
 
+def agreeing_members(corpus: vl.Corpus, report: vl.Report) -> set[str]:
+    """The members of ``corpus`` answered once with no failure the checker names against them.
+
+    The checker reports failures as text, one or more per member (a wrong verdict and a wrong
+    reason are two) and one for all unanswered members together, so the agreement count is taken
+    over members, never over failure strings: a member agrees when it is answered and no failure
+    starts with its ``"<suite> <vector>:"`` prefix.
+    """
+    return {vector for vector in corpus.members
+            if (corpus.suite, vector) in report.verdicts
+            and not any(failure.startswith(f"{corpus.suite} {vector}: ")
+                        for failure in report.failures)}
+
+
 def run(verifier: list[str], root: Path, suites: set[str]) -> tuple[int, dict[str, Any]]:
     """(exit code, summary) for the verifier's corpus mode over every corpus of ``suites``."""
     found = suite_corpora(root, suites)
@@ -152,12 +165,11 @@ def run(verifier: list[str], root: Path, suites: set[str]) -> tuple[int, dict[st
             f"verifier corpus mode exited {done.returncode}: {done.stderr.strip()[:500]}")
         return 2, summary
     report = vl.check(done.stdout, corpora)
-    per_suite = Counter(f.split(" ", 1)[0].rstrip(":") for f in report.failures)
     for corpus in corpora:
         total = len(corpus.members)
         summary["suites"][corpus.suite] = {
             "corpus": Path(corpus.path).name, "corpusDigest": corpus.digest, "members": total,
-            "disagreements": per_suite.get(corpus.suite, 0)}
+            "disagreements": total - len(agreeing_members(corpus, report))}
     summary["verifierLine"] = report.verifier
     summary["failures"] += report.failures
     return (0 if not summary["failures"] else 1), summary

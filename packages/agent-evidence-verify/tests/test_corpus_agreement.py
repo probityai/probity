@@ -46,6 +46,13 @@ elif mode == "digest":
 elif mode == "reason":
     first = next(line for line in out if line["verdict"] == "reject")
     first["reason"] = "some_other_check"
+elif mode == "drop-three":
+    approval = [line for line in out if line["suite"] == "approval-binding/v1"][:3]
+    out = [line for line in out if line not in approval]
+elif mode == "digest-and-reason":
+    first = next(line for line in out
+                 if line["suite"] == "approval-binding/v1" and line["verdict"] == "reject")
+    first.update(corpusDigest="0" * 64, reason="some_other_check")
 for line in out:
     print(json.dumps(line, sort_keys=True))
 '''
@@ -183,3 +190,14 @@ def test_an_excluded_member_carries_its_reason() -> None:
 def test_a_member_with_no_stated_answer_is_refused() -> None:
     with pytest.raises(GATE.vl.CorpusError, match="no expected"):
         _expect({"note": "nothing"})
+
+
+@pytest.mark.parametrize(("mode", "failing"), [("drop-three", 3), ("digest-and-reason", 1)])
+def test_the_agree_count_counts_members_not_failure_lines(fake, mode: str, failing: int) -> None:
+    # Three unanswered members are one failure line; one member with a wrong digest and a wrong
+    # reason is two. The count of members that agree is taken over members either way.
+    code, summary = GATE.run(fake(mode), ROOT, SMALL)
+    assert code == 1
+    row = summary["suites"]["approval-binding/v1"]
+    assert row["disagreements"] == failing, summary["failures"]
+    assert summary["suites"]["authority-at-dispatch/v1"]["disagreements"] == 0
