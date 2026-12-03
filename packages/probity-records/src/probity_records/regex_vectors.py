@@ -26,10 +26,19 @@ from typing import Any
 UNICODE = "18.0.0"
 MAX_PATTERN, MAX_DEPTH, MAX_QUANT_DIGITS, MAX_QUANT, MAX_POSITIONS, MAX_STATES = 1024, 32, 4, 1000, 4096, 8192
 WORK_BUDGET = 1 << 18
-# MAX_STATES patterns: the state count (rule in iregexp.py) is 1000 per (){0,1000} and 1 per ()?, so these two have
-# exactly MAX_STATES and MAX_STATES + 1 states and no position at all.
-AT_STATES = "(){0,1000}" * (MAX_STATES // 1000) + f"(){{0,{MAX_STATES % 1000}}}"
-OVER_STATES = AT_STATES + "()?"
+# MAX_STATES patterns: (a|) is 2 states (a, and one SPLIT for the empty branch) and 1 position, so (a|){0,m} is 3m
+# states and m positions. These two have exactly MAX_STATES and MAX_STATES + 1 states, and 2732 and 2733 positions,
+# so the state limit alone decides them.
+AT_STATES = "(a|){0,1000}" * 2 + "(a|){0,730}" + "aa"
+OVER_STATES = AT_STATES + "a"
+# Patterns built only from empty groups (and anything under {0}): each matches only the empty string, so each is the
+# empty sequence with 0 states. They were refused in round 2, or hung both twins before it.
+EMPTY_ONLY = [
+    "((){0,1000}){0,1000}", "(((){0,1000}){0,1000}){0,1000}", "(((){0,1000})*){0,1000}", "((){0,1000}){1000}",
+    "((){0,1000}){9,}", "((()*){0,1000}){5}", "((){1000}){1000}", "(((){1000}){100}){100}", "(((){1000}){1000}){1000}",
+    "((((){1000}){1000}){1000}){1000}", "((((a){0}){1000}){1000}){1000}", "((((){1}){1000}){1000}){1000}",
+    "((){1000,}){1000}", "(" * 31 + "(){1000}" + "){1000}" * 31,
+]
 BAD = "constraint_regex_invalid"
 UNDECIDED = "undecided"
 NAMES = ["L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "S", "Sm", "Sc", "Sk", "So", "Z", "Zs", "Zl", "Zp", "C", "Cc", "Cf", "Cn", "Co"]
@@ -82,16 +91,10 @@ def _refused() -> list[tuple[str, str | list[list[Any]]]]:
     # Group R, states: an empty group or an empty branch has no position, but every copy a quantifier makes of it, and
     # every branch, is a state the matcher walks. Each of these is under MAX_POSITIONS and over MAX_STATES.
     out += [
-        ("an empty group repeated in a repeat: 1,001,000 states and no position", "((){0,1000}){0,1000}"),
-        ("three levels of repeats over an empty group: about 10^9 states", "(((){0,1000}){0,1000}){0,1000}"),
         ("an empty alternation repeated in a repeat: 2,001,000 states", "((|){0,1000}){0,1000}"),
-        ("a starred repeat of an empty group in a repeat: 1,002,000 states", "(((){0,1000})*){0,1000}"),
         ("500 empty branches repeated 1000 times: 501,000 states", [["(", 1], ["|", 500], ["){0,1000}", 1]]),
-        ("1,001,002 states over two positions under a star", "(((){0,1000}){0,1000}a)*"),
-        ("an empty group repeated in an exact repeat: 1,000,000 states", "((){0,1000}){1000}"),
-        ("an empty group repeated in an open repeat with a minimum: 9001 states", "((){0,1000}){9,}"),
-        ("a starred empty group repeated: 10,000 states", "((()*){0,1000}){5}"),
         ("ten branches, nine empty, repeated 1000 times: 1000 positions and 10,000 states", "(a|||||||||){1000}"),
+        ("an empty alternation in three levels of exact repeats: 1,000,000,000 states", "(((|){1000}){1000}){1000}"),
         ("one state over the state limit, with no position", OVER_STATES),
     ]
     return out
@@ -213,11 +216,18 @@ def _check_cases() -> list[dict[str, Any]]:
     # with no position is budgeted too, and the pattern at exactly MAX_STATES is admitted.
     add("(a|aa)*", None, True, value_rep=[[a, b // 5]])
     add("(a|aa)*", None, UNDECIDED, value_rep=[[a, b // 5 + 1]])
-    add("(){0,1000}", "", True)
-    add("(){0,1000}", None, False, value_rep=[[a, b // 1000]])
-    add("(){0,1000}", None, UNDECIDED, value_rep=[[a, b // 1000 + 1]])
-    add(AT_STATES, "", True)
-    add(AT_STATES, None, False, value_rep=[[a, b // MAX_STATES]])
+    add("(|){0,1000}", "", True)  # 2000 states: (|) is one SPLIT, and each optional copy adds one
+    add("(|){0,1000}", None, False, value_rep=[[a, b // 2000]])
+    add("(|){0,1000}", None, UNDECIDED, value_rep=[[a, b // 2000 + 1]])
+    # Group L, empty: a pattern built only from empty groups is the empty sequence (0 states), so it matches "" and
+    # nothing else, at any length, without work.
+    for pattern in EMPTY_ONLY:
+        add(pattern, "", True)
+        add(pattern, "a", False)
+    add("(((){0,1000}){0,1000}a)*", None, True, value_rep=[[a, b // 2]])  # the empty part drops: (a)*, 2 states
+    add("a(){0,1000}b", "ab", True)
+    add(AT_STATES, "", False)  # it needs at least "aa"
+    add(AT_STATES, None, True, value_rep=[[a, b // MAX_STATES]])
     add(AT_STATES, None, UNDECIDED, value_rep=[[a, b // MAX_STATES + 1]])
     add("(a|||||||||){819}", "a" * 3, True)
     return [{"regex": r, "expect": e, **({} if "value_rep" in x else {"value": v}), **x} for r, v, e, x in rows]

@@ -130,9 +130,15 @@ def test_adversarial_patterns_finish_in_linear_time(pattern: str) -> None:
 
 # Patterns that are short, under MAX_POSITIONS and far over MAX_STATES: each must be refused before any state is built.
 STATE_ATTACKS = [
-    "((){0,1000}){0,1000}", "(((){0,1000}){0,1000}){0,1000}", "((|){0,1000}){0,1000}", "(((){0,1000})*){0,1000}",
-    "(" + "|" * 500 + "){0,1000}", "(((){0,1000}){0,1000}a)*", "((){0,1000}){1000}", "((){0,1000}){9,}",
-    "((()*){0,1000}){5}", "(a|||||||||){1000}", "(" * 30 + "(){0,1000}" + "){0,1000}" * 30,
+    "((|){0,1000}){0,1000}", "(" + "|" * 500 + "){0,1000}", "(a|||||||||){1000}", "(((|){1000}){1000}){1000}",
+    "(" * 30 + "(|){0,1000}" + "){0,1000}" * 30, "((a|){1000}){1000}",
+]
+# Built only from empty groups: the empty sequence, admitted with 0 states and answered without work.
+EMPTY_ONLY = [
+    "((){0,1000}){0,1000}", "(((){0,1000}){0,1000}){0,1000}", "(((){0,1000})*){0,1000}", "((){0,1000}){1000}",
+    "((){0,1000}){9,}", "((()*){0,1000}){5}", "((){1000}){1000}", "(((){1000}){100}){100}", "(((){1000}){1000}){1000}",
+    "((((){1000}){1000}){1000}){1000}", "((((a){0}){1000}){1000}){1000}", "((((){1}){1000}){1000}){1000}",
+    "((){1000,}){1000}", "(" * 31 + "(){1000}" + "){1000}" * 31,
 ]
 
 
@@ -145,12 +151,14 @@ def test_the_state_rule_counts_exactly_the_states_the_compiler_builds() -> None:
     for pattern in admitted_patterns():
         compiled = iregexp._compile(pattern)
         assert compiled.states == len(compiled.kinds) - 1 <= iregexp.MAX_STATES, pattern
+        assert compiled.calls <= 3 * compiled.states + 1, pattern  # every visit emits, or is an empty branch
 
 
 @pytest.mark.parametrize(("pattern", "states"), [
     ("", 0), ("a", 1), ("ab", 2), ("a|b", 3), ("a||", 3), ("()", 0), ("(|)", 1), ("a*", 2), ("a+", 2), ("a?", 2),
-    ("()*", 1), ("(){0,1000}", 1000), ("a{3}", 3), ("a{2,5}", 2 + 3 * 2), ("a{0,}", 2), ("a{4,}", 5), ("(ab){3,}", 7),
-    ("(a|b){2}", 6), ("((){0,1000}){8}", 8000), ("(a|||||||||){819}", 8190),
+    ("()*", 0), ("(){0,1000}", 0), ("a{3}", 3), ("a{2,5}", 2 + 3 * 2), ("a{0,}", 2), ("a{4,}", 5), ("(ab){3,}", 7),
+    ("(a|b){2}", 6), ("((){0,1000}){8}", 0), ("(a|||||||||){819}", 8190), ("a{0}", 0), ("(ab){0,0}", 0),
+    ("(){1000,}", 0), ("a()()b", 2), ("((a))", 1), ("(|){0,1000}", 2000), ("((|)|)", 2),
 ])
 def test_the_state_rule_on_each_construct(pattern: str, states: int) -> None:
     compiled = iregexp._compile(pattern)
@@ -174,19 +182,51 @@ def test_the_position_limit_still_refuses_what_the_state_limit_admits() -> None:
 
 def test_the_compiler_refuses_past_the_state_limit_even_when_the_parse_gate_is_skipped() -> None:
     """The backstop: a tree the parser would refuse, handed straight to the compiler, stops at MAX_STATES."""
-    empty: Any = ("alt", [("seq", [])])
+    empty: Any = ("alt", [("seq", []), ("seq", [])])
     tree = ("rep", ("rep", empty, 0, 1000), 0, 1000)
     started = time.perf_counter()
     with pytest.raises(iregexp._Refused):
         iregexp._Compiled(tree, 0)
     assert time.perf_counter() - started < 0.5
-    edge = ("seq", [("rep", empty, 0, 1000)] * (iregexp.MAX_STATES // 1000) + [("rep", empty, 0, iregexp.MAX_STATES % 1000)])
+    edge = ("seq", [("rep", empty, 0, 1000)] * (iregexp.MAX_STATES // 2000) + [("rep", empty, 0, iregexp.MAX_STATES % 2000 // 2)])
     assert len(iregexp._Compiled(edge, iregexp.MAX_STATES).kinds) == iregexp.MAX_STATES + 1
 
 
+def test_the_compiler_refuses_past_the_visit_limit_on_work_that_emits_nothing() -> None:
+    """The second backstop: exact repeats of the empty sequence emit no state, so only a count of visits sees them."""
+    tree: Any = ("rep", ("rep", ("rep", ("seq", []), 1000, 1000), 1000, 1000), 1000, 1000)
+    started = time.perf_counter()
+    with pytest.raises(iregexp._Refused):
+        iregexp._Compiled(tree, 0)
+    assert time.perf_counter() - started < 0.5
+
+
+@pytest.mark.parametrize("pattern", EMPTY_ONLY)
+def test_a_pattern_of_empty_groups_is_the_empty_sequence(pattern: str) -> None:
+    started = time.perf_counter()
+    assert iregexp.problem(pattern) is None
+    assert iregexp._compile(pattern).states == 0
+    assert iregexp.matches(pattern, "") is True
+    assert iregexp.matches(pattern, "a" * 100000) is False
+    assert time.perf_counter() - started < 0.1
+
+
+def test_the_cache_holds_at_most_cache_states_states() -> None:
+    """At most CACHE_STATES states stay cached however many large patterns pass; an evicted pattern recompiles."""
+    big = "(a|){0,1000}" * 2 + "(a|){0,600}"  # 7800 states
+    first = big + "x0"
+    for i in range(300):
+        assert iregexp.matches(big + f"x{i}", "x") is False
+        assert sum(c.states for c in iregexp._CACHE.values()) <= iregexp.CACHE_STATES
+        assert len(iregexp._CACHE) <= iregexp.CACHE_SIZE
+    assert iregexp._cached_states() == sum(c.states for c in iregexp._CACHE.values())
+    assert first not in iregexp._CACHE
+    assert iregexp.matches(first, "ax0") is True
+
+
 def test_the_budget_counts_states_not_positions() -> None:
-    assert iregexp.matches("(){0,1000}", "a" * (iregexp.WORK_BUDGET // 1000)) is False
-    assert iregexp.matches("(){0,1000}", "a" * (iregexp.WORK_BUDGET // 1000 + 1)) is None
+    assert iregexp.matches("(|){0,1000}", "a" * (iregexp.WORK_BUDGET // 2000)) is False
+    assert iregexp.matches("(|){0,1000}", "a" * (iregexp.WORK_BUDGET // 2000 + 1)) is None
     assert iregexp.matches("(a|aa)*", "a" * (iregexp.WORK_BUDGET // 5 + 1)) is None
 
 

@@ -14,7 +14,9 @@ whose states outnumber their positions.
 
 from __future__ import annotations
 
+import base64
 import json
+import re
 import shutil
 import subprocess
 import time
@@ -24,10 +26,14 @@ from typing import Any
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
 from probity_records import iregexp
+from probity_records.grant_body_vectors import AGENT, AT, EXP, NB, ROOT, judge_received
+from probity_records.grants import issue_grant, raw_public
+from probity_records.possession import cnf_for_signer
 
-ROOT = Path(__file__).resolve().parents[1]
-CHILD = ROOT.parents[1] / "node" / "probity-records-verify" / "test" / "iregexp-fuzz-child.ts"
-TABLE = json.loads((ROOT / "src" / "probity_records" / "iregexp_categories.json").read_text(encoding="utf-8"))["categories"]
+PKG = Path(__file__).resolve().parents[1]
+CHILD = PKG.parents[1] / "node" / "probity-records-verify" / "test" / "iregexp-fuzz-child.ts"
+GRANT_CHILD = PKG.parents[1] / "node" / "probity-records-verify" / "test" / "grant-fuzz-child.ts"
+TABLE = json.loads((PKG / "src" / "probity_records" / "iregexp_categories.json").read_text(encoding="utf-8"))["categories"]
 BOUNDARY = sorted({c for ranges in TABLE.values() for lo, hi in ranges for c in (lo, hi, lo - 1, hi + 1) if 0 <= c <= 0x10FFFF
                    and not 0xD800 <= c <= 0xDFFF})
 LITERALS = ["a", "b", "c", "A", "1", "-", ",", "^", "$", " ", "é", "١", "\U0001d400", "꟝", "Ᲊ", "~", ":"]
@@ -93,6 +99,7 @@ def python_answer(regex: str, value: str) -> dict[str, Any]:
         return {"problem": found, "states": None, "matches": None}
     compiled = iregexp._compile(regex)
     assert compiled.states == len(compiled.kinds) - 1 <= iregexp.MAX_STATES, regex
+    assert compiled.calls <= 3 * compiled.states + 1, regex
     return {"problem": None, "states": compiled.states, "matches": iregexp.matches(regex, value)}
 
 
@@ -107,3 +114,81 @@ def test_the_twins_agree_on_every_draw(batch: list[tuple[str, str]]) -> None:
     theirs = json.loads(done.stdout)
     ours = [python_answer(d["regex"], d["value"]) for d in decoded]
     assert ours == theirs, [(d, a, b) for d, a, b in zip(decoded, ours, theirs, strict=True) if a != b][:3]
+
+
+def run_node(child: Path, payload: Any) -> Any:
+    node = shutil.which("node")
+    assert node is not None, "the differential fuzz test needs node on PATH"
+    done = subprocess.run([node, str(child)], input=json.dumps(payload), capture_output=True, text=True, check=True,
+                          timeout=300)
+    return json.loads(done.stdout)
+
+
+# Patterns refused in round 2 (or hung before it) that are admitted now: each is built only from empty groups, so it is
+# the empty sequence. The reference for such a pattern is the language {""}; Python's re is a second reference where it
+# can compile the pattern in bounded time (two levels of repeats).
+MOVED = [
+    "((){0,1000}){0,1000}", "(((){0,1000}){0,1000}){0,1000}", "(((){0,1000})*){0,1000}", "((){0,1000}){1000}",
+    "((){0,1000}){9,}", "((()*){0,1000}){5}", "((){1000}){1000}", "(((){1000}){100}){100}", "(((){1000}){1000}){1000}",
+    "((((){1000}){1000}){1000}){1000}", "((((a){0}){1000}){1000}){1000}", "((((){1}){1000}){1000}){1000}",
+    "((){1000,}){1000}", "(" * 31 + "(){1000}" + "){1000}" * 31, "(((){0,1000}){0,1000}a)*",
+]
+HOST_REFERENCE = {"((){0,1000}){0,1000}", "((){0,1000}){1000}", "((){0,1000}){9,}", "((()*){0,1000}){5}",
+                  "((){1000}){1000}"}
+
+
+def reference(pattern: str, value: str) -> bool:
+    if pattern == "(((){0,1000}){0,1000}a)*":
+        return set(value) <= {"a"}
+    return value == ""
+
+
+@settings(max_examples=10, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
+@given(st.lists(st.one_of(st.just(""), st.just("a"), st.just("aa"), values()), min_size=10, max_size=30))
+def test_moved_patterns_agree_with_the_reference_in_both_twins(drawn: list[str]) -> None:
+    wire = json.dumps([{"regex": p, "value": v} for p in MOVED for v in drawn])
+    decoded = json.loads(wire)
+    theirs = run_node(CHILD, decoded)
+    for d, other in zip(decoded, theirs, strict=True):
+        ours = python_answer(d["regex"], d["value"])
+        assert ours == other, (d, ours, other)
+        assert ours["problem"] is None, d
+        value = d["value"]
+        if any(0xD800 <= ord(c) <= 0xDFFF for c in value):
+            assert ours["matches"] is None, d
+            continue
+        assert ours["matches"] is reference(d["regex"], value), d
+        if d["regex"] in HOST_REFERENCE:
+            assert ours["matches"] is (re.fullmatch(d["regex"], value) is not None), d
+
+
+def _b64(text: str) -> str:
+    return base64.b64encode(text.encode("utf-8", "surrogatepass")).decode("ascii")
+
+
+@settings(max_examples=12, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
+@given(st.lists(st.tuples(patterns(), values()), min_size=10, max_size=40))
+def test_signed_grant_calls_agree_on_drawn_regexes(batch: list[tuple[str, str]]) -> None:
+    """Each admitted draw is signed into a grant whose argument v carries the regex; both twins read the grant record
+    and the call's argument bytes through jcs-admit (escaped lone surrogates included) and judge the call."""
+    cases: list[dict[str, Any]] = []
+    for regex, value in batch:
+        if iregexp.problem(regex) is not None or len(cases) >= 16:
+            continue
+        grant = issue_grant(ROOT, grant_id=f"g-fuzz-{len(cases)}", holder_key=raw_public(AGENT), cnf=cnf_for_signer(AGENT),
+                            tools={"t": {"args": {"v": {"type": "regex", "regex": regex}}}}, not_before=NB,
+                            expires_at=EXP, context={})
+        case = {"chainB64": [_b64(json.dumps(grant, ensure_ascii=True))], "roots": [ROOT.key_id], "tool": "t",
+                "argsB64": _b64(json.dumps({"v": value}, ensure_ascii=True)), "ctx": {}, "at": AT}
+        cases.append(case)
+        decided = iregexp.matches(regex, value)
+        ours = judge_received(case)
+        if any(0xD800 <= ord(c) <= 0xDFFF for c in value):
+            assert ours == {"refused": "jcs_refused:StringNotScalar"}, (regex, value, ours)
+        else:
+            assert (ours == {"decision": "allow", "reason": "ok"}) is (decided is True), (regex, value, ours)
+        case["expected"] = ours
+    if not cases:
+        return
+    theirs = run_node(GRANT_CHILD, cases)
+    assert [c["expected"] for c in cases] == theirs
