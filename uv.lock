@@ -233,8 +233,9 @@ test = [
 ]
 
 [package.dev-dependencies]
-typecheck = [
+lint = [
     { name = "mypy" },
+    { name = "ruff" },
 ]
 
 [package.metadata]
@@ -252,7 +253,10 @@ requires-dist = [
 provides-extras = ["test", "a2a"]
 
 [package.metadata.requires-dev]
-typecheck = [{ name = "mypy", specifier = "==2.4.1" }]
+lint = [
+    { name = "mypy", specifier = "==2.4.1" },
+    { name = "ruff", specifier = "==0.17.3" },
+]
 
 [[package]]
 name = "agent-evidence-vocabulary"
