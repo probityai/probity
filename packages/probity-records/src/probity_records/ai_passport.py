@@ -31,7 +31,6 @@ An ``accept`` says the Passport holds and its subject stands. It attributes the 
 from __future__ import annotations
 
 import base64
-import binascii
 import hashlib
 import re
 from collections.abc import Mapping, Sequence
@@ -50,6 +49,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
 from . import passport_check
 from .core import admitted_loads, ascii_lower, canonical, exact_int
 from .grants import micros
+from .identity import PrivateKeyMaterial, public_jwk, unb64url
 
 ACCEPT: Final = "accept"
 REJECT: Final = "reject"
@@ -85,7 +85,6 @@ ALG: Final = "ES256"
 #: that points elsewhere is refused rather than ignored.
 _KEY_REFERENCES: Final = frozenset({"jku", "jwk", "x5u", "x5c", "x5t", "x5t#S256"})
 _SIGNATURE_MEMBERS: Final = frozenset({"protected", "signature"})
-_B64URL: Final = re.compile(r"[A-Za-z0-9_-]*")
 #: RFC 3986 section 3.1: an absolute URI starts with a scheme and a colon, and has something after it.
 _ABSOLUTE_URI: Final = re.compile(r"[A-Za-z][A-Za-z0-9+.\-]*:[^\s]+")
 #: The characters RFC 3986 allows in a URI. ``urlsplit`` silently drops tab, CR and LF, so a URI holding any character
@@ -230,13 +229,15 @@ def key_of_jwk(jwk: Mapping[str, Any]) -> Key:
     kid, alg = jwk.get("kid"), jwk.get("alg")
     if jwk.get("kty") != "EC" or jwk.get("crv") != "P-256" or alg != ALG or not isinstance(kid, str) or not kid:
         raise AnchorsInvalid(f"JWK {kid!r} is not an ES256 P-256 key with a kid")
-    if "d" in jwk:
-        raise AnchorsInvalid(f"JWK {kid!r} carries a private key")
     try:
-        x, y = _unb64url(jwk.get("x")), _unb64url(jwk.get("y"))
-        if len(x) != 32 or len(y) != 32:
-            raise ValueError("coordinate length")
-        public = ec.EllipticCurvePublicNumbers(int.from_bytes(x), int.from_bytes(y), ec.SECP256R1()).public_key()
+        # The package's one key reader: it refuses every private member and reads x and y only in canonical base64url
+        # at the full size of the curve.
+        coordinates = public_jwk(jwk)
+        public = ec.EllipticCurvePublicNumbers(
+            int.from_bytes(coordinates["x"]), int.from_bytes(coordinates["y"]), ec.SECP256R1()
+        ).public_key()
+    except PrivateKeyMaterial as exc:
+        raise AnchorsInvalid(f"JWK {kid!r} carries a private key") from exc
     except ValueError as exc:
         raise AnchorsInvalid(f"JWK {kid!r} is not a point on P-256") from exc
     return Key(kid, alg, public)
@@ -255,19 +256,6 @@ def keys_of_jwks(jwks: Mapping[str, Any]) -> dict[str, Key]:
             raise AnchorsInvalid(f"kid {key.kid!r} appears twice")
         found[key.kid] = key
     return found
-
-
-def _unb64url(text: Any) -> bytes:
-    """Unpadded base64url (RFC 7515 section 2) in its one canonical spelling, or ``ValueError``."""
-    if not isinstance(text, str) or not _B64URL.fullmatch(text) or len(text) % 4 == 1:
-        raise ValueError("not unpadded base64url")
-    try:
-        data = base64.urlsafe_b64decode(text + "=" * (-len(text) % 4))
-    except binascii.Error as exc:
-        raise ValueError("not base64url") from exc
-    if _b64url(data) != text:
-        raise ValueError("noncanonical base64url")
-    return data
 
 
 def _b64url(data: bytes) -> str:
@@ -525,8 +513,8 @@ def _signature(raw: bytes, anchors: Anchors) -> tuple[dict[str, Any], bytes] | s
     if not isinstance(entry, dict) or set(entry) != _SIGNATURE_MEMBERS:
         return "the signature entry is not exactly protected and signature"
     try:
-        header_bytes = _unb64url(entry["protected"])
-        signature = _unb64url(entry["signature"])
+        header_bytes = unb64url(entry["protected"])
+        signature = unb64url(entry["signature"])
         header = _admitted(header_bytes, MAX_HEADER_BYTES)
     except ValueError:
         return "the protected header or signature is not canonical base64url of I-JSON"

@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from probity_records import (
+    ai_passport,
     identity,
     possession,
     registry,
@@ -289,7 +290,21 @@ def _raw(member: str) -> None:
     _raises(identity.PrivateKeyMaterial, verified_identities._raw)(member)
 
 
+def _passport_key(member: str) -> None:
+    """The AI Passport key reader takes an ES256 JWK; the control (no private member) must read, or the refusal proves
+    nothing."""
+    from cryptography.hazmat.primitives.asymmetric import ec
+
+    numbers = ec.generate_private_key(ec.SECP256R1()).public_key().public_numbers()
+    jwk = {"kty": "EC", "crv": "P-256", "alg": "ES256", "kid": "k1",
+           "x": identity.b64url(numbers.x.to_bytes(32)), "y": identity.b64url(numbers.y.to_bytes(32))}  # fmt: skip
+    assert ai_passport.key_of_jwk(jwk).kid == "k1"
+    with pytest.raises(ai_passport.AnchorsInvalid, match="private key"):
+        ai_passport.key_of_jwk({**jwk, member: "AQAB"})
+
+
 READERS: dict[str, Any] = {
+    "ai_passport.key_of_jwk": _passport_key,
     "identity.check_principal": _principal,
     "identity._verify_jws": _refuses_signature(lambda jwk, sig: identity._verify_jws("EdDSA", jwk, b"data", sig)),
     "registry.verify_signature": _refuses_signature(lambda jwk, sig: registry.verify_signature("EdDSA", jwk, b"data", sig)),
