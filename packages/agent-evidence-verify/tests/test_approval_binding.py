@@ -410,6 +410,19 @@ def test_an_earlier_check_names_the_reason_before_a_later_members_shape(
     assert _judged(tmp_path, edit) == (ab.DENY, reason), label
 
 
+def test_a_bad_issued_at_with_no_retirement_lets_the_principal_check_name_the_reason(
+        tmp_path: Path) -> None:
+    edit = _both(_set("approval.issuedAt", "not a time"),
+                 _set("use.principal", {"id": "someone-else"}))
+    assert _judged(tmp_path, edit) == (ab.DENY, "principal_mismatch")
+
+
+def test_a_release_served_after_the_decision_is_named_before_a_bad_grace(tmp_path: Path) -> None:
+    edit = _both(_set("policyRelease.firstServedAt", "9999-01-01T00:00:00Z"),
+                 _set("policyRelease.graceSeconds", "ten"))
+    assert _judged(tmp_path, edit) == (ab.DENY, "release_not_served_at_decision")
+
+
 def test_an_unissued_approval_is_named_before_a_presented_list_of_the_wrong_type(
         tmp_path: Path) -> None:
     edit = _both(_set("issuedApprovalIds", []), _set("presentedApprovals", "x"))

@@ -281,9 +281,11 @@ def _key_unbound(record: dict[str, Any]) -> bool:
 
 
 def _key_retired(record: dict[str, Any]) -> bool:
+    # issuedAt is read only when a retirement applies, so a bad issuedAt is reported by the
+    # check that first needs it, as in the other readers.
     retired = _retired_at(record)
-    issued = _when(_object(record["approval"], "approval")["issuedAt"])
-    return retired is not None and issued >= retired
+    return retired is not None and _when(
+        _object(record["approval"], "approval")["issuedAt"]) >= retired
 
 
 def _payload_matches(record: dict[str, Any], used: bytes | None) -> bool:
@@ -314,9 +316,10 @@ def _policy_release(record: dict[str, Any]) -> dict[str, Any]:
 
 
 def _served(record: dict[str, Any]) -> bool:
+    # Read in the other readers' order: lastServedAt and graceSeconds only once firstServedAt holds.
     release, decided = _policy_release(record), _when(record["decisionTime"])
-    grace = _grace(release["graceSeconds"]) * _MICROS
-    return _when(release["firstServedAt"]) <= decided <= _when(release["lastServedAt"]) + grace
+    return _when(release["firstServedAt"]) <= decided <= (
+        _when(release["lastServedAt"]) + _grace(release["graceSeconds"]) * _MICROS)
 
 
 def first_failure(record: dict[str, Any], used: bytes | None) -> str | None:
