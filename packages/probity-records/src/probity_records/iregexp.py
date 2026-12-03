@@ -10,10 +10,23 @@ every constant below are part of the constraint's definition; no release changes
 
 Limits, checked in this order on the pattern's code points: at most ``MAX_PATTERN`` code points; groups nested at most
 ``MAX_DEPTH`` deep; each quantifier number at most ``MAX_QUANT_DIGITS`` digits, then at most ``MAX_QUANT``; ``{n,m}``
-with m < n refused; at most ``MAX_POSITIONS`` expanded positions. A lone surrogate in the pattern is refused. RFC 9485
-section 8 allows these limits. ``matches`` answers ``None`` (undecided, never False) when the value holds a lone
-surrogate or when positions times the value's code points exceeds ``WORK_BUDGET``, so ``not`` never turns a refusal
-to decide into an admit.
+with m < n refused; at most ``MAX_POSITIONS`` expanded positions and at most ``MAX_STATES`` NFA states, both checked
+the moment a partial sum passes them. A lone surrogate in the pattern is refused. RFC 9485 section 8 allows these
+limits.
+
+Positions count what a pattern can consume: an atom 1, ``x{n,m}`` pos(x)*m, ``x{n,}`` pos(x)*(n+1), ``x*``, ``x+`` and
+``x?`` pos(x)+1. States count what the matcher walks, which positions miss: an empty group or an empty branch has no
+position, but every copy of it a quantifier makes is a SPLIT state. The state rule, with s the operand's states, is
+exactly the number of states the compiler builds (the accept state aside): an atom or a class 1; an alternation of k
+branches the sum plus k-1; ``x{n,m}`` n*s + (m-n)*(s+1); ``x{n,}`` max(n,1)*s + 1; ``x*``, ``x+`` and ``x?`` s+1.
+The compiler also counts each state it emits and refuses past ``MAX_STATES``, so a rule that undercounted could still
+never build more.
+
+A step of the matcher visits each state at most once and tests a class with one lookup (a class is one sorted range
+list and one bit mask over the 30 general categories, however many members it was written with), so the work of a
+check is states times the value's code points. ``matches`` answers ``None`` (undecided, never False) when that product
+exceeds ``WORK_BUDGET`` or when the value holds a lone surrogate, so ``not`` never turns a refusal to decide into an
+admit.
 """
 
 from __future__ import annotations
@@ -31,6 +44,7 @@ MAX_DEPTH = 32
 MAX_QUANT_DIGITS = 4
 MAX_QUANT = 1000
 MAX_POSITIONS = 4096
+MAX_STATES = 8192
 WORK_BUDGET = 1 << 18
 CACHE_SIZE = 256
 INVALID = "constraint_regex_invalid"
@@ -47,6 +61,10 @@ _NOT_CC = frozenset(map(ord, "-[\\]"))
 _ESC = {ord(c): ord(c) for c in "()*+-.?[\\]^{|}"} | {ord("n"): 10, ord("r"): 13, ord("t"): 9}
 _CHAR, _SPLIT, _MATCH, _LIT = 0, 1, 2, 3
 _Matcher = Callable[[int], bool]
+# The 30 general categories of the table, one bit each; a property name is the mask of its union.
+_LEAVES = ("Cc", "Cf", "Cn", "Co", "Cs", "Ll", "Lm", "Lo", "Lt", "Lu", "Mc", "Me", "Mn", "Nd", "Nl", "No", "Pc", "Pd",
+           "Pe", "Pf", "Pi", "Po", "Ps", "Sc", "Sk", "Sm", "So", "Zl", "Zp", "Zs")
+_ALL = (1 << len(_LEAVES)) - 1
 
 
 class _Refused(Exception):
@@ -54,29 +72,49 @@ class _Refused(Exception):
 
 
 @cache
-def _table() -> dict[str, tuple[list[int], list[int]]]:
+def _partition() -> tuple[list[int], list[int]]:
+    """The table as one partition of 0..0x10FFFF: the start of each run and the bit of its general category."""
     raw = json.loads(Path(__file__).with_name("iregexp_categories.json").read_text(encoding="utf-8"))
-    return {k: ([r[0] for r in v], [r[1] for r in v]) for k, v in raw["categories"].items()}
+    runs = sorted((lo, _LEAVES.index(name)) for name, spans in raw["categories"].items() for lo, _ in spans)
+    return [lo for lo, _ in runs], [bit for _, bit in runs]
 
 
-def _in_category(names: tuple[str, ...], cp: int) -> bool:
-    table = _table()
+def _mask(names: tuple[str, ...], flip: bool) -> int:
+    mask = 0
     for name in names:
-        starts, ends = table[name]
-        i = bisect.bisect_right(starts, cp) - 1
-        if i >= 0 and cp <= ends[i]:
-            return True
-    return False
+        mask |= 1 << _LEAVES.index(name)
+    return _ALL ^ mask if flip else mask
+
+
+def _merged(ranges: list[tuple[int, int]]) -> tuple[list[int], list[int]]:
+    """Sorted, disjoint, non-adjacent ranges as parallel lists of starts and ends."""
+    los: list[int] = []
+    his: list[int] = []
+    for lo, hi in sorted(ranges):
+        if his and lo <= his[-1] + 1:
+            his[-1] = max(his[-1], hi)
+        else:
+            los.append(lo)
+            his.append(hi)
+    return los, his
 
 
 def _matcher(neg: bool, ranges: list[tuple[int, int]], cats: list[tuple[tuple[str, ...], bool]]) -> _Matcher | tuple[int, int]:
-    """A class: any member holds (a literal range, or membership in a category, flipped for ``\\P``), then ``neg``.
-    A single literal range is the tuple ``(lo, hi)`` itself, which the matcher compares without a call."""
+    """A class: the code point is in a literal range or its general category is in the mask (each ``\\p`` adds its
+    categories, each ``\\P`` the complement of them), then ``neg``. The ranges are merged and the categories folded at
+    compile time, so a test is one search in each, however many members the class was written with. A single literal
+    range is the tuple ``(lo, hi)`` itself, which the matcher compares without a call."""
     if not cats and len(ranges) == 1 and not neg:
         return ranges[0]
+    los, his = _merged(ranges)
+    mask = 0
+    for names, flip in cats:
+        mask |= _mask(names, flip)
+    starts, bits = _partition()
 
     def hit(cp: int) -> bool:
-        found = any(lo <= cp <= hi for lo, hi in ranges) or any(_in_category(n, cp) != flip for n, flip in cats)
+        i = bisect.bisect_right(los, cp) - 1
+        found = (i >= 0 and cp <= his[i]) or (mask >> bits[bisect.bisect_right(starts, cp) - 1]) & 1 == 1
         return found != neg
 
     return hit
@@ -84,6 +122,11 @@ def _matcher(neg: bool, ranges: list[tuple[int, int]], cats: list[tuple[tuple[st
 
 def _dot(cp: int) -> bool:
     return cp != 10 and cp != 13
+
+
+def _limit(positions: int, states: int) -> None:
+    if positions > MAX_POSITIONS or states > MAX_STATES:
+        raise _Refused
 
 
 class _Parser:
@@ -100,46 +143,48 @@ class _Parser:
         self.i += 1
         return c
 
-    def alt(self, depth: int) -> tuple[Any, int]:
+    def alt(self, depth: int) -> tuple[Any, int, int]:
         branches: list[Any] = []
-        total = 0
+        pos = states = 0
         while True:
-            node, pos = self.seq(depth)
+            node, p, s = self.seq(depth)
+            states += s + (1 if branches else 0)  # each branch after the first adds one SPLIT
             branches.append(node)
-            total += pos
-            if total > MAX_POSITIONS:
-                raise _Refused
+            pos += p
+            _limit(pos, states)
             if self.peek() != ord("|"):
-                return ("alt", branches), total
+                return ("alt", branches), pos, states
             self.i += 1
 
-    def seq(self, depth: int) -> tuple[Any, int]:
+    def seq(self, depth: int) -> tuple[Any, int, int]:
         items: list[Any] = []
-        total = 0
+        pos = states = 0
         while self.peek() not in (None, ord("|"), ord(")")):
-            node, pos = self.piece(depth)
+            node, p, s = self.piece(depth)
             items.append(node)
-            total += pos
-            if total > MAX_POSITIONS:
-                raise _Refused
-        return ("seq", items), total
+            pos += p
+            states += s
+            _limit(pos, states)
+        return ("seq", items), pos, states
 
-    def piece(self, depth: int) -> tuple[Any, int]:
-        node, pos = self.atom(depth)
+    def piece(self, depth: int) -> tuple[Any, int, int]:
+        node, p, s = self.atom(depth)
         c = self.peek()
         if c in (ord("*"), ord("+"), ord("?")):
             self.i += 1
             lo, hi = {ord("*"): (0, None), ord("+"): (1, None), ord("?"): (0, 1)}[c]
-            cost = pos + 1
+            pos, states = p + 1, s + 1
         elif c == ord("{"):
             self.i += 1
             lo, hi = self.quantity()
-            cost = pos * (lo + 1 if hi is None else hi)
+            if hi is None:
+                pos, states = p * (lo + 1), max(lo, 1) * s + 1
+            else:
+                pos, states = p * hi, lo * s + (hi - lo) * (s + 1)
         else:
-            return node, pos
-        if cost > MAX_POSITIONS:
-            raise _Refused
-        return ("rep", node, lo, hi), cost
+            return node, p, s
+        _limit(pos, states)
+        return ("rep", node, lo, hi), pos, states
 
     def number(self) -> int | None:
         start = self.i
@@ -173,7 +218,7 @@ class _Parser:
             raise _Refused
         return lo, hi
 
-    def atom(self, depth: int) -> tuple[Any, int]:
+    def atom(self, depth: int) -> tuple[Any, int, int]:
         c = self.peek()
         if c is None:
             raise _Refused
@@ -181,26 +226,26 @@ class _Parser:
             if depth + 1 > MAX_DEPTH:
                 raise _Refused
             self.i += 1
-            node, pos = self.alt(depth + 1)
+            group = self.alt(depth + 1)
             if self.peek() != ord(")"):
                 raise _Refused
             self.i += 1
-            return node, pos
+            return group
         if c == ord("."):
             self.i += 1
-            return ("m", _dot), 1
+            return ("m", _dot), 1, 1
         if c == ord("["):
             self.i += 1
-            return ("m", self.char_class()), 1
+            return ("m", self.char_class()), 1, 1
         if c == ord("\\"):
             if self.peek(1) in (ord("p"), ord("P")):
-                return ("m", _matcher(False, [], [self.cat_esc()])), 1
+                return ("m", _matcher(False, [], [self.cat_esc()])), 1, 1
             cp = self.single_esc()
-            return ("m", _matcher(False, [(cp, cp)], [])), 1
+            return ("m", _matcher(False, [(cp, cp)], [])), 1, 1
         if c in _NOT_NORMAL:
             raise _Refused
         self.i += 1
-        return ("m", _matcher(False, [(c, c)], [])), 1
+        return ("m", _matcher(False, [(c, c)], [])), 1, 1
 
     def single_esc(self) -> int:
         self.i += 1  # the backslash
@@ -282,10 +327,11 @@ class _Parser:
 
 
 class _Compiled:
-    """A pattern's NFA: parallel arrays of state kind, first and second successor, and class matcher."""
+    """A pattern's NFA: parallel arrays of state kind, first and second successor, and class matcher. ``states`` is
+    the parser's count, which the budget reads; ``_emit`` refuses the state after ``MAX_STATES`` whatever the count."""
 
-    def __init__(self, tree: Any, positions: int) -> None:
-        self.positions = positions
+    def __init__(self, tree: Any, states: int) -> None:
+        self.states = states
         self.kinds: list[int] = []
         self.a: list[int] = []
         self.b: list[int] = []
@@ -295,6 +341,8 @@ class _Compiled:
         self.start = self._comp(tree, accept)
 
     def _emit(self, kind: int, a: int, b: int, fn: _Matcher | None) -> int:
+        if len(self.kinds) > MAX_STATES:  # the accept state is first, so this state would be number MAX_STATES + 1
+            raise _Refused
         self.kinds.append(kind)
         self.a.append(a)
         self.b.append(b)
@@ -380,14 +428,15 @@ class _Compiled:
 
 
 def _parse(pattern: str) -> tuple[Any, int]:
+    """The parse tree and its state count."""
     cps = [ord(c) for c in pattern]
     if any(0xD800 <= c <= 0xDFFF for c in cps) or len(cps) > MAX_PATTERN:
         raise _Refused
     parser = _Parser(cps)
-    tree, positions = parser.alt(0)
+    tree, _, states = parser.alt(0)
     if parser.peek() is not None:
         raise _Refused
-    return tree, positions
+    return tree, states
 
 
 _CACHE: OrderedDict[str, _Compiled] = OrderedDict()
@@ -400,10 +449,9 @@ def _compile(pattern: str) -> _Compiled:
         _CACHE.move_to_end(pattern)
         return hit
     try:
-        tree, positions = _parse(pattern)
+        compiled = _Compiled(*_parse(pattern))
     except _Refused:
         raise ValueError(INVALID) from None
-    compiled = _Compiled(tree, positions)
     _CACHE[pattern] = compiled
     if len(_CACHE) > CACHE_SIZE:
         _CACHE.popitem(last=False)
@@ -421,7 +469,7 @@ def problem(pattern: str) -> str | None:
 
 def matches(pattern: str, value: Any) -> bool | None:
     """Whether the whole ``value`` matches ``pattern``: True or False; None (undecided) when the value holds a lone
-    surrogate or the work (positions times code points) exceeds ``WORK_BUDGET``; False for a value that is not a
+    surrogate or the work (states times code points) exceeds ``WORK_BUDGET``; False for a value that is not a
     string. Raises ValueError(``constraint_regex_invalid``) for a pattern that ``problem`` refuses."""
     compiled = _compile(pattern)
     if not isinstance(value, str):
@@ -430,6 +478,6 @@ def matches(pattern: str, value: Any) -> bool | None:
         value.encode("utf-8")
     except UnicodeEncodeError:
         return None
-    if compiled.positions * len(value) > WORK_BUDGET:
+    if compiled.states * len(value) > WORK_BUDGET:
         return None
     return compiled.run(value)

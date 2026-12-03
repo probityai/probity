@@ -155,7 +155,7 @@ test("the budget counts states, not positions", () => {
 test("a wide class costs one state step, not one step per member", () => {
   const cjk = Array.from({ length: 900 }, (_, i) => String.fromCodePoint(0x4e00 + 2 * i)).join("");
   for (const p of ["([^" + "\\p{L}".repeat(195) + "]?){1000}", "([^" + "b".repeat(900) + "]?){1000}", "([^" + cjk + "]?){1000}",
-    "([" + "\\P{Lu}\\P{Ll}".repeat(95) + "]?){1000}"]) {
+    "([" + "\\P{Lu}\\P{Ll}".repeat(80) + "]?){1000}"]) {
     const n = Math.floor(WORK_BUDGET / compile(p).states);
     const t = performance.now();
     assert.equal(matches(p, "1".repeat(n)), true, p);

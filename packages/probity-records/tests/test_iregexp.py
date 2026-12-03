@@ -192,7 +192,7 @@ def test_the_budget_counts_states_not_positions() -> None:
 
 @pytest.mark.parametrize("pattern", [
     "([^" + r"\p{L}" * 195 + "]?){1000}", "([^" + "b" * 900 + "]?){1000}", "([^" + "".join(chr(0x4E00 + 2 * i) for i in range(900)) + "]?){1000}",
-    "([" + r"\P{Lu}\P{Ll}" * 95 + "]?){1000}",
+    "([" + r"\P{Lu}\P{Ll}" * 80 + "]?){1000}",
 ])
 def test_a_wide_class_costs_one_state_step_not_one_step_per_member(pattern: str) -> None:
     """A class is one sorted range list and one category mask, so a step over it costs one lookup, whatever its width."""

@@ -340,8 +340,8 @@ def problem(c: Any, depth: int = 1) -> str | None:
 def validate(c: Any) -> dict[str, Any]:
     """The constraint, when well formed; ConstraintError naming the ``problem`` code otherwise."""
     found = problem(c)
-    if found:
-        raise ConstraintError(found)
+    if found or not isinstance(c, dict):  # problem() names every value that is not an object constraint_unknown
+        raise ConstraintError(found or "constraint_unknown")
     return c
 
 

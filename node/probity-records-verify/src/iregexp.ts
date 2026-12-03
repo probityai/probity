@@ -10,9 +10,20 @@
 //
 // Limits, checked in this order on the pattern's code points: at most MAX_PATTERN code points; groups nested at most
 // MAX_DEPTH deep; each quantifier number at most MAX_QUANT_DIGITS digits, then at most MAX_QUANT; {n,m} with m < n
-// refused; at most MAX_POSITIONS expanded positions. A lone surrogate in the pattern is refused. matches answers null
-// (undecided, never false) when the value holds a lone surrogate or positions times the value's code points exceeds
-// WORK_BUDGET, so not never turns a refusal to decide into an admit.
+// refused; at most MAX_POSITIONS expanded positions and at most MAX_STATES NFA states, both checked the moment a partial
+// sum passes them. A lone surrogate in the pattern is refused.
+//
+// Positions count what a pattern can consume: an atom 1, x{n,m} pos(x)*m, x{n,} pos(x)*(n+1), x*, x+ and x? pos(x)+1.
+// States count what the matcher walks, which positions miss: an empty group or an empty branch has no position, but
+// every copy of it a quantifier makes is a SPLIT state. The state rule, with s the operand's states, is exactly the
+// number of states the compiler builds (the accept state aside): an atom or a class 1; an alternation of k branches the
+// sum plus k-1; x{n,m} n*s + (m-n)*(s+1); x{n,} max(n,1)*s + 1; x*, x+ and x? s+1. The compiler also counts each state
+// it emits and refuses past MAX_STATES, so a rule that undercounted could still never build more.
+//
+// A step of the matcher visits each state at most once and tests a class with one lookup (a class is one sorted range
+// list and one bit mask over the 30 general categories, however many members it was written with), so the work of a
+// check is states times the value's code points. matches answers null (undecided, never false) when that product exceeds
+// WORK_BUDGET or when the value holds a lone surrogate, so not never turns a refusal to decide into an admit.
 import { IREGEXP_CATEGORIES } from "./iregexp-categories.ts";
 
 export const MAX_PATTERN = 1024;
@@ -20,6 +31,7 @@ export const MAX_DEPTH = 32;
 export const MAX_QUANT_DIGITS = 4;
 export const MAX_QUANT = 1000;
 export const MAX_POSITIONS = 4096;
+export const MAX_STATES = 8192;
 export const WORK_BUDGET = 1 << 18;
 export const CACHE_SIZE = 256;
 export const INVALID = "constraint_regex_invalid";
@@ -39,27 +51,58 @@ const NOT_CC = new Set([..."-[\\]"].map(cp));
 const ESC = new Map<number, number>([..."()*+-.?[\\]^{|}"].map((c): [number, number] => [cp(c), cp(c)]));
 ESC.set(cp("n"), 10); ESC.set(cp("r"), 13); ESC.set(cp("t"), 9);
 
-class Refused extends Error {}
+/** The pattern is not an I-Regexp within the limits. Exported, with Compiled and Node, for the compiler backstop test. */
+export class Refused extends Error {}
 
 type Cat = [string[], boolean];
 type Matcher = ((c: number) => boolean) | [number, number];
-type Node = ["m", Matcher] | ["seq", Node[]] | ["alt", Node[]] | ["rep", Node, number, number | null];
+export type Node = ["m", Matcher] | ["seq", Node[]] | ["alt", Node[]] | ["rep", Node, number, number | null];
 
-const TABLE: Record<string, [number[], number[]]> = Object.fromEntries(
-  Object.entries(IREGEXP_CATEGORIES).map(([k, v]): [string, [number[], number[]]] => [k, [v.map((r) => r[0]), v.map((r) => r[1])]]),
-);
-function inCategory(names: string[], c: number): boolean {
-  for (const name of names) {
-    const [starts, ends] = TABLE[name];
-    let lo = 0, hi = starts.length - 1, i = -1;  // the last range that starts at or before c
-    while (lo <= hi) { const mid = (lo + hi) >> 1; if (starts[mid] <= c) { i = mid; lo = mid + 1; } else hi = mid - 1; }
-    if (i >= 0 && c <= ends[i]) return true;
-  }
-  return false;
+// The 30 general categories of the table, one bit each; a property name is the mask of its union.
+const LEAVES = ["Cc", "Cf", "Cn", "Co", "Cs", "Ll", "Lm", "Lo", "Lt", "Lu", "Mc", "Me", "Mn", "Nd", "Nl", "No", "Pc", "Pd",
+  "Pe", "Pf", "Pi", "Po", "Ps", "Sc", "Sk", "Sm", "So", "Zl", "Zp", "Zs"];
+const ALL = 2 ** LEAVES.length - 1;
+// The table as one partition of 0..0x10FFFF: the start of each run and the bit of its general category.
+const RUNS = Object.entries(IREGEXP_CATEGORIES).flatMap(([name, spans]) => spans.map((r): [number, number] => [r[0], LEAVES.indexOf(name)]))
+  .sort((x, y) => x[0] - y[0]);
+const STARTS = Int32Array.from(RUNS, (r) => r[0]);
+const BITS = Int32Array.from(RUNS, (r) => r[1]);
+/** The index of the last entry of sorted starts that is at or below c, or -1. */
+function last(starts: ArrayLike<number>, c: number): number {
+  let lo = 0, hi = starts.length - 1, i = -1;
+  while (lo <= hi) { const mid = (lo + hi) >> 1; if (starts[mid] <= c) { i = mid; lo = mid + 1; } else hi = mid - 1; }
+  return i;
 }
+function mask(names: string[], flip: boolean): number {
+  let m = 0;
+  for (const name of names) m |= 1 << LEAVES.indexOf(name);
+  return flip ? ALL ^ m : m;
+}
+/** Sorted, disjoint, non-adjacent ranges as parallel arrays of starts and ends. */
+function merged(ranges: [number, number][]): [number[], number[]] {
+  const los: number[] = [], his: number[] = [];
+  for (const [lo, hi] of [...ranges].sort((x, y) => x[0] - y[0] || x[1] - y[1])) {
+    if (his.length && lo <= his[his.length - 1] + 1) his[his.length - 1] = Math.max(his[his.length - 1], hi);
+    else { los.push(lo); his.push(hi); }
+  }
+  return [los, his];
+}
+/** A class: the code point is in a literal range or its general category is in the mask (each \p adds its categories,
+ *  each \P the complement of them), then neg. The ranges are merged and the categories folded at compile time, so a
+ *  test is one search in each, however many members the class was written with. A single literal range is the pair
+ *  [lo, hi] itself, which the matcher compares without a call. */
 function matcher(neg: boolean, ranges: [number, number][], cats: Cat[]): Matcher {
   if (cats.length === 0 && ranges.length === 1 && !neg) return ranges[0];
-  return (c) => (ranges.some(([lo, hi]) => lo <= c && c <= hi) || cats.some(([n, flip]) => inCategory(n, c) !== flip)) !== neg;
+  const [los, his] = merged(ranges);
+  let m = 0;
+  for (const [names, flip] of cats) m |= mask(names, flip);
+  return (c) => {
+    const i = last(los, c);
+    return ((i >= 0 && c <= his[i]) || ((m >>> BITS[last(STARTS, c)]) & 1) === 1) !== neg;
+  };
+}
+function limit(positions: number, states: number): void {
+  if (positions > MAX_POSITIONS || states > MAX_STATES) throw new Refused();
 }
 const dot = (c: number): boolean => c !== 10 && c !== 13;
 
@@ -68,46 +111,49 @@ class Parser {
   cps: number[];
   constructor(cps: number[]) { this.cps = cps; }
   peek(ahead = 0): number | null { const j = this.i + ahead; return j < this.cps.length ? this.cps[j] : null; }
-  alt(depth: number): [Node, number] {
+  alt(depth: number): [Node, number, number] {
     const branches: Node[] = [];
-    let total = 0;
+    let pos = 0, states = 0;
     for (;;) {
-      const [node, pos] = this.seq(depth);
+      const [node, p, s] = this.seq(depth);
+      states += s + (branches.length ? 1 : 0);  // each branch after the first adds one SPLIT
       branches.push(node);
-      total += pos;
-      if (total > MAX_POSITIONS) throw new Refused();
-      if (this.peek() !== cp("|")) return [["alt", branches], total];
+      pos += p;
+      limit(pos, states);
+      if (this.peek() !== cp("|")) return [["alt", branches], pos, states];
       this.i++;
     }
   }
-  seq(depth: number): [Node, number] {
+  seq(depth: number): [Node, number, number] {
     const items: Node[] = [];
-    let total = 0;
+    let pos = 0, states = 0;
     for (;;) {
       const c = this.peek();
       if (c === null || c === cp("|") || c === cp(")")) break;
-      const [node, pos] = this.piece(depth);
+      const [node, p, s] = this.piece(depth);
       items.push(node);
-      total += pos;
-      if (total > MAX_POSITIONS) throw new Refused();
+      pos += p;
+      states += s;
+      limit(pos, states);
     }
-    return [["seq", items], total];
+    return [["seq", items], pos, states];
   }
-  piece(depth: number): [Node, number] {
-    const [node, pos] = this.atom(depth);
+  piece(depth: number): [Node, number, number] {
+    const [node, p, s] = this.atom(depth);
     const c = this.peek();
-    let lo: number, hi: number | null, cost: number;
+    let lo: number, hi: number | null, pos: number, states: number;
     if (c === cp("*") || c === cp("+") || c === cp("?")) {
       this.i++;
       [lo, hi] = c === cp("*") ? [0, null] : c === cp("+") ? [1, null] : [0, 1];
-      cost = pos + 1;
+      pos = p + 1; states = s + 1;
     } else if (c === cp("{")) {
       this.i++;
       [lo, hi] = this.quantity();
-      cost = pos * (hi === null ? lo + 1 : hi);
-    } else return [node, pos];
-    if (cost > MAX_POSITIONS) throw new Refused();
-    return [["rep", node, lo, hi], cost];
+      if (hi === null) { pos = p * (lo + 1); states = Math.max(lo, 1) * s + 1; }
+      else { pos = p * hi; states = lo * s + (hi - lo) * (s + 1); }
+    } else return [node, p, s];
+    limit(pos, states);
+    return [["rep", node, lo, hi], pos, states];
   }
   number(): number | null {
     const start = this.i;
@@ -131,7 +177,7 @@ class Parser {
     if (hi !== null && hi < lo) throw new Refused();
     return [lo, hi];
   }
-  atom(depth: number): [Node, number] {
+  atom(depth: number): [Node, number, number] {
     const c = this.peek();
     if (c === null) throw new Refused();
     if (c === cp("(")) {
@@ -142,17 +188,17 @@ class Parser {
       this.i++;
       return r;
     }
-    if (c === cp(".")) { this.i++; return [["m", dot], 1]; }
-    if (c === cp("[")) { this.i++; return [["m", this.charClass()], 1]; }
+    if (c === cp(".")) { this.i++; return [["m", dot], 1, 1]; }
+    if (c === cp("[")) { this.i++; return [["m", this.charClass()], 1, 1]; }
     if (c === cp("\\")) {
       const n = this.peek(1);
-      if (n === cp("p") || n === cp("P")) return [["m", matcher(false, [], [this.catEsc()])], 1];
+      if (n === cp("p") || n === cp("P")) return [["m", matcher(false, [], [this.catEsc()])], 1, 1];
       const e = this.singleEsc();
-      return [["m", matcher(false, [[e, e]], [])], 1];
+      return [["m", matcher(false, [[e, e]], [])], 1, 1];
     }
     if (NOT_NORMAL.has(c)) throw new Refused();
     this.i++;
-    return [["m", matcher(false, [[c, c]], [])], 1];
+    return [["m", matcher(false, [[c, c]], [])], 1, 1];
   }
   singleEsc(): number {
     this.i++;  // the backslash
@@ -224,17 +270,19 @@ class Parser {
 
 const CHAR = 0, SPLIT = 1, MATCH = 2, LIT = 3;
 
-/** A pattern's NFA: parallel arrays of state kind, first and second successor, class matcher, and literal upper bound. */
-class Compiled {
+/** A pattern's NFA: parallel arrays of state kind, first and second successor, class matcher, and literal upper bound.
+ *  states is the parser's count, which the budget reads; emit refuses the state after MAX_STATES whatever the count. */
+export class Compiled {
   kinds: number[] = []; a: number[] = []; b: number[] = []; fn: (((c: number) => boolean) | null)[] = []; hi: number[] = [];
   start: number;
-  positions: number;
-  constructor(tree: Node, positions: number) {
-    this.positions = positions;
+  states: number;
+  constructor(tree: Node, states: number) {
+    this.states = states;
     const accept = this.emit(MATCH, -1, -1, null);
     this.start = this.comp(tree, accept);
   }
   emit(kind: number, a: number, b: number, fn: ((c: number) => boolean) | null): number {
+    if (this.kinds.length > MAX_STATES) throw new Refused();  // the accept state is first: this would be MAX_STATES + 1
     this.kinds.push(kind); this.a.push(a); this.b.push(b); this.fn.push(fn); this.hi.push(-1);
     return this.kinds.length - 1;
   }
@@ -308,23 +356,23 @@ class Compiled {
   }
 }
 
+/** The parse tree and its state count. */
 function parse(pattern: string): [Node, number] {
   const cps = Array.from(pattern, (ch) => ch.codePointAt(0)!);  // an unpaired surrogate is its own code point
   if (cps.some((c) => c >= 0xd800 && c <= 0xdfff) || cps.length > MAX_PATTERN) throw new Refused();
   const parser = new Parser(cps);
-  const r = parser.alt(0);
+  const [tree, , states] = parser.alt(0);
   if (parser.peek() !== null) throw new Refused();
-  return r;
+  return [tree, states];
 }
 
 const CACHE = new Map<string, Compiled>();
 /** The compiled pattern; throws Error(constraint_regex_invalid) when it is not an I-Regexp. A miss recompiles. */
-function compile(pattern: string): Compiled {
+export function compile(pattern: string): Compiled {
   const hit = CACHE.get(pattern);
   if (hit !== undefined) { CACHE.delete(pattern); CACHE.set(pattern, hit); return hit; }
-  let parsed: [Node, number];
-  try { parsed = parse(pattern); } catch (e) { if (e instanceof Refused) throw new Error(INVALID); throw e; }
-  const compiled = new Compiled(parsed[0], parsed[1]);
+  let compiled: Compiled;
+  try { compiled = new Compiled(...parse(pattern)); } catch (e) { if (e instanceof Refused) throw new Error(INVALID); throw e; }
   CACHE.set(pattern, compiled);
   if (CACHE.size > CACHE_SIZE) CACHE.delete(CACHE.keys().next().value!);
   return compiled;
@@ -337,13 +385,13 @@ export function problem(pattern: string): string | null {
 }
 
 /** Whether the whole value matches pattern: true or false; null (undecided) when the value holds a lone surrogate or the
- *  work (positions times code points) exceeds WORK_BUDGET; false for a value that is not a string. Throws
+ *  work (states times code points) exceeds WORK_BUDGET; false for a value that is not a string. Throws
  *  Error(constraint_regex_invalid) for a pattern that problem refuses. */
 export function matches(pattern: string, value: unknown): boolean | null {
   const compiled = compile(pattern);
   if (typeof value !== "string") return false;
   if (!value.isWellFormed()) return null;
   const cps = Array.from(value, (ch) => ch.codePointAt(0)!);
-  if (compiled.positions * cps.length > WORK_BUDGET) return null;
+  if (compiled.states * cps.length > WORK_BUDGET) return null;
   return compiled.run(cps);
 }
