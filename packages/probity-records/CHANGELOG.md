@@ -2,6 +2,23 @@
 
 ## Unreleased
 
+- **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
+  under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
+  the standing grant, the strict profile's act chain, the one-token and two-token presentations), its window permits
+  and their store (nine under `mesh.permit`), its stamp (`stamp_no_sponsor`, `stamp_no_window_key`,
+  `stamp_sponsor_replaced`) and its revocation gate (`credential_rotated`, `revocation_unevaluable` under
+  `mesh.revocation`). Eight new checks: `revocation.rotation` holds the ten refusals of a signed rotation notice and
+  of a served rotation chain; `mesh.tool` holds `data_rooted` and `screen_held`; `mesh.provenance` holds
+  `call_not_derived`; `mesh.write` holds the three refusals of a write whose key the run's key binding does not bind
+  to the writer, and `store_name_not_canonical` for a store name the journal cannot state exactly; `mesh.read` holds
+  the five refusals of a value read back from a shared store; `rail.revoke` holds the seven refusals of the adapter
+  that carries an on-chain revoke and labels it; `rail.stablecoin` holds the six refusals of the spend side of an
+  on-chain allowance; `rail.card` holds the nine refusals of the card authorization and capture proxy.
+  `session_model_changed` names both readers that refuse it: the identity gate and the lifecycle authority. Three
+  registered codes gain a second refusing reader and keep their check, with a meaning that names both:
+  `principals_missing` and `principals_differ_from_permit` (the mesh write gate) and `authority_chain_violation` (the
+  tool gate). A reason a chain's contract writes in a transaction receipt is not a refusal code and is not
+  registered.
 - **Instance renewal requests and grants are version 2, and the authority's refusal is a published record.** A
   request (`instance-renewal/v2`) and a grant (`instance-renewal-grant/v2`) now carry the acknowledgement `epoch`, and
   sign under new domain tags. Version 1, written by 0.13.0 to 0.16.0, had no `epoch`; it is not read by this release,

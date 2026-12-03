@@ -25,7 +25,7 @@
         "build-backend": "setuptools.build_meta"
       },
       "project.name": "agent-evidence-verify",
-      "project.version": "0.12.0",
+      "project.version": "0.11.0",
       "project.requires-python": ">=3.11",
       "project.dependencies": [
         "cryptography>=50.0.0",
@@ -63,7 +63,7 @@
         }
       }
     },
-    "sha256": "0459139915a2d154cf2be1a3f876cee99376481c6af6f871e25c8562ec90454b"
+    "sha256": "a8f970a34955028df29e20af3c0950471fe9953799e874d88ba3d7672ce66c7c"
   },
   "implementation": [
     {
