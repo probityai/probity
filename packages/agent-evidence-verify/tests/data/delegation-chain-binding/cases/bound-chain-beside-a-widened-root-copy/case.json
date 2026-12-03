@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 3884,
+      "path": "events.json",
+      "sha256": "6ad7138dc84269ebfe16b33855012e7ba88e5d620d6fa6c8209b0a4342fad16c"
+    }
+  },
+  "case_id": "bound-chain-beside-a-widened-root-copy",
+  "schema_version": "probity-case/v1"
+}

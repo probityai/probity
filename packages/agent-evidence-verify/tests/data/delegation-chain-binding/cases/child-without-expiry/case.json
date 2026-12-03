@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2925,
+      "path": "events.json",
+      "sha256": "634a6a3f4fe6171f27c4030cada536f97c6dca7e8378e5ca0c4630b09bae2cee"
+    }
+  },
+  "case_id": "child-without-expiry",
+  "schema_version": "probity-case/v1"
+}

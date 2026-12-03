@@ -1,0 +1,13 @@
+{
+  "assessments": {
+    "rewritten-root": {
+      "claim_type": "delegation_chain_binding/v1",
+      "events": "events",
+      "record_uid": "evt-leaf-1",
+      "root": {
+        "issuer_uid": "https://sts.example.com"
+      }
+    }
+  },
+  "schema_version": "probity-policy/v1"
+}
