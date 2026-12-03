@@ -326,13 +326,16 @@ def _origin(url: Any) -> tuple[str, str, int] | None:
 
 def _plain_path(path: str) -> bool:
     """A path that names only its spelling: empty, or ``/`` followed by segments each made of unreserved characters
-    (``_SEGMENT``) and none of them ``.`` or ``..``. Nothing in it can be decoded, stripped or normalized, by the
+    (``_SEGMENT``) and none of them made only of dots. Nothing in it can be decoded, stripped or normalized, by the
     caller's HTTP stack or the server, into a path outside the prefix it was matched against."""
     if path == "":
         return True
     if not path.startswith("/"):
         return False
-    return all(_SEGMENT.fullmatch(segment) and segment not in (".", "..") for segment in path[1:].split("/"))
+    # A segment made only of dots (``.``, ``..``, ``...``) is refused: RFC 3986 normalizes the first two, and no
+    # responder path needs the rest.
+    return all(_SEGMENT.fullmatch(segment) and (segment == "" or segment.strip(".") != "")
+               for segment in path[1:].split("/"))  # fmt: skip
 
 
 def _responder_prefix(url: Any) -> tuple[tuple[str, str, int], str] | None:

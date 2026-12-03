@@ -798,3 +798,16 @@ def test_an_inexact_spelling_below_the_bound_reads_as_the_signed_integer() -> No
 def test_a_spelling_at_or_beyond_the_bound_rejects(number: bytes) -> None:
     raw = raw_of(body(x=1)).replace(b'"x": 1', b'"x": ' + number)
     assert got(check(raw)) == ("reject", "signature")
+
+
+@pytest.mark.parametrize("path", ["/revocation/...", "/revocation/..../admin", "/.../revocation"])
+def test_a_segment_made_only_of_dots_denies(path: str) -> None:
+    for base in ("https://status.example.net", ISS):
+        raw = jws(body(status={"revocation_check": {"uri": base + path + "?subject={subject}"}}), {"alg": "ES256", "kid": "k1"})
+        assert got(check(raw, anchors(responders=(RESPONDER,)))) == ("deny", "status")
+
+
+@pytest.mark.parametrize("prefix", ["https://status.example.net/rev/...", "https://status.example.net/...."])
+def test_a_responder_prefix_with_a_dots_only_segment_is_refused(prefix: str) -> None:
+    with pytest.raises(ap.AnchorsInvalid):
+        anchors(responders=(prefix,))
