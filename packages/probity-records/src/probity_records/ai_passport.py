@@ -42,7 +42,10 @@ from urllib.parse import quote, urlsplit
 from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
-from cryptography.hazmat.primitives.asymmetric.utils import decode_dss_signature, encode_dss_signature
+from cryptography.hazmat.primitives.asymmetric.utils import (
+    decode_dss_signature,
+    encode_dss_signature,
+)
 
 from . import passport_check
 from .core import admitted_loads, ascii_lower, canonical, exact_int
@@ -369,21 +372,28 @@ def _subject_query(query: str, subject: str) -> bool:
     return value == SUBJECT_TOKEN or percent_decoded(value) == subject
 
 
-def _status_allowed(uri: str, anchor: IssuerAnchor, subject: str) -> bool:
-    """Section 9.1: an https URI on the issuer's origin, or under a responder configured for this issuer, matched by
-    scheme, host, port and path prefix (whole segments), with a plain path and the subject query of section 7. No
-    fragment, no user information."""
+def _status_form(uri: Any, subject: str) -> tuple[tuple[str, str, int], str] | None:
+    """Section 7, whoever answers: an https URI with no fragment and no user information, a plain path, and the subject
+    query; its (origin, path), or None."""
     if not isinstance(uri, str) or "#" in uri:
-        return False
+        return None
     base, mark, query = uri.partition("?")
     if not mark or not _subject_query(query, subject):
-        return False
+        return None
     origin = _origin(base)
-    if origin is None:
+    path = urlsplit(base).path if origin is not None else ""
+    if origin is None or not _plain_path(path):
+        return None
+    return origin, path
+
+
+def _status_allowed(uri: str, anchor: IssuerAnchor, subject: str) -> bool:
+    """Section 9.1: a ``_status_form`` URI on the issuer's origin, or under a responder configured for this issuer,
+    matched by scheme, host, port and path prefix (whole segments)."""
+    form = _status_form(uri, subject)
+    if form is None:
         return False
-    path = urlsplit(base).path
-    if not _plain_path(path):
-        return False
+    origin, path = form
     if origin == _origin(anchor.issuer):
         return True
     for responder in anchor.responders:
@@ -458,7 +468,7 @@ def members_of(passport: Any) -> str | None:
     if _origin(passport.get("issuer")) is None:
         return "issuer is not an https URL"
     revision = passport.get("revision")
-    if not (exact_int(revision) and revision >= 1):
+    if not (isinstance(revision, int) and exact_int(revision) and revision >= 1):
         return "revision is not an integer of 1 or more"
     try:
         start, end = micros(passport.get("valid_from")), micros(passport.get("valid_to"))
@@ -578,8 +588,12 @@ def _unresolved(issuer: str, presenter: Presenter, answer: Any, now_us: int) -> 
         received=answer, applied=None, decided_at_us=now_us, reused=False, irreversible=False))  # fmt: skip
     if decision.code != "passport_check_identity_unresolved":
         return False
+    # Revocation Check v1 section 3.1: a pair that resolves to no subject is answered revoked, with ``state_version``
+    # 0 (it describes an identity, not a subject). An answer that says otherwise is not that answer. The floor is not
+    # read: the section sets none for an identity answer, and the suite's P73 carries 1.
     body = admitted_loads(answer.body, max_bytes=None)
-    return isinstance(body, dict) and body.get("reason") == UNRESOLVED_IDENTITY
+    return (isinstance(body, dict) and body.get("reason") == UNRESOLVED_IDENTITY and body.get("revoked") is True
+            and body.get("state_version") == 0 and body.get("revoked_scopes") == [])  # fmt: skip
 
 
 def _bindings(passport: dict[str, Any], anchors: Anchors, anchor: IssuerAnchor, presenter: Any, refetched: bool,
@@ -672,7 +686,8 @@ def sign(passport: Mapping[str, Any], private_key: ec.EllipticCurvePrivateKey, k
          typ: str = "ai-passport+jws") -> dict[str, Any]:  # fmt: skip
     """The issuer's signing step (section 4): the Passport with one ES256 detached-content JWS over its RFC 8785 form.
     A Passport ``members_of`` rejects, one that already carries ``signatures``, or a key not on P-256 raises
-    ``ValueError``. The result is then read back by the verifier's own signature step, under an anchor holding only
+    ``ValueError``, and so does a ``parent`` under another issuer or a status URI no verifier may call (which origin
+    is allowed is each verifier's configuration, so only the form is checked here). The result is then read back by the verifier's own signature step, under an anchor holding only
     this key, so the header rules (``typ``, I-JSON of ``kid``) and the body rules (I-JSON) have one owner: an issuer
     never signs what a verifier must reject."""
     body = dict(passport)
@@ -681,6 +696,12 @@ def sign(passport: Mapping[str, Any], private_key: ec.EllipticCurvePrivateKey, k
     problem = members_of(body)
     if problem is not None:
         raise ValueError(problem)
+    unresolvable = _parent(body)
+    if unresolvable is not None:
+        raise ValueError(unresolvable)
+    check = body["status"].get("revocation_check")
+    if _status_form(check.get("uri") if isinstance(check, dict) else None, body["subject"]) is None:
+        raise ValueError("status names no revocation_check uri of the section 7 form; every verifier would deny it")
     if not isinstance(private_key, ec.EllipticCurvePrivateKey) or not isinstance(private_key.curve, ec.SECP256R1):
         raise ValueError("ES256 signs with a P-256 key")
     if not _text(kid) or not isinstance(typ, str):

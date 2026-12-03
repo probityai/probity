@@ -183,11 +183,23 @@ def test_a_raised_floor_names_revision_withdrawn() -> None:
 # --- parents (section 3.2) --------------------------------------------------------------------------------------------
 
 
-@pytest.mark.parametrize("parent", [ar.UNRESOLVABLE, "missing", "self"])
+@pytest.mark.parametrize("parent", [ar.UNRESOLVABLE, "missing", "self", ["p"], {"issuer": "x"}])
 def test_a_parent_that_cannot_be_resolved_revokes(parent: Any) -> None:
     records = {"self": ar.Subject((ar.Issued(1),), 2, parent=parent)}
     got = body_of("subject=self", records)[1]
     assert got["revoked"] is True and got["reason"] == "parent_revoked"
+
+
+def test_a_long_valid_parent_chain_is_followed_to_its_top() -> None:
+    records = {f"s{i}": ar.Subject((ar.Issued(1),), 1, parent=f"s{i + 1}" if i < 2000 else None) for i in range(2001)}
+    got = body_of("subject=s0", records)[1]
+    assert (got["revoked"], got["state_version"]) == (False, 2001) and "reason" not in got
+
+
+def test_a_revoked_top_of_a_long_chain_revokes_its_deepest_deployment() -> None:
+    records = {f"s{i}": ar.Subject((ar.Issued(1),), 1, parent=f"s{i + 1}" if i < 30 else None) for i in range(31)}
+    records["s30"] = ar.Subject((ar.Issued(1),), 1, (ar.Revocation("withdrawn_by_operator", T0 - S),))
+    assert body_of("subject=s0", records)[1]["reason"] == "parent_revoked"
 
 
 def test_a_parent_cycle_ends_revoked() -> None:

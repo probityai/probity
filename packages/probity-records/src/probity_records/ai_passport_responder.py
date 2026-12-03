@@ -139,24 +139,29 @@ def _own(record: Subject, now_us: int) -> _State:
     return _State(False, record.floor, record.state_version, "revision_withdrawn" if record.floor > 1 else None)
 
 
-def _state(records: Mapping[str, Subject], name: str, now_us: int, depth: int = 0) -> _State:
-    """Section 3.2: a deployment's answer folds in its parent's, computed by this same rule in the same request."""
-    record = records[name]
-    own = _own(record, now_us)
-    if record.parent is None:
-        return own
-    if record.parent is UNRESOLVABLE or record.parent not in records or depth > 16:
-        parent = _State(True, 0, 0, "parent_revoked")
-    else:
-        parent = _state(records, record.parent, now_us, depth + 1)
-    revoked = own.revoked or parent.revoked
-    if own.revoked:
-        reason = own.reason
-    elif parent.revoked:
-        reason = "parent_revoked"
-    else:
-        reason = own.reason
-    return _State(revoked, own.floor, own.version + parent.version, reason)
+def _state(records: Mapping[str, Subject], name: str, now_us: int) -> _State:
+    """Section 3.2: a deployment's answer folds in its parent's, computed by this same rule in the same request. The
+    parent chain is walked to its top, at any length and without recursion; a parent the records cannot resolve, one
+    that is not a subject identifier, or one already on the chain (a cycle) ends it as revoked. The answers are then
+    folded from the top down: each subject's own floor, the sum of the state versions, and its own reason when it is
+    revoked itself, else ``parent_revoked`` when an ancestor is."""
+    chain = [name]
+    broken = False
+    while (parent := records[chain[-1]].parent) is not None:
+        if parent is UNRESOLVABLE or not isinstance(parent, str) or parent not in records or parent in chain:
+            broken = True
+            break
+        chain.append(parent)
+    above: _State | None = _State(True, 0, 0, "parent_revoked") if broken else None
+    for subject in reversed(chain):
+        own = _own(records[subject], now_us)
+        if above is None:
+            above = own
+            continue
+        reason = own.reason if own.revoked else "parent_revoked" if above.revoked else own.reason
+        above = _State(own.revoked or above.revoked, own.floor, own.version + above.version, reason)
+    assert above is not None
+    return above
 
 
 def _body(subject: str | None, state: _State, now: str) -> dict[str, Any]:
