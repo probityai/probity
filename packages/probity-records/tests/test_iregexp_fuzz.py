@@ -15,6 +15,7 @@ whose states outnumber their positions.
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
 import re
 import shutil
@@ -134,8 +135,13 @@ MOVED = [
     "((){1000,}){1000}", "(" * 31 + "(){1000}" + "){1000}" * 31, "(((){0,1000}){0,1000}a)*",
     "(a(){0,1000}){9}", "(ab(){0,1000}|c){9}",
 ]
-HOST_REFERENCE = {"((){0,1000}){0,1000}", "((){0,1000}){1000}", "((){0,1000}){9,}", "((()*){0,1000}){5}",
-                  "((){1000}){1000}"}
+# Python's re backtracks over nested empty repeats: ((){0,1000}){1000} does not finish, so only these are read by it.
+HOST_REFERENCE = {"((){0,1000}){0,1000}", "((){0,1000}){9,}", "((()*){0,1000}){5}"}
+_SPEC = importlib.util.spec_from_file_location("iregexp_r2_reference", PKG / "tests" / "fixtures" / "iregexp_r2_reference.py")
+assert _SPEC is not None and _SPEC.loader is not None
+R2: Any = importlib.util.module_from_spec(_SPEC)
+_SPEC.loader.exec_module(R2)
+R2_STATES = 200_000  # the largest round 2 compile the reference runs (a fraction of a second)
 
 
 def reference(pattern: str, value: str) -> bool:
@@ -198,9 +204,6 @@ def r2_count(pattern: str) -> tuple[int, int] | None:
     return (pos, states) if parser.peek() is None else None
 
 
-HOST_READABLE = re.compile(r"\\[pP]|[.^$]")
-
-
 @settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
 @given(st.lists(st.tuples(patterns(), values()), min_size=20, max_size=60))
 def test_round_4_moves_only_refusals_and_each_mover_keeps_its_language(batch: list[tuple[str, str]]) -> None:
@@ -216,15 +219,15 @@ def test_round_4_moves_only_refusals_and_each_mover_keeps_its_language(batch: li
         if r2_admits:
             assert now is None, regex
         elif now is None:
-            movers.append({"regex": regex, "value": value, "small": old[1] <= 10**6})
+            movers.append({"regex": regex, "value": value, "small": old[1] <= R2_STATES})
     if not movers:
         return
     theirs = run_node(CHILD, [{"regex": m["regex"], "value": m["value"]} for m in movers])
     for m, other in zip(movers, theirs, strict=True):
         ours = python_answer(m["regex"], m["value"])
         assert ours == other, (m, ours, other)
-        if (m["small"] and ours["matches"] is not None and not HOST_READABLE.search(m["regex"])):
-            assert ours["matches"] is (re.fullmatch(m["regex"], m["value"]) is not None), m
+        if m["small"] and ours["matches"] is not None:  # round 2's engine, every part compiled as written
+            assert ours["matches"] is R2.matches(m["regex"], m["value"]), m
 
 
 @settings(max_examples=10, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
@@ -242,6 +245,9 @@ def test_moved_patterns_agree_with_the_reference_in_both_twins(drawn: list[str])
             assert ours["matches"] is None, d
             continue
         assert ours["matches"] is reference(d["regex"], value), d
+        old = r2_count(d["regex"])
+        if old is not None and old[1] <= R2_STATES:
+            assert ours["matches"] is R2.matches(d["regex"], value), d
         if d["regex"] in HOST_REFERENCE:
             assert ours["matches"] is (re.fullmatch(d["regex"], value) is not None), d
 
