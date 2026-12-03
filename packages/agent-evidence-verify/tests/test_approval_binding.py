@@ -78,6 +78,18 @@ def _transition(status: str, *, successor: bool = False):
     return edit
 
 
+def _approval_change(**change: Any):
+    """Change the approval and its presented copy alike, so the change is not an ambiguity."""
+    def edit(record: dict[str, Any]) -> None:
+        for approval in (record["approval"], *record["presentedApprovals"]):
+            for key, value in change.items():
+                if value is None:
+                    approval.pop(key, None)
+                else:
+                    approval[key] = value
+    return edit
+
+
 def _presented_twin(**change: Any):
     def edit(record: dict[str, Any]) -> None:
         record["presentedApprovals"] = [record["approval"], {**record["approval"], **change}]
@@ -98,9 +110,9 @@ EDITS: list[tuple[str, Any, str | None]] = [
     ("another approval differing only in a member no check reads",
      _presented_twin(note="unread"), "approval_id_ambiguous"),
     ("the same approval presented twice, equal in every member", _presented_twin(), None),
-    ("a denied request", lambda r: r["approval"].update(outcome="denied"), "approval_not_granted"),
-    ("no outcome", lambda r: r["approval"].pop("outcome"), "approval_not_granted"),
-    ("a grant spelled in another case", lambda r: r["approval"].update(outcome="Approved"),
+    ("a denied request", _approval_change(outcome="denied"), "approval_not_granted"),
+    ("no outcome", _approval_change(outcome=None), "approval_not_granted"),
+    ("a grant spelled in another case", _approval_change(outcome="Approved"),
      "approval_not_granted"),
     ("an approval gathered in observe mode", lambda r: r.update(enforcement="observe"),
      "approval_not_enforced"),

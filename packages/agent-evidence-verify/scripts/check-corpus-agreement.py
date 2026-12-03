@@ -39,7 +39,7 @@ from typing import Any
 from agent_evidence_vectors import verdictlines as vl
 from agent_evidence_verify.corpus import SUITES
 
-TOKENS = {**vl.TOKEN_TO_VERDICT, "accept": "accept", "accepted": "accept",
+TOKENS: dict[str, str] = {**vl.TOKEN_TO_VERDICT, "accept": "accept", "accepted": "accept",
           "reject": "reject", "rejected": "reject"}
 
 
