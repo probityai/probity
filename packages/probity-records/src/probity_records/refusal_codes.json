@@ -83,7 +83,7 @@
   {
    "code": "amount_invalid",
    "check": "rail.stablecoin",
-   "meaning": "the transfer's amount is not a canonical decimal string of base units (no sign, space or leading zero) within the token's 256-bit range; the rail refuses it before submitting, and the contract reverts such a transfer with the same reason",
+   "meaning": "the transfer's amount is not a canonical decimal string of base units (no sign, space or leading zero) within the token's 256-bit range; the rail refuses it before submitting",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/amount_invalid"
   },
   {
@@ -3635,7 +3635,7 @@
   {
    "code": "principals_missing",
    "check": "identity.principals",
-   "meaning": "a decision record carries no principals block where the identity profile requires one; the mesh write gate refuses with it, on a run that checks delegation, an agent's write that names no verified principals",
+   "meaning": "principals are missing where a reader requires them: the decision record reader refuses a decision record that carries no principals block where the identity profile requires one; the gateway's call stage refuses, on a tenant that checks identity, a call that carries no verified principals; the deferred-work dispatch refuses deferred work that carries no principals; and the mesh write gate refuses, on a run that checks delegation, an agent's write that names no verified principals",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_missing"
   },
   {
@@ -3995,7 +3995,7 @@
   {
    "code": "recipient_not_allowed",
    "check": "rail.stablecoin",
-   "meaning": "the transfer's recipient is not one the allowance names; the rail refuses it before submitting, and the contract reverts such a transfer with the same reason",
+   "meaning": "the transfer's recipient is not one the allowance names; the rail refuses it before submitting",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/recipient_not_allowed"
   },
   {

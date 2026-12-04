@@ -15,10 +15,12 @@
   that carries an on-chain revoke and labels it; `rail.stablecoin` holds the six refusals of the spend side of an
   on-chain allowance; `rail.card` holds the nine refusals of the card authorization and capture proxy.
   `session_model_changed` names both readers that refuse it: the identity gate and the lifecycle authority. Three
-  registered codes gain a second refusing reader and keep their check, with a meaning that names both:
-  `principals_missing` and `principals_differ_from_permit` (the mesh write gate) and `authority_chain_violation` (the
-  tool gate). A reason a chain's contract writes in a transaction receipt is not a refusal code and is not
-  registered.
+  registered codes gain more refusing readers and keep their check, with a meaning that names every reader:
+  `principals_missing` names four (the decision record reader, the gateway's call stage, the deferred-work dispatch
+  and the mesh write gate), `principals_differ_from_permit` gains the mesh write gate and `authority_chain_violation`
+  the tool gate. A reason a chain's contract writes in a transaction receipt is not a refusal code and is not
+  registered, so `amount_invalid` and `recipient_not_allowed` state only the rail's refusal before it submits. The
+  tests pin the meanings of the eighty codes and of the three widened ones word for word.
 - **Instance renewal requests and grants are version 2, and the authority's refusal is a published record.** A
   request (`instance-renewal/v2`) and a grant (`instance-renewal-grant/v2`) now carry the acknowledgement `epoch`, and
   sign under new domain tags. Version 1, written by 0.13.0 to 0.16.0, had no `epoch`; it is not read by this release,
