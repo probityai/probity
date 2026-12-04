@@ -705,10 +705,11 @@ _RUNTIME_GATE_MEANING_TEXTS = {
         "ones verified for the write"
     ),
     "principals_missing": (
-        "principals are missing where a reader requires them: the decision record reader refuses a decision record "
-        "that carries no principals block where the identity profile requires one; the gateway's call stage refuses, "
-        "on a tenant that checks identity, a call that carries no verified principals; the deferred-work dispatch "
-        "refuses deferred work that carries no principals; and the mesh write gate refuses, on a run that checks "
+        "principals are missing where a reader requires them: the decision record writer refuses to sign, and the "
+        "decision record reader refuses to read, a decision record that carries no principals block where the "
+        "identity profile requires one; the gateway's call stage refuses, on a tenant that checks identity, a call "
+        "that carries no verified principals; the deferred-work dispatch refuses, on a worker that pins a principals "
+        "gate, deferred work that carries no principals; and the mesh write gate refuses, on a run that checks "
         "delegation, an agent's write that names no verified principals"
     ),
     "principals_need_act_chain": (
@@ -831,8 +832,9 @@ def test_every_rail_and_store_code_has_its_meaning_pinned() -> None:
 
 #: Each registered code that more than one reader refuses under, with its check and every reader its meaning names.
 _REFUSING_READERS = {
-    "principals_missing": ("identity.principals", ("decision record reader", "gateway's call stage",
-                                                   "deferred-work dispatch", "mesh write gate")),
+    "principals_missing": ("identity.principals", ("decision record writer", "decision record reader",
+                                                   "gateway's call stage", "deferred-work dispatch",
+                                                   "mesh write gate")),
     "principals_differ_from_permit": ("journal.verify", ("later record of a permit", "mesh write gate")),
     "authority_chain_violation": ("mesh.route", ("router refuses a delivery", "tool gate refuses a tool call")),
 }  # fmt: skip

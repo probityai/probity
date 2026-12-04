@@ -3635,7 +3635,7 @@
   {
    "code": "principals_missing",
    "check": "identity.principals",
-   "meaning": "principals are missing where a reader requires them: the decision record reader refuses a decision record that carries no principals block where the identity profile requires one; the gateway's call stage refuses, on a tenant that checks identity, a call that carries no verified principals; the deferred-work dispatch refuses deferred work that carries no principals; and the mesh write gate refuses, on a run that checks delegation, an agent's write that names no verified principals",
+   "meaning": "principals are missing where a reader requires them: the decision record writer refuses to sign, and the decision record reader refuses to read, a decision record that carries no principals block where the identity profile requires one; the gateway's call stage refuses, on a tenant that checks identity, a call that carries no verified principals; the deferred-work dispatch refuses, on a worker that pins a principals gate, deferred work that carries no principals; and the mesh write gate refuses, on a run that checks delegation, an agent's write that names no verified principals",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_missing"
   },
   {
