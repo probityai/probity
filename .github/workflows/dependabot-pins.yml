@@ -36,7 +36,7 @@ jobs:
         run: |
           echo "::error::PIN_REFRESH_APP_CLIENT_ID is not set; a push with the Actions token would start no checks on the pull request"
           exit 2
-      - uses: actions/create-github-app-token@64ab729a6294000f5aa4a4bc0b73d1f32bc45510 # v3.3.0
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
         id: app
         with:
           client-id: ${{ vars.PIN_REFRESH_APP_CLIENT_ID }}
