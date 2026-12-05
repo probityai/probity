@@ -223,7 +223,9 @@ def main(clone: Path, out: Path | None) -> None:
     head = subprocess.run(["git", "-C", str(clone), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
     if head != PINNED_COMMIT:
         raise SystemExit(f"{clone} is at {head}, not the pinned {PINNED_COMMIT}")
-    cases, excluded, files = [], Counter(), {}
+    cases: list[dict[str, Any]] = []
+    excluded: Counter[str] = Counter()
+    files: dict[str, int] = {}
     for path in sorted((clone / DATA).glob("*.textproto")):
         fields, _ = parse_message(tokens(path.read_text(encoding="utf-8")), 0, None)
         kept = 0

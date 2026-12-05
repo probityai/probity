@@ -14,6 +14,7 @@ from __future__ import annotations
 import json
 from collections import Counter
 from pathlib import Path
+from typing import Any
 
 import pytest
 from probity_records.celexpr import holds
@@ -37,7 +38,7 @@ def test_every_exclusion_names_its_reason_and_count() -> None:
 
 
 @pytest.mark.parametrize("case", CASES, ids=lambda c: c["id"])
-def test_python_gives_its_recorded_answer(case: dict) -> None:
+def test_python_gives_its_recorded_answer(case: dict[str, Any]) -> None:
     assert holds(case["expr"], {}) is case["python"]
 
 
