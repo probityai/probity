@@ -75,8 +75,12 @@ def walk_lists(
         return [(path, document)]
     found: list[tuple[ListPath, list[object]]] = []
     if isinstance(document, dict):
-        for name, value in document.items():
-            found.extend(walk_lists(value, (*path, name)))
+        # Member names in UTF-16 code unit order, which is JavaScript's own sort: neither runtime's iteration
+        # order (Python keeps file order, JavaScript puts integer-like names first) decides the order of codes.
+        for name in sorted(
+            document, key=lambda n: n.encode("utf-16-be", "surrogatepass")
+        ):
+            found.extend(walk_lists(document[name], (*path, name)))
     return found
 
 
@@ -204,7 +208,7 @@ ATTACK_SET = cast(
 def test_the_attack_file_is_read_whole() -> None:
     assert {k: len(v) for k, v in ATTACK_SET.items()} == {
         "case_lists": 23,
-        "documents": 17,
+        "documents": 18,
         "tables": 14,
     }
     families = {

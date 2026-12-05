@@ -19,7 +19,7 @@ type Attack = { id: string; family: string; description: string; expected: strin
 const ATTACKS = loadTable(join(VECTORS, "case_list_attacks.json")) as { case_lists: Attack[]; documents: Attack[]; tables: Attack[] };
 
 test("the attack file is read whole", () => {
-  assert.deepEqual(Object.fromEntries(Object.entries(ATTACKS).map(([k, v]) => [k, v.length])), { case_lists: 23, documents: 17, tables: 14 });
+  assert.deepEqual(Object.fromEntries(Object.entries(ATTACKS).map(([k, v]) => [k, v.length])), { case_lists: 23, documents: 18, tables: 14 });
   const families = new Set(Object.values(ATTACKS).flat().map((a) => a.family));
   for (const f of ["A1", "A2", "A3", "A4", "A5", "A7", "A8", "A9", "A10"]) assert.ok(families.has(f), f);
   for (const section of Object.values(ATTACKS)) assert.deepEqual(checkCaseList(section, "id"), [], "attack ids are unique and present");

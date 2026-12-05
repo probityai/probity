@@ -40,7 +40,19 @@ _TOKEN = re.compile(
     |(?P<ident>-?[A-Za-z_][A-Za-z_0-9]*)|(?P<ext>\[[^\]]*\](?=\s*[{:]))|(?P<punct>[{}\[\]:,;<>])""",
     re.VERBOSE,
 )
-_SIMPLE = {"n": 10, "r": 13, "t": 9, "a": 7, "b": 8, "f": 12, "v": 11, "\\": 92, "'": 39, '"': 34, "?": 63}
+_SIMPLE = {
+    "n": 10,
+    "r": 13,
+    "t": 9,
+    "a": 7,
+    "b": 8,
+    "f": 12,
+    "v": 11,
+    "\\": 92,
+    "'": 39,
+    '"': 34,
+    "?": 63,
+}
 
 
 def _unescape(literal: str) -> bytes:
@@ -60,7 +72,9 @@ def _unescape(literal: str) -> bytes:
             i += 2 + len(m.group())
         elif body[i + 1] in "uU":
             n = 4 if body[i + 1] == "u" else 8
-            out += chr(int(body[i + 2 : i + 2 + n], 16)).encode("utf-8", "surrogatepass")
+            out += chr(int(body[i + 2 : i + 2 + n], 16)).encode(
+                "utf-8", "surrogatepass"
+            )
             i += 2 + n
         else:
             m = re.match(r"[0-7]{1,3}", body[i + 1 :])
@@ -82,7 +96,9 @@ def tokens(text: str) -> list[tuple[str, str]]:
     return out
 
 
-def parse_message(toks: list[tuple[str, str]], at: int, closer: str | None) -> tuple[list[tuple[str, Any]], int]:
+def parse_message(
+    toks: list[tuple[str, str]], at: int, closer: str | None
+) -> tuple[list[tuple[str, Any]], int]:
     """The fields of a message as (name, value) pairs in order; a scalar is a str (ident), int, float, bytes (string
     literals, adjacent ones joined) and a message is a list of pairs."""
     fields: list[tuple[str, Any]] = []
@@ -147,7 +163,7 @@ class Unstatable(Exception):
 
 def literal(msg: list[tuple[str, Any]]) -> tuple[str, bool]:
     """The CEL literal of a conformance Value message, and whether it is a scalar."""
-    (kind, val), = msg
+    ((kind, val),) = msg
     if kind == "int64_value":
         return (f"({val})" if val < 0 else str(val)), True
     if kind == "uint64_value":
@@ -181,25 +197,48 @@ def literal(msg: list[tuple[str, Any]]) -> tuple[str, bool]:
 
 def _string(text: str) -> str:
     esc = {'"': '\\"', "\\": "\\\\", "\n": "\\n", "\r": "\\r", "\t": "\\t"}
-    return '"' + "".join(esc.get(c, f"\\u{ord(c):04x}" if ord(c) < 32 or ord(c) == 127 else c) for c in text) + '"'
+    return (
+        '"'
+        + "".join(
+            esc.get(c, f"\\u{ord(c):04x}" if ord(c) < 32 or ord(c) == 127 else c)
+            for c in text
+        )
+        + '"'
+    )
 
 
 def case(test: list[tuple[str, Any]]) -> dict[str, Any]:
     """The vector of one conformance test, or Unstatable."""
-    for field, why in (("container", "a container"), ("type_env", "a type environment"), ("bindings", "variable bindings"),
-                       ("check_only", "a check-only test"), ("disable_macros", "macros off"), ("locals", "local bindings")):
+    for field, why in (
+        ("container", "a container"),
+        ("type_env", "a type environment"),
+        ("bindings", "variable bindings"),
+        ("check_only", "a check-only test"),
+        ("disable_macros", "macros off"),
+        ("locals", "local bindings"),
+    ):
         if get(test, field):
             raise Unstatable(why)
     expr = get(test, "expr")[0].decode("utf-8")
     if get(test, "eval_error") or get(test, "any_eval_errors"):
-        return {"expr": f"[({expr})].size() == 1", "expected": False, "spec": "evaluation error"}
+        return {
+            "expr": f"[({expr})].size() == 1",
+            "expected": False,
+            "spec": "evaluation error",
+        }
     if get(test, "unknown") or get(test, "any_unknowns"):
         raise Unstatable("an unknown result")
     values = get(test, "value")
     if len(values) != 1:
-        raise Unstatable("a typed result or no value" if not values else "several values")
+        raise Unstatable(
+            "a typed result or no value" if not values else "several values"
+        )
     text, scalar = literal(values[0])
-    compare = f"type({expr}) == type({text}) && ({expr}) == {text}" if scalar and text != "null" else f"({expr}) == {text}"
+    compare = (
+        f"type({expr}) == type({text}) && ({expr}) == {text}"
+        if scalar and text != "null"
+        else f"({expr}) == {text}"
+    )
     return {"expr": compare, "expected": True, "spec": "value"}
 
 
@@ -212,15 +251,34 @@ def answer(cases: list[dict[str, Any]]) -> None:
 
     node = Path(__file__).resolve().parents[3] / "node" / "probity-records-verify"
     asked = json.dumps([{"id": c["id"], "expr": c["expr"]} for c in cases])
-    ts = json.loads(subprocess.run(["node", "test/cel-answers.ts"], cwd=node, input=asked, capture_output=True, text=True,
-                                   check=True).stdout)
+    ts = json.loads(
+        subprocess.run(
+            ["node", "test/cel-answers.ts"],
+            cwd=node,
+            input=asked,
+            capture_output=True,
+            text=True,
+            check=True,
+        ).stdout
+    )
     for c in cases:
         c["python"], c["ts"] = holds(c["expr"], {}), ts[c["id"]]
-        c["class"] = "split" if c["python"] != c["ts"] else "agree" if c["python"] == c["expected"] else "outside"
+        c["class"] = (
+            "split"
+            if c["python"] != c["ts"]
+            else "agree"
+            if c["python"] == c["expected"]
+            else "outside"
+        )
 
 
 def main(clone: Path, out: Path | None) -> None:
-    head = subprocess.run(["git", "-C", str(clone), "rev-parse", "HEAD"], capture_output=True, text=True, check=True).stdout.strip()
+    head = subprocess.run(
+        ["git", "-C", str(clone), "rev-parse", "HEAD"],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.strip()
     if head != PINNED_COMMIT:
         raise SystemExit(f"{clone} is at {head}, not the pinned {PINNED_COMMIT}")
     cases: list[dict[str, Any]] = []
@@ -251,7 +309,13 @@ def main(clone: Path, out: Path | None) -> None:
         "cases": cases,
     }
     text = json.dumps(document, indent=2, sort_keys=True) + "\n"
-    (out or Path(__file__).resolve().parents[1] / "vectors" / "shared" / "cel_conformance.json").write_text(text)
+    (
+        out
+        or Path(__file__).resolve().parents[1]
+        / "vectors"
+        / "shared"
+        / "cel_conformance.json"
+    ).write_text(text)
     print(f"{len(cases)} cases, {sum(excluded.values())} excluded")
 
 
@@ -270,4 +334,6 @@ if __name__ == "__main__":
     elif sys.argv[1] == "record":
         record(Path(sys.argv[2]))
     else:
-        raise SystemExit("usage: make_cel_conformance_vectors.py cut <clone> [out] | record <file>")
+        raise SystemExit(
+            "usage: make_cel_conformance_vectors.py cut <clone> [out] | record <file>"
+        )

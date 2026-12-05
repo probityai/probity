@@ -803,6 +803,38 @@
    ]
   },
   {
+   "id": "DO18",
+   "family": "second-reader",
+   "description": "integer-like member names: both twins walk members in sorted order, not each runtime's own order",
+   "name": "f.json",
+   "document": {
+    "b": [
+     {
+      "id": "x"
+     }
+    ],
+    "10": [
+     {
+      "id": "x"
+     }
+    ],
+    "2": [
+     {
+      "id": "x"
+     }
+    ]
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"10\"]",
+    "unclassified:[\"2\"]",
+    "unclassified:[\"b\"]"
+   ]
+  },
+  {
    "id": "DO17",
    "family": "order",
    "description": "two lists in one file, one of them repeating ids",

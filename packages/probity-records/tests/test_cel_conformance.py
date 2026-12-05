@@ -19,7 +19,9 @@ from typing import Any
 import pytest
 from probity_records.celexpr import holds
 
-PATH = Path(__file__).resolve().parents[1] / "vectors" / "shared" / "cel_conformance.json"
+PATH = (
+    Path(__file__).resolve().parents[1] / "vectors" / "shared" / "cel_conformance.json"
+)
 PINNED_COMMIT = "549243b8796f7256d9a454c07c5faf0de220d850"
 DOCUMENT = json.loads(PATH.read_text())
 CASES = DOCUMENT["cases"]
@@ -28,12 +30,16 @@ CASES = DOCUMENT["cases"]
 def test_the_file_names_the_commit_it_was_cut_from() -> None:
     assert DOCUMENT["commit"] == PINNED_COMMIT
     assert DOCUMENT["source"] == "https://github.com/cel-expr/cel-conformance"
-    assert len(CASES) >= 1500, "the read path works: a short file would report no deviation"
+    assert len(CASES) >= 1500, (
+        "the read path works: a short file would report no deviation"
+    )
     assert sum(DOCUMENT["kept"].values()) == len(CASES)
 
 
 def test_every_exclusion_names_its_reason_and_count() -> None:
-    assert DOCUMENT["excluded"], "the cut excludes the tests the grant environment cannot state"
+    assert DOCUMENT["excluded"], (
+        "the cut excludes the tests the grant environment cannot state"
+    )
     assert all(": " in key and n > 0 for key, n in DOCUMENT["excluded"].items())
 
 
@@ -44,7 +50,13 @@ def test_python_gives_its_recorded_answer(case: dict[str, Any]) -> None:
 
 def test_each_case_class_follows_from_its_answers() -> None:
     for c in CASES:
-        derived = "split" if c["python"] != c["ts"] else "agree" if c["python"] == c["expected"] else "outside"
+        derived = (
+            "split"
+            if c["python"] != c["ts"]
+            else "agree"
+            if c["python"] == c["expected"]
+            else "outside"
+        )
         assert c["class"] == derived, c["id"]
 
 

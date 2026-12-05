@@ -40,7 +40,8 @@ export function loadTable(path: string): Table {
 export function walkLists(document: unknown, path: ListPath = []): Array<[ListPath, unknown[]]> {
   if (Array.isArray(document)) return [[path, document]];
   const found: Array<[ListPath, unknown[]]> = [];
-  if (isObject(document)) for (const [name, value] of Object.entries(document)) found.push(...walkLists(value, [...path, name]));
+  // Member names in UTF-16 code unit order (the default sort): Object.entries would put integer-like names first, Python keeps file order.
+  if (isObject(document)) for (const name of Object.keys(document).sort()) found.push(...walkLists(document[name], [...path, name]));
   return found;
 }
 
