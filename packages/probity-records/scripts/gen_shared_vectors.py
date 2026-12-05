@@ -24,8 +24,10 @@ import hashlib
 import json
 import sys
 import tempfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from probity_records import (
@@ -182,9 +184,12 @@ def grant_case(
     intent_grant: str | None = None,
     ctx: dict | None = None,
     possession: list[dict | None] | None = None,
+    argsb64: Callable[[str], Any] | None = None,
 ) -> Journal:
     """One authorize and one intent record per call. Each allow carries the proof it rested on: by default a DPoP
-    proof of its own by the leaf grant's key (``SUB``), else ``possession[n]``, where None leaves the member out."""
+    proof of its own by the leaf grant's key (``SUB``), else ``possession[n]``, where None leaves the member out.
+    ``argsb64`` rewrites the ``argsB64`` member each allow carries, from the canonical spelling to the spelling the
+    gate signs: the vectors that pin the one strict reader of that member (a result of ``MISSING`` drops it)."""
     j = Journal(directory, GATE, clock=recording_clock())
     for n, args in enumerate(calls):
         pid = permit_id("p", f"c{n}", args_sha256(args))
@@ -207,11 +212,14 @@ def grant_case(
                 phase="authorize",
                 decision="allow",
                 reason=GRANT_ALLOW,
-                authority=evidence_with(
-                    grants,
-                    args,
-                    ctx or CTX,
-                    possession[n] if possession else dpop_use(f"proof-c{n}"),
+                authority=_respell_args(
+                    evidence_with(
+                        grants,
+                        args,
+                        ctx or CTX,
+                        possession[n] if possession else dpop_use(f"proof-c{n}"),
+                    ),
+                    argsb64,
                 ),
                 grant_digest=digest,
                 **common,
@@ -226,6 +234,43 @@ def grant_case(
             ),
         )
     return j
+
+
+_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
+def _stray_low_bits(spelling: str) -> str:
+    """The same bytes with a spare bit of the last digit set: a spelling RFC 4648 section 3.5 lets a decoder refuse
+    and the lenient decoders of both languages accept."""
+    pad = len(spelling) - len(spelling.rstrip("="))
+    assert pad, "a spelling with no padding has no spare bits"
+    at = len(spelling) - pad - 1
+    return spelling[:at] + _B64[_B64.index(spelling[at]) ^ 1] + spelling[at + 1 :]
+
+
+def _url_safe(spelling: str) -> str:
+    assert "+" in spelling or "/" in spelling, "a spelling with neither + nor / reads the same in both alphabets"
+    return spelling.replace("+", "-").replace("/", "_")
+
+
+def _inside(text: str, at: int = 20) -> Callable[[str], str]:
+    return lambda spelling: spelling[:at] + text + spelling[at:]
+
+
+MISSING = object()
+
+
+def _respell_args(evidence: dict, argsb64: Callable[[str], Any] | None) -> dict:
+    """``evidence`` with its ``argsB64`` member replaced by ``argsb64(canonical spelling)``, or dropped when that is
+    ``MISSING``; unchanged when ``argsb64`` is None."""
+    if argsb64 is None:
+        return evidence
+    spelled = argsb64(evidence["argsB64"])
+    if spelled is MISSING:
+        del evidence["argsB64"]
+    else:
+        evidence["argsB64"] = spelled
+    return evidence
 
 
 def autonomous_case(
@@ -3088,6 +3133,7 @@ def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     usd = {"amount_cents": 3500, "currency": "USD", "note": "ticket-9"}
     eur = {"amount_cents": 2000, "currency": "EUR", "note": None}
+    slashed = {"amount_cents": 3500, "currency": "USD", "note": "ticket-?"}  # its base64 holds '/', and one '=' pads it
     deputy = sign_deputy(
         QKEYS["bob"],
         delegator="bob",
@@ -3237,6 +3283,66 @@ def main(out: Path) -> None:
                 "GV18",
                 "an allow whose mTLS possession record names the certificate the grant's cnf confirms",
                 lambda d: grant_case(d, mtls_chain(), [usd], possession=[mtls_use()]),
+            ),
+            (
+                "GV19",
+                "an allow whose argsB64 is the canonical padded spelling of arguments that write '/' in base64: held",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s),
+            ),
+            (
+                "GV20",
+                "an allow whose argsB64 is the canonical spelling with its padding removed",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s.rstrip("=")),
+            ),
+            (
+                "GV21",
+                "an allow whose argsB64 decodes to the same bytes but sets a spare bit of its last digit",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=_stray_low_bits),
+            ),
+            (
+                "GV22",
+                "an allow whose argsB64 is written in the URL-safe alphabet",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=_url_safe),
+            ),
+            (
+                "GV23",
+                "an allow whose argsB64 holds a newline inside the text, as MIME base64 wraps",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=_inside("\n")),
+            ),
+            (
+                "GV24",
+                "an allow whose argsB64 ends in a newline",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s + "\n"),
+            ),
+            (
+                "GV25",
+                "an allow whose argsB64 begins with a space",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: " " + s),
+            ),
+            (
+                "GV26",
+                "an allow whose argsB64 carries one padding character too many",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s + "="),
+            ),
+            (
+                "GV27",
+                "an allow with no argsB64 member, which reads as a call with no arguments",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: MISSING),
+            ),
+            (
+                "GV28",
+                "an allow whose argsB64 is the empty string, which reads as a call with no arguments",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: ""),
+            ),
+            (
+                "GV29",
+                "an allow whose argsB64 is null",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: None),
+            ),
+            (
+                "GV30",
+                "an allow whose argsB64 is a number",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: 7),
             ),
         ],
         "quorum": [
