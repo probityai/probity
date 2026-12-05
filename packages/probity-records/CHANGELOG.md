@@ -123,6 +123,11 @@
   - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
     `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
     `passport_receipt_type_unexpected`.
+- **Two refusal meanings read more exactly.** `credential_header_repeated` now says the gateway holds the repeated
+  header back as a credential, proof or stamp, which is what the guard checks (it also covers `Cookie`, `X-Api-Key`
+  and the client's stamp fields, from which the gateway reads no credential). `peer_forwarded_wrong_credentials`
+  now says it also covers a credential line outside printable ASCII and HTAB, which no signer signs, so a header
+  presented with one was signed over other lines. Only the `meaning` text changes; no code, check or URI changes.
 
 ## 0.16.0 (2026-12-01)
 
