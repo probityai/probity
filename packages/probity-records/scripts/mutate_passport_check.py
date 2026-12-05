@@ -97,10 +97,10 @@ MUTANTS: list[tuple[str, str]] = [
     # The four guards the r4 verification found no test for (X16, X17, X18, X20).
     (r'[ \t]*+(?:,|\Z)', r'[ \t]*+(?:,|$)'),  # X16: $ matches before a final line feed; the loop never ends
     (r'\x5d-\x7e\x80-\xff]|', r'\x5d-\x7e\x80-\U0010ffff]|'),  # X17: quoted text above Latin-1
-    ('        if reuse:\n            return "passport_check_not_reusable"  # applied once, to the request it answered\n'
-     '        if got.age:\n            return "passport_check_stale"',
-     '        if got.age:\n            return "passport_check_stale"\n'
-     '        if reuse:\n            return "passport_check_not_reusable"  # applied once, to the request it answered'),  # X18
+    (('        if reuse:\n            return "passport_check_not_reusable"  # applied once, to the request it answered\n'
+      '        if got.age:\n            return "passport_check_stale"'),
+     ('        if got.age:\n            return "passport_check_stale"\n'
+      '        if reuse:\n            return "passport_check_not_reusable"  # applied once, to the request it answered')),  # X18
     ('if held is not None and obs.answered_by != held.issuer:',
      'if held is not None and "subject" in obs.asked and obs.answered_by != held.issuer:'),  # X20
 ]

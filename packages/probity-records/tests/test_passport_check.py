@@ -817,13 +817,14 @@ def _held(**changes: Any) -> pc.Held:
     return pc.Held(**{**{f: getattr(base, f) for f in pc.Held.__dataclass_fields__}, **changes})
 
 
-_ANY = (None, "x", "13", NAN, INF, -1, 1.5, True, {}, [], 2**53)
+_ANY: tuple[Any, ...] = (None, "x", "13", NAN, INF, -1, 1.5, True, {}, [], 2**53)
+_BAD_SUBJECTS: tuple[Any, ...] = (5, NAN, INF, [], {}, True, "\ud800")
 _BAD_APPLIED_MEMBERS = (
     [("revoked", v) for v in _ANY if v is not True] + [("revoked", "true"), ("revoked", 1), ("revoked", 0)]
     + [("revoked_scopes", v) for v in _ANY if v != []] + [("revoked_scopes", ""), ("revoked_scopes", 0)]
     + [(m, v) for m in ("min_required_revision", "state_version") for v in _ANY]
     + [("evaluated_at", v) for v in _ANY] + [("evaluated_at", "not a time"), ("evaluated_at", "2026-10-15T14:03:11")]
-    + [("subject", v) for v in (5, NAN, INF, [], {}, True, "\ud800")])  # fmt: skip
+    + [("subject", v) for v in _BAD_SUBJECTS])  # fmt: skip
 
 
 @pytest.mark.parametrize(("member", "value"), _BAD_APPLIED_MEMBERS)
@@ -910,8 +911,9 @@ def test_a_nan_clock_cannot_make_an_answer_fresh() -> None:
 
 
 def test_the_rule_given_something_that_is_not_an_observation_denies() -> None:
-    for junk in (None, "obs", {}, 5):
-        assert pc.decide(junk) == pc.Decision("deny", "passport_check_observation_invalid")  # type: ignore[arg-type]
+    junks: tuple[Any, ...] = (None, "obs", {}, 5)
+    for junk in junks:
+        assert pc.decide(junk) == pc.Decision("deny", "passport_check_observation_invalid")
 
 
 def test_a_valid_observation_is_valid_and_an_unanswered_one_too() -> None:
@@ -1117,7 +1119,7 @@ def test_a_retained_answer_from_another_issuer_is_ignored_when_no_passport_is_he
 
 @pytest.mark.parametrize("issuer", ["HTTPS://ISSUER.EXAMPLE.COM", "https://Issuer.example.com",
                                     "https://issuer.example.com/", "https://issuer.example.com ",
-                                    "https://issuer.example.com​"])
+                                    "https://issuer.example.com\u200b"])
 def test_the_retained_issuer_is_compared_exactly(issuer: str) -> None:
     """Code-point equality, as for the new answer's issuer: no case folding, no URL normalisation."""
     older = pv.retained(pv.answer(state_version=13), issuer=issuer)

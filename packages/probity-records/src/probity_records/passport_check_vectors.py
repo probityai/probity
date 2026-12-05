@@ -140,7 +140,7 @@ def _case(vid: str, description: str, env: dict[str, Any], expected: dict[str, A
 
 
 def _with(pred: dict[str, Any], path: tuple[str, ...], value: Any) -> dict[str, Any]:
-    out = json.loads(json.dumps(pred))
+    out: dict[str, Any] = json.loads(json.dumps(pred))
     node = out
     for key in path[:-1]:
         node = node[key]
