@@ -21,6 +21,7 @@ from __future__ import annotations
 
 import copy
 import json
+import math
 import os
 from collections.abc import Callable
 from pathlib import Path
@@ -34,6 +35,10 @@ TABLE = VECTORS / "case_lists.json"
 ATTACKS = VECTORS / "case_list_attacks.json"
 
 ListPath = tuple[str, ...]
+
+# U+FF61 sorts before U+1F600 by code point and after it by UTF-16 code unit (U+1F600 is the pair D83D DE00).
+FF61 = "\N{HALFWIDTH IDEOGRAPHIC FULL STOP}"
+GRIN = "\N{GRINNING FACE}"
 
 
 def path_text(path: ListPath) -> str:
@@ -208,8 +213,9 @@ ATTACK_SET = cast(
 def test_the_attack_file_is_read_whole() -> None:
     assert {k: len(v) for k, v in ATTACK_SET.items()} == {
         "case_lists": 23,
-        "documents": 18,
-        "tables": 14,
+        "documents": 25,
+        "tables": 17,
+        "corpora": 4,
     }
     families = {
         cast("str", a["family"]) for section in ATTACK_SET.values() for a in section
@@ -246,6 +252,14 @@ def test_document_attacks(attack: dict[str, object]) -> None:
 )
 def test_table_attacks(attack: dict[str, object]) -> None:
     assert check_table(attack["table"]) == attack["expected"], attack["description"]
+
+
+@pytest.mark.parametrize(
+    "attack", ATTACK_SET["corpora"], ids=lambda a: cast("str", a["id"])
+)
+def test_corpus_attacks(attack: dict[str, object]) -> None:
+    got = check_corpus(cast("dict[str, object]", attack["documents"]), attack["table"])
+    assert got == attack["expected"], attack["description"]
 
 
 def test_the_old_check_missed_the_ids_stripped_list() -> None:
@@ -321,6 +335,150 @@ def test_a_malformed_table_fails_the_load(tmp_path: Path) -> None:
     (tmp_path / "t.json").write_bytes(b'{"cases": [')
     with pytest.raises(json.JSONDecodeError):
         load_table(tmp_path / "t.json")
+
+
+@pytest.mark.parametrize("raw", [b"\xff", b"\xed\xa0\x80", b"\xc0\x80"])
+def test_a_file_name_that_is_not_utf8_fails_the_load(
+    tmp_path: Path, raw: bytes
+) -> None:
+    """Python lists such a name as surrogate escapes and Node as U+FFFD (then cannot open it): both twins refuse
+    the directory by name. The test needs a file system that keeps raw bytes in names (Linux)."""
+    (tmp_path / "ok.json").write_bytes(b"[]")
+    Path(os.fsdecode(os.fsencode(tmp_path) + b"/" + raw + b".json")).write_bytes(b"[]")
+    with pytest.raises(ValueError, match="is not a UTF-8 file name"):
+        load_documents(tmp_path)
+
+
+def test_the_loader_names_files_in_utf16_order(tmp_path: Path) -> None:
+    files = {f"{FF61}.json": b"[]", f"{GRIN}.json": b"[]"}
+    assert list(load_documents(_directory(tmp_path, files))) == [
+        f"{GRIN}.json",
+        f"{FF61}.json",
+    ]
+
+
+# The number model: every JSON number is an IEEE double, as in JavaScript. No number value is compared.
+
+
+def _integers(document: object) -> list[int]:
+    """Every int (not bool) in a parsed document, found without recursion."""
+    found: list[int] = []
+    stack = [document]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, dict):
+            stack.extend(node.values())
+        elif isinstance(node, list):
+            stack.extend(node)
+        elif isinstance(node, int) and not isinstance(node, bool):
+            found.append(node)
+    return found
+
+
+def test_every_number_is_read_as_a_double() -> None:
+    numbers = cast("list[object]", parse(b"[1, 2.5, -0, 9007199254740993]"))
+    assert [type(n) for n in numbers] == [float, float, float, float]
+
+
+@pytest.mark.parametrize("name", ["attack file", "corpus", "table"])
+def test_no_file_both_twins_read_holds_an_integer(name: str) -> None:
+    loaded = {"attack file": ATTACK_SET, "corpus": REAL, "table": REAL_TABLE}[name]
+    assert _integers(loaded) == []
+
+
+def test_a_five_thousand_digit_integer_loads_as_a_double(tmp_path: Path) -> None:
+    """Python's own int parse refuses more than 4300 digits and JavaScript reads the number as Infinity: the
+    two twins gave different verdicts on one file until both read doubles."""
+    raw = b'[{"id":"a","v":' + b"1" * 5000 + b"}]"
+    loaded = load_documents(_directory(tmp_path, {"a.json": raw}))
+    assert loaded == {"a.json": [{"id": "a", "v": math.inf}]}
+
+
+def test_a_number_beyond_a_double_loads_as_infinity(tmp_path: Path) -> None:
+    loaded = load_documents(_directory(tmp_path, {"a.json": b'[{"id":"a","v":1e400}]'}))
+    assert loaded == {"a.json": [{"id": "a", "v": math.inf}]}
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_a_non_json_constant_in_the_attack_file_fails_the_load(
+    tmp_path: Path, constant: str
+) -> None:
+    """The attack file is read by the same loader as the table and the corpus: it never takes a constant JSON lacks."""
+    text = f'{{"case_lists":[{constant}],"documents":[],"tables":[],"corpora":[]}}'
+    (tmp_path / "attacks.json").write_bytes(text.encode())
+    with pytest.raises(ValueError, match="not JSON"):
+        load_table(tmp_path / "attacks.json")
+
+
+# The depth cap: a document with more than 128 nested containers (the top-level one is 1) is refused by the loader.
+
+
+def _chain(depth: int, shape: str) -> bytes:
+    """A document of exactly ``depth`` nested containers: all lists, all objects, or alternating."""
+    opens: list[bytes] = []
+    closes: list[bytes] = []
+    for n in range(depth):
+        if shape == "lists" or (shape == "mixed" and (depth - 1 - n) % 2 == 0):
+            opens.append(b"[")
+            closes.append(b"]")
+        elif n == depth - 1:
+            opens.append(b"{")
+            closes.append(b"}")
+        else:
+            opens.append(b'{"a":')
+            closes.append(b"}")
+    return b"".join(opens) + b"".join(reversed(closes))
+
+
+def _refused(call: Callable[[], object]) -> None:
+    """The call raises. The contract does not name the class: json and UTF-8 errors are ValueErrors, and a parser
+    that runs out of stack on extreme depth raises RecursionError."""
+    with pytest.raises((ValueError, RecursionError)):
+        call()
+
+
+@pytest.mark.parametrize("shape", ["lists", "objects", "mixed"])
+def test_a_document_at_the_depth_cap_loads(shape: str) -> None:
+    assert parse(_chain(128, shape)) is not None
+
+
+@pytest.mark.parametrize("shape", ["lists", "objects", "mixed"])
+def test_a_document_one_level_over_the_depth_cap_is_refused(shape: str) -> None:
+    _refused(lambda: parse(_chain(129, shape)))
+
+
+@pytest.mark.parametrize("shape", ["lists", "objects"])
+def test_a_document_far_over_the_depth_cap_is_refused(shape: str) -> None:
+    _refused(lambda: parse(_chain(100000, shape)))
+
+
+def test_a_file_over_the_depth_cap_fails_the_load(tmp_path: Path) -> None:
+    _refused(
+        lambda: load_documents(_directory(tmp_path, {"a.json": _chain(129, "lists")}))
+    )
+
+
+def test_a_document_at_the_depth_cap_is_walked_in_one_piece() -> None:
+    """The deepest list a loadable document can hold: 127 objects and the list make 128 containers."""
+    document: object = []
+    for _ in range(127):
+        document = {"a": document}
+    table = {"cases": [], "not_cases": [{"file": "f.json", "path": ["a"] * 127}]}
+    loaded = parse(json.dumps(document).encode())
+    assert check_document("f.json", loaded, table) == []
+
+
+# Path text: ASCII, with every UTF-16 code unit from U+007F written as a lower-case escape.
+
+
+def test_path_text_is_ascii_for_every_code_unit() -> None:
+    backslash = chr(92)
+    for unit in range(0x10000):
+        text = path_text((chr(unit),))
+        assert text.isascii(), unit
+        assert json.loads(text) == [chr(unit)], unit
+        if unit >= 0x7F:
+            assert text == f'["{backslash}u{unit:04x}"]', unit
 
 
 def test_an_empty_directory_reports_every_table_file_absent(tmp_path: Path) -> None:

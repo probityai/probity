@@ -876,6 +876,141 @@
    "expected": [
     "[\"b\"] duplicate_key:0:1"
    ]
+  },
+  {
+   "id": "DO19",
+   "family": "encoding",
+   "description": "a lone surrogate member name is escaped in the path, not written raw",
+   "name": "f.json",
+   "document": {
+    "\ud800": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\ud800\"]"
+   ]
+  },
+  {
+   "id": "DO20",
+   "family": "encoding",
+   "description": "a member name above U+007F is escaped in the path",
+   "name": "f.json",
+   "document": {
+    "\u00e9": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\u00e9\"]"
+   ]
+  },
+  {
+   "id": "DO21",
+   "family": "encoding",
+   "description": "DEL (U+007F) is escaped in the path, as Python's ensure_ascii does",
+   "name": "f.json",
+   "document": {
+    "\u007f": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\u007f\"]"
+   ]
+  },
+  {
+   "id": "DO22",
+   "family": "encoding",
+   "description": "a character outside the BMP is a lower-case surrogate pair in the path",
+   "name": "f.json",
+   "document": {
+    "\ud83d\ude00": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\ud83d\\ude00\"]"
+   ]
+  },
+  {
+   "id": "DO23",
+   "family": "order",
+   "description": "member names U+FF61 and U+1F600 are walked in UTF-16 code unit order, not code point order",
+   "name": "f.json",
+   "document": {
+    "\uff61": [],
+    "\ud83d\ude00": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\ud83d\\ude00\"]",
+    "unclassified:[\"\\uff61\"]"
+   ]
+  },
+  {
+   "id": "DO24",
+   "family": "encoding",
+   "description": "a case-list problem carries the same escaped path",
+   "name": "f.json",
+   "document": {
+    "\u00e9": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "a"
+     }
+    ]
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "[\"\\u00e9\"] duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "DO25",
+   "family": "encoding",
+   "description": "a table path the walk did not find carries the same escaped path",
+   "name": "f.json",
+   "document": {},
+   "table": {
+    "cases": [],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9",
+       "\ud83d\ude00"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    "not_found:[\"\\u00e9\",\"\\ud83d\\ude00\"]"
+   ]
   }
  ],
  "tables": [
@@ -1131,6 +1266,158 @@
    "expected": [
     "table:bad_entry:cases:0"
    ]
+  },
+  {
+   "id": "TB15",
+   "family": "second-reader",
+   "description": "one member named by the two section names joined with a comma is not the two sections",
+   "table": {
+    "cases,not_cases": []
+   },
+   "expected": [
+    "table:shape"
+   ]
+  },
+  {
+   "id": "TB16",
+   "family": "second-reader",
+   "description": "one member named by the three entry fields joined with commas is not the three fields",
+   "table": {
+    "cases": [
+     {
+      "file,path,key": "x"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB17",
+   "family": "encoding",
+   "description": "a repeated entry carries the same escaped path",
+   "table": {
+    "cases": [],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9"
+      ]
+     },
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    "table:duplicate:f.json:[\"\\u00e9\"]"
+   ]
+  }
+ ],
+ "corpora": [
+  {
+   "id": "CO01",
+   "family": "order",
+   "description": "files U+FF61 and U+1F600 are checked in UTF-16 code unit order, not code point order",
+   "documents": {
+    "\uff61.json": [],
+    "\ud83d\ude00.json": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "\ud83d\ude00.json unclassified:[]",
+    "\uff61.json unclassified:[]"
+   ]
+  },
+  {
+   "id": "CO02",
+   "family": "order",
+   "description": "table files the corpus lacks are reported in UTF-16 code unit order",
+   "documents": {},
+   "table": {
+    "cases": [
+     {
+      "file": "\uff61.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": [
+     {
+      "file": "\ud83d\ude00.json",
+      "path": []
+     }
+    ]
+   },
+   "expected": [
+    "\ud83d\ude00.json absent",
+    "\uff61.json absent"
+   ]
+  },
+  {
+   "id": "CO03",
+   "family": "order",
+   "description": "digits, upper case and lower case sort by code unit, not by number or locale",
+   "documents": {
+    "a.json": [],
+    "B.json": [],
+    "10.json": [],
+    "2.json": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "10.json unclassified:[]",
+    "2.json unclassified:[]",
+    "B.json unclassified:[]",
+    "a.json unclassified:[]"
+   ]
+  },
+  {
+   "id": "CO04",
+   "family": "A1",
+   "description": "a corpus whose lists are all classified and valid",
+   "documents": {
+    "a.json": [
+     {
+      "id": "x"
+     }
+    ],
+    "b.json": {
+     "keys": [
+      "k"
+     ]
+    }
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "a.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": [
+     {
+      "file": "b.json",
+      "path": [
+       "keys"
+      ]
+     }
+    ]
+   },
+   "expected": []
   }
  ]
 }
