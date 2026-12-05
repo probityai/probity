@@ -315,7 +315,7 @@ def test_grant_allow_record_verifies_offline_and_a_tampered_one_fails(tmp_path) 
                 chain,
                 CALL,
                 possession={
-                    "iat": 1780000000,
+                    "iat": SystemClock().now() // 10**9,
                     "jkt": chain[-1]["body"]["cnf"]["jkt"],
                     "jti": "proof-c1",
                     "method": "dpop",
@@ -325,7 +325,7 @@ def test_grant_allow_record_verifies_offline_and_a_tampered_one_fails(tmp_path) 
             **common,
         ),
     )
-    trust = Trust(grant_root_key_ids=frozenset({root.key_id}))
+    trust = Trust(grant_root_key_ids=frozenset({root.key_id}), waive_revocation=True)
     report = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )
@@ -355,7 +355,7 @@ def test_grant_allow_record_verifies_offline_and_a_tampered_one_fails(tmp_path) 
                 chain,
                 over,
                 possession={
-                    "iat": 1780000000,
+                    "iat": SystemClock().now() // 10**9,
                     "jkt": chain[-1]["body"]["cnf"]["jkt"],
                     "jti": "proof-c2",
                     "method": "dpop",

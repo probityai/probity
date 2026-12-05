@@ -16,6 +16,7 @@ import statistics
 import threading
 import time
 from collections.abc import MutableMapping
+from datetime import timedelta
 from pathlib import Path
 
 import pytest
@@ -39,7 +40,7 @@ from probity_records import (
     verify_grant_allow,
     verify_journal,
 )
-from probity_records.clock import SystemClock
+from probity_records.clock import SystemClock, to_datetime
 from probity_records.core import canonical, sha256_hex
 from probity_records.identifiers import identifier
 from probity_records.identity import jwk_thumbprint
@@ -77,6 +78,11 @@ def _list(
         entries=entries,
         previous=previous,
     )
+
+
+def iso_now(clock: SystemClock, seconds: int = 0) -> str:
+    """The clock's now plus ``seconds``, as a revocation list's UTC second."""
+    return (to_datetime(clock.now()) + timedelta(seconds=seconds)).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def _entry(kind: str, ident: str, at: str = PAST, **extra) -> dict:
@@ -736,7 +742,11 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )
     assert report["verdict"] == "FAIL"
-    assert sum("signer_key_revoked" in f for f in report["failures"]) == 3
+    # the three lines, and the checkpoint the same revoked key signed after its revocation
+    assert [f for f in report["failures"] if "signer_key_revoked" in f] == [
+        "line_1:signer_key_revoked", "line_2:signer_key_revoked", "line_3:signer_key_revoked",
+        "checkpoint:signer_key_revoked",
+    ]
     approver_out = Trust(
         revocations=RevocationState.from_lists(
             [_list(root, 1, [_entry("key", approver.key_id, reason="left")])],
@@ -758,16 +768,19 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=permit_out
     )["failures"]
     assert sum("permit_revoked" in f for f in failures) == 3
-    clean = Trust(
-        revocations=RevocationState.from_lists([], {root.key_id}),
-        quorum_policies=_trust(("human:ops", approver)).quorum_policies,
-    )
-    assert (
-        verify_journal(
-            tmp_path, [gate.public_pem()], journal.checkpoint(), trust=clean
-        )["verdict"]
-        == "PASS"
-    )
+    policies = _trust(("human:ops", approver)).quorum_policies
+    # a chain of no lists cannot hold a revocation in force at any line's time: nothing rests on it
+    empty = Trust(revocations=RevocationState.from_lists([], {root.key_id}), quorum_policies=policies)
+    stale = verify_journal(tmp_path, [gate.public_pem()], journal.checkpoint(), trust=empty)
+    assert (stale["verdict"], stale["failures"], stale["revocation"]) == ("NOT_ESTABLISHED", [], "checked")
+    assert stale["notEstablished"] == [
+        *(f"line_{n}:revocation_not_current" for n in (1, 2, 3)), "checkpoint:revocation_not_current"
+    ]
+    # a freshness list issued after every line: current, nothing revoked
+    fresh = _list(root, 1, [], issued_at=iso_now(SYSTEM_CLOCK, 60))
+    clean = Trust(revocations=RevocationState.from_lists([fresh], {root.key_id}), quorum_policies=policies)
+    report = verify_journal(tmp_path, [gate.public_pem()], journal.checkpoint(), trust=clean)
+    assert (report["verdict"], report["revocationHead"]["seq"]) == ("PASS", 1), report["failures"]
 
 
 def test_revoking_a_parent_grant_revokes_its_descendants() -> None:

@@ -23,17 +23,19 @@ SRC = PACKAGE / "src" / "probity_records"
 TS_SRC = PACKAGE.parents[1] / "node" / "probity-records-verify" / "src"
 
 #: The Python request readers: no finding of any kind.
-PY_STRICT = ("addresses", "authority_registry", "certificate", "constraints", "possession", "stamp", "trust_bundle", "verified_identities")
+PY_STRICT = ("addresses", "authority_registry", "certificate", "constraints", "passport_check", "possession", "stamp", "trust_bundle", "verified_identities")
 #: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of codes.
-PY_NOT_READERS = ("__init__", "__main__", "authority_registry_vectors", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
-                  "delegation_vectors", "digests_vectors", "erasure_vectors", "grant_body_vectors", "identity_vectors",
+PY_NOT_READERS = ("__init__", "__main__", "authority_fuzz_vectors", "authority_registry_vectors", "authority_vectors", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
+                  "delegation_vectors", "digests_vectors", "erasure_vectors", "grant_body_vectors", "identity_vectors", "passport_check_vectors",
                   "refusal_codes", "refusal_lint", "verified_identities_vectors")  # fmt: skip
 #: Every other Python file, with the findings it has today. The count is exact: a file that loses a call lowers its pin in the same change. ``core`` keeps one
 #: ``int``: ``decimal``, the one function that turns grammar-matched digits into a number. The older record readers
 #: (journal, quorum, authority, governance, oidc_approval, otel, exports) still turn received members into text; they
 #: have no generated differential yet and are tracked as their own item.
 PY_PINNED: dict[str, dict[str, int]] = {
-    'authority': {'str()': 7},
+    'ai_passport': {'\\d in a pattern': 1, 'int()': 2, 'platform parser': 3},  # reads a received passport and its signature members
+    'ai_passport_responder': {'\\d in a pattern': 1},  # parses a request path and body
+    'authority': {'str()': 9},  # the signer checks moved here from journal, which fell by four
     'bundle': {},
     'canonical_identity': {'int()': 1},
     'celexpr': {'int()': 2, 'str()': 1},
@@ -46,7 +48,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'grants': {'int()': 1},
     'identifiers': {},
     'identity': {'str()': 2},
-    'journal': {'int()': 1, 'platform parser': 2, 'str()': 16, 'strip()': 4},
+    'journal': {'int()': 1, 'platform parser': 2, 'str()': 12, 'strip()': 4},
     'oidc_approval': {'platform parser': 2, 'str()': 4},
     'otel': {'int()': 10, 'lower()': 2, 'platform parser': 2, 'str()': 24, 'strip()': 1},
     'quorum': {'str()': 1},
@@ -71,7 +73,7 @@ TS_PINNED: dict[str, dict[str, int]] = {
     'identity.ts': {'parseInt()': 1, 'toLowerCase()': 1},
     'revocation.ts': {'Date': 1},
     'sf.ts': {'Number()': 1, 'String()': 1},
-    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 35, 'trim()': 1},
+    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 35},
     'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'net address parser': 1, 'parseInt()': 1,
                       'toLowerCase()': 11, 'trim()': 1},
 }

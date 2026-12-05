@@ -1,0 +1,88 @@
+[
+  {
+    "activity_id": 1,
+    "api": {
+      "operation": "refunds.create"
+    },
+    "category_uid": 6,
+    "class_uid": 6003,
+    "delegation": {
+      "audience": "https://api.payments.example.com",
+      "created_time": 1795000060000,
+      "expiration_time": 1795003660000,
+      "issuer_uid": "https://sts.example.com",
+      "parent_fingerprint": {
+        "algorithm": "SHA-512",
+        "algorithm_id": 4,
+        "encoding": "Hex",
+        "encoding_id": 1,
+        "serialization": "JCS",
+        "serialization_id": 2,
+        "value": "f12cce183a5d54664ded969e9607c1f012b18f85856b5d4c62fd07d66a2c8406e87cfcd2a271c8c13769a317707cae018a85fdbea797190b4c40320a9cec2f76"
+      },
+      "parent_uid": "dl-root-1",
+      "scopes": [
+        "orders:read"
+      ],
+      "uid": "dl-mid-2"
+    },
+    "metadata": {
+      "product": {
+        "name": "sample-gateway",
+        "vendor_name": "example"
+      },
+      "profiles": [
+        "ai_operation"
+      ],
+      "uid": "evt-mid-2",
+      "version": "1.11.0-dev"
+    },
+    "severity_id": 1,
+    "time": 1795000070000,
+    "type_uid": 600301
+  },
+  {
+    "activity_id": 1,
+    "api": {
+      "operation": "refunds.create"
+    },
+    "category_uid": 6,
+    "class_uid": 6003,
+    "delegation": {
+      "approvers": [
+        {
+          "name": "approver-one",
+          "uid": "u-1001"
+        },
+        {
+          "name": "approver-two",
+          "uid": "u-1002"
+        }
+      ],
+      "created_time": 1795000000000,
+      "expiration_time": 1796086400000,
+      "issuer_uid": "https://sts.example.com",
+      "scopes": [
+        "orders:read",
+        "orders:write",
+        "refunds:create",
+        "admin:*"
+      ],
+      "uid": "dl-root-1"
+    },
+    "metadata": {
+      "product": {
+        "name": "sample-gateway",
+        "vendor_name": "example"
+      },
+      "profiles": [
+        "ai_operation"
+      ],
+      "uid": "evt-leaf-1",
+      "version": "1.11.0-dev"
+    },
+    "severity_id": 1,
+    "time": 1795000130000,
+    "type_uid": 600301
+  }
+]

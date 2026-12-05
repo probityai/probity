@@ -31,6 +31,7 @@ from .adapters import (
     completion_claim,
     credential_reachability,
     declared_versus_acted,
+    delegation_chain_binding,
     dns_aid_sig,
     dnssec_rrset,
     done_receipt,
@@ -112,6 +113,7 @@ ADAPTERS: dict[str, Callable[[Any, Any, Path], dict]] = {
     "co_signed_receipt/v1": co_signed_receipt.adjudicate,
     "web_bot_auth/v1": web_bot_auth.adjudicate,
     "agent_identity_statement/v1": agent_identity_statement.adjudicate,
+    "delegation_chain_binding/v1": delegation_chain_binding.adjudicate,
 }
 _BUILTIN_CLAIM_TYPES = frozenset(ADAPTERS)
 _ADAPTER_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*/v[1-9][0-9]*")

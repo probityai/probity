@@ -24,8 +24,10 @@ import hashlib
 import json
 import sys
 import tempfile
+from collections.abc import Callable
 from datetime import datetime
 from pathlib import Path
+from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from probity_records import (
@@ -52,9 +54,11 @@ from probity_records import (
     verify_journal,
 )
 from probity_records import canonical as jcs
+from probity_records.authority_fuzz_vectors import fuzz_vectors
 from probity_records.authority_registry_vectors import (
     vectors as authority_registry_vectors,
 )
+from probity_records.authority_vectors import authority_vectors, exception_vectors
 from probity_records.canonical_identity_vectors import (
     vectors as canonical_identity_vectors,
 )
@@ -180,9 +184,12 @@ def grant_case(
     intent_grant: str | None = None,
     ctx: dict | None = None,
     possession: list[dict | None] | None = None,
+    argsb64: Callable[[str], Any] | None = None,
 ) -> Journal:
     """One authorize and one intent record per call. Each allow carries the proof it rested on: by default a DPoP
-    proof of its own by the leaf grant's key (``SUB``), else ``possession[n]``, where None leaves the member out."""
+    proof of its own by the leaf grant's key (``SUB``), else ``possession[n]``, where None leaves the member out.
+    ``argsb64`` rewrites the ``argsB64`` member each allow carries, from the canonical spelling to the spelling the
+    gate signs: the vectors that pin the one strict reader of that member (a result of ``MISSING`` drops it)."""
     j = Journal(directory, GATE, clock=recording_clock())
     for n, args in enumerate(calls):
         pid = permit_id("p", f"c{n}", args_sha256(args))
@@ -205,11 +212,14 @@ def grant_case(
                 phase="authorize",
                 decision="allow",
                 reason=GRANT_ALLOW,
-                authority=evidence_with(
-                    grants,
-                    args,
-                    ctx or CTX,
-                    possession[n] if possession else dpop_use(f"proof-c{n}"),
+                authority=_respell_args(
+                    evidence_with(
+                        grants,
+                        args,
+                        ctx or CTX,
+                        possession[n] if possession else dpop_use(f"proof-c{n}"),
+                    ),
+                    argsb64,
                 ),
                 grant_digest=digest,
                 **common,
@@ -224,6 +234,43 @@ def grant_case(
             ),
         )
     return j
+
+
+_B64 = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+
+
+def _stray_low_bits(spelling: str) -> str:
+    """The same bytes with a spare bit of the last digit set: a spelling RFC 4648 section 3.5 lets a decoder refuse
+    and the lenient decoders of both languages accept."""
+    pad = len(spelling) - len(spelling.rstrip("="))
+    assert pad, "a spelling with no padding has no spare bits"
+    at = len(spelling) - pad - 1
+    return spelling[:at] + _B64[_B64.index(spelling[at]) ^ 1] + spelling[at + 1 :]
+
+
+def _url_safe(spelling: str) -> str:
+    assert "+" in spelling or "/" in spelling, "a spelling with neither + nor / reads the same in both alphabets"
+    return spelling.replace("+", "-").replace("/", "_")
+
+
+def _inside(text: str, at: int = 20) -> Callable[[str], str]:
+    return lambda spelling: spelling[:at] + text + spelling[at:]
+
+
+MISSING = object()
+
+
+def _respell_args(evidence: dict, argsb64: Callable[[str], Any] | None) -> dict:
+    """``evidence`` with its ``argsB64`` member replaced by ``argsb64(canonical spelling)``, or dropped when that is
+    ``MISSING``; unchanged when ``argsb64`` is None."""
+    if argsb64 is None:
+        return evidence
+    spelled = argsb64(evidence["argsB64"])
+    if spelled is MISSING:
+        del evidence["argsB64"]
+    else:
+        evidence["argsB64"] = spelled
+    return evidence
 
 
 def autonomous_case(
@@ -267,7 +314,7 @@ def autonomous_case(
     else:
         chain = [parts[authority]]
         allow = tool_call_predicate(phase="authorize", decision="allow", reason=GRANT_ALLOW,
-                                    authority=grant_evidence(chain, args, ctx, possession=agent_dpop_use()),
+                                    authority=grant_evidence(chain, args, ctx, possession=agent_dpop_use(at=parts["at"])),
                                     grant_digest=grant_digest(chain[-1]["body"]), **common)  # fmt: skip
     j.append(TOOL_CALL_RECORD, "tool-call:c0", digest, allow)
     named = None if authority == "policy" else grant_digest(parts[intent]["body"])
@@ -291,7 +338,7 @@ def autonomous_trust() -> tuple[Trust, dict]:
     trust = Trust(grant_root_key_ids=frozenset({parts["root"]}), identity_profile="strict",
                   identity_issuers={url: frozenset(t) for url, t in parts["pins"].items()},
                   agent_sponsors={agent: frozenset(refs) for agent, refs in sponsors.items()},
-                  standing_grants=((parts["standing"],),))  # fmt: skip
+                  standing_grants=((parts["standing"],),), waive_revocation=True)  # fmt: skip
     doc = {
         "grantRootKeyIds": [parts["root"]],
         "identityProfile": "strict",
@@ -300,6 +347,7 @@ def autonomous_trust() -> tuple[Trust, dict]:
             agent: [list(s) for s in refs] for agent, refs in sponsors.items()
         },
         "standingGrants": [[parts["standing"]]],
+        "waiveRevocation": True,
     }
     return trust, doc
 
@@ -361,10 +409,11 @@ def dpop_use(jti: str, holder: Signer = SUB) -> dict:
     }
 
 
-def agent_dpop_use(jti: str = "proof-a0") -> dict:
-    """The possession record of a DPoP proof by the autonomous family's agent key (its grants' ``AGENT_CNF``)."""
+def agent_dpop_use(jti: str = "proof-a0", *, at: str) -> dict:
+    """The possession record of a DPoP proof by the autonomous family's agent key (its grants' ``AGENT_CNF``), made at
+    ``at``, the record's own time: a proof is fresh only within the possession skew of its use."""
     return {
-        "iat": int(RECORDED_AT.timestamp()),
+        "iat": int(datetime.fromisoformat(at).timestamp()),
         "jkt": AGENT_CNF["jkt"],
         "jti": jti,
         "method": "dpop",
@@ -2620,11 +2669,13 @@ def identity_trust() -> tuple[Trust, dict]:
         identity_profile="strict",
         identity_issuers={url: frozenset(t) for url, t in pins.items()},
         quorum_policies=policies,
+        waive_revocation=True,
     )
     return trust, {
         "identityProfile": "strict",
         "identityIssuers": pins,
         "quorumPolicies": policies,
+        "waiveRevocation": True,
     }
 
 
@@ -2852,11 +2903,13 @@ def approvers_trust() -> tuple[Trust, dict]:
         identity_profile="strict",
         identity_issuers={url: frozenset(t) for url, t in pins.items()},
         quorum_policies=policies,
+        waive_revocation=True,
     )
     return trust, {
         "identityProfile": "strict",
         "identityIssuers": pins,
         "quorumPolicies": policies,
+        "waiveRevocation": True,
     }
 
 
@@ -3071,13 +3124,16 @@ def approver_rows() -> list[tuple[str, str, object]]:
 
 
 def trust_doc() -> dict:
-    return {"grantRootKeyIds": [ROOT.key_id], "quorumPolicies": {"pay": POLICY, **APOL}}
+    # No family of these journals pins a revocation chain, so the auditor waives revocation explicitly: the waiver is
+    # an input the auditor states, never a default (a trust that neither pins nor waives is ``not_pinned``).
+    return {"grantRootKeyIds": [ROOT.key_id], "quorumPolicies": {"pay": POLICY, **APOL}, "waiveRevocation": True}
 
 
 def main(out: Path) -> None:
     out.mkdir(parents=True, exist_ok=True)
     usd = {"amount_cents": 3500, "currency": "USD", "note": "ticket-9"}
     eur = {"amount_cents": 2000, "currency": "EUR", "note": None}
+    slashed = {"amount_cents": 3500, "currency": "USD", "note": "ticket-?"}  # its base64 holds '/', and one '=' pads it
     deputy = sign_deputy(
         QKEYS["bob"],
         delegator="bob",
@@ -3228,6 +3284,66 @@ def main(out: Path) -> None:
                 "an allow whose mTLS possession record names the certificate the grant's cnf confirms",
                 lambda d: grant_case(d, mtls_chain(), [usd], possession=[mtls_use()]),
             ),
+            (
+                "GV19",
+                "an allow whose argsB64 is the canonical padded spelling of arguments that write '/' in base64: held",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s),
+            ),
+            (
+                "GV20",
+                "an allow whose argsB64 is the canonical spelling with its padding removed",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s.rstrip("=")),
+            ),
+            (
+                "GV21",
+                "an allow whose argsB64 decodes to the same bytes but sets a spare bit of its last digit",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=_stray_low_bits),
+            ),
+            (
+                "GV22",
+                "an allow whose argsB64 is written in the URL-safe alphabet",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=_url_safe),
+            ),
+            (
+                "GV23",
+                "an allow whose argsB64 holds a newline inside the text, as MIME base64 wraps",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=_inside("\n")),
+            ),
+            (
+                "GV24",
+                "an allow whose argsB64 ends in a newline",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s + "\n"),
+            ),
+            (
+                "GV25",
+                "an allow whose argsB64 begins with a space",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: " " + s),
+            ),
+            (
+                "GV26",
+                "an allow whose argsB64 carries one padding character too many",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: s + "="),
+            ),
+            (
+                "GV27",
+                "an allow with no argsB64 member, which reads as a call with no arguments",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: MISSING),
+            ),
+            (
+                "GV28",
+                "an allow whose argsB64 is the empty string, which reads as a call with no arguments",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: ""),
+            ),
+            (
+                "GV29",
+                "an allow whose argsB64 is null",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: None),
+            ),
+            (
+                "GV30",
+                "an allow whose argsB64 is a number",
+                lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: 7),
+            ),
         ],
         "quorum": [
             (
@@ -3313,6 +3429,7 @@ def main(out: Path) -> None:
     trust = Trust(
         grant_root_key_ids=frozenset({ROOT.key_id}),
         quorum_policies={"pay": POLICY, **APOL},
+        waive_revocation=True,
     )
     family_trust = {
         "autonomous": autonomous_trust(),
@@ -3390,6 +3507,15 @@ def main(out: Path) -> None:
     )
     (out / "revocation.json").write_text(
         json.dumps(revocation_rows(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "exceptions.json").write_text(
+        json.dumps(exception_vectors(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "authority.json").write_text(
+        json.dumps(authority_vectors(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "authority_fuzz.json").write_text(
+        json.dumps(fuzz_vectors(), indent=2, sort_keys=True) + "\n"
     )
     (out / "verified_identities.json").write_text(
         json.dumps(verified_identity_vectors(), indent=2, sort_keys=True) + "\n"

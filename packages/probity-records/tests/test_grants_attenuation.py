@@ -231,7 +231,7 @@ def _journal(
                 phase="authorize",
                 decision="allow",
                 reason=GRANT_ALLOW,
-                authority=grant_evidence(chain, args, CTX, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": f"proof-{n}", "method": "dpop"}),
+                authority=grant_evidence(chain, args, CTX, possession={"iat": SystemClock().now() // 10**9, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": f"proof-{n}", "method": "dpop"}),
                 grant_digest=verdict["grantDigest"],
                 **common,
             ),
@@ -272,7 +272,7 @@ def test_grant_to_effect_walk_passes_offline_and_a_swapped_grant_fails(
     child = _child(agent, sub, parent, context=WF)
     chain = [parent, child]
     journal = _journal(tmp_path / "ok", gate, chain, [CALL])
-    trust = Trust(grant_root_key_ids=frozenset({root.key_id}))
+    trust = Trust(grant_root_key_ids=frozenset({root.key_id}), waive_revocation=True)
     report = verify_journal(
         tmp_path / "ok", [gate.public_pem()], journal.checkpoint(), trust=trust
     )
@@ -315,7 +315,7 @@ def test_verifier_recounts_budget_from_the_journal(tmp_path) -> None:
     chain = [_root(root, agent, context=WF, budget={"uses": 2})]
     calls = [{"amount_cents": n, "currency": "USD"} for n in (1, 2, 3)]
     journal = _journal(tmp_path, gate, chain, calls)
-    trust = Trust(grant_root_key_ids=frozenset({root.key_id}))
+    trust = Trust(grant_root_key_ids=frozenset({root.key_id}), waive_revocation=True)
     report = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )

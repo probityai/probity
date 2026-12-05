@@ -286,7 +286,7 @@ def _certificate(authority: Authority, key: Instance, *, counter: int = 0, insta
 
 def _request(key: Instance, previous: str, *, counter: int = 1, issued_at: int = 10) -> dict[str, Any]:
     return renewal.request(key, instance="i-1", counter=counter, previous=previous, signing_key_id=key.key_id,
-                           successor=None, issued_at=issued_at, audience="aud")
+                           successor=None, issued_at=issued_at, audience="aud", epoch=0)
 
 
 def test_a_request_dated_outside_its_key_window_is_not_counted() -> None:

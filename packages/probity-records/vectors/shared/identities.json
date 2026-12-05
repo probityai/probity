@@ -43,7 +43,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -91,7 +92,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -140,7 +142,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -187,7 +190,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -232,7 +236,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -279,7 +284,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -326,7 +332,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -373,7 +380,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -421,7 +429,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -471,7 +480,8 @@
           "policyId": "refunds1of2",
           "threshold": 1
         }
-      }
+      },
+      "waiveRevocation": true
     }
   }
 ]

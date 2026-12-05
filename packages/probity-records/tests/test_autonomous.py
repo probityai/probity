@@ -443,7 +443,7 @@ def rests_on(
     else:
         chain = chains[authority]
         allow = tool_call_predicate(phase="authorize", decision="allow", reason="grant",
-                                    authority=grant_evidence(chain, args, ctx, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-c1", "method": "dpop"}),
+                                    authority=grant_evidence(chain, args, ctx, possession={"iat": SystemClock().now() // 10**9, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-c1", "method": "dpop"}),
                                     grant_digest=grant_digest(chain[-1]["body"]), **common)  # fmt: skip
     j.append(TOOL_CALL_RECORD, "tool-call:c1", digest, allow)
     intent_digest = (

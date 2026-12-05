@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 1967,
+      "path": "events.json",
+      "sha256": "98fc0ae0cb9ad3aa5a013e821cf0ea99b030f73af56e640c80104a49362a772c"
+    }
+  },
+  "case_id": "record-delegation-beside-its-own-copy",
+  "schema_version": "probity-case/v1"
+}

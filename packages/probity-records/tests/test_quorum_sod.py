@@ -255,7 +255,7 @@ def test_grant_carried_quorum_verifies_offline_and_widening_delegation_is_refuse
         quorum["votes"] = list(
             votes
         )  # what a dishonest authority would write: every vote it got
-        evidence = {**grant_evidence(chain, ARGS, possession={"iat": 1780000000, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-1", "method": "dpop"}), "quorum": quorum}
+        evidence = {**grant_evidence(chain, ARGS, possession={"iat": SystemClock().now() // 10**9, "jkt": chain[-1]["body"]["cnf"]["jkt"], "jti": "proof-1", "method": "dpop"}), "quorum": quorum}
         j = Journal(directory, gate, clock=SYSTEM_CLOCK)
         j.append(
             TOOL_CALL_RECORD,
@@ -278,7 +278,7 @@ def test_grant_carried_quorum_verifies_offline_and_widening_delegation_is_refuse
             directory,
             [gate.public_pem()],
             j.checkpoint(),
-            trust=Trust(grant_root_key_ids=frozenset({root.key_id})),
+            trust=Trust(grant_root_key_ids=frozenset({root.key_id}), waive_revocation=True),
         )
 
     passed = record(tmp_path / "ok", [_v(keys, "bob", req), _v(keys, "carol", req)])

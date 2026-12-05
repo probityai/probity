@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2911,
+      "path": "events.json",
+      "sha256": "b593c4a8ee1b054c2dc736902ca8caa8e71602493caf856c035eaa1568bb7928"
+    }
+  },
+  "case_id": "child-without-audience",
+  "schema_version": "probity-case/v1"
+}

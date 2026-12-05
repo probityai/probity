@@ -25,7 +25,7 @@
         "build-backend": "setuptools.build_meta"
       },
       "project.name": "agent-evidence-verify",
-      "project.version": "0.11.0",
+      "project.version": "0.12.0",
       "project.requires-python": ">=3.11",
       "project.dependencies": [
         "cryptography>=50.0.0",
@@ -63,7 +63,7 @@
         }
       }
     },
-    "sha256": "a8f970a34955028df29e20af3c0950471fe9953799e874d88ba3d7672ce66c7c"
+    "sha256": "0459139915a2d154cf2be1a3f876cee99376481c6af6f871e25c8562ec90454b"
   },
   "implementation": [
     {
@@ -123,8 +123,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/approval_binding.py",
-      "bytes": 6521,
-      "sha256": "45e026f2c1fe62fae01c99afe60cadbac81a36e484f3287cd64a0bd38cd5c7c8"
+      "bytes": 20827,
+      "sha256": "eead41f7b421b1981498c735c6a815f887d8c1d5334f9f2fae6c0fa3c2299a8d"
     },
     {
       "path": "src/agent_evidence_verify/adapters/audit_principal.py",
@@ -185,6 +185,11 @@
       "path": "src/agent_evidence_verify/adapters/declared_versus_acted.py",
       "bytes": 20134,
       "sha256": "fa0fa52efcffc04a349aed4dd988db70550633845604ca4fc78332527e265fae"
+    },
+    {
+      "path": "src/agent_evidence_verify/adapters/delegation_chain_binding.py",
+      "bytes": 30182,
+      "sha256": "53ec4a9b88b6b2803d39eb449b246b35d0c9ad4701e89785ac10fdcb6bf6dd39"
     },
     {
       "path": "src/agent_evidence_verify/adapters/dns_aid_sig.py",
@@ -353,13 +358,13 @@
     },
     {
       "path": "src/agent_evidence_verify/core.py",
-      "bytes": 12961,
-      "sha256": "d56e05349bb66cbcccee7f6ee537635748df6f5a4ef1f506bd34cff9c76b7519"
+      "bytes": 13063,
+      "sha256": "634144cd5fe9000e61037a312c75d712f646e37193718b63088199f141093f32"
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
-      "bytes": 8072,
-      "sha256": "6b53faf9c62e6bf843ab5199950d2e84a45e0d4b41db706e7241c58b697809ee"
+      "bytes": 10214,
+      "sha256": "6025221ce51fd67c7441b884fac2bc501dcfa9184cc4287a2f0619d7afdf16ec"
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
@@ -2864,6 +2869,42 @@
           "path": "examples/agent-identity-statement/history.json",
           "bytes": 2351,
           "sha256": "1a21f9f8cfb3c7a463bdc283955d86707995addee05cc8739caaf2245d44e92b"
+        }
+      ]
+    },
+    {
+      "task": "Check that the delegation an OCSF audit record carries is bound, hop by hop, to parents it narrows, up to a root issuer you pin",
+      "claim_type": "delegation_chain_binding/v1",
+      "case": "examples/delegation-chain-binding/case.json",
+      "policy": "examples/delegation-chain-binding/policy.json",
+      "documentation": "docs/delegation-chain-binding.md",
+      "expected_decision": "supported",
+      "scope": "Synthetic OCSF event export with a three-hop delegation chain; pinned root issuer; the events' own integrity protection is not checked.",
+      "case_id": "bound-chain",
+      "expected_reason": "chain_bound_and_narrowing",
+      "exit_code": 0,
+      "argv": [
+        "agent-evidence-verify",
+        "examples/delegation-chain-binding/case.json",
+        "--policy",
+        "examples/delegation-chain-binding/policy.json",
+        "--json"
+      ],
+      "bindings": [
+        {
+          "path": "examples/delegation-chain-binding/case.json",
+          "bytes": 248,
+          "sha256": "3d3c4646300119001de8e73616aff8df06bd155e57ca83d755ebee64ff77556a"
+        },
+        {
+          "path": "examples/delegation-chain-binding/policy.json",
+          "bytes": 278,
+          "sha256": "fd6eb08054f7c3260c61b934dcb932cf8b2584774ce3e6d2a4fe19d7370c2a9b"
+        },
+        {
+          "path": "examples/delegation-chain-binding/events.json",
+          "bytes": 2965,
+          "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
         }
       ]
     }

@@ -138,12 +138,16 @@ jobs:
       - run: uv run --frozen python examples/customer-support-action/generate.py --check
       - run: uv run --frozen python examples/done-receipt/generate.py --check
       - run: uv run --frozen python examples/cbor-receipt-chain/generate.py --check
+      - run: uv run --frozen python scripts/gen-delegation-chain-vectors.py --check
       - run: uv run --frozen --extra test python vectors-source-coverage/check_vectors.py --verifier 'agent-evidence-verify'
       - run: uv run --frozen --extra test python vectors-operand-lineage/check_vectors.py --verifier 'agent-evidence-verify'
       - run: uv run --frozen --extra test python vectors-done-checks/gen_vectors.py --check
       - run: uv run --frozen --extra test python vectors-done-checks/check_vectors.py --verifier 'agent-evidence-verify'
       - run: uv run --frozen --extra test python vectors-web-bot-auth/gen_vectors.py --check
       - run: uv run --frozen --extra test python vectors-web-bot-auth/check_vectors.py --verifier 'agent-evidence-verify'
+      # Corpus mode against every published corpus of every suite in corpus.SUITES, from the locked
+      # agent-evidence-vectors release: one disagreeing member fails the job.
+      - run: uv run --frozen --extra test python scripts/check-corpus-agreement.py --verifier 'agent-evidence-verify'
 
   # EXTERNAL witness scope is earned only from a witness co-signature, checked by
   # agent-evidence-observer's witness module. That module needs the jcs-admit
@@ -617,14 +621,19 @@ jobs:
           uv venv --no-project --python 3.12 "$RUNNER_TEMP/t2"
           uv pip install --python "$RUNNER_TEMP/t2/bin/python" "$RUNNER_TEMP/tau2-bench" websockets==15.0.1 \
             dist/probity_ratchet_cases-*.whl pytest==9.1.1
-      # tau2-bench imports the standard library's audioop, deprecated since Python 3.11, from its voice
-      # utilities at import time. That one warning comes from tau2-bench and is ignored by its exact text;
-      # every other warning still fails the job.
+      # Two third-party import-time warnings are ignored, each by its exact text; every other warning still
+      # fails the job. tau2-bench imports the standard library's audioop, deprecated since Python 3.11, from
+      # its voice utilities. litellm imports fastapi, whose telemetry package imports opentelemetry._logs,
+      # which opentelemetry-api 1.46.0 (4 Dec 2026) deprecated in favour of opentelemetry.logs. This job
+      # installs tau2-bench's whole dependency tree without a lock, so the second one reached it the day
+      # opentelemetry-api 1.46 was published. The entry is not a pin: a fastapi that imports
+      # opentelemetry.logs raises nothing, and the entry can then be deleted.
       - name: faulted retail tasks, graded on the live databases
         working-directory: packages/probity-ratchet-cases
         run: >-
           "$RUNNER_TEMP/t2/bin/python" -m pytest -q -p no:cacheprovider tests_tau2
           -W error -W "ignore:'audioop' is deprecated and slated for removal in Python 3.13:DeprecationWarning"
+          -W "ignore:The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.:DeprecationWarning"
 
   package-ratchet-test:
     name: "package-ratchet / test"
@@ -1373,12 +1382,31 @@ jobs:
         working-directory: packages/agent-evidence-observer/selected-adk
         run: |
           set -euo pipefail
-          # The selected ADK commit ships no lock and asks for daytona>=0.191 with no ceiling, so an
-          # unbounded lock follows PyPI. The daytona 2.x SDK removed root exports the e94 tests import
-          # (2.1.0 reached this lock on 2026-11-20). Hold daytona at 0.233.0, the version in the last
-          # green run's retained lock (run 44677148481). A pin by -P is not a lock setting, so tox's
-          # `uv sync --locked` accepts the lock; a global --exclude-newer is, and was refused there.
-          "$RUNNER_TEMP/adk-tox/bin/uv" lock --upgrade-package 'daytona==0.233.0' 2>&1 | tee "$RUNNER_TEMP/full-lock-${{ matrix.tox }}.log"
+          # The selected ADK commit ships no lock and follows PyPI for two dependencies it does not bound.
+          # Each is held at the version in the last green run's retained lock that predates the breaking
+          # release (runs 46437645830, 2026-11-30, and 46790725488, 2026-12-02), because a newer release
+          # changed what an e94 test or import expects:
+          #   daytona: asks for >=0.191 with no ceiling; the 2.x SDK removed root exports the e94 tests
+          #     import (2.1.0 reached this lock on 2026-11-20). Held at 0.233.0.
+          #   httpx2: reached through mcp (>=2.10.0) and anthropic (<3). The 2.17.0 release (2026-11-30)
+          #     makes httpx2.Timeout raise TypeError for a value that is not a number, None, a tuple or a
+          #     Timeout, where 2.16.2 stored it whole. The e94 test
+          #     tests/unittests/tools/mcp_tool/test_dependencies_httpx.py::TestPortableTimeout::
+          #     test_a_constructor_that_does_not_recognize_it_reads_it_anyway builds that very input to
+          #     show the defect its shim removes, so it fails on 2.17.0 and passes on 2.16.2 (py311 and
+          #     later; py310 cannot install httpx2 and was never affected). Held at 2.16.2.
+          #   google-auth: reached through google-genai, google-api-core and the google-cloud packages, none
+          #     with a ceiling. The 2.63.2 release (2026-12-02) makes impersonated_credentials.Credentials
+          #     validate source_credentials.universe_domain against a domain pattern at construction
+          #     (googleapis/google-cloud-python#19221, commit 751d5b3). The e94 test
+          #     tests/unittests/integrations/eventarc/test_client.py::TestEventarcClient::test_get_credential_id
+          #     passes a bare mock as source_credentials, whose universe_domain is a Mock, not a string, so it
+          #     raises InvalidValue on 2.63.2 in every matrix leg (py310 to py314) and passes on 2.63.1
+          #     (run 46790725488). Held at 2.63.1.
+          # A pin by -P is not a lock setting, so tox's `uv sync --locked` accepts the lock; a global
+          # --exclude-newer is, and was refused there. Lift a hold only by changing the selected commit
+          # to one whose tests pass on the newer release.
+          "$RUNNER_TEMP/adk-tox/bin/uv" lock --upgrade-package 'daytona==0.233.0' --upgrade-package 'httpx2==2.16.2' --upgrade-package 'google-auth==2.63.1' 2>&1 | tee "$RUNNER_TEMP/full-lock-${{ matrix.tox }}.log"
       - name: Run unchanged tox on the recorded patched ADK source and sample
         working-directory: packages/agent-evidence-observer/selected-adk
         run: |
@@ -3459,6 +3487,9 @@ jobs:
         with:
           node-version: '22.18'
       - run: npm ci
+      # Node strips the types it runs, so only the compiler reads them: a time held as a number where the reader
+      # returns a bigint, or a predicate the assert API does not take, is refused here and not left to drift.
+      - run: npm run typecheck
       - run: node --test test/*.test.ts
       # The Python and TypeScript verified-identities readers on every signed edit of every shared row: the compare
       # fails on any case judged differently, any raise, and any refusal code no case reaches.

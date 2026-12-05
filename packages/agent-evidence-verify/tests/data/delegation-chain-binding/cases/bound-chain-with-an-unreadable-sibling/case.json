@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 3981,
+      "path": "events.json",
+      "sha256": "196b2aea5c8b6f6dc820c77b29f0e488ee831804e57ccda3b904fdacace2d65a"
+    }
+  },
+  "case_id": "bound-chain-with-an-unreadable-sibling",
+  "schema_version": "probity-case/v1"
+}

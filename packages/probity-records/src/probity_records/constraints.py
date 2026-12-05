@@ -23,9 +23,14 @@ TYPES = ("wildcard", "exact", "one_of", "not_one_of", "range", "pattern", "regex
 FINITE = ("exact", "one_of")
 #: The deepest a constraint may sit inside ``all``, ``any`` and ``not`` constraints: the outermost constraint is at
 #: depth 1. A composite whose ``of`` would put a constraint deeper is refused as
-#: ``constraint_member_invalid:<type>.of`` before anything recurses into it, so ``problem`` (and every reader built on
-#: it: ``check``, ``body_problem``, ``tools_problem``) answers in bounded stack for any JSON value. The TypeScript
-#: verifier holds the same bound (``CONSTRAINT_MAX_DEPTH`` in verify.ts).
+#: ``constraint_member_invalid:<type>.of`` before anything recurses into it, so ``problem`` and the readers built on it
+#: (``body_problem``, ``tools_problem`` and the validation step of ``check``) answer in bounded stack for any JSON
+#: value, however deeply a constraint or a tool map is nested. The bound is on the constraint's own structure only:
+#: the argument value that ``check`` judges is not bounded by it. ``exact``, ``one_of``, ``not_one_of``, ``contains``
+#: and ``subset`` read that value through ``core.value_key``, which refuses a value nested past jcs-admit's depth
+#: (the constraint then does not admit it), but ``json.dumps`` runs first, and a value nested deeper than the
+#: interpreter's stack allows raises ``RecursionError`` out of ``check``. The TypeScript verifier holds the same bound
+#: (``CONSTRAINT_MAX_DEPTH`` in verify.ts).
 MAX_DEPTH = 32
 SHELL_META = re.compile(r"[;&|`$<>\n\r(){}\\*?!#~]")
 
