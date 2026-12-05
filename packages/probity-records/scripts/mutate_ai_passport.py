@@ -105,8 +105,11 @@ class Judge:
     @pytest.hookimpl(wrapper=True)
     def pytest_runtest_makereport(self, item, call):
         report = yield
-        if report.failed and call.excinfo is not None and isinstance(call.excinfo.value, MemoryError):
-            self.memory = True
+        if call.excinfo is not None and isinstance(call.excinfo.value, MemoryError):
+            if report.failed:
+                self.memory = True
+            else:  # an expected MemoryError (xfail): the run goes on, and the next test gets the cap, not the reserve
+                resource.setrlimit(resource.RLIMIT_DATA, (cap, cap + reserve))
         return report
 
 
