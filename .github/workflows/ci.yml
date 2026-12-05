@@ -621,14 +621,19 @@ jobs:
           uv venv --no-project --python 3.12 "$RUNNER_TEMP/t2"
           uv pip install --python "$RUNNER_TEMP/t2/bin/python" "$RUNNER_TEMP/tau2-bench" websockets==15.0.1 \
             dist/probity_ratchet_cases-*.whl pytest==9.1.1
-      # tau2-bench imports the standard library's audioop, deprecated since Python 3.11, from its voice
-      # utilities at import time. That one warning comes from tau2-bench and is ignored by its exact text;
-      # every other warning still fails the job.
+      # Two third-party import-time warnings are ignored, each by its exact text; every other warning still
+      # fails the job. tau2-bench imports the standard library's audioop, deprecated since Python 3.11, from
+      # its voice utilities. litellm imports fastapi, whose telemetry package imports opentelemetry._logs,
+      # which opentelemetry-api 1.46.0 (4 Dec 2026) deprecated in favour of opentelemetry.logs. This job
+      # installs tau2-bench's whole dependency tree without a lock, so the second one reached it the day
+      # opentelemetry-api 1.46 was published. The entry is not a pin: a fastapi that imports
+      # opentelemetry.logs raises nothing, and the entry can then be deleted.
       - name: faulted retail tasks, graded on the live databases
         working-directory: packages/probity-ratchet-cases
         run: >-
           "$RUNNER_TEMP/t2/bin/python" -m pytest -q -p no:cacheprovider tests_tau2
           -W error -W "ignore:'audioop' is deprecated and slated for removal in Python 3.13:DeprecationWarning"
+          -W "ignore:The opentelemetry._logs module is deprecated since version 1.46.0 and will be removed in a future release. Use opentelemetry.logs instead.:DeprecationWarning"
 
   package-ratchet-test:
     name: "package-ratchet / test"
