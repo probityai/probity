@@ -2,7 +2,7 @@
 // shared vector the Python package generates (packages/probity-records/vectors/shared).
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { covers, verifyDelegation } from "../src/delegation.ts";
 import { judgeVerified } from "../src/verified.ts";
 import { bodyProblem, canonicalBytes, canonicalOfReceived, chainDigests, checkPrincipals, judgeDigest, judgeIdentity, parsePy, verifyGrantAllow, verifyJournal } from "../src/verify.ts";
@@ -85,6 +85,33 @@ for (const v of load("verified_identities.json")) {
     assert.deepEqual(judgeVerified(v), v.expected);
   });
 }
+
+// Every list of cases in every shared vector file names each case by an id no other case in the list uses: the runners
+// above name a test `id description`, and node:test accepts two tests of one name, so a repeated id would pass unseen.
+// Python runs the same check in packages/probity-records/tests/test_shared_vector_ids.py.
+test("every case list names its cases by unique ids", () => {
+  let lists = 0;
+  for (const name of readdirSync(dir).filter((n) => n.endsWith(".json")).sort()) {
+    const doc = load(name);
+    const candidates: Array<[string, unknown]> = Array.isArray(doc) ? [["", doc]] : Object.entries(doc).filter(([, v]) => Array.isArray(v));
+    for (const [where, members] of candidates) {
+      const list = members as Array<Record<string, unknown>>;
+      const isCases = list.length > 0 && list.every((m) => typeof m === "object" && m !== null && !Array.isArray(m)) && list.some((m) => "id" in m);
+      if (!isCases) continue;
+      lists++;
+      assert.deepEqual(list.flatMap((m, n) => ("id" in m ? [] : [n])), [], `${name}[${where}]: cases without an id`);
+      const seen = new Set<string>();
+      const repeated = new Set<string>();
+      for (const m of list) {
+        const k = JSON.stringify(m.id);
+        if (seen.has(k)) repeated.add(k);
+        seen.add(k);
+      }
+      assert.deepEqual([...repeated], [], `${name}[${where}]: repeated ids`);
+    }
+  }
+  assert.ok(lists >= 25, `read ${lists} case lists`);
+});
 
 test("every family is non-empty", () => {
   for (const f of [...JOURNAL_FAMILIES.map((n) => `${n}.json`), "identity.json", "standing_grants.json", "grant_bodies.json", "grant_calls.json", "canonical.json", "canonical_identity.json", "identity_digests.json", "verified_identities.json"]) assert.ok(load(f).length > 0, f);

@@ -1634,7 +1634,7 @@
     },
     "description": "a condition holding a lone surrogate, which has no UTF-8 form",
     "expected": "grant_when_invalid:refund.0:cel_syntax_invalid",
-    "id": "GB62"
+    "id": "GB65"
   },
   {
     "body": {

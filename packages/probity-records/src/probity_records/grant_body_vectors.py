@@ -153,7 +153,7 @@ def bodies() -> list[dict[str, Any]]:
         ("GB31", "a condition that parses but does not type-check: a verifier judges syntax only, and it never holds",
          _when("1 + 'a' == 2"), None),
         ("GB32", "a raw string keeps its backslash: it parses", _when("args.currency == r'\\z'"), None),
-        ("GB62", "a condition holding a lone surrogate, which has no UTF-8 form", _when("args.currency == '\ud800'"),
+        ("GB65", "a condition holding a lone surrogate, which has no UTF-8 form", _when("args.currency == '\ud800'"),
          WHEN + "cel_syntax_invalid"),
         ("GB33", "a quorum that is not an object", _tool(approval="required", quorum=["ops"]),
          QUORUM_BAD + "quorum_policy_shape"),
