@@ -364,7 +364,7 @@ def test_the_control_runs_with_each_workers_own_environment(
         "import os\nimport sys\nfrom pathlib import Path\n\n\ndef test_env():\n"
         "    assert os.environ['PYTHONDONTWRITEBYTECODE'] == '1' and sys.dont_write_bytecode\n"
         "    first = os.environ['PYTHONPATH'].split(os.pathsep)[0]\n"
-        "    assert Path(first) == Path(__file__).resolve().parents[1] / 'src'\n"
+        "    assert Path(first).resolve() == Path(__file__).resolve().parents[1] / 'src'\n"
         "    assert '' not in os.environ['PYTHONPATH'].split(os.pathsep), 'an empty entry is the current directory'\n"
     )
     project = _project(tmp_path / "proj", {"tests/test_a.py": body})
@@ -392,7 +392,7 @@ def test_a_control_that_never_ends_is_red_not_a_hang(
 
 @pytest.mark.parametrize(("old", "new"), [
     ("def gate(x):", "def gate(x:"),  # a syntax error
-    ("return 'big'", "    return 'big'"),  # an indentation error
+    ("        return 'big'", "      return 'big'"),  # an indentation error (a dedent to no outer level)
     ("def gate(x):", "def gate(x):\x00"),  # a NUL byte in the source
     ("    return 'small'", "return 'small'"),  # the body leaves its function
     ("def gate(x):", "def gate(x):\n" + " " * 4 + "(" * 5000),  # a parser limit: nested to the stack's end

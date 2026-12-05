@@ -10,11 +10,15 @@ each one.
 Run from packages/probity-records: ``uv run python scripts/mutate_ai_passport.py [--jobs N] [--report]``. Each mutant
 ends as one of: ``killed`` (the tests ran and some failed), ``killed_memory`` (a kill that ran out of its memory cap),
 ``timeout`` (the clock; a kill), ``SURVIVED`` (the tests hold nothing against it) or ``ERROR rc=N`` (anything else: a
-collection error, a crash, a SIGKILL; that is NOT a kill, and it counts as not killed). Exit 0 when every mutant is
+collection error, a crash, a SIGKILL; that is NOT a kill, and it counts as not killed) or ``invalid`` (the mutated module
+does not compile, so no test is run on it; also NOT a kill and counted as not killed). Exit 0 when every mutant is
 killed, 1 when one is not or a target text is not in its module exactly once, 2 when the arguments are wrong or the
 unmutated tests are not green. ``--report`` exits 0 whenever every mutant has a verdict: the ``MUTANTS total=T
 not_killed=N ...`` line carries the result, for a job whose own status a lander reads. ``anchors`` as the only argument
-checks the targets and runs no test. Each worker mutates its own copy of the package, so the checkout is never written.
+checks the targets and runs no test. Each worker mutates its own copy of the package, so the checkout is never written
+(every test process runs with PYTHONDONTWRITEBYTECODE). Before any mutant, the unmutated tests run in EACH worker copy
+with that worker's own environment; a copy in which they fail stops the run with ``CONTROL red`` and exit 2, so a test
+that holds only in the checkout never turns every mutant into a kill.
 Every pytest process is held to ``MEMORY_CAP_BYTES`` of data, so a mutant that allocates without bound (the parent walk
 with its cycle guard removed) ends alone, in seconds, instead of taking the memory of the whole job.
 """
@@ -42,9 +46,10 @@ TIMEOUT_S = 600
 #: the real tests turns the control red and never turns every mutant into a kill.
 MEMORY_CAP_BYTES = 2 << 30
 #: The child process: limit its data, run pytest in it and end with 100 plus pytest's own exit code, except that a
-#: collection error always ends 102. ``-x`` folds a collection error into exit code 1, the code of a failed test, so the
-#: code alone cannot tell the two apart; the plugin asks pytest. Only this launcher ends 100 to 105, so a crash (1), a
-#: SIGKILL (-9) or any other status is never read as the tests' verdict.
+#: collection error always ends 102 and a run whose failure is a MemoryError raised in a test (the cap's own signal, read
+#: from the exception and never from output text) ends 110. ``-x`` folds a collection error into exit code 1, the code of a
+#: failed test, so the code alone cannot tell the two apart; the plugin asks pytest. Only this launcher ends 100 to 105
+#: and 110, so a crash (1), a SIGKILL (-9) or any other status is never read as the tests' verdict.
 _LAUNCHER = """\
 import resource, sys
 cap = int(sys.argv.pop(1))
@@ -54,19 +59,29 @@ import pytest
 
 class Judge:
     collection_error = False
+    memory = False
 
     def pytest_collectreport(self, report):
         if report.failed:
             self.collection_error = True
 
+    def pytest_exception_interact(self, node, call, report):
+        if call.excinfo is not None and issubclass(call.excinfo.type, MemoryError):
+            self.memory = True
+
 
 judge = Judge()
 code = int(pytest.main(sys.argv[1:], plugins=[judge]))
-sys.exit(100 + (2 if judge.collection_error else code))
+if judge.collection_error:
+    code = 2
+elif code == 1 and judge.memory:
+    code = 10
+sys.exit(100 + code)
 """
-#: pytest's exit code 0 (all passed) and 1 (some failed), shifted by 100; every other status is an ERROR.
-_STATUS = {100: "SURVIVED", 101: "killed"}
-_VERDICT = re.compile(r"killed|killed_memory|SURVIVED|timeout|ERROR rc=-?\d+")
+#: pytest's exit code 0 (all passed) and 1 (some failed), shifted by 100, and the launcher's 110 (failed on a MemoryError);
+#: every other status is an ERROR.
+_STATUS = {100: "SURVIVED", 101: "killed", 110: "killed_memory"}
+_VERDICT = re.compile(r"killed|killed_memory|SURVIVED|timeout|invalid|ERROR rc=-?\d+")
 
 #: (module, text in it, its replacement). Each target is in its module exactly once.
 MUTANTS: list[tuple[Path, str, str]] = [
@@ -519,36 +534,51 @@ MUTANTS: list[tuple[Path, str, str]] = [
 assert all(old != new for _, old, new in MUTANTS), "a mutant that replaces a text with itself is no mutant"
 
 
+def _env(src: str) -> dict[str, str]:
+    """The environment of every test process, control and mutant alike: ``src`` first on the import path, and no bytecode
+    written, so a cached module of the previous mutant never stands in for the source just written and a run never
+    writes into the tree it reads."""
+    path = [entry for entry in (src, *os.environ.get("PYTHONPATH", "").split(os.pathsep)) if entry]
+    return {**os.environ, "PYTHONPATH": os.pathsep.join(path), "PYTHONDONTWRITEBYTECODE": "1"}
+
+
 def run_tests(root: Path, tests: tuple[str, ...] | None = None, *, env: dict[str, str] | None = None,
               timeout: float | None = None) -> subprocess.CompletedProcess[str]:
     """The role tests in ``root`` (or the files in ``tests``) in one process held to the memory cap."""
     argv = [sys.executable, "-c", _LAUNCHER, str(MEMORY_CAP_BYTES), "-q", "-x", "-p", "no:cacheprovider",
             *(TESTS if tests is None else tests)]
-    return subprocess.run(argv, cwd=root, env=env, capture_output=True, encoding="utf-8", errors="replace",
-                          check=False, timeout=timeout)
+    return subprocess.run(argv, cwd=root, env=_env(str(root / "src")) if env is None else env, capture_output=True,
+                          encoding="utf-8", errors="replace", check=False, timeout=timeout)
 
 
-def verdict(returncode: int, output: str) -> str:
+def verdict(returncode: int) -> str:
     """What one test run says about its mutant, read from the launcher's status and from nothing else.
 
-    Only a run in which pytest finished (status 100 or 101) is a verdict of the tests; any other status is an ERROR,
+    Only a run in which pytest finished (status 100, 101 or 110) is a verdict of the tests; any other status is an ERROR,
     which is not a kill: a collection error, an internal error, no test collected, a crash, a SIGKILL.
     """
-    kind = _STATUS.get(returncode)
-    if kind is None:
-        return f"ERROR rc={returncode}"
-    return "killed_memory" if kind == "killed" and "MemoryError" in output else kind
+    return _STATUS.get(returncode) or f"ERROR rc={returncode}"
 
 
-def green(root: Path) -> bool:
-    """True when the role tests pass in ``root`` under the cap: the unmutated control."""
-    done = run_tests(root)
+def control(root: Path, src: str, label: str) -> str | None:
+    """None when the unmutated role tests pass in ``root`` under the cap and the environment of ``src``, else why not."""
+    try:
+        done = run_tests(root, env=_env(src), timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return f"CONTROL red in {label}: the unmutated tests ran past {TIMEOUT_S} s"
     if done.returncode == 100:
-        return True
+        return None
     tail = "\n".join((done.stdout + done.stderr).splitlines()[-20:])
-    print(f"CONTROL red: the unmutated tests do not pass under a {MEMORY_CAP_BYTES >> 20} MiB cap "
-          f"(status {done.returncode})\n{tail}", flush=True)
-    return False
+    return (f"CONTROL red in {label}: the unmutated tests do not pass under a {MEMORY_CAP_BYTES >> 20} MiB cap "
+            f"(status {done.returncode})\n{tail}")
+
+
+def green(root: Path, src: str | None = None, label: str | None = None) -> bool:
+    """True when the role tests pass in ``root`` (the environment of its own ``src``): the unmutated control."""
+    why = control(root, str(root / "src") if src is None else src, str(root) if label is None else label)
+    if why is not None:
+        print(why, flush=True)
+    return why is None
 
 
 def _jobs(text: str) -> int:
@@ -589,8 +619,6 @@ def main(argv: list[str]) -> int:
     if bad:
         print(f"MUTANTS total={len(MUTANTS)} bad_anchor={len(bad)}")
         return 1
-    if not green(here):
-        return 2
     results: dict[int, str] = {}
     out = threading.Lock()
     with tempfile.TemporaryDirectory(prefix="mutate-ai-passport-") as tmp:
@@ -600,6 +628,14 @@ def main(argv: list[str]) -> int:
             shutil.copytree(here, root, ignore=shutil.ignore_patterns(".venv", "__pycache__", ".git", ".mypy_cache"))
             roots.append(root)
         env_python = [str(root / "src") for root in roots]  # the tests import probity_records from the copy
+        # The control runs where the mutants run: in each copy, with that copy's environment, before any mutant. A test
+        # that holds in the checkout and fails in a copy would otherwise turn every mutant into a kill.
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            red = [why for why in pool.map(lambda w: control(roots[w], env_python[w], f"worker copy w{w}"), range(jobs))
+                   if why is not None]
+        if red:
+            print("\n".join(red), flush=True)
+            return 2
 
         def run(worker: int) -> None:
             for number in range(worker + 1, len(MUTANTS) + 1, jobs):
@@ -618,9 +654,10 @@ def main(argv: list[str]) -> int:
     error = sum(found.startswith("ERROR") for found in results.values())
     timed_out = sum(found == "timeout" for found in results.values())
     memory = sum(found == "killed_memory" for found in results.values())
-    not_killed = survived + error
+    invalid = sum(found == "invalid" for found in results.values())
+    not_killed = survived + error + invalid
     print(f"MUTANTS total={len(MUTANTS)} not_killed={not_killed} survived={survived} error={error} "
-          f"timeout={timed_out} killed_memory={memory}", flush=True)
+          f"timeout={timed_out} killed_memory={memory} invalid={invalid}", flush=True)
     return 1 if not_killed and not args.report else 0
 
 
@@ -629,12 +666,14 @@ def killed_in(root: Path, src: str, number: int) -> str:
     path, old, new = MUTANTS[number - 1]
     target = root / path
     original = target.read_text(encoding="utf-8")
-    target.write_text(original.replace(old, new), encoding="utf-8")
-    # No bytecode: a cached module of the previous mutant must never stand in for the source just written.
-    env = {**os.environ, "PYTHONPATH": src + os.pathsep + os.environ.get("PYTHONPATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
+    mutated = original.replace(old, new)
+    try:  # a module that does not compile can fail only as a test that imports it late, and that reads as a kill
+        compile(mutated, str(path), "exec", dont_inherit=True)
+    except (SyntaxError, ValueError, OverflowError, RecursionError, MemoryError):
+        return "invalid"
     try:
-        done = run_tests(root, env=env, timeout=TIMEOUT_S)
-        return verdict(done.returncode, done.stdout + done.stderr)
+        target.write_text(mutated, encoding="utf-8")
+        return verdict(run_tests(root, env=_env(src), timeout=TIMEOUT_S).returncode)
     except subprocess.TimeoutExpired:
         return "timeout"
     finally:
