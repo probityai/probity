@@ -3747,6 +3747,45 @@ jobs:
         with:
           command: check
 
+  # Fail fast in the merge queue: the first job that fails in a batch run cancels the rest of the
+  # run, so a red group stops taking runners at once (a group that is going to be dropped
+  # otherwise runs every remaining job to the end). It is not a need of ci-ok, which would make
+  # the aggregator wait on it; it ends when ci-ok completes. A cancelled run is a failed group.
+  merge-group-fail-fast:
+    needs: [changes]
+    if: ${{ github.event_name == 'merge_group' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: cancel this run when a job fails
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -u
+          for _ in $(seq 1 600); do
+            if jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+                --jq '.jobs[] | [.name, .status, (.conclusion // "")] | @tsv'); then
+              failed=$(printf '%s\n' "$jobs" | awk -F'\t' '$3 == "failure" || $3 == "timed_out" {print $1}')
+              if [ -n "$failed" ]; then
+                echo "failed: $failed"
+                gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/cancel"
+                exit 0
+              fi
+              if printf '%s\n' "$jobs" | awk -F'\t' '$1 == "ci-ok" && $2 == "completed" {found = 1} END {exit !found}'; then
+                echo "ci-ok completed with no failed job"
+                exit 0
+              fi
+            else
+              echo "could not read the run's jobs; trying again"
+            fi
+            sleep 15
+          done
+
   ci-ok:
     if: ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'merge-train/')) && (always()) }}
     needs: [changes, lint, agent-evidence-verify-conformance, agent-evidence-verify-witness-scope, agent-evidence-verify-a2a-transport, agent-evidence-verify-python-floor, agent-evidence-verify-published-vectors, agent-evidence-verify-brokered-file-write, agent-evidence-verify-distribution, probityai, probityai-distribution, checkout-runner, rust, package-ratchet-lint, package-ratchet-refusal-example, package-ratchet-cases, package-ratchet-cases-agentdojo, package-ratchet-cases-tau2, package-ratchet-test, package-ratchet-demo-image, observer-distribution, package-agent-evidence-mcp-tests, package-agent-evidence-mcp-family, package-agent-evidence-mcp-image, package-agent-evidence-mcp-hygiene, agent-evidence-mcp-distribution, package-agent-evidence-plugins-tests, package-agent-evidence-plugins-hygiene, package-agent-evidence-replay-tests, package-agent-evidence-replay-hygiene, agent-evidence-replay-distribution, package-probity-effects-tests, probity-effects-distribution, package-probity-records-tests, package-probity-verify-tests, observer-a2a-history-boundary, observer-a2a-native, observer-adk-a2a-failed-task, observer-adk-current-consumer-retained-consumer, observer-adk-current-consumer-upstream-full-tox, observer-adk-nested-compaction, observer-adk-ticket, observer-adk-user-responses, observer-ag2-push-authority, observer-aps-durable-refund, observer-atomic-native-reader, observer-authority-unreachable, observer-boundary-probe-boundary, observer-boundary-probe-aae, observer-consumer-host-gate, observer-control-arena-native-reader, observer-crewai-job-fences, observer-eight-component-host, observer-evaluation-contract, observer-evaluation-history, observer-execsurface-native-state, observer-five-tier-breadth, observer-haystack-native, observer-inspect-current-consumer, observer-inspect-sealed-manifest, observer-installed-framework-readers, observer-joint-recovery, observer-langgraph-crash-window, observer-langgraph-native-ticket, observer-langgraph-recovery-authority, observer-local-model-contract, observer-local-model-tool-arguments-offline-controls, observer-local-model-tool-arguments-retained-native-reader, observer-local-model-vocabulary-offline-controls, observer-local-model-vocabulary-retained-native-reader, observer-model-consumer-gate, observer-native-consumer, observer-openai-agents-ticket, observer-pic-aps-refund-evidence, observer-protected-action-operator, observer-pydantic-ai-native, observer-pydantic-recovery, observer-readme, observer-refund-handoff-conformance, observer-smolagents-native, observer-target-recovery, observer-tool-manifest-effect, observer-witness-operator, records-verify-tests, observer-witness, observer-witnessed-run-selection, family-resolves, integration-keycloak-evidence-hook, pypi-upload-selftest, version-pins, package-agent-evidence-a2a-tests, package-agent-evidence-a2a-hygiene, agent-evidence-a2a-distribution]
