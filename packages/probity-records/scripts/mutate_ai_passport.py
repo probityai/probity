@@ -20,7 +20,8 @@ checks the targets and runs no test. Each worker mutates its own copy of the pac
 with that worker's own environment; a copy in which they fail stops the run with ``CONTROL red`` and exit 2, so a test
 that holds only in the checkout never turns every mutant into a kill.
 Every pytest process is held to ``MEMORY_CAP_BYTES`` of data, so a mutant that allocates without bound (the parent walk
-with its cycle guard removed) ends alone, in seconds, instead of taking the memory of the whole job.
+with its cycle guard removed) ends alone, in seconds, instead of taking the memory of the whole job; pytest then gets
+``MEMORY_RESERVE_BYTES`` more to report it, so the kill reads the same on every host. A job needs jobs x (cap + reserve).
 """
 
 from __future__ import annotations
@@ -45,16 +46,28 @@ TIMEOUT_S = 600
 #: bound raises MemoryError in its own process; the unmutated control runs under the same cap, so a cap too tight for
 #: the real tests turns the control red and never turns every mutant into a kill.
 MEMORY_CAP_BYTES = 2 << 30
+#: The room above the cap that pytest gets once a test phase has ended in a MemoryError. The test still holds what it
+#: took (pytest keeps the failing frame for post-mortem; a global keeps it for ever), so without it the report, the
+#: summary and every plugin's session-end work run on whatever the allocator left below the cap, and how much that is
+#: depends on the host: on an HPG node the hypothesis plugin's summary hook imports hypothesis there, from source, runs out
+#: and ends the process with status 1. The test itself never gets this room: the hard limit is cap + reserve, the soft
+#: limit stays the cap until a phase has ended in a MemoryError.
+MEMORY_RESERVE_BYTES = 256 << 20
 #: The child process: limit its data, run pytest in it and end with 100 plus pytest's own exit code, except that a
-#: collection error always ends 102 and a run whose failure is a MemoryError raised in a test (the cap's own signal, read
-#: from the exception and never from output text) ends 110. ``-x`` folds a collection error into exit code 1, the code of a
-#: failed test, so the code alone cannot tell the two apart; the plugin asks pytest. Only this launcher ends 100 to 105
-#: and 110, so a crash (1), a SIGKILL (-9) or any other status is never read as the tests' verdict.
+#: collection error always ends 102 and a run whose failure is a MemoryError raised in a test phase (the cap's own signal,
+#: read from the exception and never from output text) ends 110. ``-x`` folds a collection error into exit code 1, the
+#: code of a failed test, so the code alone cannot tell the two apart; the plugin asks pytest. Only this launcher ends 100
+#: to 105 and 110, so a crash (1), a SIGKILL (-9) or any other status is never read as the tests' verdict.
 _LAUNCHER = """\
 import resource, sys
 cap = int(sys.argv.pop(1))
-resource.setrlimit(resource.RLIMIT_DATA, (cap, cap))
+reserve = int(sys.argv.pop(1))
+resource.setrlimit(resource.RLIMIT_DATA, (cap, cap + reserve))
 import pytest
+
+
+def lift():
+    resource.setrlimit(resource.RLIMIT_DATA, (cap + reserve, cap + reserve))
 
 
 class Judge:
@@ -65,9 +78,36 @@ class Judge:
         if report.failed:
             self.collection_error = True
 
-    def pytest_exception_interact(self, node, call, report):
-        if call.excinfo is not None and issubclass(call.excinfo.type, MemoryError):
+    @pytest.hookimpl(wrapper=True)
+    def pytest_runtest_setup(self, item):
+        try:
+            return (yield)
+        except MemoryError:
+            lift()
+            raise
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_runtest_call(self, item):
+        try:
+            return (yield)
+        except MemoryError:
+            lift()
+            raise
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_runtest_teardown(self, item, nextitem):
+        try:
+            return (yield)
+        except MemoryError:
+            lift()
+            raise
+
+    @pytest.hookimpl(wrapper=True)
+    def pytest_runtest_makereport(self, item, call):
+        report = yield
+        if report.failed and call.excinfo is not None and isinstance(call.excinfo.value, MemoryError):
             self.memory = True
+        return report
 
 
 judge = Judge()
@@ -545,8 +585,8 @@ def _env(src: str) -> dict[str, str]:
 def run_tests(root: Path, tests: tuple[str, ...] | None = None, *, env: dict[str, str] | None = None,
               timeout: float | None = None) -> subprocess.CompletedProcess[str]:
     """The role tests in ``root`` (or the files in ``tests``) in one process held to the memory cap."""
-    argv = [sys.executable, "-c", _LAUNCHER, str(MEMORY_CAP_BYTES), "-q", "-x", "-p", "no:cacheprovider",
-            *(TESTS if tests is None else tests)]
+    argv = [sys.executable, "-c", _LAUNCHER, str(MEMORY_CAP_BYTES), str(MEMORY_RESERVE_BYTES), "-q", "-x", "-p",
+            "no:cacheprovider", *(TESTS if tests is None else tests)]
     return subprocess.run(argv, cwd=root, env=_env(str(root / "src")) if env is None else env, capture_output=True,
                           encoding="utf-8", errors="replace", check=False, timeout=timeout)
 
