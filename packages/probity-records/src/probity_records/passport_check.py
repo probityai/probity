@@ -1,4 +1,4 @@
-"""passport-check/v1: a signed record that an AI Passport revocation check happened, and the rule that decides it.
+"""passport-check/v2: a signed record that an AI Passport revocation check happened, and the rule that decides it.
 
 AI Passport Revocation Check v1 (1.0-draft.1, 22 Oct 2026) tells a caller to ask the issuer's responder before it acts
 on a Passport and to deny on anything but a fresh, well-formed, not-revoked answer. The check leaves nothing behind: a
@@ -6,15 +6,21 @@ second party cannot tell that it ran, what it saw or whether the caller decided 
 the record that fills that gap and the one rule both sides apply.
 
 ``decide`` is the caller rule of the specification (sections 3 to 6), over an ``Observation``: what the caller saw (the
-network outcome, the raw body bytes, the ``Cache-Control`` and ``Age`` field values as received, when it received the
-answer and when it decided), what it holds (the Passport's issuer, subject and revision), what it asked, which issuer's
-responder answered, and the earlier answer it applied (its bytes and headers as received). It returns ``proceed``,
-``deny`` or ``refetch`` and one code.
+network outcome, the raw body bytes, the ``Cache-Control`` and ``Age`` field values as received, when it sent the
+request, when it received the answer and when it decided), what it holds (the Passport's issuer, subject and revision),
+what it asked, which issuer's responder answered, and the earlier answer it applied (which issuer gave it, its bytes and
+headers as received, and when it was asked for and received). It returns ``proceed``, ``deny`` or ``refetch`` and one
+code.
 
 The rule has one owner for each fact. ``_admit`` is the only check of every member's type and bound, for a hand-built
 observation and a recorded one alike; ``answer_of`` is the only reader of an answer's bytes, for the new answer and the
-retained one alike; ``_judge`` is the whole of section 5.3 for whichever answer is about to be applied; ``_directives``
-is the only reader of the ``Cache-Control`` grammar.
+retained one alike; ``_judge`` is the whole of section 5.3 for whichever answer is about to be applied, and judges a
+retained answer a second time at its own receipt, where the caller applied it first; ``_directives`` is the only reader
+of the ``Cache-Control`` grammar.
+
+v2 replaces v1 (never changed in place): the retained answer records its issuer and is ignored when another issuer gave
+it, a retained answer the rule could not have applied when it arrived is an impossible observation, and the current age
+counts the time from sending the request (RFC 9111 section 4.2.3). A v1 receipt is another type.
 
 A receipt is a DSSE envelope over an in-toto Statement whose subject is the gated action and whose predicate records
 the observation and the decision (``docs/passport-check.md``). ``verify_receipt`` opens it under the given keys, reads
@@ -52,7 +58,7 @@ from .core import (
 from .grants import micros
 from .identifiers import identifier, same_identifier
 
-PASSPORT_CHECK: Final = identifier("agent-evidence-vectors/predicate/v1/passport-check")
+PASSPORT_CHECK: Final = identifier("agent-evidence-vectors/predicate/v2/passport-check")
 STATEMENT_TYPE: Final = "https://in-toto.io/Statement/v1"
 
 #: Why a caller has no response: its bound on waiting ran out, or nothing answered over HTTP.
@@ -97,7 +103,7 @@ _ENTRY_MEMBERS: Final = frozenset({"sig", "keyid"})
 
 
 class PassportCheckRefused(ValueError):
-    """A receipt that is not a passport-check/v1 record this rule supports; ``code`` is the registered reason."""
+    """A receipt that is not a passport-check/v2 record this rule supports; ``code`` is the registered reason."""
 
     def __init__(self, code: str, detail: str = "") -> None:
         super().__init__(f"{code}: {detail}" if detail else code)
@@ -120,15 +126,17 @@ class Held:
     refetched: bool = False
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Response:
     """An HTTP response as received: its status, its body bytes, every ``Cache-Control`` and every ``Age`` field line
-    value in the order received, and the instant (microseconds since the epoch) the caller received it."""
+    value in the order received, the instant (microseconds since the epoch) the caller sent the request that brought it,
+    and the instant it received it. Keywords only: two instants of one type must never swap places unnoticed."""
 
     status: int
     body: bytes
     cache_control: tuple[str, ...]
     age: tuple[str, ...]
+    requested_at_us: int
     received_at_us: int
 
 
@@ -140,15 +148,18 @@ class Unanswered:
     outcome: str
 
 
-@dataclass(frozen=True)
+@dataclass(frozen=True, kw_only=True)
 class Applied:
-    """The earlier answer the caller applied for this subject, as it received it: the body bytes of that 200, its
-    ``Cache-Control`` and ``Age`` field values, and the instant it received them. It is read by the same parser and judged
-    by the same freshness rule as the new answer; whether it is past its directive is derived, never taken on trust."""
+    """The earlier answer the caller applied for this subject, as it received it: the issuer whose configured responder
+    gave it, the body bytes of that 200, its ``Cache-Control`` and ``Age`` field values, and the instants the caller sent
+    the request for it and received it. It is read by the same parser and judged by the same freshness rule as the new
+    answer; whether it is past its directive is derived, never taken on trust. Keywords only, as ``Response``."""
 
+    issuer: str
     body: bytes
     cache_control: tuple[str, ...]
     age: tuple[str, ...]
+    requested_at_us: int
     received_at_us: int
 
 
@@ -280,7 +291,12 @@ def _judge(answer: Answer, got: Response | Applied, reuse: bool, now: int, limit
     upstream = _age_us(got.age)
     if upstream is None:
         return "passport_check_age_invalid"
-    current = upstream + now - got.received_at_us
+    # RFC 9111 section 4.2.3: Age is read relative to when the request was sent, so the corrected_age_value (Age plus
+    # the response delay) is the corrected_initial_age, and the current age adds the time resident since the receipt.
+    # Date and apparent_age are not read: Date is the responder's clock, which on a first use cannot be told from skew.
+    delay = got.received_at_us - got.requested_at_us
+    initial = upstream + delay
+    current = initial + now - got.received_at_us
     lifetime = lifetime_us(got.cache_control)
     if lifetime == 0:
         if reuse:
@@ -291,7 +307,8 @@ def _judge(answer: Answer, got: Response | Applied, reuse: bool, now: int, limit
         return "passport_check_stale"  # RFC 9111 section 4.2: the current age reached the lifetime
     if now - answer.evaluated_at_us > lifetime + SKEW_US:
         return "passport_check_stale"
-    if answer.evaluated_at_us - now > SKEW_US:
+    # Skew is a relation between two clocks, judged where they met: the answer's receipt. Holding it never brings it in.
+    if answer.evaluated_at_us - got.received_at_us > SKEW_US:
         return "passport_check_evaluated_in_future"
     # A reused answer for an irreversible action is no older than the limit, and with a limit of 0 none is reused. Its
     # age is the larger of the responder's clock and the caller's own: a responder clock set ahead, an Age, or the time
@@ -301,6 +318,7 @@ def _judge(answer: Answer, got: Response | Applied, reuse: bool, now: int, limit
     # A first use for an irreversible action is held to the limit by the Age a cache reports: section 5.3 computes
     # freshness per RFC 9111 "including Age", and a cache that served a stored answer reused it. Its own holding, at
     # most FIRST_USE_US, is the one quantity the section excuses, so ``Age: 0`` (under a second) passes a limit of 0.
+    # So is the response delay: the caller's own wait to obtain an answer for this action, which a limit of 0 must allow.
     # A missing Age is 0 (RFC 9111 section 4.2.3); a malformed one was refused above, before any limit reads it.
     if not reuse and limit_s is not None and upstream > limit_s * 1_000_000:
         return "passport_check_irreversible_reuse"
@@ -333,10 +351,12 @@ def _lines_ok(value: Any) -> bool:
 
 
 def _got_ok(got: Response | Applied, decided_at_us: int) -> bool:
-    """The members a response and a retained answer share: bytes within the bound, field lines within theirs, and an
-    instant of receipt that is not after the decision (a caller cannot apply what it has not received)."""
+    """The members a response and a retained answer share: bytes within the bound, field lines within theirs, an
+    instant of receipt that is not after the decision (a caller cannot apply what it has not received), and an instant
+    of request that is not after the receipt (a negative response delay would make an answer younger than its Age)."""
     return (isinstance(got.body, bytes) and len(got.body) <= MAX_BODY_BYTES and _lines_ok(got.cache_control)
-            and _lines_ok(got.age) and exact_int(got.received_at_us) and got.received_at_us <= decided_at_us)  # fmt: skip
+            and _lines_ok(got.age) and exact_int(got.received_at_us) and got.received_at_us <= decided_at_us
+            and exact_int(got.requested_at_us) and got.requested_at_us <= got.received_at_us)  # fmt: skip
 
 
 def _asked_ok(asked: Any) -> bool:
@@ -359,8 +379,11 @@ def _received_ok(received: Any, decided_at_us: int) -> bool:
 
 def _admit(obs: Any) -> _Admitted | None:
     """The one check of an observation's members, for one a caller built by hand and one a receipt recorded: every
-    member of its type and bound, and the retained answer a section 5.1 answer. A value outside these makes the rule's
-    comparisons say nothing (``nan``), raise, or read as another type, so nothing reads an observation that fails it."""
+    member of its type and bound, and the retained answer a section 5.1 answer that the rule could have applied when it
+    arrived. A value outside these makes the rule's comparisons say nothing (``nan``), raise, or read as another type, so
+    nothing reads an observation that fails it. The retained answer was applied once, so ``_judge`` passed it as a first
+    use at its own receipt; one it fails there (stale, unreadable or beyond the skew on arrival) no caller applied, and
+    recording it is an impossible observation. A revoked answer passes: applying it was a deny, which is possible."""
     if not (isinstance(obs, Observation) and exact_int(obs.decided_at_us) and _asked_ok(obs.asked)
             and _held_ok(obs.held) and _text_ok(obs.answered_by) and _received_ok(obs.received, obs.decided_at_us)
             and isinstance(obs.reused, bool) and isinstance(obs.irreversible, bool)
@@ -369,10 +392,12 @@ def _admit(obs: Any) -> _Admitted | None:
     applied = obs.applied
     if applied is None:
         return _Admitted(None)
-    if not isinstance(applied, Applied) or not _got_ok(applied, obs.decided_at_us):
+    if not isinstance(applied, Applied) or not _text_ok(applied.issuer) or not _got_ok(applied, obs.decided_at_us):
         return None
     retained = answer_of(applied.body)
-    return None if retained is None else _Admitted(_Retained(retained, applied))
+    if retained is None or _judge(retained, applied, False, applied.received_at_us, None) is not None:
+        return None
+    return _Admitted(_Retained(retained, applied))
 
 
 def observation_ok(obs: Any) -> bool:
@@ -383,11 +408,17 @@ def observation_ok(obs: Any) -> bool:
 
 def _apply(answer: Answer, retained: _Retained | None, obs: Observation) -> Answer | str:
     """Section 5.4: the answer to apply, given the new one and the retained one, or the code that denies. The retained
-    answer counts only for the same subject; it is within its directive when section 5.3 lets it be reused now. A lower
+    answer counts only for the same subject from the same issuer: section 5.1 makes a subject the issuer's opaque
+    identifier and section 5.4 orders state_version per subject at one responder, so another issuer's answer is about
+    another subject and is ignored, compared by exact code points as the new answer's issuer is. With no Passport held
+    the answering issuer is the only one, so the comparison is with it. The retained answer is within its directive
+    when section 5.3 lets it be reused now. A lower
     new answer is discarded: the retained one decides, as a reuse held to the irreversible limit, or the caller denies
     when it is past its directive. Equal versions within the directive merge to the more restrictive; in a merge the
     retained answer can only restrict, so the proceed rests on the new answer, which was judged already."""
     if retained is None or retained.answer.subject != answer.subject:
+        return answer
+    if retained.got.issuer != obs.answered_by:
         return answer
     older = retained.answer
     now = obs.decided_at_us
@@ -464,7 +495,7 @@ def _hex64(value: Any, what: str) -> str:
 
 def _members(value: Any, what: str, members: frozenset[str]) -> dict[str, Any]:
     if not isinstance(value, dict) or set(value) != members:
-        raise _malformed(f"{what} has exactly the members of passport-check/v1")
+        raise _malformed(f"{what} has exactly the members of passport-check/v2")
     return value
 
 
@@ -496,24 +527,30 @@ def _held(value: Any) -> Held | None:
 def _received(value: Any) -> Response | Unanswered:
     if isinstance(value, dict) and set(value) == {"outcome"}:
         return Unanswered(value["outcome"])
-    got = _members(value, "received", frozenset({"outcome", "status", "bodyB64", "cacheControl", "age", "receivedAt"}))
+    got = _members(value, "received", frozenset({"outcome", "status", "bodyB64", "cacheControl", "age", "requestedAt",
+                                                 "receivedAt"}))
     if got["outcome"] != "response":
         raise _malformed("received.outcome is response, timeout or unreachable")
-    return Response(got["status"], _bytes(got["bodyB64"], "received.bodyB64"), _lines(got["cacheControl"]),
-                    _lines(got["age"]), _time(got["receivedAt"], "received.receivedAt"))
+    return Response(status=got["status"], body=_bytes(got["bodyB64"], "received.bodyB64"),
+                    cache_control=_lines(got["cacheControl"]), age=_lines(got["age"]),
+                    requested_at_us=_time(got["requestedAt"], "received.requestedAt"),
+                    received_at_us=_time(got["receivedAt"], "received.receivedAt"))
 
 
 def _applied(value: Any) -> Applied | None:
     if value is None:
         return None
-    got = _members(value, "applied", frozenset({"bodyB64", "cacheControl", "age", "receivedAt"}))
-    return Applied(_bytes(got["bodyB64"], "applied.bodyB64"), _lines(got["cacheControl"]), _lines(got["age"]),
-                   _time(got["receivedAt"], "applied.receivedAt"))
+    got = _members(value, "applied", frozenset({"issuer", "bodyB64", "cacheControl", "age", "requestedAt",
+                                                "receivedAt"}))
+    return Applied(issuer=got["issuer"], body=_bytes(got["bodyB64"], "applied.bodyB64"),
+                   cache_control=_lines(got["cacheControl"]), age=_lines(got["age"]),
+                   requested_at_us=_time(got["requestedAt"], "applied.requestedAt"),
+                   received_at_us=_time(got["receivedAt"], "applied.receivedAt"))
 
 
 @dataclass(frozen=True)
 class Receipt:
-    """A verified passport-check/v1 receipt: the gated action, the observation, the decision the rule gives (equal to
+    """A verified passport-check/v2 receipt: the gated action, the observation, the decision the rule gives (equal to
     the recorded one), and the id of the key that signed it."""
 
     action_name: str
@@ -542,7 +579,7 @@ def read_predicate(predicate: Any) -> tuple[str, str, str, Observation, Decision
         applied=_applied(p["applied"]), decided_at_us=_time(use["decidedAt"], "use.decidedAt"), reused=use["reused"],
         irreversible=use["irreversible"], irreversible_limit_s=use["irreversibleLimitS"])
     if not observation_ok(obs):
-        raise _malformed("the recorded observation is outside the types and bounds of passport-check/v1")
+        raise _malformed("the recorded observation is outside the types and bounds of passport-check/v2")
     recorded_code = _text(decision["code"], "decision.code")  # a recorded value, compared with the derived registered code
     recorded = Decision(decision["outcome"], code=recorded_code)
     return (_text(action["name"], "action.name"), _hex64(action["sha256"], "action.sha256"),
@@ -562,7 +599,7 @@ def _only_dsse_members(envelope: Any) -> bool:
 
 
 def verify_receipt(envelope: Any, keys: Sequence[Ed25519PublicKey], *, action_sha256: str | None = None) -> Receipt:
-    """A passport-check/v1 receipt that verifies under one of ``keys`` and whose recorded decision is the one
+    """A passport-check/v2 receipt that verifies under one of ``keys`` and whose recorded decision is the one
     ``decide`` gives over its recorded observation. ``action_sha256``, when given, is the action the reader expects the
     receipt to gate. Every refusal is ``PassportCheckRefused`` with a registered code."""
     if not _only_dsse_members(envelope):
@@ -608,12 +645,13 @@ def _b64(data: bytes) -> str:
 
 def predicate_of(obs: Observation, *, action_name: str, action_sha256: str, responder_url: str,
                  timestamps: Mapping[str, str]) -> dict[str, Any]:
-    """The passport-check/v1 predicate for an observation, with the decision ``decide`` gives. ``timestamps`` holds
-    the RFC 3339 text of ``decidedAt``, of ``receivedAt`` for a response and of ``appliedReceivedAt`` for an applied
-    answer: the record carries the caller's own spelling, and a reader checks that it names the instants in ``obs``.
+    """The passport-check/v2 predicate for an observation, with the decision ``decide`` gives. ``timestamps`` holds
+    the RFC 3339 text of ``decidedAt``, of ``requestedAt`` and ``receivedAt`` for a response, and of
+    ``appliedRequestedAt`` and ``appliedReceivedAt`` for an applied answer: the record carries the caller's own
+    spelling, and a reader checks that it names the instants in ``obs``.
     Only an observation ``decide`` reads is recorded."""
     if not observation_ok(obs):
-        raise _malformed("the observation is outside the types and bounds of passport-check/v1")
+        raise _malformed("the observation is outside the types and bounds of passport-check/v2")
     received = obs.received
     applied = obs.applied
     got: dict[str, Any]
@@ -622,7 +660,7 @@ def predicate_of(obs: Observation, *, action_name: str, action_sha256: str, resp
     else:
         got = {"outcome": "response", "status": received.status, "bodyB64": _b64(received.body),
                "cacheControl": list(received.cache_control), "age": list(received.age),
-               "receivedAt": _stamp(timestamps, "receivedAt")}
+               "requestedAt": _stamp(timestamps, "requestedAt"), "receivedAt": _stamp(timestamps, "receivedAt")}
     held = obs.held
     decision = decide(obs)
     pred = {
@@ -633,9 +671,10 @@ def predicate_of(obs: Observation, *, action_name: str, action_sha256: str, resp
                                                "refetched": held.refetched},
         "responder": {"issuer": obs.answered_by, "url": responder_url},
         "received": got,
-        "applied": None if applied is None else {"bodyB64": _b64(applied.body),
+        "applied": None if applied is None else {"issuer": applied.issuer, "bodyB64": _b64(applied.body),
                                                   "cacheControl": list(applied.cache_control),
                                                   "age": list(applied.age),
+                                                  "requestedAt": _stamp(timestamps, "appliedRequestedAt"),
                                                   "receivedAt": _stamp(timestamps, "appliedReceivedAt")},
         "use": {"decidedAt": _stamp(timestamps, "decidedAt"), "reused": obs.reused, "irreversible": obs.irreversible,
                 "irreversibleLimitS": obs.irreversible_limit_s},

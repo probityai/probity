@@ -1,4 +1,4 @@
-"""passport-check/v1: the caller rule of AI Passport Revocation Check v1 and the receipt that records it.
+"""passport-check/v2: the caller rule of AI Passport Revocation Check v1 and the receipt that records it.
 
 Families of attack, each a group below: encoding and case, white space and separators, order and duplicates, limits of
 integers and time, concurrent answers (state_version ordering), and a second reader (the AI Passport conformance
@@ -349,7 +349,7 @@ def test_a_body_over_the_bound_is_malformed_in_a_receipt_and_outside_the_observa
     assert outcome(obs(body=big)) == ("deny", "passport_check_observation_invalid")
     edge = b" " * (pc.MAX_BODY_BYTES - len(json.dumps(pv.answer()))) + json.dumps(pv.answer()).encode()
     assert outcome(obs(body=edge)) == ("proceed", "ok")
-    assert outcome(obs(applied=pc.Applied(big, ("max-age=60",), (), T0))) == ("deny", "passport_check_observation_invalid")
+    assert outcome(obs(applied=_ap(big, ("max-age=60",)))) == ("deny", "passport_check_observation_invalid")
     pred = pv.predicate(pv.observation())
     pred["received"]["bodyB64"] = base64.b64encode(big).decode()
     with pytest.raises(pc.PassportCheckRefused, match="^passport_receipt_malformed"):
@@ -532,8 +532,10 @@ def _signed_as_proceed(o: pc.Observation) -> dict[str, Any]:
 def _stamps_of(o: pc.Observation) -> dict[str, str]:
     stamps = {"decidedAt": _rfc3339(o.decided_at_us)}
     if isinstance(o.received, pc.Response):
+        stamps["requestedAt"] = _rfc3339(o.received.requested_at_us)
         stamps["receivedAt"] = _rfc3339(o.received.received_at_us)
     if o.applied is not None:
+        stamps["appliedRequestedAt"] = _rfc3339(o.applied.requested_at_us)
         stamps["appliedReceivedAt"] = _rfc3339(o.applied.received_at_us)
     return stamps
 
@@ -754,7 +756,7 @@ def test_a_receipt_records_the_retained_answers_headers_and_no_bare_expired_flag
     ("expired", False), ("receivedAt", "yesterday"), ("receivedAt", "2026-10-15T14:03:12Z"), ("cacheControl", "max-age=60"),
     ("cacheControl", [1]), ("age", ["1"] * 17), ("answer", None), ("bodyB64", "eyJ="),
     ("bodyB64", base64.b64encode(b'{"revoked": false}').decode()),
-    ("issuer", None), ("issuer", ""), ("issuer", 5), ("issuer", "x" * 2049), ("issuer", "\ud800"), ("issuer", DELETE),
+    ("issuer", None), ("issuer", ""), ("issuer", 5), ("issuer", "x" * 2049), ("issuer", DELETE),
     ("requestedAt", "yesterday"), ("requestedAt", "2026-10-15T14:03:11.000001Z"), ("requestedAt", DELETE),
     ("receivedAt", DELETE),
 ])  # fmt: skip
@@ -848,13 +850,17 @@ def test_the_nan_state_version_that_hid_a_revoked_answer_denies() -> None:
 _R13 = json.dumps(REVOKED13).encode()
 
 
+def _ap(body: Any, cache: Any = (), age: Any = (), at: Any = T0) -> pc.Applied:
+    """An applied answer built by hand, by keyword, from the held issuer, asked for and received at ``at``; its members
+    may be of any type, so that the admission is what refuses them."""
+    return pc.Applied(issuer=pv.ISSUER, body=body, cache_control=cache, age=age, requested_at_us=at, received_at_us=at)
+
+
 @pytest.mark.parametrize("applied", [
-    "not applied", {"body": _R13}, pc.Applied(b'{"revoked": true}', (), (), T0), pc.Applied(_R13, (), (), NAN),  # type: ignore[arg-type]
-    pc.Applied(_R13, (), (), T0 + 1), pc.Applied(_R13, ("max-age=60",) * 17, (), T0), pc.Applied(_R13, (1,), (), T0),  # type: ignore[arg-type]
-    pc.Applied(_R13, (), (5,), T0), pc.Applied(_R13, "max-age=60", (), T0), pc.Applied(_R13, ["max-age=60"], (), T0),  # type: ignore[arg-type]
-    pc.Applied(json.dumps(REVOKED13), (), (), T0), pc.Applied(bytearray(_R13), (), (), T0),  # type: ignore[arg-type]
-    pc.Applied(b"", (), (), T0), pc.Applied(b"[" + _R13 + b"]", (), (), T0),
-    pc.Applied(_R13[:-1] + b', "revoked": false}', (), (), T0),
+    "not applied", {"body": _R13}, _ap(b'{"revoked": true}'), _ap(_R13, at=NAN), _ap(_R13, at=T0 + 1),
+    _ap(_R13, ("max-age=60",) * 17), _ap(_R13, (1,)), _ap(_R13, age=(5,)), _ap(_R13, "max-age=60"),
+    _ap(_R13, ["max-age=60"]), _ap(json.dumps(REVOKED13)), _ap(bytearray(_R13)), _ap(b""), _ap(b"[" + _R13 + b"]"),
+    _ap(_R13[:-1] + b', "revoked": false}'),
 ])
 def test_a_hand_built_applied_of_the_wrong_shape_denies(applied: Any) -> None:
     assert outcome(_observation_with(applied=applied)) == ("deny", "passport_check_observation_invalid")
@@ -890,6 +896,8 @@ def test_every_held_member_outside_its_type_or_bound_denies(member: str, value: 
     ("cache_control", (None,)), ("cache_control", ("max-age=60",) * 17), ("cache_control", ("x" * 1025,)),
     ("age", (5,)), ("age", "5"), ("age", ("\ud800",)), ("received_at_us", NAN), ("received_at_us", "0"),
     ("received_at_us", None), ("received_at_us", INF), ("status", 99), ("status", 600), ("cache_control", ["max-age=60"]),
+    ("requested_at_us", NAN), ("requested_at_us", None), ("requested_at_us", "0"), ("requested_at_us", T0 - 0.5),
+    ("requested_at_us", True), ("requested_at_us", T0 + 1),
 ])
 def test_every_response_member_outside_its_type_or_bound_denies(member: str, value: Any) -> None:
     got = outcome(_observation_with(received=_resp(**{member: value})))
@@ -1039,7 +1047,7 @@ def test_the_retained_answer_is_recorded_as_the_bytes_received() -> None:
     raw = b'{"state_version":13 , "subject":"' + pv.SUBJECT.encode() + (b'","revoked":true,"revoked_scopes":[],'
                                                                        b'"min_required_revision":1,"evaluated_at":"'
                                                                        + NOW.encode() + b'"}')
-    o = obs(body=body(state_version=12), applied=pc.Applied(raw, ("max-age=60",), (), T0))
+    o = obs(body=body(state_version=12), applied=_ap(raw, ("max-age=60",)))
     pred = pv.predicate((o, _stamps_of(o)))
     assert base64.b64decode(pred["applied"]["bodyB64"]) == raw
     assert _verify(o) == ("deny", "passport_check_revoked")

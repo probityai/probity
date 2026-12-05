@@ -2975,7 +2975,7 @@
   {
    "check": "passport.receipt",
    "code": "passport_receipt_malformed",
-   "meaning": "the passport-check receipt is not in the exact shape of passport-check/v1",
+   "meaning": "the passport-check receipt is not in the exact shape of passport-check/v2",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_malformed"
   },
   {
@@ -2993,7 +2993,7 @@
   {
    "check": "passport.receipt",
    "code": "passport_receipt_type_unexpected",
-   "meaning": "the receipt is not a passport-check/v1 in-toto statement",
+   "meaning": "the receipt is not a passport-check/v2 in-toto statement",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_type_unexpected"
   },
   {
