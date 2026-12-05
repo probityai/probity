@@ -86,6 +86,8 @@ for (const v of load("verified_identities.json")) {
   });
 }
 
+// Every case list names its cases by a unique key: test/case-lists.test.ts, against vectors/case_lists.json.
+
 test("every family is non-empty", () => {
   for (const f of [...JOURNAL_FAMILIES.map((n) => `${n}.json`), "identity.json", "standing_grants.json", "grant_bodies.json", "grant_calls.json", "canonical.json", "canonical_identity.json", "identity_digests.json", "verified_identities.json"]) assert.ok(load(f).length > 0, f);
 });

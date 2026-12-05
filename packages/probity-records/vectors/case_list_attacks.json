@@ -1,0 +1,1423 @@
+{
+ "case_lists": [
+  {
+   "id": "CL01",
+   "family": "A1",
+   "description": "no member carries the key",
+   "key": "id",
+   "members": [
+    {
+     "x": 1
+    },
+    {
+     "x": 1
+    }
+   ],
+   "expected": [
+    "missing_key:0",
+    "missing_key:1"
+   ]
+  },
+  {
+   "id": "CL02",
+   "family": "A2",
+   "description": "one member lacks the key",
+   "key": "id",
+   "members": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    },
+    {
+     "x": 1
+    }
+   ],
+   "expected": [
+    "missing_key:2"
+   ]
+  },
+  {
+   "id": "CL03",
+   "family": "A3",
+   "description": "a repeated id",
+   "key": "id",
+   "members": [
+    {
+     "id": "GB62"
+    },
+    {
+     "id": "GB61"
+    },
+    {
+     "id": "GB62"
+    }
+   ],
+   "expected": [
+    "duplicate_key:0:2"
+   ]
+  },
+  {
+   "id": "CL04",
+   "family": "A4",
+   "description": "a repeated name",
+   "key": "name",
+   "members": [
+    {
+     "name": "n"
+    },
+    {
+     "name": "n"
+    }
+   ],
+   "expected": [
+    "duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "CL05",
+   "family": "A4",
+   "description": "a list keyed by label with a member lacking it",
+   "key": "label",
+   "members": [
+    {
+     "label": "a"
+    },
+    {
+     "id": "b"
+    }
+   ],
+   "expected": [
+    "missing_key:1"
+   ]
+  },
+  {
+   "id": "CL06",
+   "family": "A5",
+   "description": "an empty list",
+   "key": "id",
+   "members": [],
+   "expected": [
+    "empty"
+   ]
+  },
+  {
+   "id": "CL07",
+   "family": "A10",
+   "description": "members that are not objects",
+   "key": "id",
+   "members": [
+    {
+     "id": "a"
+    },
+    "b",
+    null,
+    [
+     1
+    ],
+    3
+   ],
+   "expected": [
+    "not_object:1",
+    "not_object:2",
+    "not_object:3",
+    "not_object:4"
+   ]
+  },
+  {
+   "id": "CL08",
+   "family": "A9",
+   "description": "the number 1 and the string 1: a number key is refused",
+   "key": "id",
+   "members": [
+    {
+     "id": 1
+    },
+    {
+     "id": "1"
+    }
+   ],
+   "expected": [
+    "key_not_string:0"
+   ]
+  },
+  {
+   "id": "CL09",
+   "family": "A9",
+   "description": "two equal number keys are refused, not reported as repeated",
+   "key": "id",
+   "members": [
+    {
+     "id": 1
+    },
+    {
+     "id": 1
+    }
+   ],
+   "expected": [
+    "key_not_string:0",
+    "key_not_string:1"
+   ]
+  },
+  {
+   "id": "CL10",
+   "family": "limits",
+   "description": "a float key",
+   "key": "id",
+   "members": [
+    {
+     "id": 1.0
+    }
+   ],
+   "expected": [
+    "key_not_string:0"
+   ]
+  },
+  {
+   "id": "CL11",
+   "family": "limits",
+   "description": "integers above 2^53 that JSON.parse rounds together",
+   "key": "id",
+   "members": [
+    {
+     "id": 9007199254740992
+    },
+    {
+     "id": 9007199254740993
+    }
+   ],
+   "expected": [
+    "key_not_string:0",
+    "key_not_string:1"
+   ]
+  },
+  {
+   "id": "CL12",
+   "family": "limits",
+   "description": "null, true, a list and an object as keys",
+   "key": "id",
+   "members": [
+    {
+     "id": null
+    },
+    {
+     "id": true
+    },
+    {
+     "id": [
+      "a"
+     ]
+    },
+    {
+     "id": {}
+    }
+   ],
+   "expected": [
+    "key_not_string:0",
+    "key_not_string:1",
+    "key_not_string:2",
+    "key_not_string:3"
+   ]
+  },
+  {
+   "id": "CL13",
+   "family": "whitespace",
+   "description": "ids that differ only in whitespace stay distinct",
+   "key": "id",
+   "members": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "a "
+    },
+    {
+     "id": " a"
+    },
+    {
+     "id": "a\t"
+    },
+    {
+     "id": "a\n"
+    }
+   ],
+   "expected": []
+  },
+  {
+   "id": "CL14",
+   "family": "case",
+   "description": "ids that differ only in case stay distinct",
+   "key": "id",
+   "members": [
+    {
+     "id": "GB1"
+    },
+    {
+     "id": "gb1"
+    }
+   ],
+   "expected": []
+  },
+  {
+   "id": "CL15",
+   "family": "encoding",
+   "description": "NFC and NFD spellings stay distinct",
+   "key": "id",
+   "members": [
+    {
+     "id": "\u00e9"
+    },
+    {
+     "id": "e\u0301"
+    }
+   ],
+   "expected": []
+  },
+  {
+   "id": "CL16",
+   "family": "order",
+   "description": "two empty-string ids repeat",
+   "key": "id",
+   "members": [
+    {
+     "id": ""
+    },
+    {
+     "id": ""
+    }
+   ],
+   "expected": [
+    "duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "CL17",
+   "family": "order",
+   "description": "three equal ids report each later one against the first",
+   "key": "id",
+   "members": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "a"
+    },
+    {
+     "id": "a"
+    }
+   ],
+   "expected": [
+    "duplicate_key:0:1",
+    "duplicate_key:0:2"
+   ]
+  },
+  {
+   "id": "CL18",
+   "family": "second-reader",
+   "description": "a key that exists only on the prototype chain is missing",
+   "key": "constructor",
+   "members": [
+    {}
+   ],
+   "expected": [
+    "missing_key:0"
+   ]
+  },
+  {
+   "id": "CL19",
+   "family": "second-reader",
+   "description": "a member named __proto__ is an ordinary key",
+   "key": "__proto__",
+   "members": [
+    {
+     "__proto__": "a"
+    },
+    {
+     "__proto__": "a"
+    }
+   ],
+   "expected": [
+    "duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "CL20",
+   "family": "A1",
+   "description": "a valid list",
+   "key": "id",
+   "members": [
+    {
+     "id": "a"
+    },
+    {
+     "id": "b"
+    }
+   ],
+   "expected": []
+  },
+  {
+   "id": "CL21",
+   "family": "encoding",
+   "description": "a lone surrogate id repeated",
+   "key": "id",
+   "members": [
+    {
+     "id": "\ud800"
+    },
+    {
+     "id": "\ud800"
+    }
+   ],
+   "expected": [
+    "duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "CL22",
+   "family": "encoding",
+   "description": "a non-ASCII id repeated",
+   "key": "id",
+   "members": [
+    {
+     "id": "\u65e5\u672c"
+    },
+    {
+     "id": "\u65e5\u672c"
+    }
+   ],
+   "expected": [
+    "duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "CL23",
+   "family": "second-reader",
+   "description": "toString is not an own key",
+   "key": "toString",
+   "members": [
+    {
+     "id": "a"
+    }
+   ],
+   "expected": [
+    "missing_key:0"
+   ]
+  }
+ ],
+ "documents": [
+  {
+   "id": "DO01",
+   "family": "A1",
+   "description": "a classified top-level case list",
+   "name": "f.json",
+   "document": [
+    {
+     "id": "a"
+    }
+   ],
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": []
+  },
+  {
+   "id": "DO02",
+   "family": "A7",
+   "description": "a top-level list with no table entry",
+   "name": "f.json",
+   "document": [
+    {
+     "id": "a"
+    }
+   ],
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[]"
+   ]
+  },
+  {
+   "id": "DO03",
+   "family": "A7",
+   "description": "a new list beside a classified one",
+   "name": "f.json",
+   "document": {
+    "cases": [
+     {
+      "id": "a"
+     }
+    ],
+    "extra": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "a"
+     }
+    ]
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "cases"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"extra\"]"
+   ]
+  },
+  {
+   "id": "DO04",
+   "family": "A7",
+   "description": "a list three levels deep",
+   "name": "f.json",
+   "document": {
+    "a": {
+     "b": {
+      "c": [
+       {
+        "id": "x"
+       }
+      ]
+     }
+    }
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"a\",\"b\",\"c\"]"
+   ]
+  },
+  {
+   "id": "DO05",
+   "family": "A7",
+   "description": "a listed not-a-case list",
+   "name": "f.json",
+   "document": {
+    "keys": [
+     1,
+     2
+    ]
+   },
+   "table": {
+    "cases": [],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "keys"
+      ]
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "id": "DO06",
+   "family": "A8",
+   "description": "the table lists a path the document lacks",
+   "name": "f.json",
+   "document": {
+    "other": 5
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "cases"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "not_found:[\"cases\"]"
+   ]
+  },
+  {
+   "id": "DO07",
+   "family": "A8",
+   "description": "a scalar document the table lists",
+   "name": "f.json",
+   "document": 5,
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "not_found:[]"
+   ]
+  },
+  {
+   "id": "DO08",
+   "family": "A5",
+   "description": "an empty list the table lists as a case list",
+   "name": "f.json",
+   "document": {
+    "cases": []
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "cases"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "[\"cases\"] empty"
+   ]
+  },
+  {
+   "id": "DO09",
+   "family": "A5",
+   "description": "an empty list the table does not list",
+   "name": "f.json",
+   "document": {
+    "cases": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"cases\"]"
+   ]
+  },
+  {
+   "id": "DO10",
+   "family": "second-reader",
+   "description": "a list inside a case member is not a list of the document",
+   "name": "f.json",
+   "document": [
+    {
+     "id": "a",
+     "xs": [
+      1,
+      2
+     ]
+    }
+   ],
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": []
+  },
+  {
+   "id": "DO11",
+   "family": "whitespace",
+   "description": "a dotted key and a nested path are different paths",
+   "name": "f.json",
+   "document": {
+    "a.b": [
+     {
+      "id": "x"
+     }
+    ]
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "a",
+       "b"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"a.b\"]",
+    "not_found:[\"a\",\"b\"]"
+   ]
+  },
+  {
+   "id": "DO12",
+   "family": "A7",
+   "description": "a not-a-case list is not checked for ids",
+   "name": "f.json",
+   "document": {
+    "keys": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "a"
+     }
+    ]
+   },
+   "table": {
+    "cases": [],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "keys"
+      ]
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "id": "DO13",
+   "family": "A8",
+   "description": "table entries of another file are ignored",
+   "name": "f.json",
+   "document": {
+    "x": 1
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "other.json",
+      "path": [
+       "cases"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": []
+  },
+  {
+   "id": "DO14",
+   "family": "A1",
+   "description": "a classified list with no key on any member",
+   "name": "f.json",
+   "document": {
+    "cases": [
+     {
+      "x": 1
+     },
+     {
+      "x": 1
+     }
+    ]
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "cases"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "[\"cases\"] missing_key:0",
+    "[\"cases\"] missing_key:1"
+   ]
+  },
+  {
+   "id": "DO15",
+   "family": "A8",
+   "description": "a listed case list that became an object",
+   "name": "f.json",
+   "document": {
+    "cases": {
+     "a": 1
+    }
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "cases"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "not_found:[\"cases\"]"
+   ]
+  },
+  {
+   "id": "DO16",
+   "family": "A4",
+   "description": "the table names a key the members do not carry",
+   "name": "f.json",
+   "document": [
+    {
+     "id": "a"
+    }
+   ],
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "name"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "[] missing_key:0"
+   ]
+  },
+  {
+   "id": "DO18",
+   "family": "second-reader",
+   "description": "integer-like member names: both twins walk members in sorted order, not each runtime's own order",
+   "name": "f.json",
+   "document": {
+    "b": [
+     {
+      "id": "x"
+     }
+    ],
+    "10": [
+     {
+      "id": "x"
+     }
+    ],
+    "2": [
+     {
+      "id": "x"
+     }
+    ]
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"10\"]",
+    "unclassified:[\"2\"]",
+    "unclassified:[\"b\"]"
+   ]
+  },
+  {
+   "id": "DO17",
+   "family": "order",
+   "description": "two lists in one file, one of them repeating ids",
+   "name": "f.json",
+   "document": {
+    "a": [
+     {
+      "id": "x"
+     }
+    ],
+    "b": [
+     {
+      "id": "y"
+     },
+     {
+      "id": "y"
+     }
+    ]
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "a"
+      ],
+      "key": "id"
+     },
+     {
+      "file": "f.json",
+      "path": [
+       "b"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "[\"b\"] duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "DO19",
+   "family": "encoding",
+   "description": "a lone surrogate member name is escaped in the path, not written raw",
+   "name": "f.json",
+   "document": {
+    "\ud800": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\ud800\"]"
+   ]
+  },
+  {
+   "id": "DO20",
+   "family": "encoding",
+   "description": "a member name above U+007F is escaped in the path",
+   "name": "f.json",
+   "document": {
+    "\u00e9": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\u00e9\"]"
+   ]
+  },
+  {
+   "id": "DO21",
+   "family": "encoding",
+   "description": "DEL (U+007F) is escaped in the path, as Python's ensure_ascii does",
+   "name": "f.json",
+   "document": {
+    "\u007f": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\u007f\"]"
+   ]
+  },
+  {
+   "id": "DO22",
+   "family": "encoding",
+   "description": "a character outside the BMP is a lower-case surrogate pair in the path",
+   "name": "f.json",
+   "document": {
+    "\ud83d\ude00": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\ud83d\\ude00\"]"
+   ]
+  },
+  {
+   "id": "DO23",
+   "family": "order",
+   "description": "member names U+FF61 and U+1F600 are walked in UTF-16 code unit order, not code point order",
+   "name": "f.json",
+   "document": {
+    "\uff61": [],
+    "\ud83d\ude00": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "unclassified:[\"\\ud83d\\ude00\"]",
+    "unclassified:[\"\\uff61\"]"
+   ]
+  },
+  {
+   "id": "DO24",
+   "family": "encoding",
+   "description": "a case-list problem carries the same escaped path",
+   "name": "f.json",
+   "document": {
+    "\u00e9": [
+     {
+      "id": "a"
+     },
+     {
+      "id": "a"
+     }
+    ]
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "[\"\\u00e9\"] duplicate_key:0:1"
+   ]
+  },
+  {
+   "id": "DO25",
+   "family": "encoding",
+   "description": "a table path the walk did not find carries the same escaped path",
+   "name": "f.json",
+   "document": {},
+   "table": {
+    "cases": [],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9",
+       "\ud83d\ude00"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    "not_found:[\"\\u00e9\",\"\\ud83d\\ude00\"]"
+   ]
+  }
+ ],
+ "tables": [
+  {
+   "id": "TB01",
+   "family": "A7",
+   "description": "a valid table",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "k"
+      ]
+     }
+    ]
+   },
+   "expected": []
+  },
+  {
+   "id": "TB02",
+   "family": "order",
+   "description": "an entry listed twice among the cases",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id"
+     },
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:duplicate:f.json:[]"
+   ]
+  },
+  {
+   "id": "TB03",
+   "family": "order",
+   "description": "an entry in both cases and not_cases",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "a"
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "a"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    "table:duplicate:f.json:[\"a\"]"
+   ]
+  },
+  {
+   "id": "TB04",
+   "family": "A7",
+   "description": "an entry with the stale count member",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id",
+      "count": 3
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB05",
+   "family": "A7",
+   "description": "a case entry with no key",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": []
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB06",
+   "family": "A9",
+   "description": "a key that is not a string",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": 1
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB07",
+   "family": "A8",
+   "description": "a path that is not a list of strings",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "a",
+       1
+      ],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB08",
+   "family": "A8",
+   "description": "a table that is a list",
+   "table": [],
+   "expected": [
+    "table:shape"
+   ]
+  },
+  {
+   "id": "TB09",
+   "family": "A8",
+   "description": "a table with an extra member",
+   "table": {
+    "cases": [],
+    "not_cases": [],
+    "x": []
+   },
+   "expected": [
+    "table:shape"
+   ]
+  },
+  {
+   "id": "TB10",
+   "family": "encoding",
+   "description": "a file name that is not .json",
+   "table": {
+    "cases": [
+     {
+      "file": "f.JSON",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB11",
+   "family": "A8",
+   "description": "a not_cases entry with a key member",
+   "table": {
+    "cases": [],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": "id"
+     }
+    ]
+   },
+   "expected": [
+    "table:bad_entry:not_cases:0"
+   ]
+  },
+  {
+   "id": "TB12",
+   "family": "A8",
+   "description": "an empty key name",
+   "table": {
+    "cases": [
+     {
+      "file": "f.json",
+      "path": [],
+      "key": ""
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB13",
+   "family": "A8",
+   "description": "a table with no not_cases",
+   "table": {
+    "cases": []
+   },
+   "expected": [
+    "table:shape"
+   ]
+  },
+  {
+   "id": "TB14",
+   "family": "A8",
+   "description": "a file name with a path separator",
+   "table": {
+    "cases": [
+     {
+      "file": "../f.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB15",
+   "family": "second-reader",
+   "description": "one member named by the two section names joined with a comma is not the two sections",
+   "table": {
+    "cases,not_cases": []
+   },
+   "expected": [
+    "table:shape"
+   ]
+  },
+  {
+   "id": "TB16",
+   "family": "second-reader",
+   "description": "one member named by the three entry fields joined with commas is not the three fields",
+   "table": {
+    "cases": [
+     {
+      "file,path,key": "x"
+     }
+    ],
+    "not_cases": []
+   },
+   "expected": [
+    "table:bad_entry:cases:0"
+   ]
+  },
+  {
+   "id": "TB17",
+   "family": "encoding",
+   "description": "a repeated entry carries the same escaped path",
+   "table": {
+    "cases": [],
+    "not_cases": [
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9"
+      ]
+     },
+     {
+      "file": "f.json",
+      "path": [
+       "\u00e9"
+      ]
+     }
+    ]
+   },
+   "expected": [
+    "table:duplicate:f.json:[\"\\u00e9\"]"
+   ]
+  }
+ ],
+ "corpora": [
+  {
+   "id": "CO01",
+   "family": "order",
+   "description": "files U+FF61 and U+1F600 are checked in UTF-16 code unit order, not code point order",
+   "documents": {
+    "\uff61.json": [],
+    "\ud83d\ude00.json": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "\ud83d\ude00.json unclassified:[]",
+    "\uff61.json unclassified:[]"
+   ]
+  },
+  {
+   "id": "CO02",
+   "family": "order",
+   "description": "table files the corpus lacks are reported in UTF-16 code unit order",
+   "documents": {},
+   "table": {
+    "cases": [
+     {
+      "file": "\uff61.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": [
+     {
+      "file": "\ud83d\ude00.json",
+      "path": []
+     }
+    ]
+   },
+   "expected": [
+    "\ud83d\ude00.json absent",
+    "\uff61.json absent"
+   ]
+  },
+  {
+   "id": "CO03",
+   "family": "order",
+   "description": "digits, upper case and lower case sort by code unit, not by number or locale",
+   "documents": {
+    "a.json": [],
+    "B.json": [],
+    "10.json": [],
+    "2.json": []
+   },
+   "table": {
+    "cases": [],
+    "not_cases": []
+   },
+   "expected": [
+    "10.json unclassified:[]",
+    "2.json unclassified:[]",
+    "B.json unclassified:[]",
+    "a.json unclassified:[]"
+   ]
+  },
+  {
+   "id": "CO04",
+   "family": "A1",
+   "description": "a corpus whose lists are all classified and valid",
+   "documents": {
+    "a.json": [
+     {
+      "id": "x"
+     }
+    ],
+    "b.json": {
+     "keys": [
+      "k"
+     ]
+    }
+   },
+   "table": {
+    "cases": [
+     {
+      "file": "a.json",
+      "path": [],
+      "key": "id"
+     }
+    ],
+    "not_cases": [
+     {
+      "file": "b.json",
+      "path": [
+       "keys"
+      ]
+     }
+    ]
+   },
+   "expected": []
+  }
+ ]
+}
