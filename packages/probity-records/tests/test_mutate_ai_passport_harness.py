@@ -91,7 +91,9 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[ModuleType
     monkeypatch.setattr(module, "TESTS", tuple(TESTS))
     monkeypatch.setattr(module, "MUTANTS", [(paths[m], old, new) for m, old, new, _ in MUTANTS])
     monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
-    monkeypatch.setattr(module, "TIMEOUT_S", 6)
+    # The clock must part the sleeping mutant (120 s) from the runaway one, which needs about 4 s to fill its cap on an idle
+    # machine: 6 s read the runaway as a timeout on a loaded one. 20 s keeps five times that margin.
+    monkeypatch.setattr(module, "TIMEOUT_S", 20)
     monkeypatch.chdir(project)
     return module, project
 
