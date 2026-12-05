@@ -1,62 +1,415 @@
-"""Every case list under ``vectors/shared`` names each case by an id that no other case in the list uses.
+"""Every list of cases under ``vectors/shared`` names each case by a key no other case in the list uses.
 
 A repeated id makes a failing case ambiguous in both twins' reports (the TypeScript runner names a test by
 ``id description``, and ``node:test`` accepts two tests of one name), and a fix that renumbers one of two cases
-can silently drop the other. The check reads every list of cases in every file: the top-level list, or a member
-of the top-level object that is a list of objects carrying ``id``. The TypeScript twin runs the same check in
-``node/probity-records-verify/test/shared.test.ts``.
+can silently drop the other.
+
+``vectors/case_lists.json`` is the one table both twins read. It classifies every list the walk finds in every
+shared file: a CASE LIST (members are objects, each carrying the table's key, a string no other member carries)
+or NOT A CASE LIST (keys, entries, stages, tuples). The walk recurses through every object level and stops at a
+list, so a list added anywhere in a file is unclassified until the table says what it is, and a table entry whose
+list is gone fails too. The functions return stable problem codes and never assert; the attacks in
+``vectors/case_list_attacks.json`` (inputs and the exact codes expected) run in both twins, so the two checks
+are held to the same answers rather than assumed to agree. The TypeScript twin is
+``node/probity-records-verify/test/case-lists.ts`` and ``case-lists.test.ts``.
+
+Not detected by either twin: a repeated member name inside one JSON object (``json.loads`` and ``JSON.parse``
+both keep the last). The vector files are written by ``json.dumps`` from a dict, which cannot emit one.
 """
 
 from __future__ import annotations
 
+import copy
 import json
-from collections import Counter
+import os
+from collections.abc import Callable
 from pathlib import Path
+from typing import cast
 
 import pytest
 
-SHARED = Path(__file__).resolve().parents[1] / "vectors" / "shared"
+VECTORS = Path(__file__).resolve().parents[1] / "vectors"
+SHARED = VECTORS / "shared"
+TABLE = VECTORS / "case_lists.json"
+ATTACKS = VECTORS / "case_list_attacks.json"
+
+ListPath = tuple[str, ...]
 
 
-def case_lists(document: object) -> dict[str, list[dict]]:
-    """The lists of cases a vector file holds, by path ('' for the top-level list): each is a non-empty list
-    whose members are all objects, with an ``id`` member in at least one."""
+def path_text(path: ListPath) -> str:
+    """A path as compact JSON, the form both twins put in a problem code."""
+    return json.dumps(list(path), separators=(",", ":"), ensure_ascii=False)
+
+
+def _refuse_constant(name: str) -> object:
+    raise ValueError(f"{name} is not JSON")
+
+
+def parse(raw: bytes) -> object:
+    """Strict UTF-8, no byte-order mark (json.loads refuses it), no NaN or Infinity: the same input set the
+    TypeScript twin's TextDecoder (fatal, ignoreBOM) and JSON.parse accept."""
+    return json.loads(raw.decode("utf-8"), parse_constant=_refuse_constant)
+
+
+def load_documents(directory: Path) -> dict[str, object]:
+    """Every file of a vector directory by name; anything that is not a ``.json`` file is a failure, not a skip."""
+    documents: dict[str, object] = {}
+    for name in sorted(os.listdir(directory)):
+        path = directory / name
+        if not path.is_file() or not name.endswith(".json"):
+            raise ValueError(f"{name} is not a .json file")
+        documents[name] = parse(path.read_bytes())
+    return documents
+
+
+def load_table(path: Path) -> object:
+    return parse(path.read_bytes())
+
+
+def walk_lists(
+    document: object, path: ListPath = ()
+) -> list[tuple[ListPath, list[object]]]:
+    """Every list of a document with its path: the document itself if it is a list, else the lists found through
+    object members at any depth. The walk never enters a list, so lists inside a case are not lists of the file."""
     if isinstance(document, list):
-        candidates: dict[str, object] = {"": document}
-    elif isinstance(document, dict):
-        candidates = {k: v for k, v in document.items() if isinstance(v, list)}
-    else:
-        candidates = {}
-    return {
-        path: members
-        for path, members in candidates.items()
-        if isinstance(members, list)
-        and members
-        and all(isinstance(m, dict) for m in members)
-        and any("id" in m for m in members)
+        return [(path, document)]
+    found: list[tuple[ListPath, list[object]]] = []
+    if isinstance(document, dict):
+        for name, value in document.items():
+            found.extend(walk_lists(value, (*path, name)))
+    return found
+
+
+def check_case_list(members: list[object], key: str) -> list[str]:
+    """Problem codes of one case list: empty, a member that is not an object, a member without the key (a
+    failure for every member, never a skip), a key that is not a string, a key another member already uses."""
+    if not members:
+        return ["empty"]
+    problems: list[str] = []
+    first: dict[str, int] = {}
+    for n, member in enumerate(members):
+        if not isinstance(member, dict):
+            problems.append(f"not_object:{n}")
+        elif key not in member:
+            problems.append(f"missing_key:{n}")
+        elif not isinstance(member[key], str):
+            problems.append(f"key_not_string:{n}")
+        else:
+            value = member[key]
+            if value in first:
+                problems.append(f"duplicate_key:{first[value]}:{n}")
+            else:
+                first[value] = n
+    return problems
+
+
+def _entry_ok(entry: object, fields: set[str]) -> bool:
+    if not isinstance(entry, dict) or set(entry) != fields:
+        return False
+    file, path = entry["file"], entry["path"]
+    if not isinstance(file, str) or not file.endswith(".json") or "/" in file:
+        return False
+    if not isinstance(path, list) or not all(isinstance(p, str) for p in path):
+        return False
+    return "key" not in fields or (isinstance(entry["key"], str) and entry["key"] != "")
+
+
+def check_table(table: object) -> list[str]:
+    """Problem codes of the table: its shape, each entry's shape (no extra or missing member), and an entry
+    named twice, in either list or across both."""
+    if not isinstance(table, dict) or set(table) != {"cases", "not_cases"}:
+        return ["table:shape"]
+    if not isinstance(table["cases"], list) or not isinstance(table["not_cases"], list):
+        return ["table:shape"]
+    problems: list[str] = []
+    seen: set[tuple[str, ListPath]] = set()
+    for which, fields in (
+        ("cases", {"file", "path", "key"}),
+        ("not_cases", {"file", "path"}),
+    ):
+        for n, entry in enumerate(table[which]):
+            if not _entry_ok(entry, fields):
+                problems.append(f"table:bad_entry:{which}:{n}")
+                continue
+            ident = (entry["file"], tuple(entry["path"]))
+            if ident in seen:
+                problems.append(f"table:duplicate:{ident[0]}:{path_text(ident[1])}")
+            seen.add(ident)
+    return problems
+
+
+def check_document(name: str, document: object, table: object) -> list[str]:
+    """Problem codes of one file: a list the table does not classify, a case list that fails its check, a table
+    entry for this file whose list the walk did not find."""
+    bad = check_table(table)
+    if bad:
+        return bad
+    classified = cast("dict[str, list[dict[str, object]]]", table)
+    case_keys = {
+        tuple(cast("list[str]", e["path"])): cast("str", e["key"])
+        for e in classified["cases"]
+        if e["file"] == name
+    }
+    not_cases = list(
+        dict.fromkeys(
+            tuple(cast("list[str]", e["path"]))
+            for e in classified["not_cases"]
+            if e["file"] == name
+        )
+    )
+    problems: list[str] = []
+    found: set[ListPath] = set()
+    for path, members in walk_lists(document):
+        found.add(path)
+        if path in case_keys:
+            problems.extend(
+                f"{path_text(path)} {p}"
+                for p in check_case_list(members, case_keys[path])
+            )
+        elif path not in not_cases:
+            problems.append(f"unclassified:{path_text(path)}")
+    for path in [*case_keys, *not_cases]:
+        if path not in found:
+            problems.append(f"not_found:{path_text(path)}")
+    return problems
+
+
+def check_corpus(documents: dict[str, object], table: object) -> list[str]:
+    """Problem codes of a whole directory: the table's own, each file's, and a table file the directory lacks."""
+    bad = check_table(table)
+    if bad:
+        return bad
+    classified = cast("dict[str, list[dict[str, object]]]", table)
+    problems: list[str] = []
+    for name in sorted(documents):
+        problems.extend(
+            f"{name} {p}" for p in check_document(name, documents[name], table)
+        )
+    listed = sorted(
+        {
+            cast("str", e["file"])
+            for e in [*classified["cases"], *classified["not_cases"]]
+        }
+    )
+    problems.extend(f"{name} absent" for name in listed if name not in documents)
+    return problems
+
+
+ATTACK_SET = cast(
+    "dict[str, list[dict[str, object]]]",
+    json.loads(ATTACKS.read_bytes().decode("utf-8")),
+)
+
+
+def test_the_attack_file_is_read_whole() -> None:
+    assert {k: len(v) for k, v in ATTACK_SET.items()} == {
+        "case_lists": 23,
+        "documents": 17,
+        "tables": 14,
+    }
+    families = {
+        cast("str", a["family"]) for section in ATTACK_SET.values() for a in section
+    }
+    assert {"A1", "A2", "A3", "A4", "A5", "A7", "A8", "A9", "A10"} <= families
+    for section in ATTACK_SET.values():
+        assert check_case_list(cast("list[object]", section), "id") == [], (
+            "attack ids are unique and present"
+        )
+
+
+@pytest.mark.parametrize(
+    "attack", ATTACK_SET["case_lists"], ids=lambda a: cast("str", a["id"])
+)
+def test_case_list_attacks(attack: dict[str, object]) -> None:
+    got = check_case_list(
+        cast("list[object]", attack["members"]), cast("str", attack["key"])
+    )
+    assert got == attack["expected"], attack["description"]
+
+
+@pytest.mark.parametrize(
+    "attack", ATTACK_SET["documents"], ids=lambda a: cast("str", a["id"])
+)
+def test_document_attacks(attack: dict[str, object]) -> None:
+    got = check_document(
+        cast("str", attack["name"]), attack["document"], attack["table"]
+    )
+    assert got == attack["expected"], attack["description"]
+
+
+@pytest.mark.parametrize(
+    "attack", ATTACK_SET["tables"], ids=lambda a: cast("str", a["id"])
+)
+def test_table_attacks(attack: dict[str, object]) -> None:
+    assert check_table(attack["table"]) == attack["expected"], attack["description"]
+
+
+def test_the_old_check_missed_the_ids_stripped_list() -> None:
+    """The check this one replaces read only lists in which some member carried an id: a list with every id
+    removed returned nothing and passed. It is refused now, for every member."""
+    assert check_case_list([{"x": 1}, {"x": 1}], "id") == [
+        "missing_key:0",
+        "missing_key:1",
+    ]
+
+
+# Loader attacks: bytes and files the strict read must fail, each in a directory of its own.
+
+
+def _directory(tmp_path: Path, files: dict[str, bytes]) -> Path:
+    for name, raw in files.items():
+        (tmp_path / name).write_bytes(raw)
+    return tmp_path
+
+
+def test_a_file_that_is_not_utf8_fails_the_load(tmp_path: Path) -> None:
+    with pytest.raises(UnicodeDecodeError):
+        load_documents(_directory(tmp_path, {"a.json": b'[{"id":"\xff"}]'}))
+
+
+def test_a_byte_order_mark_fails_the_load(tmp_path: Path) -> None:
+    with pytest.raises(json.JSONDecodeError):
+        load_documents(_directory(tmp_path, {"a.json": b'\xef\xbb\xbf[{"id":"a"}]'}))
+
+
+@pytest.mark.parametrize("constant", ["NaN", "Infinity", "-Infinity"])
+def test_a_non_json_constant_fails_the_load(tmp_path: Path, constant: str) -> None:
+    with pytest.raises(ValueError, match="not JSON"):
+        load_documents(
+            _directory(tmp_path, {"a.json": f'[{{"id":"a","v":{constant}}}]'.encode()})
+        )
+
+
+def test_a_truncated_file_fails_the_load(tmp_path: Path) -> None:
+    """A write that stopped half way leaves a prefix of valid JSON: it is a failure, never an empty list."""
+    with pytest.raises(json.JSONDecodeError):
+        load_documents(_directory(tmp_path, {"a.json": b'[{"id":"a"},{"id":'}))
+
+
+def test_an_empty_file_fails_the_load(tmp_path: Path) -> None:
+    with pytest.raises(json.JSONDecodeError):
+        load_documents(_directory(tmp_path, {"a.json": b""}))
+
+
+@pytest.mark.parametrize("name", ["A.JSON", "a.json.bak", "README.md", "a"])
+def test_a_file_that_is_not_dot_json_fails_the_load(tmp_path: Path, name: str) -> None:
+    with pytest.raises(ValueError, match="is not a .json file"):
+        load_documents(_directory(tmp_path, {name: b"[]"}))
+
+
+def test_a_subdirectory_fails_the_load(tmp_path: Path) -> None:
+    (tmp_path / "sub.json").mkdir()
+    with pytest.raises(ValueError, match="is not a .json file"):
+        load_documents(tmp_path)
+
+
+def test_a_missing_directory_fails_the_load(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        load_documents(tmp_path / "absent")
+
+
+def test_a_missing_table_fails_the_load(tmp_path: Path) -> None:
+    with pytest.raises(FileNotFoundError):
+        load_table(tmp_path / "case_lists.json")
+
+
+def test_a_malformed_table_fails_the_load(tmp_path: Path) -> None:
+    (tmp_path / "t.json").write_bytes(b'{"cases": [')
+    with pytest.raises(json.JSONDecodeError):
+        load_table(tmp_path / "t.json")
+
+
+def test_an_empty_directory_reports_every_table_file_absent(tmp_path: Path) -> None:
+    table = cast("dict[str, list[dict[str, object]]]", load_table(TABLE))
+    files = sorted(
+        {cast("str", e["file"]) for e in [*table["cases"], *table["not_cases"]]}
+    )
+    assert len(files) == 30
+    assert check_corpus(load_documents(tmp_path), table) == [
+        f"{name} absent" for name in files
+    ]
+
+
+def test_a_directory_whose_list_lost_every_id_fails_end_to_end(tmp_path: Path) -> None:
+    table = {"cases": [{"file": "f.json", "path": [], "key": "id"}], "not_cases": []}
+    documents = load_documents(_directory(tmp_path, {"f.json": b'[{"x":1},{"x":1}]'}))
+    assert check_corpus(documents, table) == [
+        "f.json [] missing_key:0",
+        "f.json [] missing_key:1",
+    ]
+
+
+# The real corpus: the files in vectors/shared against the table.
+
+REAL = load_documents(SHARED)
+REAL_TABLE = cast("dict[str, list[dict[str, object]]]", load_table(TABLE))
+
+
+def test_every_list_of_the_real_corpus_is_classified_and_checked() -> None:
+    assert check_corpus(REAL, REAL_TABLE) == []
+
+
+def test_the_real_corpus_census_is_the_recorded_one() -> None:
+    """The counts are literals: a file or list that disappears changes them, and so does a new one."""
+    assert len(REAL) == 30
+    assert len(REAL_TABLE["cases"]) == 32
+    assert len(REAL_TABLE["not_cases"]) == 8
+    assert sum(len(walk_lists(d)) for d in REAL.values()) == 40
+    assert {cast("str", e["key"]) for e in REAL_TABLE["cases"]} == {
+        "id",
+        "name",
+        "label",
     }
 
 
-def repeated_ids(members: list[dict]) -> list[str]:
-    counts = Counter(json.dumps(m["id"]) for m in members if "id" in m)
-    return sorted(i for i, n in counts.items() if n > 1)
+def test_the_table_is_valid_and_names_each_file_it_reads() -> None:
+    assert check_table(REAL_TABLE) == []
+    files = {
+        cast("str", e["file"]) for e in [*REAL_TABLE["cases"], *REAL_TABLE["not_cases"]]
+    }
+    assert files <= set(REAL)
 
 
-def test_every_vector_file_is_read() -> None:
-    files = sorted(SHARED.glob("*.json"))
-    assert len(files) >= 25, "the read path works: an empty listing would report no duplicate"
-    assert sum(len(case_lists(json.loads(f.read_text()))) for f in files) >= 25
+def _mutated(name: str, change: Callable[[object], None]) -> dict[str, object]:
+    documents = copy.deepcopy(REAL)
+    change(documents[name])
+    return documents
 
 
-@pytest.mark.parametrize("path", sorted(SHARED.glob("*.json")), ids=lambda p: p.name)
-def test_case_ids_are_unique_within_each_list(path: Path) -> None:
-    for where, members in case_lists(json.loads(path.read_text())).items():
-        missing = [n for n, m in enumerate(members) if "id" not in m]
-        assert missing == [], f"{path.name}[{where}]: cases at {missing} carry no id"
-        assert repeated_ids(members) == [], f"{path.name}[{where}]: repeated ids"
+def test_stripping_every_id_of_a_real_file_is_refused() -> None:
+    def strip(doc: object) -> None:
+        for member in cast("list[dict[str, object]]", doc):
+            del member["id"]
+
+    problems = check_corpus(_mutated("authority.json", strip), REAL_TABLE)
+    assert problems == [f"authority.json [] missing_key:{n}" for n in range(79)]
 
 
-def test_the_check_names_a_repeated_id() -> None:
-    """The duplicate grant_bodies carried (GB62 twice) is what the check above exists to refuse."""
-    lists = case_lists([{"id": "GB62"}, {"id": "GB61"}, {"id": "GB62"}])
-    assert repeated_ids(lists[""]) == ['"GB62"']
+def test_repeating_an_id_of_a_real_file_is_refused() -> None:
+    def repeat(doc: object) -> None:
+        members = cast("list[dict[str, object]]", doc)
+        members.append(dict(members[0]))
+
+    problems = check_corpus(_mutated("approvers.json", repeat), REAL_TABLE)
+    assert problems == ["approvers.json [] duplicate_key:0:13"]
+
+
+def test_a_new_list_in_a_real_file_is_refused() -> None:
+    def add(doc: object) -> None:
+        cast("dict[str, object]", doc)["extra"] = [{"id": "x"}]
+
+    problems = check_corpus(_mutated("receipt-map.json", add), REAL_TABLE)
+    assert problems == ['receipt-map.json unclassified:["extra"]']
+
+
+def test_a_removed_list_of_a_real_file_is_refused() -> None:
+    def remove(doc: object) -> None:
+        del cast("dict[str, object]", doc)["vkeys"]
+
+    problems = check_corpus(_mutated("c2sp-conformance.json", remove), REAL_TABLE)
+    assert problems == ['c2sp-conformance.json not_found:["vkeys"]']
+
+
+def test_a_missing_real_file_is_refused() -> None:
+    documents = {k: v for k, v in REAL.items() if k != "loss.json"}
+    assert check_corpus(documents, REAL_TABLE) == ["loss.json absent"]
