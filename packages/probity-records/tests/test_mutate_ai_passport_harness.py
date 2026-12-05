@@ -165,6 +165,54 @@ def test_a_mutant_that_allocates_without_bound_stops_at_its_own_cap(
     assert module.verdict(done.returncode) == "killed_memory"
 
 
+# ---- r3: the cap's kill is read the same on every host. After a test meets the cap, the memory it holds stays held (a
+# ---- global, or the frame pytest keeps for post-mortem), so pytest's own reporting runs with what is left below the cap,
+# ---- and how much that is depends on the allocator and the host. These cases leave no headroom at all, on any host. ----
+
+HELD_RUNAWAY = "HELD = []\n\n\ndef test_x():\n    while True:\n        HELD.append(0)\n"
+#: Reporting that needs memory: more than a runaway list can leave below a 256 MiB cap (at most an eighth of the list).
+REPORT_NEEDS = (
+    "HOLD = []\n\n\ndef pytest_runtest_logreport(report):\n    if report.failed:\n        HOLD.append(bytearray(64 << 20))\n"
+)
+
+
+@pytest.mark.parametrize("held", ["global", "frame"])
+def test_a_kill_at_the_cap_is_read_when_the_report_itself_needs_memory(
+        harness: tuple[ModuleType, Path], tmp_path: Path, held: str) -> None:
+    module, _ = harness
+    root = tmp_path / "held"
+    body = HELD_RUNAWAY if held == "global" else "def test_x():\n    chain = []\n    while True:\n        chain.append(0)\n"
+    _write(root, {"conftest.py": REPORT_NEEDS, "test_run.py": body})
+    done = module.run_tests(root, timeout=120, tests=("test_run.py",))
+    assert module.verdict(done.returncode) == "killed_memory", done.stdout[-2000:] + done.stderr[-2000:]
+
+
+def test_the_reserve_is_never_the_tests_own_memory(harness: tuple[ModuleType, Path], tmp_path: Path) -> None:
+    """A test that takes all it can and then stops sees the cap, not the cap plus the reporting reserve."""
+    module, _ = harness
+    root = tmp_path / "greedy"
+    body = (
+        "def test_x():\n    held, total = [], 0\n    try:\n        while True:\n"
+        "            held.append(bytearray(1 << 20))\n            total += 1 << 20\n    except MemoryError:\n        pass\n"
+        f"    del held\n    assert {CAP // 2} < total <= {CAP}, total\n"
+    )
+    _write(root, {"test_greedy.py": body})
+    done = module.run_tests(root, timeout=120, tests=("test_greedy.py",))
+    assert module.verdict(done.returncode) == "SURVIVED", done.stdout[-2000:]
+
+
+@pytest.mark.parametrize("after", ["os._exit(1)", "os.kill(os.getpid(), signal.SIGKILL)"])
+def test_a_crash_after_the_cap_is_an_error_not_a_memory_kill(
+        harness: tuple[ModuleType, Path], tmp_path: Path, after: str) -> None:
+    """killed_memory is pytest ending 1 on a MemoryError; a process that never lets pytest end is an ERROR."""
+    module, _ = harness
+    root = tmp_path / "crash"
+    conftest = f"import os\nimport signal\n\n\ndef pytest_sessionfinish(session, exitstatus):\n    {after}\n"
+    _write(root, {"conftest.py": conftest, "test_run.py": HELD_RUNAWAY})
+    done = module.run_tests(root, timeout=120, tests=("test_run.py",))
+    assert module.verdict(done.returncode) == ("ERROR rc=1" if after.startswith("os._exit") else "ERROR rc=-9")
+
+
 def test_a_cap_too_tight_for_the_real_tests_turns_the_control_red(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     module, project = harness
@@ -297,9 +345,9 @@ def test_the_anchors_mode_runs_no_test_and_names_a_bad_anchor(
 SPARE = ("a", "return x + 0", "return x - 0")  # spare() is untested: the verdict of this mutant is SURVIVED
 
 
-def _only(module: ModuleType, mutants: list[tuple[str, str, str]]) -> None:
+def _only(monkeypatch: pytest.MonkeyPatch, module: ModuleType, mutants: list[tuple[str, str, str]]) -> None:
     paths = {"a": Path("src/tinypkg/a.py"), "b": Path("src/tinypkg/b.py")}
-    module.MUTANTS = [(paths[m], old, new) for m, old, new in mutants]
+    monkeypatch.setattr(module, "MUTANTS", [(paths[m], old, new) for m, old, new in mutants])
 
 
 @pytest.mark.parametrize("where", ["outside-the-package", "inside-dot-git"])
@@ -323,7 +371,7 @@ def test_a_test_that_fails_only_in_the_worker_copy_stops_the_run_and_is_never_a_
     monkeypatch.setattr(module, "TESTS", ("tests/test_a.py", "tests/test_b.py"))
     monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
     monkeypatch.setattr(module, "TIMEOUT_S", 30)
-    _only(module, [SPARE, ("a", "if x > 3:", "if x > 4:")])
+    _only(monkeypatch, module, [SPARE, ("a", "if x > 3:", "if x > 4:")])
     monkeypatch.chdir(project)
     assert module.green(project), "green in the checkout: the probe means nothing otherwise"
     capsys.readouterr()
@@ -345,7 +393,7 @@ def test_a_control_that_fails_in_one_worker_copy_only_stops_the_run_and_names_th
         monkeypatch.setattr(module, name, Path(f"src/tinypkg/{value}.py"))
     monkeypatch.setattr(module, "TESTS", ("tests/test_a.py", "tests/test_b.py"))
     monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
-    _only(module, [SPARE, SPARE, SPARE])
+    _only(monkeypatch, module, [SPARE, SPARE, SPARE])
     monkeypatch.chdir(project)
     assert module.main(["--jobs", "2"]) == 2
     out = capsys.readouterr().out
@@ -373,7 +421,7 @@ def test_the_control_runs_with_each_workers_own_environment(
     monkeypatch.setattr(module, "TESTS", ("tests/test_a.py",))
     monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
     monkeypatch.delenv("PYTHONPATH", raising=False)
-    _only(module, [SPARE])
+    _only(monkeypatch, module, [SPARE])
     monkeypatch.chdir(project)
     assert module.main(["--jobs", "2", "--report"]) == 0
     assert "MUTANT 001 SURVIVED" in capsys.readouterr().out
@@ -392,7 +440,8 @@ def test_a_control_that_never_ends_is_red_not_a_hang(
 
 @pytest.mark.parametrize(("old", "new"), [
     ("def gate(x):", "def gate(x:"),  # a syntax error
-    ("        return 'big'", "      return 'big'"),  # an indentation error (a dedent to no outer level)
+    ("    return 'small'", "  return 'small'"),  # an indentation error: a dedent to no outer level
+    ("        return 'big'", "    return 'big'"),  # an indentation error: the if has no indented block
     ("def gate(x):", "def gate(x):\x00"),  # a NUL byte in the source
     ("    return 'small'", "return 'small'"),  # the body leaves its function
     ("def gate(x):", "def gate(x):\n" + " " * 4 + "(" * 5000),  # a parser limit: nested to the stack's end
@@ -400,6 +449,11 @@ def test_a_control_that_never_ends_is_red_not_a_hang(
 def test_a_mutant_that_does_not_compile_is_invalid_even_when_the_tests_import_lazily(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], old: str, new: str) -> None:
     """A syntax error met only at test time fails a test, and a failed test reads as a kill: it must never reach pytest."""
+    # The premise of each case, held here so a case that compiles (r2 had one: a deeper indent is a valid block, so that
+    # mutant was an equivalent one and SURVIVED is right for it) can never pass as an invalid one again.
+    assert GATE.count(old) == 1
+    with pytest.raises((SyntaxError, ValueError)):
+        compile(GATE.replace(old, new), "a.py", "exec", dont_inherit=True)
     module = _load()
     body = "def test_gate():\n    from tinypkg.a import gate\n    assert gate(4) == 'big'\n"
     project = _project(tmp_path / "proj", {"tests/test_a.py": body, "tests/test_b.py": "def test_b():\n    assert True\n"})
@@ -407,7 +461,7 @@ def test_a_mutant_that_does_not_compile_is_invalid_even_when_the_tests_import_la
     monkeypatch.setattr(module, "R", Path("src/tinypkg/b.py"))
     monkeypatch.setattr(module, "TESTS", ("tests/test_a.py", "tests/test_b.py"))
     monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
-    _only(module, [("a", old, new)])
+    _only(monkeypatch, module, [("a", old, new)])
     monkeypatch.chdir(project)
     before = _tree(project)
     assert module.main(["--jobs", "1"]) == 1, "an invalid mutant counts as not killed"
@@ -427,7 +481,7 @@ def test_a_failed_test_whose_text_names_memoryerror_keeps_the_plain_kill_label(
     monkeypatch.setattr(module, "R", Path("src/tinypkg/b.py"))
     monkeypatch.setattr(module, "TESTS", ("tests/test_a.py",))
     monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
-    _only(module, [("a", "if x > 3:", "if x > 4:")])
+    _only(monkeypatch, module, [("a", "if x > 3:", "if x > 4:")])
     monkeypatch.chdir(project)
     assert module.main(["--jobs", "1"]) == 0
     out = capsys.readouterr().out
