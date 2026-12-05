@@ -118,6 +118,8 @@ def test_the_verdict_comes_from_the_launcher_status_alone(
         harness: tuple[ModuleType, Path], status: int, expected: str) -> None:
     module, _ = harness
     assert module.verdict(status) == expected
+    # main() raises on a label this check refuses, which would end a whole run on one mutant: a SIGKILLed one (-9) included
+    assert module._VERDICT.fullmatch(module.verdict(status)), module.verdict(status)
 
 
 @pytest.mark.parametrize(("body", "expected"), [
@@ -132,6 +134,9 @@ def test_the_verdict_comes_from_the_launcher_status_alone(
     ("def test_x():\n    print('MemoryError')\n    raise AssertionError('MemoryError')\n", "killed"),
     (("import pytest\n\n\ndef test_x():\n    with pytest.raises(MemoryError):\n        raise MemoryError\n"
       "    assert False\n"), "killed"),  # the MemoryError was expected and caught; the failure is an assertion
+    # F2: a MemoryError that was expected (xfail) is not the cap's kill; the failure after it is an assertion
+    (("import pytest\n\n\n@pytest.mark.xfail(raises=MemoryError, strict=True)\ndef test_a():\n    raise MemoryError\n\n\n"
+      "def test_b():\n    assert False\n"), "killed"),
     # F3: exhaustion in a fixture (the setup phase) and in the test body are both the cap
     (("import pytest\n\n\n@pytest.fixture\ndef grow():\n    chain = []\n    while True:\n        chain.append(0)\n\n\n"
       "def test_x(grow):\n    pass\n"), "killed_memory"),
@@ -178,13 +183,24 @@ REPORT_NEEDS = (
 )
 
 
-@pytest.mark.parametrize("held", ["global", "frame"])
+#: Where the cap is met. Each of the launcher's three phase wrappers lifts the limit on its own, so each phase needs a case: a
+#: wrapper that lost its lift would still read the call phase right and fail only here.
+HELD_IN = {
+    "global": HELD_RUNAWAY,
+    "frame": "def test_x():\n    chain = []\n    while True:\n        chain.append(0)\n",
+    "setup": ("import pytest\n\nHELD = []\n\n\n@pytest.fixture\ndef grow():\n    while True:\n        HELD.append(0)\n\n\n"
+              "def test_x(grow):\n    pass\n"),
+    "teardown": ("import pytest\n\nHELD = []\n\n\n@pytest.fixture\ndef grow():\n    yield\n    while True:\n        HELD.append(0)\n\n\n"
+                 "def test_x(grow):\n    pass\n"),
+}
+
+
+@pytest.mark.parametrize("held", list(HELD_IN))
 def test_a_kill_at_the_cap_is_read_when_the_report_itself_needs_memory(
         harness: tuple[ModuleType, Path], tmp_path: Path, held: str) -> None:
     module, _ = harness
     root = tmp_path / "held"
-    body = HELD_RUNAWAY if held == "global" else "def test_x():\n    chain = []\n    while True:\n        chain.append(0)\n"
-    _write(root, {"conftest.py": REPORT_NEEDS, "test_run.py": body})
+    _write(root, {"conftest.py": REPORT_NEEDS, "test_run.py": HELD_IN[held]})
     done = module.run_tests(root, timeout=120, tests=("test_run.py",))
     assert module.verdict(done.returncode) == "killed_memory", done.stdout[-2000:] + done.stderr[-2000:]
 
@@ -232,6 +248,34 @@ def test_a_crash_after_the_cap_is_an_error_not_a_memory_kill(
     _write(root, {"conftest.py": conftest, "test_run.py": HELD_RUNAWAY})
     done = module.run_tests(root, timeout=120, tests=("test_run.py",))
     assert module.verdict(done.returncode) == ("ERROR rc=1" if after.startswith("os._exit") else "ERROR rc=-9")
+
+
+@pytest.mark.parametrize(("raised", "expected"), [
+    ("RuntimeError('a plugin fails')", "ERROR rc=103"),  # pytest ends 3: an internal error
+    ("KeyboardInterrupt()", "ERROR rc=102"),  # pytest ends 2: interrupted
+])
+def test_a_pytest_that_ends_other_than_1_after_a_cap_kill_is_an_error_not_a_memory_kill(
+        harness: tuple[ModuleType, Path], tmp_path: Path, raised: str, expected: str) -> None:
+    """killed_memory is pytest ending 1 on a MemoryError. A plugin that fails while it reports the kill ends pytest with
+    another status, and that run proved nothing about the tests: the memory flag alone must never make it a kill."""
+    module, _ = harness
+    root = tmp_path / "reporting-fails"
+    conftest = f"def pytest_runtest_logreport(report):\n    if report.failed:\n        raise {raised}\n"
+    _write(root, {"conftest.py": conftest, "test_run.py": HELD_RUNAWAY})
+    done = module.run_tests(root, timeout=120, tests=("test_run.py",))
+    assert module.verdict(done.returncode) == expected, done.stdout[-2000:] + done.stderr[-2000:]
+
+
+def test_no_test_runs_after_one_ends_at_the_cap(harness: tuple[ModuleType, Path], tmp_path: Path) -> None:
+    """The launcher stops at the first failure (-x). Past a cap kill the limit is the cap plus the reporting reserve, so a
+    test that ran then would take the reserve as its own memory (the reserve is never a test's own memory)."""
+    module, _ = harness
+    root = tmp_path / "after-the-cap"
+    after = "def test_after():\n    open('ran-after-the-cap', 'w').close()\n"
+    _write(root, {"test_run.py": HELD_RUNAWAY + "\n\n" + after})
+    done = module.run_tests(root, timeout=120, tests=("test_run.py",))
+    assert module.verdict(done.returncode) == "killed_memory", done.stdout[-2000:] + done.stderr[-2000:]
+    assert not (root / "ran-after-the-cap").exists(), "a test ran after the one that met the cap"
 
 
 def test_a_cap_too_tight_for_the_real_tests_turns_the_control_red(
@@ -320,7 +364,7 @@ def test_a_worker_that_fails_leaves_no_summary_line(
     assert "MUTANTS total" not in capsys.readouterr().out
 
 
-def test_a_verdict_that_is_none_of_the_known_five_is_a_failure_and_leaves_no_summary_line(
+def test_a_verdict_that_is_none_of_the_known_labels_is_a_failure_and_leaves_no_summary_line(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     module, _ = harness
     real = module.killed_in
@@ -536,7 +580,7 @@ def test_every_mutant_of_the_real_corpus_compiles() -> None:
     killed by a test."""
     module = _load()
     package = SCRIPT.parents[1]
-    assert len(module.MUTANTS) >= 300
+    assert len(module.MUTANTS) == 338, "the closing run's lander pins 338; a mutant deleted here must fail a test as well"
     bad = []
     for number, (path, old, new) in enumerate(module.MUTANTS, 1):
         text = (package / path).read_text(encoding="utf-8")
