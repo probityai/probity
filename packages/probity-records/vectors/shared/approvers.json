@@ -49,7 +49,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -104,7 +105,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -159,7 +161,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -214,7 +217,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -270,7 +274,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -328,7 +333,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -381,7 +387,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -437,7 +444,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -493,7 +501,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -552,7 +561,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -611,7 +621,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -671,7 +682,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   },
   {
@@ -731,7 +743,8 @@
           "policyId": "refunds2of2",
           "threshold": 2
         }
-      }
+      },
+      "waiveRevocation": true
     }
   }
 ]

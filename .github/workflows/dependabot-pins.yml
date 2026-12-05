@@ -1,0 +1,62 @@
+name: dependabot-pins
+
+# A Dependabot bump of a workflow the release manifest pins (release.yml, python-build.yml)
+# fails the pinned-digests and release-manifest checks until the recorder runs on its branch.
+# Every hour this runs scripts/dependabot-pins.py, which refreshes the pins of each open
+# Dependabot pull request that changes workflows only and pushes one signed-off commit there.
+# The push uses the pin-refresh App token, so the pull request gets its own runs; a push with
+# the Actions token would start none. Dependabot's own runs get a read-only token and no
+# repository secrets, so this cannot run on the pull request's event.
+
+on:
+  schedule:
+    - cron: "50 * * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "report what would change and push nothing"
+        required: false
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dependabot-pins
+  cancel-in-progress: false
+
+jobs:
+  refresh:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: refuse a missing App
+        if: vars.PIN_REFRESH_APP_CLIENT_ID == ''
+        run: |
+          echo "::error::PIN_REFRESH_APP_CLIENT_ID is not set; a push with the Actions token would start no checks on the pull request"
+          exit 2
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.PIN_REFRESH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PIN_REFRESH_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: read
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - name: refresh the pins of workflow-only Dependabot pull requests
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          DRY_RUN: ${{ inputs.dry_run == true }}
+        run: |
+          gh auth setup-git
+          if [ "$DRY_RUN" = "true" ]; then
+            python3 scripts/dependabot-pins.py --dry-run
+          else
+            python3 scripts/dependabot-pins.py
+          fi

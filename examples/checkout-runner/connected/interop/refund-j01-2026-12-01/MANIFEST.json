@@ -2,12 +2,12 @@
   "files": [
     {
       "path": "trust/handoff-evaluation.json",
-      "sha256": "4081227a37183e70a63b905a8ab73762e9fff73a6379243a950fd3e930d192c6",
+      "sha256": "253be316e9cd060b1cb18908a63d7f1d93bd5d2f21f1f9b7e5096219aa4ef026",
       "size": 587
     },
     {
       "path": "trust/handoff-issuance.json",
-      "sha256": "7d01dc9c954fe2d3fbf88423a8c0743f352025d6466f1fffed1d5f976826bd39",
+      "sha256": "06f9c07e621213ec7f41110438ab4ffd49af8a863615a726d4362f34bc3c44d8",
       "size": 399
     }
   ],

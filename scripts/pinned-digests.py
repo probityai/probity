@@ -15,7 +15,10 @@ the key it sits under is a relative path, or its object carries a ``path`` field
 up to the repository root, and ``src/`` under each; it is current when any resolved file has
 those bytes. Files under ``retained/`` record past runs and are never read. Historical pins and
 path aliases are declared in ``scripts/pinned-digests.toml``. Files with their own recorder are
-refreshed by it (see ``generators`` in that file); ``update`` is the recorder for the others.
+refreshed by it (see ``generators`` in that file): ``update`` runs the recorder of each such file
+that holds a stale pin, once, and rewrites the digests of every other file itself. A recorder
+writes more than a digest (the release manifest also lists the actions a workflow uses), so a
+digest rewritten in place would leave the rest of that file stale.
 """
 from __future__ import annotations
 
@@ -24,6 +27,7 @@ import fnmatch
 import hashlib
 import json
 import re
+import shlex
 import subprocess
 import sys
 import tomllib
@@ -150,10 +154,31 @@ def stale(config: dict) -> list[Pin]:
     return out
 
 
-def update(pins: list[Pin]) -> int:
-    """Replace each stale value with the current digest of the one file it names."""
+def recorder(pin: Pin, generators: list[dict]) -> str | None:
+    """The command that records the file holding ``pin``, when the configuration names one."""
+    for generator in generators:
+        if fnmatch.fnmatch(pin.source, generator["files"]):
+            return generator["command"]
+    return None
+
+
+def update(pins: list[Pin], generators: list[dict] | None = None) -> int:
+    """Run the recorder of each file that has one, then replace each other stale value with the current
+    digest of the one file it names. The number of pins left alone: ambiguous, or their recorder failed."""
     refused = 0
+    commands: dict[str, list[Pin]] = {}
     for pin in pins:
+        command = recorder(pin, generators or [])
+        if command is not None:
+            commands.setdefault(command, []).append(pin)
+    for command, owned in commands.items():
+        print(f"recording {', '.join(sorted({p.source for p in owned}))}: {command}", file=sys.stderr)
+        if subprocess.run(shlex.split(command), cwd=ROOT, check=False).returncode != 0:
+            print(f"the recorder failed: {command}", file=sys.stderr)
+            refused += len(owned)
+    for pin in pins:
+        if recorder(pin, generators or []) is not None:
+            continue
         if len(pin.candidates) != 1:
             names = ", ".join(str(p.relative_to(ROOT)) for p in pin.candidates)
             print(f"ambiguous: {pin.source}: {pin.name} can mean {names}; add an alias", file=sys.stderr)
@@ -172,7 +197,7 @@ def main() -> int:
     parser.add_argument("command", choices=("check", "update"))
     args = parser.parse_args()
     config = tomllib.loads(CONFIG.read_text(encoding="utf-8"))
-    if args.command == "update" and update(stale(config)):
+    if args.command == "update" and update(stale(config), config.get("generators", [])):
         return 1
     found = stale(config)
     for pin in found:

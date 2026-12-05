@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 922,
+      "path": "events.json",
+      "sha256": "8f4221a1914cbeef5786f2bce6eec96710725158988e18ecbd1a5d58287a477c"
+    }
+  },
+  "case_id": "impostor-against-a-content-pin",
+  "schema_version": "probity-case/v1"
+}

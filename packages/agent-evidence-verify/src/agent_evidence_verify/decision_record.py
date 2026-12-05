@@ -1281,7 +1281,9 @@ def _reached_by(att: Attachment, basis: dict | None) -> str:
 
 def _member_span(text: str, start: int, name: str) -> tuple[int, int] | None:
     """The span of member ``name``'s value in the object opening at ``text[start]``."""
-    decoder = __import__("json").JSONDecoder()
+    import json
+
+    decoder = json.JSONDecoder()
     i = start + 1
     while True:
         while text[i] in " \t\r\n,":

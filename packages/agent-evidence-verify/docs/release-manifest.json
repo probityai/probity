@@ -37,11 +37,11 @@
       "id": "https://probityai.github.io/probity/verifiers/agent-evidence-verify"
     }
   },
-  "version": "0.11.0",
+  "version": "0.12.0",
   "workflows": [
     {
       "path": ".github/workflows/release.yml",
-      "sha256": "162e54390c5a9d30c9a43a2d65471063891325dd41e544c28154bd802f60d336"
+      "sha256": "de3d6831344c8cc7ece47537760660a5cca523416b83f6f7cbbbf53b71b46a73"
     },
     {
       "path": ".github/workflows/python-build.yml",

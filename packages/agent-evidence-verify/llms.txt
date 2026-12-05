@@ -12,6 +12,7 @@
 - [Select a consumer adapter](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/adapter-api.md): explicit per-call versions through adjudication and bundles
 - [Check a customer offer](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/customer-support-action.md): raw records, exact approvals and portable replay
 - [Adapters](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/adapters.md): operand lineage, authority anchor, event absence
+- [Authority at dispatch](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/authority-at-dispatch.md): judge authority-at-dispatch/v1 records in the contract's order, and tie each record to its signed outcome under a pinned signer
 - [Done-receipt checks](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/done-receipt.md): protected paths, outside acceptance grade, claimed command runs, witness scope
 - [Adapter plan](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/architecture.md): architecture
 - [Source coverage vectors](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/vectors-source-coverage/README.md)

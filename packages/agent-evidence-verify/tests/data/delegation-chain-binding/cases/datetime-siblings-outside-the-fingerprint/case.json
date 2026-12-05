@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 3292,
+      "path": "events.json",
+      "sha256": "554f8ff3ca11b58f9dcaa0b8ac1949ee74086f371d0c40d75286ba394c0db1f6"
+    }
+  },
+  "case_id": "datetime-siblings-outside-the-fingerprint",
+  "schema_version": "probity-case/v1"
+}

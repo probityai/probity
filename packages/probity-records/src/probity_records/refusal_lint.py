@@ -38,7 +38,7 @@ HEAD = re.compile(r"^[a-z][a-z0-9]*[-_]")
 #: A location a verifier puts before a code (``line_3:intent_without_permit``): the journal line, the session key
 #: certificate line, the approval binding, the revocation entry, the principal role. It is never a code itself:
 #: ``refusal_codes`` refuses a registry that holds a code of this form, and ``refusal_codes.code_of`` skips it.
-LOCATION = re.compile(r"(line|keys_line|binding|entry)_\d+|principal_(user|agent|sponsor|approver)")
+LOCATION = re.compile(r"(line|keys_line|binding|entry)_\d+|principal_(user|agent|sponsor|approver)|checkpoint")
 
 
 @dataclass(frozen=True)
@@ -373,25 +373,32 @@ def _visit(scan: _Scan, tree: ast.Module) -> None:
 PACKAGE_CONFIG = Config(
     raisers=frozenset({"RevocationError", "IdentityStringError", "IdentityDigestError@0", "_JwkRefused",
                        "AnchorRefused@0", "AuthorityRegistryError@0", "BundleRefused@0", "RenewalError@0", "RegistryError@0",
-                       "grants.py::ValueError", "NoteError", "WitnessRefused@1"}),
-    refusal_calls=frozenset({"witness.py::_refuse@1"}),  # the witness server's coded answers
-    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state"}),  # grades and a
-    # state-file path, never refusals
+                       "grants.py::ValueError", "NoteError", "WitnessRefused@1", "PassportCheckRefused@0"}),
+    # the witness server's coded answers, and the deny codes of the passport-check caller rule
+    refusal_calls=frozenset({"witness.py::_refuse@1", "passport_check.py::_deny"}),
+    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state", "revocation_status"}),
+    # grades, a state-file path and the revocation status a trust reports, never refusals
     located_lists=frozenset({"problems", "found", "ignored", "failures"}),
     assigned=frozenset({"result", "problem", "verdict", "outcome"}))
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.
 PACKAGE_MODULES = ("authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints",
-                   "digests", "governance", "grants", "identity", "journal", "oidc_approval", "possession", "quorum",
-                   "registry", "renewal", "revocation", "stamp", "trust_bundle", "verified_identities", "walk",
+                   "digests", "governance", "grants", "identity", "journal", "oidc_approval", "passport_check", "possession",
+                   "quorum", "registry", "renewal", "revocation", "stamp", "trust_bundle", "verified_identities", "walk",
                    "witness")
 #: Every other module of the package, with the reason it holds no identity or authority refusal. A module named in
 #: neither tuple fails ``test_every_module_is_linted_or_excluded_with_a_reason``, so a new check cannot escape the lint
 #: by being added under a new name.
 NOT_LINTED = {
+    "addresses": "address and network texts; they return None or a value, never a refusal code (constraints "
+                 "reports what they answer)",
     "certificate": "the DER outline of a certificate; its callers report dpop_x5c_invalid or mtls_certificate_invalid",
     "__init__": "re-exports only",
     "__main__": "the command line; it prints what the checks return",
+    "ai_passport": "the AI Passport v1 verifier; it returns the specification's outcome and deciding step (accept, reject, deny, refetch), not a registered refusal code",
+    "ai_passport_responder": "the Revocation Check v1 responder; it answers revoked or not from the issuer's records and raises no registered refusal code",
     "authority_registry_vectors": "generates vectors from the checks",
+    "authority_vectors": "generates vectors from the checks",
+    "authority_fuzz_vectors": "generates vectors from the checks",
     "canonical_identity_vectors": "generates vectors from the checks",
     "clock": "the clock protocol; it refuses nothing",
     "clock_lint": "a source lint with its own findings, not a record check",
@@ -405,6 +412,7 @@ NOT_LINTED = {
     "grant_body_vectors": "generates vectors from the checks",
     "identifiers": "the host constant and the identifier comparison rule; it builds and compares names and refuses nothing",
     "identity_vectors": "generates vectors from the checks",
+    "passport_check_vectors": "generates vectors from the checks",
     "otel": "the audit-log stream, a record format check outside identity and authority",
     "receipt_map": "the receipt map's proofs, a log check outside identity and authority",
     "records": "record builders; the readers they call are linted where they live",

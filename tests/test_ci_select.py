@@ -6,8 +6,11 @@ import importlib.util
 import re
 import sys
 from pathlib import Path
+from unittest import mock
 
 import pytest
+from hypothesis import given, settings
+from hypothesis import strategies as st
 
 ROOT = Path(__file__).parents[1]
 _spec = importlib.util.spec_from_file_location("ci_select", ROOT / "scripts/ci_select.py")
@@ -96,3 +99,45 @@ def test_every_package_and_node_directory_selects_a_job():
     bare = sorted(d.name for d in (ROOT / "node").iterdir()
                   if d.is_dir() and not any(ci_select.glob_regex(g).match(f"node/{d.name}/package.json") for g in globs))
     assert not bare, f"no entry of scripts/ci_jobs.toml selects a change to these node packages: {bare}"
+
+
+_PATHS = st.lists(st.sampled_from(sorted({
+    *ci_select.EVERYTHING, "README.md", "docs/x.md", "crates/a/src/lib.rs", "Cargo.lock",
+    *(g.replace("**", "a/b").replace("*", "a") for job in ci_select.table().values() for g in job["paths"]),
+})), max_size=6)
+
+
+@settings(max_examples=300, deadline=None)
+@given(_PATHS)
+def test_the_merge_queue_selects_every_job_a_push_or_a_pull_request_selects(paths):
+    # check_ci_batch_only.py treats the selection outputs as values that do not change with the
+    # event; this is the half of that proof that lives in the selector.
+    table = ci_select.table()
+    queue = ci_select.select_jobs("merge_group", paths, table)
+    for event in ("push", "pull_request"):
+        other = ci_select.select_jobs(event, paths, table)
+        assert {j for j, on in other.items() if on} <= {j for j, on in queue.items() if on}, event
+    assert ci_select.select_jobs("merge_group", None, table) == ci_select.select_jobs("push", None, table)
+
+
+@given(_PATHS)
+@settings(max_examples=50, deadline=None)
+def test_the_members_and_flags_do_not_depend_on_the_event(paths):
+    results = []
+    for event in ("merge_group", "push", "pull_request"):
+        with mock.patch.object(ci_select, "changed_paths", return_value=list(paths)):
+            out = ci_select.select(event, "base", "head")
+        results.append({k: v for k, v in out.items() if k != "jobs"})
+    assert results[0] == results[1] == results[2]
+
+
+def test_the_selector_writes_exactly_the_outputs_the_batch_check_reviewed():
+    # check_ci_batch_only.py trusts only these outputs of the ci.yml step that runs the selector.
+    spec = importlib.util.spec_from_file_location("check_ci_batch_only", ROOT / "scripts/check_ci_batch_only.py")
+    check = importlib.util.module_from_spec(spec)
+    sys.modules.setdefault("check_ci_batch_only", check)
+    spec.loader.exec_module(check)
+    reviewed = check.EVENT_READERS[("ci.yml", "changes", "map")]["outputs"]
+    for event in ("merge_group", "push", "pull_request", "schedule", "workflow_dispatch"):
+        with mock.patch.object(ci_select, "changed_paths", return_value=["README.md"]):
+            assert set(ci_select.select(event, "base", "head")) == reviewed, event

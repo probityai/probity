@@ -6,8 +6,13 @@ name: release-npm
 # main. The package is built by its own prepack script from the committed tree, the
 # tests run first, and the job reads the published version back from the registry.
 #
-# The publish job runs in the `npm` environment, which holds the NPM_TOKEN secret
-# and allows only tags matching records-verify-v*. PyPI releases stay in release.yml;
+# The publish job runs in the `npm` environment, which allows only tags matching
+# records-verify-v*, and publishes by npm trusted publishing: the registry verifies the
+# job's OIDC identity (owner probityai, repository probity, workflow release-npm.yml,
+# environment npm), so no token is stored and no one-time password is asked at a release.
+# A token publish ended in EOTP on the first run (the stored token does not bypass the
+# registry's second factor), which is why this job carries no token. The trusted publisher
+# is a per-package setting on npmjs.com, made once. PyPI releases stay in release.yml;
 # that workflow skips this tag prefix.
 
 on:
@@ -51,9 +56,21 @@ jobs:
           registry-url: https://registry.npmjs.org
       - run: npm ci
       - run: node --test test/*.test.ts
+      # Trusted publishing needs npm 11.5.1 or later; Node 24.19.0 ships npm 11.
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '24.19.0'
+          registry-url: https://registry.npmjs.org
+      # npm normalises package.json before the prepack script runs, so a `bin` entry that names a file
+      # of dist/ is dropped from the published metadata when dist/ does not exist yet (the first run of
+      # tag records-verify-v0.2.0 printed `bin[probity-records-verify] ... was invalid and removed`).
+      # The build runs here so dist/ is on disk when npm reads the manifest.
+      - name: build dist before the manifest is read
+        run: |
+          set -euo pipefail
+          node scripts/build.mjs
+          test -f dist/cli.js
       - name: publish
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
         run: |
           set -euo pipefail
           version=$(node -p "require('./package.json').version")

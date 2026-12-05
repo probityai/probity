@@ -1,7 +1,10 @@
-"""The payment-mandate and status-receipt-binding suites in corpus mode.
+"""The payment-mandate adapter and the status-receipt-binding suite in corpus mode.
 
-Every member is answered with the decision and the reason the corpus declares, so the Action's
-reference stage reads 36 of 36 and 24 of 24 for the two suites.
+Every status-receipt-binding member is answered in corpus mode with the decision and the reason
+the corpus declares. The payment-mandate adapter is held to its own copy of the earlier, unsigned
+form of its corpus (36 members) by calling it directly: corpus mode answers the published
+``agent-payment-mandate/v1`` corpus not-applicable, because that corpus now signs its mandates,
+receipts and agent proofs and the adapter does not read them.
 """
 
 from __future__ import annotations
@@ -15,8 +18,8 @@ from agent_evidence_verify.cli import main
 
 DATA = Path(__file__).resolve().parent / "data"
 VERDICT = {"accepted": "accept", "rejected": "reject", "accept": "accept", "reject": "reject"}
-SUITES = {"payment-mandate": ("agent-payment-mandate/v1", 36),
-          "status-receipt-binding": ("status-receipt-binding/v1", 24)}
+SUITES = {"status-receipt-binding": ("status-receipt-binding/v1", 24)}
+PAYMENT = DATA / "payment-mandate"
 
 
 def _printed(capsys) -> list[dict]:
@@ -39,6 +42,27 @@ def test_every_member_answered_as_the_corpus_declares(name: str, capsys) -> None
     assert wrong == []
     assert all(line["corpusDigest"] == manifest["corpusDigest"] for line in printed)
     assert all(line["schema"] == corpus.SCHEMA_ID for line in printed)
+
+
+def test_the_payment_adapter_judges_its_corpus_copy_as_declared() -> None:
+    from agent_evidence_verify.adapters import payment_mandate
+    manifest = json.loads((PAYMENT / "MANIFEST.json").read_text(encoding="utf-8"))
+    assert manifest["suite"] == payment_mandate.SUITE and len(manifest["vectors"]) == 36
+    wrong = [(e["id"], answer, e["expected"]) for e in manifest["vectors"]
+             if (answer := payment_mandate.judge(PAYMENT / e["path"] / "case.json"))
+             != (e["expected"]["decision"], e["expected"]["reason"])]
+    assert wrong == []
+
+
+def test_corpus_mode_does_not_answer_the_payment_suite(capsys) -> None:
+    assert "agent-payment-mandate/v1" not in corpus.SUITES
+    manifest = json.loads((PAYMENT / "MANIFEST.json").read_text(encoding="utf-8"))
+    assert main(["corpus", str(PAYMENT)]) == 0
+    printed = _printed(capsys)
+    assert len(printed) == len(manifest["vectors"])
+    assert {(ln["verdict"], ln["reason"]) for ln in printed} == {
+        ("not-applicable", "contract-version-not-read")}
+    assert corpus.UNREAD_CONTRACTS["agent-payment-mandate/v1"] == "contract-version-not-read"
 
 
 # Adversarial cases: each edits an accepted member and must fail closed with the named reason.
@@ -104,19 +128,14 @@ def test_an_unknown_scheme_is_never_accepted(tmp_path: Path) -> None:
     assert decision == "rejected"
 
 
-def test_a_repeated_member_is_refused_not_read_as_the_last_copy(tmp_path: Path, capsys) -> None:
-    text = PM.read_text(encoding="utf-8")
-    twin = tmp_path / "dup"
-    (twin / "cases" / "dup").mkdir(parents=True)
-    (twin / "cases" / "dup" / "case.json").write_text(
-        text.replace("{", '{"scheme": "x", "scheme": "x402-exact-evm-eip3009",', 1),
-        encoding="utf-8")
-    manifest = {"suite": "agent-payment-mandate/v1", "corpusDigest": "a" * 64,
-                "vectors": [{"id": "dup", "path": "cases/dup"}]}
-    (twin / "MANIFEST.json").write_text(json.dumps(manifest), encoding="utf-8")
-    assert main(["corpus", str(twin)]) == 0
-    (line,) = _printed(capsys)
-    assert line["verdict"] == "error" and line["verdict"] != "accept"
+def test_a_repeated_member_is_refused_not_read_as_the_last_copy(tmp_path: Path) -> None:
+    from agent_evidence_verify.adapters import payment_mandate
+    from agent_evidence_verify.common import CaseError
+    case = tmp_path / "case.json"
+    case.write_text(PM.read_text(encoding="utf-8").replace(
+        "{", '{"scheme": "x", "scheme": "x402-exact-evm-eip3009",', 1), encoding="utf-8")
+    with pytest.raises(CaseError, match="duplicate"):
+        payment_mandate.judge(case)
 
 
 def _receipt_case(tmp_path: Path, edit) -> Path:

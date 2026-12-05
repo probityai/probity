@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 4934,
+      "path": "events.json",
+      "sha256": "d55b8191b9245653888b73be208d4e0ebe82c18acc16fce8a14b083696cad785"
+    }
+  },
+  "case_id": "one-delegation-on-several-events",
+  "schema_version": "probity-case/v1"
+}

@@ -8,12 +8,13 @@ authorize a real refund, or claim a successful connected run.
 
 The packet deliberately keeps the existing public test signer and the
 `runner-admission-standin` issuer.  Renaming either one would imply that an
-independent admission service now exists; it does not.  Version 2 changes only
-the selection window needed for the December 1--2 simulator run:
+independent admission service now exists; it does not.  Version 3 changes only
+the selection window, which version 2 set for the December 1--2 simulator run
+and which ended at `2026-12-05T00:00:00Z`, before that run took place:
 
-- selected at `2026-11-30T12:00:00Z`;
-- valid from `2026-11-30T00:00:00Z` (inclusive);
-- valid until `2026-12-05T00:00:00Z` (exclusive);
+- selected at `2026-12-05T15:55:00Z`;
+- valid from `2026-12-05T00:00:00Z` (inclusive);
+- valid until `2026-12-12T00:00:00Z` (exclusive);
 - workflow `wf-refund-193` and provider namespace `sim-local` only.
 
 The evaluation accepts exactly the canonical SHA-256 reference of the issuance

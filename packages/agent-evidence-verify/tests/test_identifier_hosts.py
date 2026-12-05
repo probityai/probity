@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import base64
 import json
+from importlib.resources import files
 from pathlib import Path
 from types import SimpleNamespace
 from typing import Any
@@ -52,7 +53,7 @@ def _accepted(root: Path, accept: str) -> list[dict[str, Any]]:
 
 # --- approval-binding/v1 and uncertain-effect/v1: contractId, unsigned -----------------------
 
-APPROVAL = TESTS / "data" / "approval-binding"
+APPROVAL = Path(str(files("agent_evidence_vectors") / "corpora" / "vectors-approval-binding"))
 EFFECT = TESTS / "data" / "uncertain-effect"
 
 

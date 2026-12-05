@@ -1,0 +1,11 @@
+{
+  "artifacts": {
+    "events": {
+      "length": 2951,
+      "path": "events.json",
+      "sha256": "bf5678d3c1c7987c31b308581f935d83d70030c82f4191d50e269ad546ac86e7"
+    }
+  },
+  "case_id": "contradiction-above-an-open-hop",
+  "schema_version": "probity-case/v1"
+}

@@ -85,6 +85,16 @@ def _budget(budget: Any) -> dict[str, Any]:
     return _with(budget=budget)
 
 
+def nested(kind: str, depth: int, leaf: Any = None) -> Any:
+    """A constraint whose innermost member sits at ``depth`` (the outermost is at 1): ``depth - 1`` ``kind``
+    constraints (``all``, ``any`` or ``not``) around ``leaf`` (a range by default). Built without recursion, so a
+    test can build one far deeper than any reader may recurse."""
+    c: Any = {"type": "range", "min": 1} if leaf is None else leaf
+    for _ in range(depth - 1):
+        c = {"type": "not", "of": c} if kind == "not" else {"type": kind, "of": [c]}
+    return c
+
+
 ARG = "grant_arg_constraint_invalid:refund.amount_cents:"
 WHEN = "grant_when_invalid:refund.0:"
 QUORUM_BAD = "grant_quorum_invalid:refund:"
@@ -117,7 +127,7 @@ def bodies() -> list[dict[str, Any]]:
         ("GB15", "a regex that does not compile", _arg({"type": "regex", "regex": "("}), ARG + "constraint_regex_invalid"),
         ("GB16", "a cidr network with host bits set", _arg({"type": "cidr", "network": "10.0.0.1/8"}),
          ARG + "constraint_cidr_invalid"),
-        ("GB17", "a cidr network written as a number, which Python's ip_network reads as an address",
+        ("GB17", "a cidr network written as a number, not text",
          _arg({"type": "cidr", "network": 5}), ARG + "constraint_member_invalid:cidr.network"),
         ("GB18", "a cel constraint that does not parse", _arg({"type": "cel", "expr": "value =="}),
          ARG + "cel_syntax_invalid"),
@@ -143,7 +153,7 @@ def bodies() -> list[dict[str, Any]]:
         ("GB31", "a condition that parses but does not type-check: a verifier judges syntax only, and it never holds",
          _when("1 + 'a' == 2"), None),
         ("GB32", "a raw string keeps its backslash: it parses", _when("args.currency == r'\\z'"), None),
-        ("GB62", "a condition holding a lone surrogate, which has no UTF-8 form", _when("args.currency == '\ud800'"),
+        ("GB65", "a condition holding a lone surrogate, which has no UTF-8 form", _when("args.currency == '\ud800'"),
          WHEN + "cel_syntax_invalid"),
         ("GB33", "a quorum that is not an object", _tool(approval="required", quorum=["ops"]),
          QUORUM_BAD + "quorum_policy_shape"),
@@ -192,6 +202,24 @@ def bodies() -> list[dict[str, Any]]:
          _with(budget={}, sponsor={"issuer": "https://idp.example.com", "subject": "ops"}), "grant_budget_shape"),
         ("GB61", "a malformed tool and a malformed budget: the tools are judged first",
          _with(tools={"refund": []}, budget={}), "grant_tool_shape:refund"),
+        ("GB62", "a cidr network in netmask notation, which grammar/ip-address.json does not write",
+         _arg({"type": "cidr", "network": "10.0.0.0/255.0.0.0"}), ARG + "constraint_cidr_invalid"),
+        ("GB63", "a cidr network with a zone index", _arg({"type": "cidr", "network": "fe80::%1/64"}),
+         ARG + "constraint_cidr_invalid"),
+        ("GB64", "a cidr prefix length with a leading zero", _arg({"type": "cidr", "network": "10.0.0.0/08"}),
+         ARG + "constraint_cidr_invalid"),
+        ("GBN1", "an argument constraint nested in not constraints to the deepest admitted depth, 32",
+         _arg(nested("not", 32)), None),
+        ("GBN2", "an argument constraint one not deeper than the bound: the not at depth 32 is refused",
+         _arg(nested("not", 33)), ARG + "constraint_member_invalid:not.of"),
+        ("GBN3", "an argument constraint one all deeper than the bound", _arg(nested("all", 33)),
+         ARG + "constraint_member_invalid:all.of"),
+        ("GBN4", "a context constraint one any deeper than the bound", _with(context={"workflowId": nested("any", 33)}),
+         "grant_context_constraint_invalid:workflowId:constraint_member_invalid:any.of"),
+        ("GBN5", "a malformed constraint below the bound: the bound is named, not the defect under it",
+         _arg(nested("not", 33, leaf=5)), ARG + "constraint_member_invalid:not.of"),
+        ("GBN6", "a malformed constraint at the deepest admitted depth names its own defect",
+         _arg(nested("all", 32, leaf={"type": "range"})), ARG + "constraint_range_unbounded"),
     ]
     return [{"id": vid, "description": d, "body": body, "expected": expected} for vid, d, body, expected in cases]
 

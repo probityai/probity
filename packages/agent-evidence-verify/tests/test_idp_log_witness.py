@@ -186,9 +186,24 @@ def test_malformed_export_refuses_without_a_verdict(tmp_path: Path, provider: st
         judge(tmp_path, ["PR1"], None, provider=provider, raw=raw)
 
 
+@pytest.mark.parametrize("path", [("eventType",), ("actor", "type"), ("target", 0, "type")])
+@pytest.mark.parametrize("value", [[], ["a"], {}, {"a": 1}, 5, True])
+def test_an_okta_member_of_the_wrong_type_refuses(tmp_path: Path, path: tuple,
+                                                  value: Any) -> None:
+    """A list or an object here raised TypeError out of adjudicate; a number or a boolean was
+    read as another event type or actor type."""
+    event = okta("o1", "reconciler", "user:alice@example.org")
+    node: Any = event
+    for step in path[:-1]:
+        node = node[step]
+    node[path[-1]] = value
+    with pytest.raises(CaseError):
+        judge(tmp_path, ["PR1"], [event], provider="okta")
+
+
 def test_unknown_provider_refuses(tmp_path: Path) -> None:
     with pytest.raises(CaseError):
-        judge(tmp_path, ["PR1"], [], provider="entra")
+        judge(tmp_path, ["PR1"], [], provider="keycloak")
 
 
 # --------------------------------------------------------------------------

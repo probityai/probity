@@ -1,5 +1,124 @@
 # Changelog
 
+## 0.12.0 (unreleased)
+
+- `approval-binding/v1` runs the 22 checks of the published reference reader in its order, where it ran 16.
+  0.11.0 allowed four records the published corpus denies (an approval the server never issued, a request answered
+  twice, a denied request, and an approval gathered in observe mode) and a fifth whose transition carries a status
+  the contract does not define. It denied an approval signed under a key retired after the approval was issued,
+  and named `key_not_bound` where the corpus names `key_retired`. The new checks are `approval_not_issued`,
+  `approval_request_completed_twice`, `approval_not_granted`, `approval_not_enforced`,
+  `transition_status_unknown` and `key_retired`; `key_not_bound` admits a key listed for the approver in
+  `retiredKeys`. All 47 members of `vectors-approval-binding` at agent-evidence-vectors 0.39.0 agree; the copy of the
+  0.37 corpus in `tests/data/approval-binding` is gone, and the tests read the pinned release.
+- `approval-binding/v1` reads hostile records more strictly than the reference reader and the TypeScript reader in
+  `node/probity-records-verify`. Most of these rules deny a record one of them allows; the I-JSON rule turns their
+  raise into a deny, and per-check typing changes which check names the reason. 0.11.0 allowed a record
+  whose `use.effectKey` was a number or a boolean even when the effect registry held that key as `CONSUMED` (JSON
+  object keys are strings, so the lookup never matched and `effect_already_closed` was skipped); every identifier a
+  check looks something up by (`approvalId`, `requestId`, `approver`, `keyId`, a retired entry's `keyId`, a renewal's
+  predecessor identifier, `effectKey`) must now be a non-empty string. Every instant must be RFC 3339 with an
+  explicit offset and at most six fraction digits, the TypeScript reader's grammar; 0.11.0 read naive times, the
+  basic format, week dates and other `datetime.fromisoformat` spellings. Instants are integer microseconds and
+  `graceSeconds` must be a JSON integer from 0 to 31622400 (366 days), so a grace of `1e300` is denied and a
+  `lastServedAt` in year 9999 is judged, where both raised `OverflowError` and stopped corpus mode with no line for any
+  member. A member's type is checked in the check
+  that first reads it, so an earlier check in contract order names the reason. A register must be a list and
+  `trustedKeys`, `retiredKeys`, `effectRegistry` and `policyRelease` objects; a member of another type, and a
+  document that is not I-JSON, is denied `approval_binding_malformed`. A `payloadFile` must be a plain file name
+  naming a regular file of at most 16 MiB in the record's directory, opened there without following a symbolic link;
+  any other name or file, a missing one included, is denied `payload_file_unsafe` and never read (0.11.0 opened an
+  absolute or `..` path, followed a link out of the directory, and blocked on a FIFO). There is no default name.
+  The TypeScript reader still allows several of these records; porting the rules to it is a separate change.
+- Corpus mode no longer answers `agent-payment-mandate/v1`; its members are answered `not-applicable` with reason
+  `contract-version-not-read`. The published corpus signs its mandates, receipts and agent proofs, and the adapter
+  reads the earlier unsigned form, so 0.11.0 agreed with 1 of its 62 members. The adapter and its tests over the
+  earlier form are unchanged.
+- Corpus mode writes one line for every member: a member whose answer raises any exception is an `error` line naming
+  it, and never takes the other members' lines with it.
+- `corpus.SUITES` is the one list of the suites corpus mode answers. `scripts/check-corpus-agreement.py` runs the
+  verifier's corpus mode over the corpus of every suite on it, from the agent-evidence-vectors release the lock pins,
+  and fails on any member whose verdict, result or normative reason differs from its manifest, on a claimed suite
+  answered `not-applicable` or `error`, and on a claimed suite with no published corpus. CI runs it on every change
+  to this package, and the release workflow runs it against the built wheel before publishing. Its per-suite
+  `N of M agree` line counts members, not failure lines.
+
+- `delegation_chain_binding/v1` checks the OCSF delegation an audit record carries, hop by hop, up to a root issued
+  by the pinned issuer: each parent is the delegation in the export whose SHA-256 over its RFC 8785 bytes (the
+  identity-digest rule set, Date/Time siblings left out) is the `parent_fingerprint` its child names, and each
+  child's scopes, audience and expiry lie within that parent's. A widening hop is `contradicted`; an absent, unbound
+  or different parent is `not_established` with its own reason. The root rule holds at every hop count and under any
+  pin: the root the walk reaches must be the pinned one, and the export must bind its uid to no other content, by
+  another delegation under that uid (`root_uid_reused`) or by a `parent_fingerprint` naming that uid with another
+  digest (`root_uid_reused`) or with one this claim cannot read (`root_fingerprint_unreadable`). An optional
+  `root.sha256` pin (64 lowercase hex digits) fixes the root's content, so a forged root under a uid nothing else in
+  the export names cannot read as the pinned one. Delegations and record events are told apart by type-exact value, never by RFC 8785 bytes, so a copy that writes
+  `1` as `1.0` cannot stand in for the object it copies. Base64 and Base64URL fingerprint values are read in the
+  padded RFC 4648 spelling OCSF cites. `parent_fingerprint` is an attribute this claim version defines on the OCSF
+  `delegation` object, which OCSF does not have. 81 authored vectors (`tests/data/delegation-chain-binding`,
+  `scripts/gen-delegation-chain-vectors.py`). Doc: `docs/delegation-chain-binding.md`.
+- `agent-evidence-verify authority-at-dispatch` judges `authority-at-dispatch/v1` records (contract
+  `https://probityai.github.io/agent-evidence-observer/contract/authority-at-dispatch/v1`): it decides allow or deny,
+  names the deciding check and says why, in the contract's order. With one record it follows the external-verifier
+  contract of the `vectors-authority-at-dispatch` corpus (exit 0 allow, 1 deny) and gives the corpus's answer on all
+  fourteen cases. `--freshness-limit` selects the deployed limit, and a record stating another one is denied
+  `freshness_limit_not_selected`. Evidence observed after `decisionTime` is denied `evidence_age_inconsistent`;
+  the corpus's reference reader accepts a matching negative age. A record that cannot be judged (a repeated member, a
+  mistyped member, a time with no zone, a payload path outside its directory or through a link that loops, a file that
+  cannot be read) exits 2 naming the member, never allow or deny. Several records, or one with `--summary` or
+  `--expect`, are judged one row each: with no signed outcome a deny fails the run (exit 1), and a record not judged
+  exits 2. Corpus mode answers `authority-at-dispatch/v1` with the same checks.
+- With `--envelopes` or `--suite` and a pinned `--signer`, each record's signed outcome (a CAIP-380 portable proof
+  envelope in the EIP-191 profile) is checked: the qHash, the low-s signature recovered with the package's own
+  secp256k1 code, the did:pkh binding and the pinned signer. Each record is bound to its signed decision by the signed
+  time, request time, payload digest (against the record and the dispatched bytes), status read time, status age
+  limit, delegation, principal, agent wallet and, where signed, the grant (its scope as `allowedActions` less
+  `deniedActions`). An envelope published twice or named by two records fails every record naming it, and sameness is
+  the signed message, not the qHash: a second qHash over the same signature (the did's address in other letter case)
+  counts as the same envelope. Each record is reported on its own row, and a record that cannot be read fails only its
+  row. `--suite` (with a required `--expect`) adds the `SHA256SUMS`, `manifest.json` and `trace.jsonl` checks of a
+  published suite, refuses a suite with no records, a count that is not an integer and a case directory linked out of
+  the suite. Doc: `docs/authority-at-dispatch.md`.
+- `agent_evidence_verify.portable_proof` checks one EIP-191 portable proof envelope from its bytes alone.
+- The package holds no signing code, and a test holds it there. The published test keys that
+  `adversarial_execution_evidence/v1` refuses are written out as raw public keys
+  (`execution_evidence.PUBLISHED_TEST_KEYS`) instead of being derived from their seeds at run time, which needed a
+  private-key object; `published_test_keys()` and `PUBLISHED_TEST_KEY_ROLES` are gone. `tests/test_keyfree.py` reads
+  the syntax tree of every module of the package and of agent-evidence-vocabulary. Outside a fixed list of
+  standard-library modules every import must name an exact entry, the `a2a` and witness extras included, so a
+  dependency module nobody read is refused. Every dependency module, and every standard-library module that can
+  import, spawn or run code, is read only through a fixed attribute table and is never passed, assigned or returned;
+  `importlib.resources.files` and `uvicorn.run`, which import by string when given one, are only called in fixed
+  shapes. Re-exports of those modules (computed from the running interpreter) and private standard-library helpers
+  are refused, a belt still refuses private-key names, `.sign` read in any position and the dynamic routes (`__import__`,
+  `eval`, `exec`, `compile`, `getattr` with a computed name, `sys.modules`, frames, entry points, unsafe YAML loaders),
+  every table entry must be read by some module, and the runtime dependencies are held to the three it has read. One
+  `__import__("json")` in `decision_record` is an ordinary import now.
+- The `a2a` extra takes `a2a-sdk[http-server]>=1.3.1,<2` and `uvicorn>=0.54.0,<1` instead of exact versions.
+  The repository lock still holds the tested versions (a2a-sdk 1.3.1, uvicorn 0.54.0). An environment that also
+  needs another a2a-sdk 1.x release now resolves, and a dependency update of a2a-sdk no longer fails to resolve
+  against this extra.
+
+### Microsoft Entra in `idp_log_witness/v1`
+
+- The provider `entra` reconciles records with Microsoft Graph beta `signIn` objects. Its assessment also takes
+  `export_sign_in_types`, the sign-in event types the export was queried for. A missing sign-in is a finding only
+  when all four types are declared and the window reaches 300 seconds on each side of the issuance; otherwise the
+  record is `not_established` (`sign-in-types-uncovered`, `issuance-outside-window`). The log carries object ids and
+  never a token's pairwise `sub`, so a record whose subject is not an object id is `subject-not-comparable`, never
+  `issuance-principal-mismatch`. The subject of a service principal or managed identity sign-in is its
+  `servicePrincipalId` alone, never its `appId`, and a row that names no subject leaves the record open. A row whose
+  `resourceTenantId` names another tenant than the issuer's, or that leaves it out, neither backs a record nor rules
+  one out: where it may be the record's own sign-in, the record is `tenant-not-comparable`. `unobserved_issuances`
+  reads `pass` only when every unaccounted success says, in both `agent` members, that it is not an agent's. A response
+  that carries `@odata.nextLink`, a response without the beta `@odata.context` or with other members, a v1.0
+  export or any row without `signInEventTypes`, a `signInEventTypes` that is
+  empty, null or holds a value the beta resource does not define, a repeated sign-in id, an id member that is neither a GUID nor absent (missing,
+  `null`, `""` or the nil GUID), an absent `id` or `appId` and an `errorCode` that is not an integer are invalid
+  input. The `auth0` and `okta` rules for a record are unchanged.
+- An Okta `eventType`, actor type or target type that is a list or an object is invalid input; 0.11.0 raised
+  `TypeError` on it. A number or a boolean there is invalid input too, where 0.11.0 read it as some other value.
+
 ## 0.11.0 (2026-11-30)
 
 A minor release: an agent audit record is judged under a named draft revision, and the rules proposed for

@@ -386,10 +386,10 @@ def verify_permit(permit: Any, authority_pem: bytes) -> dict[str, Any] | None:
     root = load_public(authority_pem)
     keys = [root]
     if permit.get("delegation") is not None:
-        from .signing import verify_delegation
+        from .signing import verify_session_key
 
         try:
-            delegation = verify_delegation(permit["delegation"], [root])
+            delegation = verify_session_key(permit["delegation"], [root], "authority")
         except ValueError:
             return None
         if not delegation.covers(str(permit["claims"].get("issuedAt"))):

@@ -1,5 +1,189 @@
 # Changelog
 
+## Unreleased
+
+- **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
+  under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
+  the standing grant, the strict profile's act chain, the one-token and two-token presentations), its window permits
+  and their store (nine under `mesh.permit`), its stamp (`stamp_no_sponsor`, `stamp_no_window_key`,
+  `stamp_sponsor_replaced`) and its revocation gate (`credential_rotated`, `revocation_unevaluable` under
+  `mesh.revocation`). Eight new checks: `revocation.rotation` holds the ten refusals of a signed rotation notice and
+  of a served rotation chain; `mesh.tool` holds `data_rooted` and `screen_held`; `mesh.provenance` holds
+  `call_not_derived`; `mesh.write` holds the three refusals of a write whose key the run's key binding does not bind
+  to the writer, and `store_name_not_canonical` for a store name the journal cannot state exactly; `mesh.read` holds
+  the five refusals of a value read back from a shared store; `rail.revoke` holds the seven refusals of the adapter
+  that carries an on-chain revoke and labels it; `rail.stablecoin` holds the six refusals of the spend side of an
+  on-chain allowance; `rail.card` holds the nine refusals of the card authorization and capture proxy.
+  `session_model_changed` names both readers that refuse it: the identity gate and the lifecycle authority. Three
+  registered codes gain more refusing readers and keep their check, with a meaning that names every reader:
+  `principals_missing` names five (the decision record writer and reader, the gateway's call stage, the
+  deferred-work dispatch and the mesh write gate), `principals_differ_from_permit` gains the mesh write gate and
+  `authority_chain_violation` the tool gate. A reason a chain's contract writes in a transaction receipt is not a
+  refusal code and is not registered, so `amount_invalid` and `recipient_not_allowed` state only the rail's refusal
+  before it submits. The tests pin the meanings of the eighty codes and of the three widened ones word for word.
+- **Instance renewal requests and grants are version 2, and the authority's refusal is a published record.** A
+  request (`instance-renewal/v2`) and a grant (`instance-renewal-grant/v2`) now carry the acknowledgement `epoch`, and
+  sign under new domain tags. Version 1, written by 0.13.0 to 0.16.0, had no `epoch`; it is not read by this release,
+  and 0.16.0 stays the reader of version 1 records. Every renewal reader reads `type` before the member set and the
+  body before its signature, so a record of another version is refused as the wrong type
+  (`renewal_request_type_invalid`, `renewal_grant_type_invalid`), never as tampered members. The new
+  `instance-renewal-refusal/v1` record carries one of a closed set of codes, registered under `lifecycle.authority`:
+  five `DEAD_CODES` that make the named request dead and ten `STOP_CODES` that stop the instance. `verify_chain` and
+  `fork_proven` take the refusals and set a dead request aside, so a holder that rebuilt a refused request is not a
+  forked key, and take `LogFacts`, which are a trust input as strong as the pinned roots. New helpers:
+  `request_body`, `request_binding`, `check_name` and `granted_successor`. Nineteen codes are registered:
+  `renewal_refusal_members_invalid`, `renewal_refusal_type_invalid`, `renewal_refusal_code_invalid` and
+  `renewal_grant_successor_mismatch` under `lifecycle.renewal`, and the fifteen refusal codes under
+  `lifecycle.authority`. A refusal whose `authority` names another key than the root that signed it is
+  `renewal_authority_mismatch`, as for certificates and grants. A renewal body with a member name that is not a string
+  is now refused at any depth as `renewal_record_malformed`, where before it was signed as the string it prints as.
+  A grant's `certificate` is read as a signed certificate, and the `authority` of a certificate, a grant and a refusal
+  as text, before any signature, so a body that carries neither is refused when it is written and when it is read.
+  The format is in `docs/instance-renewal.md`; `scripts/mutate_renewal.py` checks that the tests hold every guard.
+- **Changed: revocation is never skipped in silence.** `verify_journal` reports `revocation` as `checked` (a chain is
+  pinned in `Trust.revocations`), `waived` (the new `Trust.waive_revocation`) or `not_pinned`, and a run that is
+  `not_pinned` (no chain, no waiver, or no trust at all) is `NOT_ESTABLISHED`, never `PASS`. A pinned chain whose head
+  was issued before a line's `at` cannot hold a revocation in force at that time: the line is listed in
+  `notEstablished` as `revocation_not_current` and the run is `NOT_ESTABLISHED`. `revocationHead` names the head every
+  revocation verdict is relative to. A trust that both pins and waives is refused.
+- **Fixed: a checkpoint signed by a key the trust refuses ruled out truncation.** The journal checkpoint is the one
+  statement that rules out a cut tail, yet both readers accepted it from any pinned or certified key: a key revoked
+  before the checkpoint's `at`, a session key outside its certified window, or one whose certifying root was revoked
+  signed the checkpoint of a journal whose last lines were deleted, and the run was `PASS` with revocation `checked`.
+  The checkpoint's signer is now held to every rule a line's signer is held to (`signer_problems`), at the checkpoint's
+  own `at`, and an `at` outside the timestamp grammar is refused first. Each refusal is a failure
+  `checkpoint:<code>` (`checkpoint:signer_key_revoked`, `checkpoint:signer_root_key_revoked`,
+  `checkpoint:session_key_used_outside_its_certified_window`, `checkpoint:permit_revoked`,
+  `checkpoint:grant_use_time_invalid`), `checkpoint` is `invalid`, and the custody of a refused checkpoint is not
+  judged. With a chain pinned, a checkpoint whose `at` is later than the chain head is listed in `notEstablished` as
+  `checkpoint:revocation_not_current`. `checkpoint` is a location of the refusal-code grammar, like `line_<n>`. The
+  TypeScript reader applies the same signer rules to the checkpoint, and a checkpoint or a line later than a pinned
+  chain's head keeps its run from `PASS` there too.
+- **Fixed: a session key certified for another hierarchy signed records.** The three hierarchies of
+  `probity-key-delegation/v2` are disjoint, but both record readers took any session key a pinned root certified, so a
+  key certified for `identity`, or for `authority` under customer custody (which gets round "a record root is never
+  customer"), signed records that verified. `verify_journal` and `check_signed_record` now read session keys through
+  one rule, `authority.SessionKeys`: a pinned root signed the certificate and it names `record`. Two certificates that
+  differ for one session key refuse that key whatever order they are given, so a verdict never turns on the order of
+  `keys.jsonl` (`delegation_session_key_ambiguous`; two identical ones are one). `verify_permit` takes only an
+  `authority` session key (`signing.verify_session_key(certificate, roots, hierarchy)`), and a `Journal` refuses to be
+  signed by a key of another hierarchy. A journal or a record that relied on the old reading now fails with
+  `session_key_delegation_invalid:delegation_hierarchy_not_record` or `record_delegation_invalid`.
+- **Fixed: `verify_journal` raised on a line that is not UTF-8, on a checkpoint whose key provenance is not an
+  object, and on a certificate whose declared window is near 2**53 seconds.** A journal line stays bytes, as the writer
+  hashed it, so a line that is not UTF-8 fails as that line and the chain goes on over its bytes; only ASCII
+  whitespace makes a line blank (the TypeScript reader agrees). The custody check reads the predicate of the verified
+  checkpoint and, when a custody is pinned and the checkpoint states none that can be compared, reports
+  `key_custody_provenance_malformed`. `windowS` is compared in whole microseconds, so a window past what a
+  `timedelta` holds is read (shared vector DG32) instead of raising `OverflowError` in `verify_delegation` and
+  `delegate`; DG33 to DG35 hold both readers to the exact microsecond over the whole range a timestamp spells. A
+  checkpoint statement with no `predicate` member is `checkpoint_invalid:record_statement_malformed`, as one whose
+  predicate is not an object. The checkpoint, witness, custody and loss-report stages each refuse the run as
+  `record_check_raised` when they raise. Only the auditor's own mistakes (no key pinned, a trust of the wrong type) still raise.
+- **Changed: a `Trust` is typed.** `waive_revocation` must be a bool (the text `"false"` or a `0` is refused with
+  `TypeError`, in `Trust` and in a trust document), `possession_skew_seconds` a whole number of seconds, 0 or more,
+  and `identity_profile` one of `basic` or `strict`. A second reader reads a trust document's `waiveRevocation` the
+  same way: a value that only looks like a waiver never waives.
+- **Fixed: a malformed exception no longer makes the verifier raise.** The exception body, its scope, its times and
+  its quorum are type-checked before any check reads them and refused as `exception_malformed:<member>`. A journal
+  line whose check raises anyway is refused as `record_check_raised`, and a statement or predicate that is not an
+  object as `record_statement_malformed`.
+- **Fixed: a grant-carried quorum policy can no longer replace the policy the auditor pinned under its id.** It must
+  equal the pinned policy by digest (`quorum_policy_differs_from_pinned`); under an id the auditor did not pin it is
+  still trusted through the verified chain.
+- **Added: `possession_iat_outside_skew`.** A DPoP possession record whose `iat` is further than the pinned
+  `possession_skew_seconds` from the record's `at` is refused.
+- **Added: `authority.check_signed_record`**, the per-record judge: the DSSE envelope under pinned record signers or
+  certified session keys, the signer checks every journal line gets (one shared function), then the authority check.
+  It returns `allow`, `allow_revocation_waived`, `deny` or `not_established`. The shared vectors gain
+  `exceptions.json`, `authority.json` and the seeded `authority_fuzz.json`, which hold a second reader to it.
+- **Registry:** new codes `exception_malformed`, `record_signature_unverified`, `record_delegation_invalid`,
+  `record_statement_malformed`, `record_check_raised`, `possession_iat_outside_skew`, `phase_out_of_scope`,
+  `decision_out_of_scope`, `reason_out_of_scope`, `revocation_not_pinned`, `revocation_not_current`,
+  `key_custody_provenance_malformed`;
+  `authority_args_are_not_the_call_arguments` is retagged `authority.record`, since grant records report it too.
+- **Added: the caller rule of Revocation Check v1 (`probity_records.passport_check`), with a receipt a second reader
+  can verify.** `decide` takes one observation (the revocation responder's answer, the answer already applied, the
+  held Passport, the action and the organisation's limit for an irreversible one) and returns proceed, refetch or
+  deny with a registered reason, applying sections 5.1 to 5.4 of the specification: the answer's body and status,
+  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time held),
+  the reuse of an earlier answer, and the minimum revision. `sign_receipt` and `verify_receipt` record the observation
+  with the decision, and the reader recomputes the decision from the record and refuses one that does not follow.
+  Pinned by 51 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+- **An irreversible action denies a first use of an answer whose `Age` exceeds the organisation's limit**
+  (`passport_check_irreversible_reuse`): section 5.3 computes freshness "including `Age`", so an answer a cache
+  served with `Age: 599` does not pass a limit of 0, while one with `Age: 0` or no `Age` does.
+- **Registered: 23 refusal codes, 17 under `passport.check` and 6 under `passport.receipt`.**
+  - `passport.check`: `passport_check_age_invalid`, `passport_check_body_invalid`,
+    `passport_check_evaluated_in_future`, `passport_check_identity_unresolved`, `passport_check_irreversible_reuse`,
+    `passport_check_issuer_mismatch`, `passport_check_not_reusable`, `passport_check_observation_invalid`,
+    `passport_check_revision_below_floor`, `passport_check_revision_withdrawn`, `passport_check_revoked`,
+    `passport_check_scope_entry`, `passport_check_stale`, `passport_check_status_not_ok`,
+    `passport_check_subject_mismatch`, `passport_check_superseded` and `passport_check_unanswered`.
+  - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
+    `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
+    `passport_receipt_type_unexpected`.
+
+## 0.16.0 (2026-12-01)
+
+- **`url_safe` refuses every address literal under `denyPrivate`, and no reader asks which addresses are private.**
+  Python asked the running interpreter (`ipaddress.is_global`, whose table differs between CPython 3.12.2 and 3.12.4
+  and lags the IANA registries) and the TypeScript twin read a table copied from one release, so one URL could get two
+  verdicts (`https://192.0.0.23/`, `https://[5f00::1]/`, and on 3.12.2 `https://[2002:a00:1::]/`). Which addresses
+  are globally reachable is a registry that moves, so neither reader keeps a copy of it: with `denyPrivate` (the
+  default) a host written as an IPv4 or IPv6 address is refused whatever its class, as `localhost` names are. This
+  refuses public literals such as `https://8.8.8.8/` that were accepted before; a grant that must reach an address
+  literal sets `denyPrivate` to false and names the address in `hosts`, or uses `url_pattern`. Address and network
+  text is read by one grammar, `grammar/ip-address.json`, in both readers (`probity_records.addresses`,
+  `src/addresses.ts`), never by `ipaddress` or Node's `net`: a `cidr` network in netmask or hostmask notation, with a
+  zone index or with a leading zero in its prefix length is now `constraint_cidr_invalid`, and an argument with a zone
+  index, a leading zero in an octet or an IPv4-mapped spelling is outside an IPv4 network. A constraint now has three
+  answers inside a grant: admitted, refused, or undecided (a URL `url_parts` does not read, an address literal under
+  `denyPrivate`, a value the address grammar does not read). Undecided passes through `not`, `all` and `any` and is
+  refused at the top, so `not url_safe` no longer admits `https://127.1/` or `https://8.8.8.8/`, and `not cidr` no
+  longer admits `fe80::1%eth0`. Every change refuses what was accepted, with one correction in the twin:
+  its narrowing read an IPv6 network written without a prefix as a /32, so it refused `2001:db8::7` under
+  `2001:db8::/64`; it now reads a /128, as the Python reader always did. Pinned by `tests/test_addresses.py`,
+  `tests/test_postmerge_verify_attacks.py` and `test/addresses.test.ts`.
+- **Fixed: an allow that names a grant key but carries no possession record is now refused.** Both readers, Python and
+  TypeScript, refuse such an allow with the registered code `possession_record_missing`, where before the missing
+  record passed unchecked. The shared vectors gain GV16 to GV18 for the case, the vector generator gives each grant
+  allow its own proof, and the two readers agree on the 163 shared vectors.
+- **`grants.tools_problem` validates a grant's `tools` member on its own.** It returns the refusal code
+  `body_problem` names for a body that is well formed on every other axis, from the same check, and never raises.
+  A reader that carries a tool map without a grant around it (a token minted for one) no longer builds a
+  placeholder body to reach the check. No refusal code is added or changed.
+- **Constraint nesting is bounded at depth 32, in both verifiers.** An `all`, `any` or `not` constraint at depth 32
+  (the outermost constraint is at depth 1) that nests another is refused as `constraint_member_invalid:<type>.of`
+  before either reader recurses into it. A tool map or grant body nested 1000 deep used to raise `RecursionError` in
+  `tools_problem`, `body_problem` and `constraints.check` (and `RangeError` in the TypeScript `bodyProblem` from about
+  3000); every depth of `all`, `any` and `not` nesting now gets a code: `tools_problem` and `body_problem` return it,
+  and `constraints.check` raises `ConstraintError` carrying it. The shared vectors GBN1 to GBN6 hold both twins to the
+  bound.
+- **The refusal registry carries the forwarded credential refusal and the gateway's repeated credential header.**
+  Under `peer.forwarded`, `peer_forwarded_wrong_credentials`: a forwarded certificate header a pinned proxy signed
+  over the credential header lines of one request, presented with other lines. `peer_forwarded_wrong_request` keeps
+  its meaning (another method, target or body), so a refusal names which half of the binding failed. Under a new
+  check of the gateway family, `gateway.request`, `credential_header_repeated`: a header the gateway reads a
+  credential, proof or stamp from appears more than once. A gateway already answered this code; it is now
+  registered. It is refused while the request's own form is read, before any credential, as
+  `receiver_header_repeated` is under `receiver.request`, and the two keep separate meanings so a published refusal
+  says which reader refused. No code that 0.15.0 registered changes.
+
+## 0.15.0 (2026-12-01)
+
+- **The refusal registry carries the peer certificate, forwarded certificate, channel and receiver request refusals.**
+  `refusal_codes.json` registers 21 codes, so a verifier or a receiver that reports one names a registered code
+  instead of keeping its own table. Under `peer.certificate`, the refusals of a peer's X.509-SVID: a chain that is
+  empty or does not parse, a leaf that is no SVID, a trust domain no pinned bundle issues for, a bundle not scoped for
+  the role, a path that does not reach a root of its bundle, and an agent certificate that names another identity
+  than its registry entry. Under `peer.forwarded`, the five refusals of a certificate chain that a pinned
+  terminating proxy forwarded in a signed header. Under `peer.channel`, the refusal of a channel the deployment does
+  not authenticate. `possession.proof` gains the refusal of a principal token that confirms another key than the one
+  the request proves. Under `receiver.request`, the eight refusals of a request whose own form is wrong, before any
+  credential is read. Two tests hold each code under its check and the set of peer and receiver request codes to the
+  table. No code that 0.14.0 registered changes.
+
 ## 0.14.0 (2026-11-30)
 
 - **Fixed: faults in earlier releases. Upgrade witnesses, feeds and readers.** Each fault below was reproduced against

@@ -793,7 +793,7 @@
         }
       }
     },
-    "description": "a cidr network written as a number, which Python's ip_network reads as an address",
+    "description": "a cidr network written as a number, not text",
     "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:cidr.network",
     "id": "GB17"
   },
@@ -1634,7 +1634,7 @@
     },
     "description": "a condition holding a lone surrogate, which has no UTF-8 form",
     "expected": "grant_when_invalid:refund.0:cel_syntax_invalid",
-    "id": "GB62"
+    "id": "GB65"
   },
   {
     "body": {
@@ -3085,5 +3085,1221 @@
     "description": "a malformed tool and a malformed budget: the tools are judged first",
     "expected": "grant_tool_shape:refund",
     "id": "GB61"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "network": "10.0.0.0/255.0.0.0",
+              "type": "cidr"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a cidr network in netmask notation, which grammar/ip-address.json does not write",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_cidr_invalid",
+    "id": "GB62"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "network": "fe80::%1/64",
+              "type": "cidr"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a cidr network with a zone index",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_cidr_invalid",
+    "id": "GB63"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "network": "10.0.0.0/08",
+              "type": "cidr"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a cidr prefix length with a leading zero",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_cidr_invalid",
+    "id": "GB64"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "of": {
+                "of": {
+                  "of": {
+                    "of": {
+                      "of": {
+                        "of": {
+                          "of": {
+                            "of": {
+                              "of": {
+                                "of": {
+                                  "of": {
+                                    "of": {
+                                      "of": {
+                                        "of": {
+                                          "of": {
+                                            "of": {
+                                              "of": {
+                                                "of": {
+                                                  "of": {
+                                                    "of": {
+                                                      "of": {
+                                                        "of": {
+                                                          "of": {
+                                                            "of": {
+                                                              "of": {
+                                                                "of": {
+                                                                  "of": {
+                                                                    "of": {
+                                                                      "of": {
+                                                                        "of": {
+                                                                          "of": {
+                                                                            "min": 1,
+                                                                            "type": "range"
+                                                                          },
+                                                                          "type": "not"
+                                                                        },
+                                                                        "type": "not"
+                                                                      },
+                                                                      "type": "not"
+                                                                    },
+                                                                    "type": "not"
+                                                                  },
+                                                                  "type": "not"
+                                                                },
+                                                                "type": "not"
+                                                              },
+                                                              "type": "not"
+                                                            },
+                                                            "type": "not"
+                                                          },
+                                                          "type": "not"
+                                                        },
+                                                        "type": "not"
+                                                      },
+                                                      "type": "not"
+                                                    },
+                                                    "type": "not"
+                                                  },
+                                                  "type": "not"
+                                                },
+                                                "type": "not"
+                                              },
+                                              "type": "not"
+                                            },
+                                            "type": "not"
+                                          },
+                                          "type": "not"
+                                        },
+                                        "type": "not"
+                                      },
+                                      "type": "not"
+                                    },
+                                    "type": "not"
+                                  },
+                                  "type": "not"
+                                },
+                                "type": "not"
+                              },
+                              "type": "not"
+                            },
+                            "type": "not"
+                          },
+                          "type": "not"
+                        },
+                        "type": "not"
+                      },
+                      "type": "not"
+                    },
+                    "type": "not"
+                  },
+                  "type": "not"
+                },
+                "type": "not"
+              },
+              "type": "not"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "an argument constraint nested in not constraints to the deepest admitted depth, 32",
+    "expected": null,
+    "id": "GBN1"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "of": {
+                "of": {
+                  "of": {
+                    "of": {
+                      "of": {
+                        "of": {
+                          "of": {
+                            "of": {
+                              "of": {
+                                "of": {
+                                  "of": {
+                                    "of": {
+                                      "of": {
+                                        "of": {
+                                          "of": {
+                                            "of": {
+                                              "of": {
+                                                "of": {
+                                                  "of": {
+                                                    "of": {
+                                                      "of": {
+                                                        "of": {
+                                                          "of": {
+                                                            "of": {
+                                                              "of": {
+                                                                "of": {
+                                                                  "of": {
+                                                                    "of": {
+                                                                      "of": {
+                                                                        "of": {
+                                                                          "of": {
+                                                                            "of": {
+                                                                              "min": 1,
+                                                                              "type": "range"
+                                                                            },
+                                                                            "type": "not"
+                                                                          },
+                                                                          "type": "not"
+                                                                        },
+                                                                        "type": "not"
+                                                                      },
+                                                                      "type": "not"
+                                                                    },
+                                                                    "type": "not"
+                                                                  },
+                                                                  "type": "not"
+                                                                },
+                                                                "type": "not"
+                                                              },
+                                                              "type": "not"
+                                                            },
+                                                            "type": "not"
+                                                          },
+                                                          "type": "not"
+                                                        },
+                                                        "type": "not"
+                                                      },
+                                                      "type": "not"
+                                                    },
+                                                    "type": "not"
+                                                  },
+                                                  "type": "not"
+                                                },
+                                                "type": "not"
+                                              },
+                                              "type": "not"
+                                            },
+                                            "type": "not"
+                                          },
+                                          "type": "not"
+                                        },
+                                        "type": "not"
+                                      },
+                                      "type": "not"
+                                    },
+                                    "type": "not"
+                                  },
+                                  "type": "not"
+                                },
+                                "type": "not"
+                              },
+                              "type": "not"
+                            },
+                            "type": "not"
+                          },
+                          "type": "not"
+                        },
+                        "type": "not"
+                      },
+                      "type": "not"
+                    },
+                    "type": "not"
+                  },
+                  "type": "not"
+                },
+                "type": "not"
+              },
+              "type": "not"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "an argument constraint one not deeper than the bound: the not at depth 32 is refused",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:not.of",
+    "id": "GBN2"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "of": [
+                {
+                  "of": [
+                    {
+                      "of": [
+                        {
+                          "of": [
+                            {
+                              "of": [
+                                {
+                                  "of": [
+                                    {
+                                      "of": [
+                                        {
+                                          "of": [
+                                            {
+                                              "of": [
+                                                {
+                                                  "of": [
+                                                    {
+                                                      "of": [
+                                                        {
+                                                          "of": [
+                                                            {
+                                                              "of": [
+                                                                {
+                                                                  "of": [
+                                                                    {
+                                                                      "of": [
+                                                                        {
+                                                                          "of": [
+                                                                            {
+                                                                              "of": [
+                                                                                {
+                                                                                  "of": [
+                                                                                    {
+                                                                                      "of": [
+                                                                                        {
+                                                                                          "of": [
+                                                                                            {
+                                                                                              "of": [
+                                                                                                {
+                                                                                                  "of": [
+                                                                                                    {
+                                                                                                      "of": [
+                                                                                                        {
+                                                                                                          "of": [
+                                                                                                            {
+                                                                                                              "of": [
+                                                                                                                {
+                                                                                                                  "of": [
+                                                                                                                    {
+                                                                                                                      "of": [
+                                                                                                                        {
+                                                                                                                          "of": [
+                                                                                                                            {
+                                                                                                                              "of": [
+                                                                                                                                {
+                                                                                                                                  "of": [
+                                                                                                                                    {
+                                                                                                                                      "of": [
+                                                                                                                                        {
+                                                                                                                                          "of": [
+                                                                                                                                            {
+                                                                                                                                              "min": 1,
+                                                                                                                                              "type": "range"
+                                                                                                                                            }
+                                                                                                                                          ],
+                                                                                                                                          "type": "all"
+                                                                                                                                        }
+                                                                                                                                      ],
+                                                                                                                                      "type": "all"
+                                                                                                                                    }
+                                                                                                                                  ],
+                                                                                                                                  "type": "all"
+                                                                                                                                }
+                                                                                                                              ],
+                                                                                                                              "type": "all"
+                                                                                                                            }
+                                                                                                                          ],
+                                                                                                                          "type": "all"
+                                                                                                                        }
+                                                                                                                      ],
+                                                                                                                      "type": "all"
+                                                                                                                    }
+                                                                                                                  ],
+                                                                                                                  "type": "all"
+                                                                                                                }
+                                                                                                              ],
+                                                                                                              "type": "all"
+                                                                                                            }
+                                                                                                          ],
+                                                                                                          "type": "all"
+                                                                                                        }
+                                                                                                      ],
+                                                                                                      "type": "all"
+                                                                                                    }
+                                                                                                  ],
+                                                                                                  "type": "all"
+                                                                                                }
+                                                                                              ],
+                                                                                              "type": "all"
+                                                                                            }
+                                                                                          ],
+                                                                                          "type": "all"
+                                                                                        }
+                                                                                      ],
+                                                                                      "type": "all"
+                                                                                    }
+                                                                                  ],
+                                                                                  "type": "all"
+                                                                                }
+                                                                              ],
+                                                                              "type": "all"
+                                                                            }
+                                                                          ],
+                                                                          "type": "all"
+                                                                        }
+                                                                      ],
+                                                                      "type": "all"
+                                                                    }
+                                                                  ],
+                                                                  "type": "all"
+                                                                }
+                                                              ],
+                                                              "type": "all"
+                                                            }
+                                                          ],
+                                                          "type": "all"
+                                                        }
+                                                      ],
+                                                      "type": "all"
+                                                    }
+                                                  ],
+                                                  "type": "all"
+                                                }
+                                              ],
+                                              "type": "all"
+                                            }
+                                          ],
+                                          "type": "all"
+                                        }
+                                      ],
+                                      "type": "all"
+                                    }
+                                  ],
+                                  "type": "all"
+                                }
+                              ],
+                              "type": "all"
+                            }
+                          ],
+                          "type": "all"
+                        }
+                      ],
+                      "type": "all"
+                    }
+                  ],
+                  "type": "all"
+                }
+              ],
+              "type": "all"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "an argument constraint one all deeper than the bound",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:all.of",
+    "id": "GBN3"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "of": [
+            {
+              "of": [
+                {
+                  "of": [
+                    {
+                      "of": [
+                        {
+                          "of": [
+                            {
+                              "of": [
+                                {
+                                  "of": [
+                                    {
+                                      "of": [
+                                        {
+                                          "of": [
+                                            {
+                                              "of": [
+                                                {
+                                                  "of": [
+                                                    {
+                                                      "of": [
+                                                        {
+                                                          "of": [
+                                                            {
+                                                              "of": [
+                                                                {
+                                                                  "of": [
+                                                                    {
+                                                                      "of": [
+                                                                        {
+                                                                          "of": [
+                                                                            {
+                                                                              "of": [
+                                                                                {
+                                                                                  "of": [
+                                                                                    {
+                                                                                      "of": [
+                                                                                        {
+                                                                                          "of": [
+                                                                                            {
+                                                                                              "of": [
+                                                                                                {
+                                                                                                  "of": [
+                                                                                                    {
+                                                                                                      "of": [
+                                                                                                        {
+                                                                                                          "of": [
+                                                                                                            {
+                                                                                                              "of": [
+                                                                                                                {
+                                                                                                                  "of": [
+                                                                                                                    {
+                                                                                                                      "of": [
+                                                                                                                        {
+                                                                                                                          "of": [
+                                                                                                                            {
+                                                                                                                              "of": [
+                                                                                                                                {
+                                                                                                                                  "of": [
+                                                                                                                                    {
+                                                                                                                                      "of": [
+                                                                                                                                        {
+                                                                                                                                          "min": 1,
+                                                                                                                                          "type": "range"
+                                                                                                                                        }
+                                                                                                                                      ],
+                                                                                                                                      "type": "any"
+                                                                                                                                    }
+                                                                                                                                  ],
+                                                                                                                                  "type": "any"
+                                                                                                                                }
+                                                                                                                              ],
+                                                                                                                              "type": "any"
+                                                                                                                            }
+                                                                                                                          ],
+                                                                                                                          "type": "any"
+                                                                                                                        }
+                                                                                                                      ],
+                                                                                                                      "type": "any"
+                                                                                                                    }
+                                                                                                                  ],
+                                                                                                                  "type": "any"
+                                                                                                                }
+                                                                                                              ],
+                                                                                                              "type": "any"
+                                                                                                            }
+                                                                                                          ],
+                                                                                                          "type": "any"
+                                                                                                        }
+                                                                                                      ],
+                                                                                                      "type": "any"
+                                                                                                    }
+                                                                                                  ],
+                                                                                                  "type": "any"
+                                                                                                }
+                                                                                              ],
+                                                                                              "type": "any"
+                                                                                            }
+                                                                                          ],
+                                                                                          "type": "any"
+                                                                                        }
+                                                                                      ],
+                                                                                      "type": "any"
+                                                                                    }
+                                                                                  ],
+                                                                                  "type": "any"
+                                                                                }
+                                                                              ],
+                                                                              "type": "any"
+                                                                            }
+                                                                          ],
+                                                                          "type": "any"
+                                                                        }
+                                                                      ],
+                                                                      "type": "any"
+                                                                    }
+                                                                  ],
+                                                                  "type": "any"
+                                                                }
+                                                              ],
+                                                              "type": "any"
+                                                            }
+                                                          ],
+                                                          "type": "any"
+                                                        }
+                                                      ],
+                                                      "type": "any"
+                                                    }
+                                                  ],
+                                                  "type": "any"
+                                                }
+                                              ],
+                                              "type": "any"
+                                            }
+                                          ],
+                                          "type": "any"
+                                        }
+                                      ],
+                                      "type": "any"
+                                    }
+                                  ],
+                                  "type": "any"
+                                }
+                              ],
+                              "type": "any"
+                            }
+                          ],
+                          "type": "any"
+                        }
+                      ],
+                      "type": "any"
+                    }
+                  ],
+                  "type": "any"
+                }
+              ],
+              "type": "any"
+            }
+          ],
+          "type": "any"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "max": 4000,
+              "min": 1,
+              "type": "range"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a context constraint one any deeper than the bound",
+    "expected": "grant_context_constraint_invalid:workflowId:constraint_member_invalid:any.of",
+    "id": "GBN4"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "of": {
+                "of": {
+                  "of": {
+                    "of": {
+                      "of": {
+                        "of": {
+                          "of": {
+                            "of": {
+                              "of": {
+                                "of": {
+                                  "of": {
+                                    "of": {
+                                      "of": {
+                                        "of": {
+                                          "of": {
+                                            "of": {
+                                              "of": {
+                                                "of": {
+                                                  "of": {
+                                                    "of": {
+                                                      "of": {
+                                                        "of": {
+                                                          "of": {
+                                                            "of": {
+                                                              "of": {
+                                                                "of": {
+                                                                  "of": {
+                                                                    "of": {
+                                                                      "of": {
+                                                                        "of": {
+                                                                          "of": {
+                                                                            "of": 5,
+                                                                            "type": "not"
+                                                                          },
+                                                                          "type": "not"
+                                                                        },
+                                                                        "type": "not"
+                                                                      },
+                                                                      "type": "not"
+                                                                    },
+                                                                    "type": "not"
+                                                                  },
+                                                                  "type": "not"
+                                                                },
+                                                                "type": "not"
+                                                              },
+                                                              "type": "not"
+                                                            },
+                                                            "type": "not"
+                                                          },
+                                                          "type": "not"
+                                                        },
+                                                        "type": "not"
+                                                      },
+                                                      "type": "not"
+                                                    },
+                                                    "type": "not"
+                                                  },
+                                                  "type": "not"
+                                                },
+                                                "type": "not"
+                                              },
+                                              "type": "not"
+                                            },
+                                            "type": "not"
+                                          },
+                                          "type": "not"
+                                        },
+                                        "type": "not"
+                                      },
+                                      "type": "not"
+                                    },
+                                    "type": "not"
+                                  },
+                                  "type": "not"
+                                },
+                                "type": "not"
+                              },
+                              "type": "not"
+                            },
+                            "type": "not"
+                          },
+                          "type": "not"
+                        },
+                        "type": "not"
+                      },
+                      "type": "not"
+                    },
+                    "type": "not"
+                  },
+                  "type": "not"
+                },
+                "type": "not"
+              },
+              "type": "not"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a malformed constraint below the bound: the bound is named, not the defect under it",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:not.of",
+    "id": "GBN5"
+  },
+  {
+    "body": {
+      "budget": {
+        "spend": {
+          "arg": "amount_cents",
+          "max": 10000
+        },
+        "uses": 5
+      },
+      "cnf": {
+        "jkt": "SHwcxjJBBWfT-vCZepDt8jWnZKNUQAXCUh5JUNFBDXE"
+      },
+      "context": {
+        "workflowId": {
+          "pattern": "refunds-*",
+          "type": "pattern"
+        }
+      },
+      "expiresAt": "2099-12-31T00:00:00Z",
+      "grantId": "g-root",
+      "holderKey": "HW8uZUMclfvNCItCNQgBIaH+QhM5igoVy2UsIKM6UMo=",
+      "issuerKey": "AtdNw4t3pXmEjCGCMj5H3+UbZSnxqD+BnB7/wFZMOdw=",
+      "maxDepth": 1,
+      "notBefore": "2026-01-01T00:00:00Z",
+      "parent": null,
+      "tools": {
+        "refund": {
+          "approval": "none",
+          "args": {
+            "amount_cents": {
+              "of": [
+                {
+                  "of": [
+                    {
+                      "of": [
+                        {
+                          "of": [
+                            {
+                              "of": [
+                                {
+                                  "of": [
+                                    {
+                                      "of": [
+                                        {
+                                          "of": [
+                                            {
+                                              "of": [
+                                                {
+                                                  "of": [
+                                                    {
+                                                      "of": [
+                                                        {
+                                                          "of": [
+                                                            {
+                                                              "of": [
+                                                                {
+                                                                  "of": [
+                                                                    {
+                                                                      "of": [
+                                                                        {
+                                                                          "of": [
+                                                                            {
+                                                                              "of": [
+                                                                                {
+                                                                                  "of": [
+                                                                                    {
+                                                                                      "of": [
+                                                                                        {
+                                                                                          "of": [
+                                                                                            {
+                                                                                              "of": [
+                                                                                                {
+                                                                                                  "of": [
+                                                                                                    {
+                                                                                                      "of": [
+                                                                                                        {
+                                                                                                          "of": [
+                                                                                                            {
+                                                                                                              "of": [
+                                                                                                                {
+                                                                                                                  "of": [
+                                                                                                                    {
+                                                                                                                      "of": [
+                                                                                                                        {
+                                                                                                                          "of": [
+                                                                                                                            {
+                                                                                                                              "of": [
+                                                                                                                                {
+                                                                                                                                  "of": [
+                                                                                                                                    {
+                                                                                                                                      "of": [
+                                                                                                                                        {
+                                                                                                                                          "type": "range"
+                                                                                                                                        }
+                                                                                                                                      ],
+                                                                                                                                      "type": "all"
+                                                                                                                                    }
+                                                                                                                                  ],
+                                                                                                                                  "type": "all"
+                                                                                                                                }
+                                                                                                                              ],
+                                                                                                                              "type": "all"
+                                                                                                                            }
+                                                                                                                          ],
+                                                                                                                          "type": "all"
+                                                                                                                        }
+                                                                                                                      ],
+                                                                                                                      "type": "all"
+                                                                                                                    }
+                                                                                                                  ],
+                                                                                                                  "type": "all"
+                                                                                                                }
+                                                                                                              ],
+                                                                                                              "type": "all"
+                                                                                                            }
+                                                                                                          ],
+                                                                                                          "type": "all"
+                                                                                                        }
+                                                                                                      ],
+                                                                                                      "type": "all"
+                                                                                                    }
+                                                                                                  ],
+                                                                                                  "type": "all"
+                                                                                                }
+                                                                                              ],
+                                                                                              "type": "all"
+                                                                                            }
+                                                                                          ],
+                                                                                          "type": "all"
+                                                                                        }
+                                                                                      ],
+                                                                                      "type": "all"
+                                                                                    }
+                                                                                  ],
+                                                                                  "type": "all"
+                                                                                }
+                                                                              ],
+                                                                              "type": "all"
+                                                                            }
+                                                                          ],
+                                                                          "type": "all"
+                                                                        }
+                                                                      ],
+                                                                      "type": "all"
+                                                                    }
+                                                                  ],
+                                                                  "type": "all"
+                                                                }
+                                                              ],
+                                                              "type": "all"
+                                                            }
+                                                          ],
+                                                          "type": "all"
+                                                        }
+                                                      ],
+                                                      "type": "all"
+                                                    }
+                                                  ],
+                                                  "type": "all"
+                                                }
+                                              ],
+                                              "type": "all"
+                                            }
+                                          ],
+                                          "type": "all"
+                                        }
+                                      ],
+                                      "type": "all"
+                                    }
+                                  ],
+                                  "type": "all"
+                                }
+                              ],
+                              "type": "all"
+                            }
+                          ],
+                          "type": "all"
+                        }
+                      ],
+                      "type": "all"
+                    }
+                  ],
+                  "type": "all"
+                }
+              ],
+              "type": "all"
+            },
+            "currency": {
+              "type": "one_of",
+              "values": [
+                "USD",
+                "EUR"
+              ]
+            }
+          },
+          "when": [
+            "args.amount_cents < 3000 || args.currency == 'USD'"
+          ]
+        }
+      }
+    },
+    "description": "a malformed constraint at the deepest admitted depth names its own defect",
+    "expected": "grant_arg_constraint_invalid:refund.amount_cents:constraint_range_unbounded",
+    "id": "GBN6"
   }
 ]

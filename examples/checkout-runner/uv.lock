@@ -16,18 +16,18 @@ dev = [
 ]
 
 [package.metadata]
-requires-dist = [{ name = "agent-evidence-vectors", specifier = "==0.38.0" }]
+requires-dist = [{ name = "agent-evidence-vectors", specifier = "==0.39.0" }]
 
 [package.metadata.requires-dev]
 dev = [{ name = "pytest", specifier = "==9.2.0" }]
 
 [[package]]
 name = "agent-evidence-vectors"
-version = "0.38.0"
+version = "0.39.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/7d/18/263e0a2021cefff071cdf8128b0b5e40a2932e279871eebca500a8f4d0fe/agent_evidence_vectors-0.38.0.tar.gz", hash = "sha256:ce32f15b3798fd8fbdb6f18e7054fa3fc905c9f3983692f59ba11e9ea2db3948", size = 5280890, upload-time = "2026-11-22T06:21:52.166Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/65/38/9cc1ea4804766e37fd7d21901d3d2dc4cbcae47af4a4ce85457fcb0c2240/agent_evidence_vectors-0.39.0.tar.gz", hash = "sha256:5f0a917cd263d5b48ea77488fe2e627dbc039a488d1a2d9bd29e6dc84ed4a794", size = 6441203, upload-time = "2026-11-25T11:52:34.183Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/65/30/26cc66fb5eca6b402b34b429922b20c168d86435ac64dc37f00409fa8b7b/agent_evidence_vectors-0.38.0-py3-none-any.whl", hash = "sha256:248628defbad6220a3af34b9be2dc223787fa658adc9c4b390f7e3d323edc8da", size = 13813304, upload-time = "2026-11-22T06:21:49.275Z" },
+    { url = "https://files.pythonhosted.org/packages/b4/42/cac4619ee489ef4e5b10fd6cf8f0757a5685a641bffe6c7518ffc87abb87/agent_evidence_vectors-0.39.0-py3-none-any.whl", hash = "sha256:a385488f68b5a856e04b1bc7412d12e1ae4c63ec1bcd20c823ff459cfc1fe9d0", size = 16482849, upload-time = "2026-11-25T11:52:31.194Z" },
 ]
 
 [[package]]
