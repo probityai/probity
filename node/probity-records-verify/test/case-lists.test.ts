@@ -9,14 +9,14 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { checkCaseList, checkCorpus, checkDocument, checkTable, loadDocuments, loadTable, pathText, walkLists } from "./case-lists.ts";
+import { checkCaseList, checkCorpus, checkDocument, checkTable, loadDocuments, loadJson, pathText, walkLists } from "./case-lists.ts";
 
 const VECTORS = fileURLToPath(new URL("../../../packages/probity-records/vectors/", import.meta.url));
 const SHARED = join(VECTORS, "shared");
 const TABLE = join(VECTORS, "case_lists.json");
 
 type Attack = { id: string; family: string; description: string; expected: string[]; [k: string]: unknown };
-const ATTACKS = loadTable(join(VECTORS, "case_list_attacks.json")) as { case_lists: Attack[]; documents: Attack[]; tables: Attack[]; corpora: Attack[] };
+const ATTACKS = loadJson(join(VECTORS, "case_list_attacks.json")) as { case_lists: Attack[]; documents: Attack[]; tables: Attack[]; corpora: Attack[] };
 
 test("the attack file is read whole", () => {
   assert.deepEqual(Object.fromEntries(Object.entries(ATTACKS).map(([k, v]) => [k, v.length])), { case_lists: 23, documents: 25, tables: 17, corpora: 4 });
@@ -90,10 +90,10 @@ test("a missing directory fails the load", () => {
   assert.throws(() => loadDocuments(join(directory({}), "absent")), { code: "ENOENT" });
 });
 test("a missing table fails the load", () => {
-  assert.throws(() => loadTable(join(directory({}), "case_lists.json")), { code: "ENOENT" });
+  assert.throws(() => loadJson(join(directory({}), "case_lists.json")), { code: "ENOENT" });
 });
 test("a malformed table fails the load", () => {
-  assert.throws(() => loadTable(join(directory({ "t.json": '{"cases": [' }), "t.json")), SyntaxError);
+  assert.throws(() => loadJson(join(directory({ "t.json": '{"cases": [' }), "t.json")), SyntaxError);
 });
 
 // U+FF61 sorts before U+1F600 by code point and after it by UTF-16 code unit (U+1F600 is the pair D83D DE00).
@@ -127,7 +127,7 @@ for (const constant of ["NaN", "Infinity", "-Infinity"]) {
   test(`${constant} in the attack file fails the load`, () => {
     // The attack file is read by the same loader as the table and the corpus: it never takes a constant JSON lacks.
     const text = `{"case_lists":[${constant}],"documents":[],"tables":[],"corpora":[]}`;
-    assert.throws(() => loadTable(join(directory({ "attacks.json": text }), "attacks.json")), SyntaxError);
+    assert.throws(() => loadJson(join(directory({ "attacks.json": text }), "attacks.json")), SyntaxError);
   });
 }
 
@@ -184,7 +184,7 @@ test("path text is ASCII for every code unit", () => {
 });
 
 const REAL = loadDocuments(SHARED);
-const REAL_TABLE = loadTable(TABLE) as { cases: Array<{ file: string; key: string }>; not_cases: Array<{ file: string }> };
+const REAL_TABLE = loadJson(TABLE) as { cases: Array<{ file: string; key: string }>; not_cases: Array<{ file: string }> };
 
 test("an empty directory reports every table file absent", () => {
   const files = [...new Set([...REAL_TABLE.cases, ...REAL_TABLE.not_cases].map((e) => e.file))].sort();

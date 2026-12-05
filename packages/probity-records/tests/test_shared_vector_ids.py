@@ -13,6 +13,17 @@ list is gone fails too. The functions return stable problem codes and never asse
 are held to the same answers rather than assumed to agree. The TypeScript twin is
 ``node/probity-records-verify/test/case-lists.ts`` and ``case-lists.test.ts``.
 
+What makes the twins agree on every file they read (the corpus, the table and the attack file go through the one
+strict loader, ``parse``):
+
+* One number model: every JSON number is read as an IEEE double, as JavaScript does (``parse_int=float``), so a
+  5000-digit integer loads in both and ``1e400`` is infinity in both. No number value is compared.
+* A depth cap: more than ``MAX_DEPTH`` (128) nested containers, the top-level one counting 1, raises. The count
+  is iterative and runs after the parse, so neither twin's own stack decides the verdict.
+* Path text is ASCII: every UTF-16 code unit from U+007F is written as a lower-case ``\\uXXXX`` escape.
+* One sort order: every sort that orders codes is by UTF-16 code unit, which is JavaScript's own.
+* A file name that is not UTF-8 fails the load: Python and Node list such a name differently.
+
 Not detected by either twin: a repeated member name inside one JSON object (``json.loads`` and ``JSON.parse``
 both keep the last). The vector files are written by ``json.dumps`` from a dict, which cannot emit one.
 """
@@ -23,7 +34,7 @@ import copy
 import json
 import math
 import os
-from collections.abc import Callable
+from collections.abc import Callable, Iterable
 from pathlib import Path
 from typing import cast
 
@@ -41,25 +52,64 @@ FF61 = "\N{HALFWIDTH IDEOGRAPHIC FULL STOP}"
 GRIN = "\N{GRINNING FACE}"
 
 
+MAX_DEPTH = 128
+
+
+def utf16_key(text: str) -> bytes:
+    """A sort key that orders strings by UTF-16 code unit, JavaScript's own order. Python's default order is by
+    code point, which puts U+FF61 before U+1F600 where JavaScript puts it after (the pair D83D DE00 is lower)."""
+    return text.encode("utf-16-be", "surrogatepass")
+
+
 def path_text(path: ListPath) -> str:
-    """A path as compact JSON, the form both twins put in a problem code."""
-    return json.dumps(list(path), separators=(",", ":"), ensure_ascii=False)
+    """A path as compact ASCII JSON, the form both twins put in a problem code: every code unit from U+007F is a
+    lower-case escape, so a lone surrogate, DEL and a pair read the same in both."""
+    return json.dumps(list(path), separators=(",", ":"), ensure_ascii=True)
 
 
 def _refuse_constant(name: str) -> object:
     raise ValueError(f"{name} is not JSON")
 
 
+def _check_depth(document: object) -> None:
+    """Raise when the document nests more than MAX_DEPTH containers (the top-level one is 1). Iterative, and it
+    runs after the parse: Python's parser and walk run out of stack near depth 1000, and the TypeScript walk
+    near 10000, so without a cap the twins would disagree on a file between those depths."""
+    stack: list[tuple[object, int]] = [(document, 1)]
+    while stack:
+        node, depth = stack.pop()
+        if isinstance(node, dict):
+            children: Iterable[object] = node.values()
+        elif isinstance(node, list):
+            children = node
+        else:
+            continue
+        if depth > MAX_DEPTH:
+            raise ValueError(f"nested more than {MAX_DEPTH} containers deep")
+        stack.extend((c, depth + 1) for c in children if isinstance(c, (dict, list)))
+
+
 def parse(raw: bytes) -> object:
-    """Strict UTF-8, no byte-order mark (json.loads refuses it), no NaN or Infinity: the same input set the
-    TypeScript twin's TextDecoder (fatal, ignoreBOM) and JSON.parse accept."""
-    return json.loads(raw.decode("utf-8"), parse_constant=_refuse_constant)
+    """The one strict loader of every file both twins read. Strict UTF-8, no byte-order mark (json.loads
+    refuses it), no NaN or Infinity, every number an IEEE double, at most MAX_DEPTH nested containers: the same
+    input set the TypeScript twin's TextDecoder (fatal, ignoreBOM) and JSON.parse accept."""
+    document = json.loads(
+        raw.decode("utf-8"), parse_int=float, parse_constant=_refuse_constant
+    )
+    _check_depth(document)
+    return document
 
 
 def load_documents(directory: Path) -> dict[str, object]:
     """Every file of a vector directory by name; anything that is not a ``.json`` file is a failure, not a skip."""
+    names = os.listdir(directory)
+    for name in names:
+        try:
+            name.encode("utf-8")
+        except UnicodeEncodeError:
+            raise ValueError(f"{name!r} is not a UTF-8 file name") from None
     documents: dict[str, object] = {}
-    for name in sorted(os.listdir(directory)):
+    for name in sorted(names, key=utf16_key):
         path = directory / name
         if not path.is_file() or not name.endswith(".json"):
             raise ValueError(f"{name} is not a .json file")
@@ -67,7 +117,8 @@ def load_documents(directory: Path) -> dict[str, object]:
     return documents
 
 
-def load_table(path: Path) -> object:
+def load_json(path: Path) -> object:
+    """One file, through the same loader as every other: the table and the attack file."""
     return parse(path.read_bytes())
 
 
@@ -82,9 +133,7 @@ def walk_lists(
     if isinstance(document, dict):
         # Member names in UTF-16 code unit order, which is JavaScript's own sort: neither runtime's iteration
         # order (Python keeps file order, JavaScript puts integer-like names first) decides the order of codes.
-        for name in sorted(
-            document, key=lambda n: n.encode("utf-16-be", "surrogatepass")
-        ):
+        for name in sorted(document, key=utf16_key):
             found.extend(walk_lists(document[name], (*path, name)))
     return found
 
@@ -190,7 +239,7 @@ def check_corpus(documents: dict[str, object], table: object) -> list[str]:
         return bad
     classified = cast("dict[str, list[dict[str, object]]]", table)
     problems: list[str] = []
-    for name in sorted(documents):
+    for name in sorted(documents, key=utf16_key):
         problems.extend(
             f"{name} {p}" for p in check_document(name, documents[name], table)
         )
@@ -198,16 +247,14 @@ def check_corpus(documents: dict[str, object], table: object) -> list[str]:
         {
             cast("str", e["file"])
             for e in [*classified["cases"], *classified["not_cases"]]
-        }
+        },
+        key=utf16_key,
     )
     problems.extend(f"{name} absent" for name in listed if name not in documents)
     return problems
 
 
-ATTACK_SET = cast(
-    "dict[str, list[dict[str, object]]]",
-    json.loads(ATTACKS.read_bytes().decode("utf-8")),
-)
+ATTACK_SET = cast("dict[str, list[dict[str, object]]]", load_json(ATTACKS))
 
 
 def test_the_attack_file_is_read_whole() -> None:
@@ -328,13 +375,13 @@ def test_a_missing_directory_fails_the_load(tmp_path: Path) -> None:
 
 def test_a_missing_table_fails_the_load(tmp_path: Path) -> None:
     with pytest.raises(FileNotFoundError):
-        load_table(tmp_path / "case_lists.json")
+        load_json(tmp_path / "case_lists.json")
 
 
 def test_a_malformed_table_fails_the_load(tmp_path: Path) -> None:
     (tmp_path / "t.json").write_bytes(b'{"cases": [')
     with pytest.raises(json.JSONDecodeError):
-        load_table(tmp_path / "t.json")
+        load_json(tmp_path / "t.json")
 
 
 @pytest.mark.parametrize("raw", [b"\xff", b"\xed\xa0\x80", b"\xc0\x80"])
@@ -407,7 +454,7 @@ def test_a_non_json_constant_in_the_attack_file_fails_the_load(
     text = f'{{"case_lists":[{constant}],"documents":[],"tables":[],"corpora":[]}}'
     (tmp_path / "attacks.json").write_bytes(text.encode())
     with pytest.raises(ValueError, match="not JSON"):
-        load_table(tmp_path / "attacks.json")
+        load_json(tmp_path / "attacks.json")
 
 
 # The depth cap: a document with more than 128 nested containers (the top-level one is 1) is refused by the loader.
@@ -482,7 +529,7 @@ def test_path_text_is_ascii_for_every_code_unit() -> None:
 
 
 def test_an_empty_directory_reports_every_table_file_absent(tmp_path: Path) -> None:
-    table = cast("dict[str, list[dict[str, object]]]", load_table(TABLE))
+    table = cast("dict[str, list[dict[str, object]]]", load_json(TABLE))
     files = sorted(
         {cast("str", e["file"]) for e in [*table["cases"], *table["not_cases"]]}
     )
@@ -504,7 +551,7 @@ def test_a_directory_whose_list_lost_every_id_fails_end_to_end(tmp_path: Path) -
 # The real corpus: the files in vectors/shared against the table.
 
 REAL = load_documents(SHARED)
-REAL_TABLE = cast("dict[str, list[dict[str, object]]]", load_table(TABLE))
+REAL_TABLE = cast("dict[str, list[dict[str, object]]]", load_json(TABLE))
 
 
 def test_every_list_of_the_real_corpus_is_classified_and_checked() -> None:

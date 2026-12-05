@@ -2,28 +2,77 @@
 // under vectors/shared names each case by a key no other case in the list uses. The functions return the same problem
 // codes as the Python twin and never assert; packages/probity-records/vectors/case_list_attacks.json holds inputs and
 // the exact codes both twins must return, and vectors/case_lists.json is the one table both read.
+//
+// What makes the twins agree on every file they read (the corpus, the table and the attack file go through the one
+// strict loader, parse): every JSON number is an IEEE double (JavaScript's own, and Python's parse_int=float); more than
+// MAX_DEPTH nested containers raises; path text is ASCII, every UTF-16 code unit from U+007F an escape; every sort that
+// orders codes is by UTF-16 code unit; a file name that is not UTF-8 fails the load.
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 
 export type ListPath = readonly string[];
 export type Table = unknown;
 
-const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+/** Containers a loaded document may nest, the top-level one counting 1. The real corpus reaches 71. */
+export const MAX_DEPTH = 128;
 
-/** A path as compact JSON, the form both twins put in a problem code. */
-export const pathText = (path: ListPath): string => JSON.stringify(path);
+const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const BACKSLASH = String.fromCharCode(92);
+
+/** A path as compact ASCII JSON, the form both twins put in a problem code: every UTF-16 code unit from U+007F is a
+ *  lower-case escape (JSON.stringify leaves DEL and everything above raw, except a lone surrogate, which it escapes). */
+export const pathText = (path: ListPath): string => {
+  const json = JSON.stringify(path);
+  let text = "";
+  for (let i = 0; i < json.length; i++) {
+    const unit = json.charCodeAt(i);
+    text += unit < 0x7f ? json[i] : `${BACKSLASH}u${unit.toString(16).padStart(4, "0")}`;
+  }
+  return text;
+};
 
 const isObject = (x: unknown): x is Record<string, unknown> => typeof x === "object" && x !== null && !Array.isArray(x);
 
-/** Strict UTF-8 (fatal, and the byte-order mark kept so JSON.parse refuses it, as Python's json.loads does), no NaN or Infinity. */
-export function parse(raw: Uint8Array): unknown {
-  return JSON.parse(UTF8.decode(raw));
+/** True when the object's own member names are exactly `fields`, compared as a list and never as one joined string,
+ *  in which the single name "file,path" would read like the two names "file" and "path". */
+const hasMembers = (x: Record<string, unknown>, fields: readonly string[]): boolean => {
+  const own = Object.keys(x);
+  return own.length === fields.length && fields.every((f) => Object.hasOwn(x, f));
+};
+
+/** Throw when the document nests more than MAX_DEPTH containers. Iterative and run after the parse: Python's parser and
+ *  walk run out of stack near depth 1000 and this walk near 10000, so without a cap the twins would disagree between. */
+function checkDepth(document: unknown): void {
+  const stack: Array<[unknown, number]> = [[document, 1]];
+  for (let top = stack.pop(); top !== undefined; top = stack.pop()) {
+    const [node, depth] = top;
+    if (typeof node !== "object" || node === null) continue;
+    if (depth > MAX_DEPTH) throw new Error(`nested more than ${MAX_DEPTH} containers deep`);
+    for (const child of Array.isArray(node) ? node : Object.values(node)) if (typeof child === "object" && child !== null) stack.push([child, depth + 1]);
+  }
 }
 
-/** Every file of a vector directory by name; anything that is not a `.json` file is a failure, not a skip. */
+/** The one strict loader of every file both twins read: strict UTF-8 (fatal, and the byte-order mark kept so JSON.parse
+ *  refuses it, as Python's json.loads does), no NaN or Infinity, every number a double, at most MAX_DEPTH containers deep. */
+export function parse(raw: Uint8Array): unknown {
+  const document: unknown = JSON.parse(UTF8.decode(raw));
+  checkDepth(document);
+  return document;
+}
+
+/** Every file of a vector directory by name; anything that is not a `.json` file is a failure, not a skip. A name that
+ *  is not UTF-8 fails too: Node would list it as U+FFFD and fail to open it, where Python lists and opens it. */
 export function loadDocuments(directory: string): Map<string, unknown> {
+  const names = readdirSync(directory, { encoding: "buffer" }).map((raw) => {
+    try {
+      return UTF8.decode(raw);
+    } catch {
+      throw new Error(`name bytes ${raw.toString("hex")} is not a UTF-8 file name`);
+    }
+  });
   const documents = new Map<string, unknown>();
-  for (const name of readdirSync(directory).sort()) {
+  // The default sort is by UTF-16 code unit, the order every sort of codes uses in both twins.
+  for (const name of names.sort()) {
     const path = join(directory, name);
     if (!statSync(path).isFile() || !name.endsWith(".json")) throw new Error(`${name} is not a .json file`);
     documents.set(name, parse(readFileSync(path)));
@@ -31,7 +80,8 @@ export function loadDocuments(directory: string): Map<string, unknown> {
   return documents;
 }
 
-export function loadTable(path: string): Table {
+/** One file, through the same loader as every other: the table and the attack file. */
+export function loadJson(path: string): unknown {
   return parse(readFileSync(path));
 }
 
@@ -66,7 +116,7 @@ export function checkCaseList(members: unknown[], key: string): string[] {
 }
 
 function entryOk(entry: unknown, fields: string[]): entry is Record<string, unknown> {
-  if (!isObject(entry) || Object.keys(entry).sort().join() !== [...fields].sort().join()) return false;
+  if (!isObject(entry) || !hasMembers(entry, fields)) return false;
   const { file, path } = entry;
   if (typeof file !== "string" || !file.endsWith(".json") || file.includes("/")) return false;
   if (!Array.isArray(path) || !path.every((p) => typeof p === "string")) return false;
@@ -76,7 +126,7 @@ function entryOk(entry: unknown, fields: string[]): entry is Record<string, unkn
 /** Problem codes of the table: its shape, each entry's shape (no extra or missing member), and an entry named twice,
  *  in either list or across both. */
 export function checkTable(table: Table): string[] {
-  if (!isObject(table) || Object.keys(table).sort().join() !== "cases,not_cases") return ["table:shape"];
+  if (!isObject(table) || !hasMembers(table, ["cases", "not_cases"])) return ["table:shape"];
   if (!Array.isArray(table.cases) || !Array.isArray(table.not_cases)) return ["table:shape"];
   const problems: string[] = [];
   const seen = new Set<string>();
