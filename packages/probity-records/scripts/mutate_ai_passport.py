@@ -1,3 +1,4 @@
+#!/usr/bin/env python3
 """Mutation check of the AI Passport roles: apply each mutant in turn; the role tests must turn red every time.
 
 The verifier and issuer (``ai_passport.py``) and the Revocation Check v1 responder (``ai_passport_responder.py``) are
@@ -6,19 +7,28 @@ Every mutant below removes or weakens exactly one guard (a refusal turned off, a
 loosened, a type check dropped). ``tests/test_ai_passport.py`` and ``tests/test_ai_passport_responder.py`` must fail on
 each one.
 
-Run from packages/probity-records: ``uv run python scripts/mutate_ai_passport.py [--jobs N]``. Exit 0 when every mutant
-is killed, 1 when one survives (the tests do not hold that guard) or a target text is not in its module exactly once,
-2 when the unmutated tests are not green. ``anchors`` as the only argument checks the targets and runs no test. With
-``--jobs N`` each worker mutates its own copy of the package, so the checkout is never written.
+Run from packages/probity-records: ``uv run python scripts/mutate_ai_passport.py [--jobs N] [--report]``. Each mutant
+ends as one of: ``killed`` (the tests ran and some failed), ``killed_memory`` (a kill that ran out of its memory cap),
+``timeout`` (the clock; a kill), ``SURVIVED`` (the tests hold nothing against it) or ``ERROR rc=N`` (anything else: a
+collection error, a crash, a SIGKILL; that is NOT a kill, and it counts as not killed). Exit 0 when every mutant is
+killed, 1 when one is not or a target text is not in its module exactly once, 2 when the arguments are wrong or the
+unmutated tests are not green. ``--report`` exits 0 whenever every mutant has a verdict: the ``MUTANTS total=T
+not_killed=N ...`` line carries the result, for a job whose own status a lander reads. ``anchors`` as the only argument
+checks the targets and runs no test. Each worker mutates its own copy of the package, so the checkout is never written.
+Every pytest process is held to ``MEMORY_CAP_BYTES`` of data, so a mutant that allocates without bound (the parent walk
+with its cycle guard removed) ends alone, in seconds, instead of taking the memory of the whole job.
 """
 
 from __future__ import annotations
 
+import argparse
 import os
+import re
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
@@ -27,6 +37,37 @@ R = Path("src/probity_records/ai_passport_responder.py")
 TESTS = ("tests/test_ai_passport.py", "tests/test_ai_passport_responder.py")
 #: A mutant that makes a test loop forever is killed by the clock, and the line says so.
 TIMEOUT_S = 600
+#: The data one pytest process may hold (RLIMIT_DATA: the heap and private mappings). A mutant that allocates without
+#: bound raises MemoryError in its own process; the unmutated control runs under the same cap, so a cap too tight for
+#: the real tests turns the control red and never turns every mutant into a kill.
+MEMORY_CAP_BYTES = 2 << 30
+#: The child process: limit its data, run pytest in it and end with 100 plus pytest's own exit code, except that a
+#: collection error always ends 102. ``-x`` folds a collection error into exit code 1, the code of a failed test, so the
+#: code alone cannot tell the two apart; the plugin asks pytest. Only this launcher ends 100 to 105, so a crash (1), a
+#: SIGKILL (-9) or any other status is never read as the tests' verdict.
+_LAUNCHER = """\
+import resource, sys
+cap = int(sys.argv.pop(1))
+resource.setrlimit(resource.RLIMIT_DATA, (cap, cap))
+import pytest
+
+
+class Judge:
+    collection_error = False
+
+    def pytest_collectreport(self, report):
+        if report.failed:
+            self.collection_error = True
+
+
+judge = Judge()
+code = int(pytest.main(sys.argv[1:], plugins=[judge]))
+sys.exit(100 + (2 if judge.collection_error else code))
+"""
+#: pytest's exit code 0 (all passed) and 1 (some failed), shifted by 100; every other status is an ERROR.
+_STATUS = {100: "SURVIVED", 101: "killed"}
+_VERDICT = re.compile(r"killed|killed_memory|SURVIVED|timeout|ERROR rc=-?\d+")
+
 #: (module, text in it, its replacement). Each target is in its module exactly once.
 MUTANTS: list[tuple[Path, str, str]] = [
     # -- signature: the protected header (section 4) ----------------------------------------------------------------
@@ -478,28 +519,80 @@ MUTANTS: list[tuple[Path, str, str]] = [
 assert all(old != new for _, old, new in MUTANTS), "a mutant that replaces a text with itself is no mutant"
 
 
+def run_tests(root: Path, tests: tuple[str, ...] | None = None, *, env: dict[str, str] | None = None,
+              timeout: float | None = None) -> subprocess.CompletedProcess[str]:
+    """The role tests in ``root`` (or the files in ``tests``) in one process held to the memory cap."""
+    argv = [sys.executable, "-c", _LAUNCHER, str(MEMORY_CAP_BYTES), "-q", "-x", "-p", "no:cacheprovider",
+            *(TESTS if tests is None else tests)]
+    return subprocess.run(argv, cwd=root, env=env, capture_output=True, encoding="utf-8", errors="replace",
+                          check=False, timeout=timeout)
+
+
+def verdict(returncode: int, output: str) -> str:
+    """What one test run says about its mutant, read from the launcher's status and from nothing else.
+
+    Only a run in which pytest finished (status 100 or 101) is a verdict of the tests; any other status is an ERROR,
+    which is not a kill: a collection error, an internal error, no test collected, a crash, a SIGKILL.
+    """
+    kind = _STATUS.get(returncode)
+    if kind is None:
+        return f"ERROR rc={returncode}"
+    return "killed_memory" if kind == "killed" and "MemoryError" in output else kind
+
+
 def green(root: Path) -> bool:
-    """True when the role tests pass in ``root``: the unmutated control."""
-    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *TESTS],
-                          cwd=root, capture_output=True, text=True, check=False)
-    return done.returncode == 0
+    """True when the role tests pass in ``root`` under the cap: the unmutated control."""
+    done = run_tests(root)
+    if done.returncode == 100:
+        return True
+    tail = "\n".join((done.stdout + done.stderr).splitlines()[-20:])
+    print(f"CONTROL red: the unmutated tests do not pass under a {MEMORY_CAP_BYTES >> 20} MiB cap "
+          f"(status {done.returncode})\n{tail}", flush=True)
+    return False
+
+
+def _jobs(text: str) -> int:
+    try:
+        jobs = int(text)
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"{text!r} is not a whole number") from None
+    if jobs < 1:
+        raise argparse.ArgumentTypeError(f"{jobs} is below 1")
+    return jobs
+
+
+def _parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="mutate_ai_passport.py", allow_abbrev=False,
+                                     description="Mutation check of the AI Passport roles.")
+    parser.add_argument("mode", nargs="?", choices=("anchors",), help="anchors: check the targets, run no test")
+    parser.add_argument("--jobs", type=_jobs, default=1, metavar="N", help="workers, each on its own copy (default 1)")
+    parser.add_argument("--report", action="store_true",
+                        help="exit 0 when every mutant has a verdict, survivors included (the MUTANTS line has the count)")
+    return parser
+
+
+def _label(number: int) -> str:
+    path, old, new = MUTANTS[number - 1]
+    return f"{path.stem} {old.strip()!r} -> {new.strip()!r}".replace("\n", " ")[:150]
 
 
 def main(argv: list[str]) -> int:
-    jobs = int(argv[argv.index("--jobs") + 1]) if "--jobs" in argv else 1
+    args = _parser().parse_args(argv)
+    jobs: int = args.jobs
     here = Path.cwd()
     bad = [i for i, (path, old, _) in enumerate(MUTANTS, 1) if (here / path).read_text(encoding="utf-8").count(old) != 1]
     for i in bad:
         print(f"BAD_ANCHOR {i:03d} {MUTANTS[i - 1][1]!r}")
-    if argv == ["anchors"]:
+    if args.mode == "anchors":
         print(f"ANCHORS total={len(MUTANTS)} bad={len(bad)}")
         return 1 if bad else 0
     if bad:
         print(f"MUTANTS total={len(MUTANTS)} bad_anchor={len(bad)}")
         return 1
     if not green(here):
-        print("CONTROL red: the unmutated tests fail")
         return 2
+    results: dict[int, str] = {}
+    out = threading.Lock()
     with tempfile.TemporaryDirectory(prefix="mutate-ai-passport-") as tmp:
         roots = []
         for worker in range(jobs):
@@ -507,22 +600,28 @@ def main(argv: list[str]) -> int:
             shutil.copytree(here, root, ignore=shutil.ignore_patterns(".venv", "__pycache__", ".git", ".mypy_cache"))
             roots.append(root)
         env_python = [str(root / "src") for root in roots]  # the tests import probity_records from the copy
-        results: dict[int, str] = {}
 
         def run(worker: int) -> None:
             for number in range(worker + 1, len(MUTANTS) + 1, jobs):
-                results[number] = killed_in(roots[worker], env_python[worker], number)
+                found = killed_in(roots[worker], env_python[worker], number)
+                if not _VERDICT.fullmatch(found):
+                    raise RuntimeError(f"mutant {number} ended with no verdict: {found!r}")
+                results[number] = found
+                with out:  # one whole line the moment the mutant ends: a run cut short keeps what it measured
+                    sys.stdout.write(f"MUTANT {number:03d} {found}: {_label(number)}\n")
+                    sys.stdout.flush()
 
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             list(pool.map(run, range(jobs)))
-    survived = 0
-    for number in sorted(results):
-        path, old, new = MUTANTS[number - 1]
-        label = f"{path.stem} {old.strip()!r} -> {new.strip()!r}".replace("\n", " ")[:150]
-        survived += results[number] == "SURVIVED"
-        print(f"MUTANT {number:03d} {results[number]}: {label}")
-    print(f"MUTANTS total={len(MUTANTS)} not_killed={survived}")
-    return 1 if survived else 0
+    assert sorted(results) == list(range(1, len(MUTANTS) + 1)), "a mutant has no verdict"
+    survived = sum(found == "SURVIVED" for found in results.values())
+    error = sum(found.startswith("ERROR") for found in results.values())
+    timed_out = sum(found == "timeout" for found in results.values())
+    memory = sum(found == "killed_memory" for found in results.values())
+    not_killed = survived + error
+    print(f"MUTANTS total={len(MUTANTS)} not_killed={not_killed} survived={survived} error={error} "
+          f"timeout={timed_out} killed_memory={memory}", flush=True)
+    return 1 if not_killed and not args.report else 0
 
 
 def killed_in(root: Path, src: str, number: int) -> str:
@@ -534,9 +633,8 @@ def killed_in(root: Path, src: str, number: int) -> str:
     # No bytecode: a cached module of the previous mutant must never stand in for the source just written.
     env = {**os.environ, "PYTHONPATH": src + os.pathsep + os.environ.get("PYTHONPATH", ""), "PYTHONDONTWRITEBYTECODE": "1"}
     try:
-        done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", *TESTS],
-                              cwd=root, env=env, capture_output=True, text=True, check=False, timeout=TIMEOUT_S)
-        return "SURVIVED" if done.returncode == 0 else "killed"
+        done = run_tests(root, env=env, timeout=TIMEOUT_S)
+        return verdict(done.returncode, done.stdout + done.stderr)
     except subprocess.TimeoutExpired:
         return "timeout"
     finally:
