@@ -114,7 +114,7 @@ test("the real corpus census is the recorded one", () => {
   assert.equal(REAL.size, 30);
   assert.equal(REAL_TABLE.cases.length, 32);
   assert.equal(REAL_TABLE.not_cases.length, 8);
-  assert.equal([...REAL.values()].reduce((n, d) => n + walkLists(d).length, 0), 40);
+  assert.equal([...REAL.values()].reduce<number>((n, d) => n + walkLists(d).length, 0), 40);
   assert.deepEqual([...new Set(REAL_TABLE.cases.map((e) => e.key))].sort(), ["id", "label", "name"]);
 });
 
