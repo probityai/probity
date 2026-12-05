@@ -62,6 +62,11 @@ const directory = (files: Record<string, string | Uint8Array>): string => {
 test("a file that is not UTF-8 fails the load", () => {
   assert.throws(() => loadDocuments(directory({ "a.json": Buffer.from([0x5b, 0x7b, 0x22, 0x69, 0x64, 0x22, 0x3a, 0x22, 0xff, 0x22, 0x7d, 0x5d]) })), TypeError);
 });
+test("encoded surrogates in a file fail the load", () => {
+  // ED A0 80 is U+D800 written as three UTF-8 style bytes: not UTF-8, so the load fails in both twins.
+  const bytes = Buffer.from([0x5b, 0x7b, 0x22, 0x69, 0x64, 0x22, 0x3a, 0x22, 0xed, 0xa0, 0x80, 0x22, 0x7d, 0x5d]);
+  assert.throws(() => loadDocuments(directory({ "a.json": bytes })), TypeError);
+});
 test("a byte-order mark fails the load", () => {
   assert.throws(() => loadDocuments(directory({ "a.json": Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), Buffer.from('[{"id":"a"}]')]) })), SyntaxError);
 });

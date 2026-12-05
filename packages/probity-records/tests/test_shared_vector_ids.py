@@ -332,6 +332,12 @@ def test_a_file_that_is_not_utf8_fails_the_load(tmp_path: Path) -> None:
         load_documents(_directory(tmp_path, {"a.json": b'[{"id":"\xff"}]'}))
 
 
+def test_encoded_surrogates_in_a_file_fail_the_load(tmp_path: Path) -> None:
+    """ED A0 80 is U+D800 written as three UTF-8 style bytes: not UTF-8, so the load fails in both twins."""
+    with pytest.raises(UnicodeDecodeError):
+        load_documents(_directory(tmp_path, {"a.json": b'[{"id":"\xed\xa0\x80"}]'}))
+
+
 def test_a_byte_order_mark_fails_the_load(tmp_path: Path) -> None:
     with pytest.raises(json.JSONDecodeError):
         load_documents(_directory(tmp_path, {"a.json": b'\xef\xbb\xbf[{"id":"a"}]'}))
