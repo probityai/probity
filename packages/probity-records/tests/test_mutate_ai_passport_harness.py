@@ -203,6 +203,25 @@ def test_the_reserve_is_never_the_tests_own_memory(harness: tuple[ModuleType, Pa
     assert module.verdict(done.returncode) == "SURVIVED", done.stdout[-2000:]
 
 
+def test_a_test_after_an_expected_memory_error_gets_the_cap_not_the_reserve(
+        harness: tuple[ModuleType, Path], tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    """An xfail on MemoryError does not stop the run; the next test must again stop at the cap. The reserve is set to twice
+    the cap here, so a test that got it would pass the cap whether or not the first test's list is still held."""
+    module, _ = harness
+    monkeypatch.setattr(module, "MEMORY_RESERVE_BYTES", 2 * CAP)
+    root = tmp_path / "xfail"
+    body = (
+        "import pytest\n\n\n@pytest.mark.xfail(raises=MemoryError, strict=True)\ndef test_a():\n    chain = []\n"
+        "    while True:\n        chain.append(0)\n\n\n"
+        "def test_b():\n    held, total = [], 0\n    try:\n        while True:\n"
+        "            held.append(bytearray(1 << 20))\n            total += 1 << 20\n    except MemoryError:\n        pass\n"
+        f"    del held\n    assert total <= {CAP}, total\n"
+    )
+    _write(root, {"test_two.py": body})
+    done = module.run_tests(root, timeout=120, tests=("test_two.py",))
+    assert module.verdict(done.returncode) == "SURVIVED", done.stdout[-2000:]
+
+
 @pytest.mark.parametrize("after", ["os._exit(1)", "os.kill(os.getpid(), signal.SIGKILL)"])
 def test_a_crash_after_the_cap_is_an_error_not_a_memory_kill(
         harness: tuple[ModuleType, Path], tmp_path: Path, after: str) -> None:
