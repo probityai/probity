@@ -20,9 +20,9 @@ from types import ModuleType
 import pytest
 
 SCRIPT = Path(__file__).resolve().parents[1] / "scripts" / "mutate_ai_passport.py"
-LINE = re.compile(r"^MUTANT (\d{3}) (killed_memory|killed|SURVIVED|timeout|ERROR rc=-?\d+): .+$")
+LINE = re.compile(r"^MUTANT (\d{3}) (killed_memory|killed|SURVIVED|timeout|invalid|ERROR rc=-?\d+): .+$")
 SUMMARY = re.compile(
-    r"^MUTANTS total=(\d+) not_killed=(\d+) survived=(\d+) error=(\d+) timeout=(\d+) killed_memory=(\d+)$"
+    r"^MUTANTS total=(\d+) not_killed=(\d+) survived=(\d+) error=(\d+) timeout=(\d+) killed_memory=(\d+) invalid=(\d+)$"
 )
 CAP = 256 << 20
 
@@ -44,10 +44,11 @@ TESTS = {
 MUTANTS = [
     ("a", "if x > 3:", "if x > 4:", "killed"),
     ("a", "return x + 0", "return x - 0", "SURVIVED"),  # spare() is not tested: a survivor
-    ("a", "def gate(x):", "def gate(x:", "ERROR rc=102"),  # a syntax error is a collection error, not a kill
+    ("a", "def gate(x):", "def gate(x:", "invalid"),  # a mutant that does not compile is invalid: never a kill
     ("b", "        if nxt in chain:\n            break\n", "", "killed_memory"),  # the walk never ends on a cycle
     ("b", "chain = [start]", "chain = [start]\n    import time\n    time.sleep(120)", "timeout"),
     ("a", "return 'small'", "return 'big'", "killed"),
+    ("a", "def gate(x):", "import tinypkg_missing_dependency\n\n\ndef gate(x):", "ERROR rc=102"),  # compiles, fails to collect
 ]
 
 
@@ -76,7 +77,7 @@ def _project(root: Path, tests: dict[str, str]) -> Path:
 
 def _tree(root: Path) -> dict[str, str]:
     return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
-            for p in sorted(root.rglob("*.py")) if "__pycache__" not in p.parts}
+            for p in sorted(root.rglob("*")) if p.is_file()}
 
 
 @pytest.fixture
@@ -95,24 +96,26 @@ def harness(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[ModuleType
     return module, project
 
 
-@pytest.mark.parametrize(("status", "output", "expected"), [
-    (100, "", "SURVIVED"),
-    (101, "1 failed in 0.1s", "killed"),
-    (101, "E   MemoryError", "killed_memory"),
-    (102, "Interrupted: 1 error during collection", "ERROR rc=102"),
-    (103, "INTERNALERROR", "ERROR rc=103"),
-    (104, "usage: pytest", "ERROR rc=104"),
-    (105, "no tests ran", "ERROR rc=105"),
-    (0, "", "ERROR rc=0"),  # the process ended 0 without pytest finishing: not a survivor
-    (1, "Traceback (most recent call last):", "ERROR rc=1"),  # a crash is not a kill
-    (-9, "", "ERROR rc=-9"),  # SIGKILL, for one the kernel's OOM killer
-    (137, "", "ERROR rc=137"),
-    (124, "", "ERROR rc=124"),
+@pytest.mark.parametrize(("status", "expected"), [
+    (100, "SURVIVED"),
+    (101, "killed"),
+    (110, "killed_memory"),  # only the launcher's own status says the memory cap ended the tests
+    (102, "ERROR rc=102"),
+    (103, "ERROR rc=103"),
+    (104, "ERROR rc=104"),
+    (105, "ERROR rc=105"),
+    (0, "ERROR rc=0"),  # the process ended 0 without pytest finishing: not a survivor
+    (1, "ERROR rc=1"),  # a crash is not a kill
+    (-9, "ERROR rc=-9"),  # SIGKILL, for one the kernel's OOM killer
+    (137, "ERROR rc=137"),
+    (124, "ERROR rc=124"),
+    (2**31, "ERROR rc=2147483648"),
+    (-(2**31), "ERROR rc=-2147483648"),
 ])
 def test_the_verdict_comes_from_the_launcher_status_alone(
-        harness: tuple[ModuleType, Path], status: int, output: str, expected: str) -> None:
+        harness: tuple[ModuleType, Path], status: int, expected: str) -> None:
     module, _ = harness
-    assert module.verdict(status, output) == expected
+    assert module.verdict(status) == expected
 
 
 @pytest.mark.parametrize(("body", "expected"), [
@@ -122,6 +125,15 @@ def test_the_verdict_comes_from_the_launcher_status_alone(
     ("x = 1\n", "ERROR rc=105"),  # no test collected
     ("import os\n\n\ndef test_x():\n    os._exit(0)\n", "ERROR rc=0"),  # the process leaves without a pytest status
     ("def test_x():\n    raise SystemExit(0)\n", "killed"),  # pytest reports it as a failed test
+    # F3: the word MemoryError in a failure is text, not exhaustion
+    ("def test_x():\n    assert False, 'refuses as MemoryError would'\n", "killed"),
+    ("def test_x():\n    print('MemoryError')\n    raise AssertionError('MemoryError')\n", "killed"),
+    (("import pytest\n\n\ndef test_x():\n    with pytest.raises(MemoryError):\n        raise MemoryError\n"
+      "    assert False\n"), "killed"),  # the MemoryError was expected and caught; the failure is an assertion
+    # F3: exhaustion in a fixture (the setup phase) and in the test body are both the cap
+    (("import pytest\n\n\n@pytest.fixture\ndef grow():\n    chain = []\n    while True:\n        chain.append(0)\n\n\n"
+      "def test_x(grow):\n    pass\n"), "killed_memory"),
+    ("def test_x():\n    chain = []\n    while True:\n        chain.append(0)\n", "killed_memory"),
 ])
 def test_each_pytest_ending_through_the_real_launcher(
         harness: tuple[ModuleType, Path], tmp_path: Path, body: str, expected: str) -> None:
@@ -129,7 +141,7 @@ def test_each_pytest_ending_through_the_real_launcher(
     root = tmp_path / "one"
     _write(root, {"test_one.py": body})
     done = module.run_tests(root, timeout=60, tests=("test_one.py",))
-    assert module.verdict(done.returncode, done.stdout + done.stderr) == expected
+    assert module.verdict(done.returncode) == expected
 
 
 @pytest.mark.parametrize("broken", ["test_a.py", "test_b.py"])
@@ -141,7 +153,7 @@ def test_a_collection_error_beside_a_good_test_file_is_never_a_kill(
     good = "def test_x():\n    assert True\n"
     _write(root, {"test_a.py": good, "test_b.py": good, broken: "def test_x(:\n    pass\n"})
     done = module.run_tests(root, timeout=60, tests=("test_a.py", "test_b.py"))
-    assert module.verdict(done.returncode, done.stdout + done.stderr) == "ERROR rc=102"
+    assert module.verdict(done.returncode) == "ERROR rc=102"
 
 
 def test_a_mutant_that_allocates_without_bound_stops_at_its_own_cap(
@@ -150,7 +162,7 @@ def test_a_mutant_that_allocates_without_bound_stops_at_its_own_cap(
     root = tmp_path / "runaway"
     _write(root, {"test_run.py": "def test_x():\n    chain = []\n    while True:\n        chain.append(0)\n"})
     done = module.run_tests(root, timeout=120, tests=("test_run.py",))
-    assert module.verdict(done.returncode, done.stdout + done.stderr) == "killed_memory"
+    assert module.verdict(done.returncode) == "killed_memory"
 
 
 def test_a_cap_too_tight_for_the_real_tests_turns_the_control_red(
@@ -169,7 +181,7 @@ def test_output_that_is_not_utf8_never_raises(harness: tuple[ModuleType, Path], 
     _write(root, {"conftest.py": "import os\n\n\ndef pytest_unconfigure(config):\n    os.write(1, b'\\xff\\xfe\\x80\\n')\n",
                   "test_ok.py": "def test_x():\n    assert True\n"})
     done = module.run_tests(root, timeout=60, tests=("test_ok.py",))
-    assert module.verdict(done.returncode, done.stdout + done.stderr) == "SURVIVED"
+    assert module.verdict(done.returncode) == "SURVIVED"
 
 
 @pytest.mark.parametrize("jobs", [1, 3, 8])
@@ -190,10 +202,11 @@ def test_every_mutant_gets_one_whole_line_and_the_summary_counts_the_lines(
     assert verdicts == {n: expected for n, (_, _, _, expected) in enumerate(MUTANTS, 1)}
     summary = SUMMARY.match(lines[-1])
     assert summary, lines[-1]
-    total, not_killed, survived, error, timed_out, memory = map(int, summary.groups())
+    total, not_killed, survived, error, timed_out, memory, invalid = map(int, summary.groups())
     assert total == len(MUTANTS) == len(verdicts)
-    assert (survived, error, timed_out, memory) == (1, 1, 1, 1)
-    assert not_killed == survived + error == 2
+    assert (survived, error, timed_out, memory, invalid) == (1, 1, 1, 1, 1)
+    assert not_killed == survived + error + invalid == 3
+    assert lines[-1].startswith(f"MUTANTS total={total} not_killed={not_killed} "), "the prefix a lander reads"
     assert sum(1 for line in lines if line.startswith("MUTANTS ")) == 1
     assert _tree(project) == before, "the checkout was written"
 
@@ -202,7 +215,7 @@ def test_report_mode_exits_zero_when_every_mutant_has_a_verdict(
         harness: tuple[ModuleType, Path], capsys: pytest.CaptureFixture[str]) -> None:
     module, _ = harness
     assert module.main(["--jobs", "3", "--report"]) == 0
-    assert "not_killed=2" in capsys.readouterr().out
+    assert "not_killed=3" in capsys.readouterr().out
 
 
 def test_a_run_with_no_survivor_and_no_error_exits_zero(
@@ -210,7 +223,7 @@ def test_a_run_with_no_survivor_and_no_error_exits_zero(
     module, _ = harness
     monkeypatch.setattr(module, "MUTANTS", [module.MUTANTS[0], module.MUTANTS[5]])
     assert module.main(["--jobs", "2"]) == 0
-    assert "MUTANTS total=2 not_killed=0 survived=0 error=0 timeout=0 killed_memory=0" in capsys.readouterr().out
+    assert "MUTANTS total=2 not_killed=0 survived=0 error=0 timeout=0 killed_memory=0 invalid=0" in capsys.readouterr().out
 
 
 def test_the_clock_kills_and_the_file_is_put_back(harness: tuple[ModuleType, Path], tmp_path: Path) -> None:
@@ -221,6 +234,7 @@ def test_the_clock_kills_and_the_file_is_put_back(harness: tuple[ModuleType, Pat
     assert module.killed_in(copy, str(copy / "src"), 5) == "timeout"
     assert _tree(copy) == before
     assert module.killed_in(copy, str(copy / "src"), 4) == "killed_memory"
+    assert module.killed_in(copy, str(copy / "src"), 3) == "invalid"
     assert _tree(copy) == before
 
 
@@ -270,8 +284,190 @@ def test_the_anchors_mode_runs_no_test_and_names_a_bad_anchor(
     monkeypatch.setattr(module, "MUTANTS", [*module.MUTANTS, (Path("src/tinypkg/a.py"), "not in the module", "x")])
     assert module.main(["anchors"]) == 1
     out = capsys.readouterr().out
-    assert "BAD_ANCHOR 007" in out
+    assert "BAD_ANCHOR 008" in out
     assert "bad=1" in out
     assert "MUTANT " not in out
     assert module.main(["--jobs", "2"]) == 1
-    assert "MUTANTS total=7 bad_anchor=1" in capsys.readouterr().out
+    assert "MUTANTS total=8 bad_anchor=1" in capsys.readouterr().out
+
+
+# ---- r2: the control runs where the mutants run (F1), a mutant that does not compile is no kill (F2), the memory label
+# ---- comes from the launcher (F3, tested above through the real launcher), and the checkout is never written (F4) ----
+
+SPARE = ("a", "return x + 0", "return x - 0")  # spare() is untested: the verdict of this mutant is SURVIVED
+
+
+def _only(module: ModuleType, mutants: list[tuple[str, str, str]]) -> None:
+    paths = {"a": Path("src/tinypkg/a.py"), "b": Path("src/tinypkg/b.py")}
+    module.MUTANTS = [(paths[m], old, new) for m, old, new in mutants]
+
+
+@pytest.mark.parametrize("where", ["outside-the-package", "inside-dot-git"])
+def test_a_test_that_fails_only_in_the_worker_copy_stops_the_run_and_is_never_a_kill(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], where: str) -> None:
+    """The mutants run in a copy without .git, elsewhere on disk: a test that holds in the checkout and fails there would
+    make every mutant a kill. The control in each copy turns that into one clear error."""
+    module = _load()
+    repo = tmp_path / "repo"
+    project = repo / "proj"
+    if where == "outside-the-package":
+        _write(repo, {"shared.txt": "x"})
+        probe = "(Path(__file__).resolve().parents[2] / 'shared.txt').exists()"
+    else:
+        _write(project, {".git/marker": "x"})
+        probe = "(Path(__file__).resolve().parents[1] / '.git' / 'marker').exists()"
+    body = f"from pathlib import Path\nfrom tinypkg.a import gate\n\n\ndef test_gate():\n    assert {probe}\n    assert gate(4) == 'big'\n"
+    _project(project, {"tests/test_a.py": body, "tests/test_b.py": "def test_b():\n    assert True\n"})
+    monkeypatch.setattr(module, "V", Path("src/tinypkg/a.py"))
+    monkeypatch.setattr(module, "R", Path("src/tinypkg/b.py"))
+    monkeypatch.setattr(module, "TESTS", ("tests/test_a.py", "tests/test_b.py"))
+    monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
+    monkeypatch.setattr(module, "TIMEOUT_S", 30)
+    _only(module, [SPARE, ("a", "if x > 3:", "if x > 4:")])
+    monkeypatch.chdir(project)
+    assert module.green(project), "green in the checkout: the probe means nothing otherwise"
+    capsys.readouterr()
+    assert module.main(["--jobs", "2"]) == 2
+    out = capsys.readouterr().out
+    assert "CONTROL red" in out, out
+    assert "MUTANT " not in out, out
+    assert "MUTANTS " not in out, out
+    assert module.main(["--jobs", "2", "--report"]) == 2
+
+
+def test_a_control_that_fails_in_one_worker_copy_only_stops_the_run_and_names_the_copy(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    module = _load()
+    project = _project(tmp_path / "proj", {
+        "tests/test_a.py": "from pathlib import Path\n\n\ndef test_a():\n    assert 'w1' not in Path(__file__).parts\n",
+        "tests/test_b.py": "def test_b():\n    assert True\n"})
+    for name, value in (("V", "a"), ("R", "b")):
+        monkeypatch.setattr(module, name, Path(f"src/tinypkg/{value}.py"))
+    monkeypatch.setattr(module, "TESTS", ("tests/test_a.py", "tests/test_b.py"))
+    monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
+    _only(module, [SPARE, SPARE, SPARE])
+    monkeypatch.chdir(project)
+    assert module.main(["--jobs", "2"]) == 2
+    out = capsys.readouterr().out
+    assert "CONTROL red in" in out
+    assert "w1" in out
+    assert "MUTANT" not in out
+    assert module.main(["--jobs", "1", "--report"]) == 0, "one copy only: every control is green and the run goes on"
+    assert "MUTANTS total=3 not_killed=3 survived=3" in capsys.readouterr().out
+
+
+def test_the_control_runs_with_each_workers_own_environment(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """The control and the mutants share one environment: no bytecode written, the copy's own src first on the path."""
+    module = _load()
+    body = (
+        "import os\nimport sys\nfrom pathlib import Path\n\n\ndef test_env():\n"
+        "    assert os.environ['PYTHONDONTWRITEBYTECODE'] == '1' and sys.dont_write_bytecode\n"
+        "    first = os.environ['PYTHONPATH'].split(os.pathsep)[0]\n"
+        "    assert Path(first) == Path(__file__).resolve().parents[1] / 'src'\n"
+        "    assert '' not in os.environ['PYTHONPATH'].split(os.pathsep), 'an empty entry is the current directory'\n"
+    )
+    project = _project(tmp_path / "proj", {"tests/test_a.py": body})
+    monkeypatch.setattr(module, "V", Path("src/tinypkg/a.py"))
+    monkeypatch.setattr(module, "R", Path("src/tinypkg/b.py"))
+    monkeypatch.setattr(module, "TESTS", ("tests/test_a.py",))
+    monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
+    monkeypatch.delenv("PYTHONPATH", raising=False)
+    _only(module, [SPARE])
+    monkeypatch.chdir(project)
+    assert module.main(["--jobs", "2", "--report"]) == 0
+    assert "MUTANT 001 SURVIVED" in capsys.readouterr().out
+
+
+def test_a_control_that_never_ends_is_red_not_a_hang(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    module, project = harness
+    _write(project, {"tests/test_a.py": "import time\n\n\ndef test_a():\n    time.sleep(60)\n"})
+    monkeypatch.setattr(module, "TIMEOUT_S", 3)
+    assert module.main(["--jobs", "2"]) == 2
+    out = capsys.readouterr().out
+    assert "CONTROL red" in out
+    assert "MUTANT " not in out
+
+
+@pytest.mark.parametrize(("old", "new"), [
+    ("def gate(x):", "def gate(x:"),  # a syntax error
+    ("return 'big'", "    return 'big'"),  # an indentation error
+    ("def gate(x):", "def gate(x):\x00"),  # a NUL byte in the source
+    ("    return 'small'", "return 'small'"),  # the body leaves its function
+    ("def gate(x):", "def gate(x):\n" + " " * 4 + "(" * 5000),  # a parser limit: nested to the stack's end
+])
+def test_a_mutant_that_does_not_compile_is_invalid_even_when_the_tests_import_lazily(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], old: str, new: str) -> None:
+    """A syntax error met only at test time fails a test, and a failed test reads as a kill: it must never reach pytest."""
+    module = _load()
+    body = "def test_gate():\n    from tinypkg.a import gate\n    assert gate(4) == 'big'\n"
+    project = _project(tmp_path / "proj", {"tests/test_a.py": body, "tests/test_b.py": "def test_b():\n    assert True\n"})
+    monkeypatch.setattr(module, "V", Path("src/tinypkg/a.py"))
+    monkeypatch.setattr(module, "R", Path("src/tinypkg/b.py"))
+    monkeypatch.setattr(module, "TESTS", ("tests/test_a.py", "tests/test_b.py"))
+    monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
+    _only(module, [("a", old, new)])
+    monkeypatch.chdir(project)
+    before = _tree(project)
+    assert module.main(["--jobs", "1"]) == 1, "an invalid mutant counts as not killed"
+    out = capsys.readouterr().out
+    assert "MUTANT 001 invalid:" in out, out
+    assert "MUTANT 001 killed" not in out
+    assert "not_killed=1 survived=0 error=0 timeout=0 killed_memory=0 invalid=1" in out
+    assert _tree(project) == before
+
+
+def test_a_failed_test_whose_text_names_memoryerror_keeps_the_plain_kill_label(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    module = _load()
+    body = "from tinypkg.a import gate\n\n\ndef test_gate():\n    assert gate(4) == 'big', 'refuses as MemoryError would'\n"
+    project = _project(tmp_path / "proj", {"tests/test_a.py": body})
+    monkeypatch.setattr(module, "V", Path("src/tinypkg/a.py"))
+    monkeypatch.setattr(module, "R", Path("src/tinypkg/b.py"))
+    monkeypatch.setattr(module, "TESTS", ("tests/test_a.py",))
+    monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
+    _only(module, [("a", "if x > 3:", "if x > 4:")])
+    monkeypatch.chdir(project)
+    assert module.main(["--jobs", "1"]) == 0
+    out = capsys.readouterr().out
+    assert "MUTANT 001 killed:" in out, out
+    assert "killed_memory=0" in out
+
+
+def test_the_checkout_gets_no_bytecode_from_the_control_or_the_run(
+        harness: tuple[ModuleType, Path], capsys: pytest.CaptureFixture[str]) -> None:
+    module, project = harness
+    before = _tree(project)
+    assert module.green(project)
+    assert module.main(["--jobs", "2", "--report"]) == 0
+    capsys.readouterr()
+    assert not list(project.rglob("__pycache__")), "the control wrote bytecode into the checkout"
+    assert not list(project.rglob("*.pyc"))
+    assert _tree(project) == before, "the checkout was written (every file, bytecode and caches included)"
+
+
+@pytest.mark.parametrize("old", ["return", "x"])
+def test_a_target_that_is_in_its_module_twice_is_a_bad_anchor(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], old: str) -> None:
+    module, _ = harness
+    monkeypatch.setattr(module, "MUTANTS", [(Path("src/tinypkg/a.py"), old, old + "0")])
+    assert module.main(["anchors"]) == 1
+    assert "BAD_ANCHOR 001" in capsys.readouterr().out
+
+
+def test_every_mutant_of_the_real_corpus_compiles() -> None:
+    """The census of the real 338: none of them may be invalid, or the closing run would carry a mutant that can never be
+    killed by a test."""
+    module = _load()
+    package = SCRIPT.parents[1]
+    assert len(module.MUTANTS) >= 300
+    bad = []
+    for number, (path, old, new) in enumerate(module.MUTANTS, 1):
+        text = (package / path).read_text(encoding="utf-8")
+        assert text.count(old) == 1, f"mutant {number:03d}: the target is not in {path} exactly once"
+        try:
+            compile(text.replace(old, new), str(path), "exec", dont_inherit=True)
+        except (SyntaxError, ValueError) as err:
+            bad.append(f"{number:03d} {path.name}: {err}")
+    assert not bad, bad
