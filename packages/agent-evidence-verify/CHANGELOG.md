@@ -15,6 +15,10 @@ A minor release: `authority-at-dispatch` fails a run on any envelope that fails 
 - The first output line counts the envelopes checked and failed: `8 of 8 records agree; 15 envelopes checked, 0
   failed, against the pinned signers; 10 of the 15 are authority decisions`. The JSON report's `counts` carries
   `failedEnvelopes`.
+- `decision-record` fails `record_statements` when the consumer supplies a decision record that cannot be read or is
+  not a JSON object, so the baseline profile rejects with `record_statements:failed`. 0.12.0 marked such a record
+  `failed` under a `record` member no profile reads and judged `record_statements` as if no record had been
+  supplied, so the baseline profile accepted.
 
 ## 0.12.0 (unreleased)
 
