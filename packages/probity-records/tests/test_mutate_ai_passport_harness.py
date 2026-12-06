@@ -9,11 +9,13 @@ Each test builds a few-line package under ``tmp_path`` and points the harness at
 
 from __future__ import annotations
 
+import ast
 import functools
 import hashlib
 import importlib.metadata
 import importlib.util
 import json
+import os
 import re
 import shutil
 import sys
@@ -973,7 +975,7 @@ def _refusals(module: ModuleType, capsys: pytest.CaptureFixture[str],
     for argv in argvs:
         try:
             code: object = module.main(argv)
-        except BaseException as err:
+        except Exception as err:  # noqa: BLE001  a traceback is recorded as what the run did, never as a refusal
             code = f"raised {type(err).__name__}: {err}"
         out = capsys.readouterr().out
         if code != 2 or not _no_mutant_line(out):
@@ -1120,7 +1122,7 @@ COMPUTED = {
     "fstring": "from . import a\n\nN = 'te'\n\n\ndef use(x):\n    return getattr(a, f'ga{N}')(x)\n",
     "join": "from . import a\n\n\ndef use(x):\n    return getattr(a, ''.join(['g', 'ate']))(x)\n",
     "globals-concat": "from .a import *  # noqa: F403\n\n\ndef use(x):\n    return globals()['ga' + 'te'](x)\n",
-    "sys-modules": "import sys\n\n\ndef use(x):\n    return getattr(sys.modules['tinypkg.a'], 'ga' + 'te')(x)\n",
+    "sys-modules": "import sys\n\nfrom . import a  # noqa: F401\n\n\ndef use(x):\n    return getattr(sys.modules['tinypkg.a'], 'ga' + 'te')(x)\n",
 }
 
 
@@ -1166,7 +1168,7 @@ def test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused(
     (project / "src/tinypkg/a.py").write_text(REBIND[how])
     if how != "imported-over":
         namespace: dict[str, Any] = {}
-        exec(compile(REBIND[how], "a.py", "exec"), namespace)
+        exec(compile(REBIND[how], "a.py", "exec"), namespace)  # noqa: S102  the fixed source of this test, run to prove the edit
         assert namespace["gate"](1) == "big", "the edit changes what gate does"
     assert _static(module, project).failed, f"{how}: gate now does something else and the premise holds"
     assert not _refusals(module, capsys)
@@ -1207,3 +1209,393 @@ def test_an_unreadable_source_file_stops_the_run_with_exit_2(
     else:
         target.write_text(bad)
     assert not _refusals(module, capsys)
+
+
+# ---- round 2: the tests the contract owes that no attack of the first read covered ------------------------------------------
+
+RESPELLED: dict[str, Callable[[str], str]] = {
+    "bom": lambda t: "﻿" + t,
+    "holder-upper": lambda t: re.sub(r'holder = "([0-9a-f]+)"', lambda m: f'holder = "{m[1].upper()}"', t, count=1),
+    "premise-digest-upper": lambda t: re.sub(r'digest = "([0-9a-f]+)"', lambda m: f'digest = "{m[1].upper()}"', t, count=1),
+    "path-dot-slash": lambda t: t.replace('path = "src/tinypkg/a.py"', 'path = "./src/tinypkg/a.py"', 1),
+    "premise-path-dot-slash": lambda t: t.replace('{ path = "src/tinypkg/a.py"', '{ path = "./src/tinypkg/a.py"'),
+    "path-backslash": lambda t: t.replace('path = "src/tinypkg/a.py"', 'path = "src\\\\tinypkg\\\\a.py"', 1),
+    "scope-other-case": lambda t: t.replace('scope = "spare"', 'scope = "Spare"', 1),
+    "witness-nfkc-variant": lambda t: t.replace('witness = "w1_holds"', 'witness = "ｗ1_holds"'),
+}
+
+
+@pytest.mark.parametrize("how", [*RESPELLED, "non-utf8", "crlf"])
+def test_a_registry_in_another_spelling_is_refused_never_matched(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], how: str) -> None:
+    """Another spelling of a registry is refused (exit 2, no mutant line); CRLF line ends read exactly as LF."""
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    text = _register(module, project, [1], premises=("src/tinypkg/a.py:gate",), dists=("pytest",))
+    if how == "crlf":
+        (project / REGISTRY_TOML).write_bytes(text.replace("\n", "\r\n").encode())
+        assert module.main(["anchors"]) == 0
+        assert "REGISTRY entries=1 orphan=0 drift=0 witness_red=0" in capsys.readouterr().out
+        return
+    if how == "non-utf8":
+        (project / REGISTRY_TOML).write_bytes(text.replace(REASON, REASON + "\udcff").encode("utf-8", "surrogateescape"))
+    else:
+        edited = RESPELLED[how](text)
+        assert edited != text, how
+        (project / REGISTRY_TOML).write_text(edited, encoding="utf-8")
+    assert not _refusals(module, capsys), how
+
+
+def _toml_value(value: object) -> str:
+    if isinstance(value, str):
+        return json.dumps(value)
+    if isinstance(value, bool):
+        return "true" if value else "false"
+    if isinstance(value, int):
+        return str(value)
+    if isinstance(value, list):
+        return "[" + ", ".join(_toml_value(item) for item in value) + "]"
+    assert isinstance(value, dict), value
+    return "{ " + ", ".join(f"{json.dumps(k)} = {_toml_value(v)}" for k, v in value.items()) + " }"
+
+
+def _grammar_cases(entry: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """Every single-field drop, type change, extra key, hex edit and padding of ``entry`` (and of its premises and
+    callsites): a set generated from the entry, never a list of examples."""
+    cases: dict[str, dict[str, Any]] = {}
+
+    def put(label: str, edit: Callable[[dict[str, Any]], None]) -> None:
+        changed = json.loads(json.dumps(entry))
+        edit(changed)
+        cases[label] = changed
+
+    for key, value in entry.items():
+        put(f"drop-{key}", lambda e, k=key: e.pop(k))
+        for kind, other in (("int", 5), ("list", ["x"]), ("table", {"x": "y"}), ("empty", "")):
+            put(f"type-{key}-{kind}", lambda e, k=key, o=other: e.__setitem__(k, o))
+        if isinstance(value, str):
+            for pad in (" ", "\t", "\n", " "):
+                put(f"pad-{key}-{pad!r}-left", lambda e, k=key, p=pad: e.__setitem__(k, p + e[k]))
+                put(f"pad-{key}-{pad!r}-right", lambda e, k=key, p=pad: e.__setitem__(k, e[k] + p))
+            put(f"only-space-{key}", lambda e, k=key: e.__setitem__(k, " "))
+            put(f"non-ascii-{key}", lambda e, k=key: e.__setitem__(k, e[k] + "é"))
+    put("extra-key", lambda e: e.__setitem__("extra", "x"))
+    for key in ("before", "after", "holder"):
+        put(f"hex-upper-{key}", lambda e, k=key: e.__setitem__(k, e[k].upper()))
+        put(f"hex-short-{key}", lambda e, k=key: e.__setitem__(k, e[k][:-1]))
+        put(f"hex-not-hex-{key}", lambda e, k=key: e.__setitem__(k, "g" + e[k][1:]))
+    for index, premise in enumerate(entry["premises"]):
+        for key in premise:
+            put(f"premise{index}-drop-{key}", lambda e, i=index, k=key: e["premises"][i].pop(k))
+            put(f"premise{index}-pad-{key}", lambda e, i=index, k=key: e["premises"][i].__setitem__(k, e["premises"][i][k] + " "))
+            put(f"premise{index}-int-{key}", lambda e, i=index, k=key: e["premises"][i].__setitem__(k, 5))
+        put(f"premise{index}-twice", lambda e, i=index: e["premises"].append(dict(e["premises"][i])))
+        put(f"premise{index}-extra-key", lambda e, i=index: e["premises"][i].__setitem__("extra", "x"))
+    for helper in entry.get("callsites", {}):
+        put(f"callsites-{helper}-twice", lambda e, h=helper: e["callsites"][h].append(e["callsites"][h][0]))
+        put(f"callsites-{helper}-padded", lambda e, h=helper: e["callsites"][h].__setitem__(0, e["callsites"][h][0] + " "))
+        put(f"callsites-{helper}-space-after-colon",
+            lambda e, h=helper: e["callsites"][h].__setitem__(0, e["callsites"][h][0].replace(":", ": ")))
+        put(f"callsites-{helper}-empty", lambda e, h=helper: e["callsites"].__setitem__(h, []))
+    return cases
+
+
+def test_the_registry_grammar_admits_only_what_entry_text_writes(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _write(project, {"src/tinypkg/c.py": "from .a import gate\n\n\ndef first(x):\n    return gate(x)\n"})
+    _only(monkeypatch, module, [SPARE])
+    text = _register(module, project, [1], klass="caller-precondition", premises=("src/tinypkg/a.py:gate",),
+                     dists=("pytest",), helpers=("gate",))
+    entries, why = module.load_registry(project)
+    assert why is None and len(entries) == 1
+    entry = entries[0]
+    rendered = "[[equivalent]]\n" + "".join(f"{key} = {_toml_value(value)}\n" for key, value in entry.items())
+    assert tomllib.loads(rendered) == tomllib.loads(text), "the test's own writer reads back as entry_text's"
+    cases = _grammar_cases(entry)
+    assert len(cases) > 100
+    admitted = []
+    for label, changed in cases.items():
+        (project / REGISTRY_TOML).write_text(
+            "[[equivalent]]\n" + "".join(f"{key} = {_toml_value(value)}\n" for key, value in changed.items()), encoding="utf-8")
+        if module.load_registry(project)[1] is None:
+            admitted.append(label)
+    assert admitted == [], f"the grammar admits what entry_text never writes: {admitted}"
+
+
+def test_a_witness_that_never_ends_is_red_not_a_hang(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    monkeypatch.setattr(module, "TIMEOUT_S", 8)
+    _register(module, project, [1], witnesses="import time\n\n\ndef w1_holds():\n    time.sleep(3600)\n    assert time.time() > 0\n")
+    for argv in (["anchors"], ["--jobs", "1"]):
+        assert module.main(argv) == 2, argv
+        out = capsys.readouterr().out
+        assert "WITNESS red w1_holds: ran past 8 s" in out and _no_mutant_line(out), out
+
+
+def test_a_run_cut_short_prints_no_equivalent_line_and_no_summary(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    module, project = harness
+    _only(monkeypatch, module, [SPARE, ("a", "if x > 3:", "if x > 4:")])
+    _register(module, project, [1])
+
+    def broken(root: Path, src: str, number: int) -> str:
+        if number == 2:
+            raise RuntimeError("cut short")
+        return "SURVIVED"
+
+    monkeypatch.setattr(module, "killed_in", broken)
+    with pytest.raises(RuntimeError):
+        module.main(["--jobs", "1"])
+    out = capsys.readouterr().out
+    assert "REGISTRY entries=1" in out
+    assert not re.search(r"^EQUIVALENT ", out, re.MULTILINE) and "MUTANTS " not in out, out
+
+
+def test_the_summary_keeps_the_prefix_a_lander_reads(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    module, project = harness
+    lander = re.compile(r"^MUTANTS total=344 not_killed=0 survived=17 equivalent=17 stale=0 error=0 timeout=0 killed_memory=0 invalid=0$")
+    assert lander.match(module.summary_line(344, 0, 17, 17, 0, 0, 0, 0, 0)), "the proof's expected line is the line printed"
+    _only(monkeypatch, module, TWO_SURVIVORS)
+    _register(module, project, [1, 2])
+    assert module.main(["--jobs", "1"]) == 0
+    last = capsys.readouterr().out.splitlines()[-1]
+    assert last == module.summary_line(2, 0, 2, 2, 0, 0, 0, 0, 0)
+    assert last.startswith("MUTANTS total=2 not_killed=0 ") and SUMMARY.match(last)
+
+
+VERDICTS = ["killed", "killed_memory", "timeout", "SURVIVED", "invalid", "ERROR rc=-9", "ERROR rc=102", "ERROR rc=0"]
+
+
+@pytest.mark.parametrize("verdict", VERDICTS)
+@pytest.mark.parametrize("registered", [True, False])
+def test_only_a_registered_survivor_is_ever_equivalent_over_every_verdict(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        verdict: str, registered: bool) -> None:
+    module, project = harness
+    _only(monkeypatch, module, TWO_SURVIVORS)
+    _register(module, project, [1] if registered else [])
+    monkeypatch.setattr(module, "killed_in", lambda root, src, n: verdict if n == 1 else "killed")
+    code = module.main(["--jobs", "1"])
+    out = capsys.readouterr().out
+    summary = SUMMARY.match(out.splitlines()[-1])
+    assert summary, out
+    _, not_killed, _, equivalent, stale, *_ = map(int, summary.groups())
+    survived = verdict == "SURVIVED"
+    loose = survived or verdict.startswith("ERROR") or verdict == "invalid"
+    expected = (int(registered and survived), int(registered and not survived))
+    assert (equivalent, stale) == expected, out
+    assert not_killed == expected[1] + int(not registered and loose), out
+    assert code == (1 if not_killed else 0)
+    assert bool(re.search(r"^EQUIVALENT 001", out, re.MULTILINE)) == bool(expected[0])
+
+
+def test_a_missing_distribution_module_or_file_fails_closed(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    text = _register(module, project, [1], dists=("pytest",))
+    (project / REGISTRY_TOML).write_text(text.replace('dist = "pytest"', 'dist = "no-such-distribution-w72"'))
+    assert not _refusals(module, capsys), "a distribution that is not installed"
+    _register(module, project, [1])
+    (project / WITNESS_PY).unlink()
+    assert not _refusals(module, capsys), "no witness module"
+    _register(module, project, [1], witnesses="import no_such_module_w72\n\n\ndef w1_holds():\n    assert len('ab') == 2\n")
+    assert not _refusals(module, capsys), "a witness module that does not import"
+    _register(module, project, [1], witnesses=("import os\nimport signal\n\n\ndef w1_holds():\n"
+                                               "    os.kill(os.getpid(), signal.SIGKILL)\n    assert os.getpid() > 0\n"))
+    assert not _refusals(module, capsys), "a witness child killed by a signal"
+    _register(module, project, [1])
+    if os.geteuid() != 0:
+        (project / REGISTRY_TOML).chmod(0)
+        try:
+            assert not _refusals(module, capsys), "an unreadable registry"
+        finally:
+            (project / REGISTRY_TOML).chmod(0o644)
+    _register(module, project, [1], premises=("src/tinypkg/b.py:walk",))
+    (project / "src/tinypkg/b.py").unlink()
+    _write(project, {"tests/test_b.py": "def test_b():\n    assert True\n"})
+    assert not _refusals(module, capsys), "a premise whose file is gone"
+
+
+PC = "src/probity_records/passport_check.py"
+
+
+def _edit_function(text: str, name: str, *, docstring: bool) -> str:
+    """A statement inserted into the top-level def ``name`` (a change of meaning), or a word added to its docstring."""
+    tree = ast.parse(text)
+    node = next(s for s in tree.body if isinstance(s, ast.FunctionDef) and s.name == name)
+    lines = text.splitlines(keepends=True)
+    first = node.body[0]
+    if docstring:
+        assert isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant), name
+        end = first.end_lineno or first.lineno
+        lines[end - 1] = lines[end - 1].rstrip("\n")[:-3] + ' Edited."""\n'
+        return "".join(lines)
+    target = node.body[1] if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) else first
+    lines.insert(target.lineno - 1, " " * first.col_offset + "_w72_probe = None\n")
+    return "".join(lines)
+
+
+@pytest.mark.parametrize(("name", "expected"), [
+    ("_admit", {"117 src/probity_records/passport_check.py:_admit"}),
+    ("decide", {f"{n} src/probity_records/passport_check.py:decide" for n in ("117", "145", "148")}),
+    ("answer_of", {f"{n} src/probity_records/passport_check.py:answer_of" for n in ("145", "148")}),
+])
+def test_an_edit_of_a_real_premise_drifts_exactly_the_entries_that_name_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str, expected: set[str]) -> None:
+    module, pkg = _real_copy(tmp_path, monkeypatch)
+    path = pkg / PC
+    original = path.read_text()
+    ids = module.identities(pkg)
+    path.write_text(_edit_function(original, name, docstring=False))
+    lines = module.check_registry(pkg, ids).lines
+    assert {line.removeprefix("EQUIVALENT_DRIFT ") for line in lines} == expected, lines
+    path.write_text(_edit_function(original, name, docstring=True))
+    assert module.check_registry(pkg, ids).lines == [], "a docstring edit is no drift"
+
+
+AP, AR, CORE, GRANTS = (f"src/probity_records/{m}.py" for m in ("ai_passport", "ai_passport_responder", "core", "grants"))
+#: For each real witness with a code premise: the premise it leans on and a definition appended to that module which makes
+#: the fact false (Python runs the last binding, so the copy's premise now does something else).
+BREAKS: dict[str, tuple[str, str, str]] = {
+    "w013_a_non_string_typ_never_spells_a_typ": (AP, "TYPS", 'TYPS = frozenset({"1", "jose"})\n'),
+    "w030_the_parser_refuses_one_byte_over_its_bound_on_its_own": (CORE, "admitted_loads", (
+        "_held = admitted_loads\n\n\ndef admitted_loads(raw, *, max_depth=64, max_bytes=None):\n"
+        "    return _held(raw, max_depth=max_depth, max_bytes=None if max_bytes is None else 4 * max_bytes)\n")),
+    "w031_the_parser_refuses_every_length_over_its_bound_on_its_own": (CORE, "admitted_loads", (
+        "_held = admitted_loads\n\n\ndef admitted_loads(raw, *, max_depth=64, max_bytes=None):\n"
+        "    return _held(raw, max_depth=max_depth, max_bytes=None if max_bytes is None else 4 * max_bytes)\n")),
+    "w063_an_exact_int_is_an_int": (CORE, "exact_int", "def exact_int(value):\n    return isinstance(value, int)\n"),
+    "w064_no_instant_the_grammar_admits_overflows": (GRANTS, "micros", "def micros(text):\n    raise OverflowError(text)\n"),
+    "w117_an_absent_answer_is_never_an_unresolved_identity": (PC, "_received_ok",
+                                                              "def _received_ok(received, decided_at_us):\n    return True\n"),
+    "w145_an_unresolved_identity_is_read_from_an_object": (PC, "answer_of", "def answer_of(body):\n    return {}\n"),
+    "w148_an_answer_holds_a_boolean_revoked": (PC, "answer_of", "def answer_of(body):\n    return None\n"),
+    "w157_a_query_of_nothing_is_no_subject_query": (AP, "_subject_query",
+                                                    "def _subject_query(query, subject):\n    return True\n"),
+    "w171_a_passport_subject_is_never_empty": (AP, "_bounded", "def _bounded(value):\n    return True\n"),
+    "w182_a_path_after_an_authority_is_empty_or_rooted": (AP, "_origin", "def _origin(url):\n    return None\n"),
+    "w274_an_empty_query_has_no_parameter": (AR, "parameters", "def parameters(query):\n    return {}\n"),
+    "w276_a_parameter_with_no_equals_sign_has_no_value": (AP, "percent_decoded", "def percent_decoded(value):\n    return None\n"),
+    "w315_an_unresolvable_parent_is_not_a_string": (AR, "UNRESOLVABLE", 'UNRESOLVABLE = "unresolvable"\n'),
+}
+
+
+def _stand_in_re() -> object:
+    """re as the witness of 187 sees it, but with re.ASCII dropped: the Kelvin sign then folds to k."""
+    import types
+    return types.SimpleNamespace(compile=lambda pattern, flags=0: re.compile(pattern, flags & ~re.ASCII),
+                                 ASCII=re.ASCII, IGNORECASE=re.IGNORECASE)
+
+
+#: The three entries with no code premise lean on a fact of the standard library: each is broken by a stand-in in the
+#: witness's own module.
+STAND_INS: dict[str, tuple[str, Callable[[], object]]] = {
+    "w187_the_ascii_flags_change_no_segment": ("re", _stand_in_re),
+    "w193_a_query_implies_a_question_mark": ("urlsplit", lambda: lambda url: urlsplit_with_query(url)),
+    "w305_nothing_is_all_of_an_empty_list": ("all", lambda: lambda items: False),
+}
+
+
+def urlsplit_with_query(url: str) -> object:
+    """urlsplit as the witness of 193 sees it, but with a query that no question mark made."""
+    from urllib.parse import urlsplit
+    return urlsplit(url)._replace(query="made-up")
+
+
+@pytest.mark.parametrize("name", sorted([*BREAKS, *STAND_INS]))
+def test_each_real_witness_goes_red_when_its_premise_is_false(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, name: str) -> None:
+    """A1's residual: a witness could pass for a reason that is not the fact it names. Each of the 17 real witnesses is
+    run against a copy of the package (or, for the three stdlib facts, in its own module) in which its fact is false."""
+    module, pkg = _real_copy(tmp_path, monkeypatch)
+    entries, _ = module.load_registry(pkg)
+    assert sorted(e["witness"] for e in entries) == sorted([*BREAKS, *STAND_INS]), "one break per real witness"
+    if name in BREAKS:
+        path, scope, appended = BREAKS[name]
+        entry = next(e for e in entries if e["witness"] == name)
+        assert {"path": path, "scope": scope} in [{k: p[k] for k in ("path", "scope")} for p in entry["premises"] if "path" in p], \
+            "the break goes through a premise the entry names"
+        before = module.premise_digest(pkg, path, scope)
+        (pkg / path).write_text((pkg / path).read_text() + "\n\n" + appended)
+        assert module.premise_digest(pkg, path, scope) != before, "the premise changed"
+        red = module.run_witnesses(pkg, str(pkg / "src"), [name], "the broken copy")
+        assert red and all(line.startswith(f"WITNESS red {name}") for line in red), red
+        return
+    attribute, stand_in = STAND_INS[name]
+    monkeypatch.syspath_prepend(str(pkg / "src"))
+    spec = importlib.util.spec_from_file_location("witnesses_stand_in", pkg / module.WITNESSES)
+    assert spec is not None and spec.loader is not None
+    witnesses = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(witnesses)
+    getattr(witnesses, name)()  # it holds against the real fact
+    monkeypatch.setattr(witnesses, attribute, stand_in(), raising=False)
+    with pytest.raises(AssertionError):
+        getattr(witnesses, name)()
+
+
+#: A fixed source holding the fields the interpreters print differently (empty type_params, None fields, kind, a constant
+#: of each type, f-strings, match, except*, async, walrus, decorators, a type alias).
+CANON_SOURCE = '''
+"""module doc"""
+from __future__ import annotations
+import os.path as p, sys
+from . import x as y
+type Alias = list[int]
+def f[T, *Ts, **P](a, /, b: int = 1, *c, d=None, **e) -> T:
+    """doc"""
+    global G
+    x = f"{a!r:>{b}} {c=} {{}}" + b"x".decode() + u"u"
+    y = lambda q=..., *, r=1.5: q
+    match a:
+        case {"k": [1, *rest]} if rest:
+            pass
+        case Point(x=0) | Point(y=1):
+            pass
+        case None | True | -1 | "s":
+            return None
+        case _:
+            return
+    try:
+        pass
+    except* ValueError as err:
+        raise
+    finally:
+        del x
+    async def g():
+        async with a as b, c:
+            async for i in b:
+                await i
+        return [i async for i in a if i]
+    with (open(a) as h, open(b)):
+        yield from h
+    return (yield)
+class C[T: int](B, metaclass=M):
+    x: int
+    y: "T" = 0
+    def m(self, /): return self
+@dec(1)
+class D:
+    pass
+w = {**a, 1: 2, None: 3}, {1, 2}, (*a,), a[1:2:3, ...], -a ** 2, not a, a if b else c, (z := 1), a @ b
+'''
+
+
+def test_the_canonical_form_is_one_pinned_text(harness: tuple[ModuleType, Path]) -> None:
+    """I6: the canonical text of a fixed source is one value on every supported interpreter (3.12, 3.13, 3.14)."""
+    module, _ = harness
+    canon = module._canon(ast.parse(CANON_SOURCE))
+    assert hashlib.sha256(canon.encode()).hexdigest() == "8e09ced37a98c504cba1c85e28f5ebae4e5ba65b1310bdfdc832877a9688c05d"
+
+
+def test_the_identity_of_every_real_mutant_is_pinned() -> None:
+    """I6: one sha256 over (path, scope, before, after, holder) of the real 344 equals the pinned value on every supported
+    interpreter. A change of a mutated module changes it on purpose; re-pin it in the change that edits the module."""
+    _, _, ids = _real()
+    whole = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
+    assert whole == "305d08135d7c5e1bcb3495ecfcbf575d8ea05a4ca8e1368114013bf50b61111b"
