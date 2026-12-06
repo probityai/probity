@@ -482,9 +482,9 @@ def decide(obs: Observation) -> Decision:
 
 
 def _text(value: Any, what: str) -> str:
-    if not _text_ok(value):
+    if not isinstance(value, str) or not _text_ok(value):
         raise _malformed(f"{what} is text of 1 to {MAX_TEXT} characters")
-    return str(value)
+    return value
 
 
 def _hex64(value: Any, what: str) -> str:
