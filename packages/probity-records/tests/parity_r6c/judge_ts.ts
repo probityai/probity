@@ -1,7 +1,7 @@
 // The TypeScript twin's verdict on every case gen_cases.py wrote, by case kind. Usage: node judge_ts.ts <cases.json> <out.json>
 import { readFileSync, writeFileSync } from "node:fs";
 import { parseDictionary, SFError } from "../../../../node/probity-records-verify/src/sf.ts";
-import { checkPossession, httpUriParts, judgeVerified, proofDocument } from "../../../../node/probity-records-verify/src/verified.ts";
+import { checkMessageSignature, checkPossession, httpUriParts, judgeVerified, proofDocument } from "../../../../node/probity-records-verify/src/verified.ts";
 import { duplicateProofs, possessionRecordProblem, ts } from "../../../../node/probity-records-verify/src/verify.ts";
 import { CertificateRefused, certificateFacts, spkiKey } from "../../../../node/probity-records-verify/src/x509.ts";
 
@@ -13,6 +13,11 @@ const JUDGES: Record<string, (c: J) => J> = {
     const r = c.request;
     const facts = { method: r.method, url: r.url, content: buf(r.contentB64), dpop: r.dpop, clientCertificate: buf(r.clientCertificateB64), headers: r.headers };
     const [proof, reason] = checkPossession(c.cnf, facts, c.at, c.accessToken);
+    return proof === null ? { refused: reason } : { proof: proofDocument(proof) };
+  },
+  // check_message_signature itself: check_possession calls it only for a request that carries the pop label
+  "message-signature": (c) => {
+    const [proof, reason] = checkMessageSignature(c.headers, c.method, c.url, buf(c.contentB64), c.cnf, c.jwk, c.at, null, c.accessToken);
     return proof === null ? { refused: reason } : { proof: proofDocument(proof) };
   },
   record: (c) => {
