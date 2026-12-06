@@ -1703,7 +1703,8 @@ def test_a_field_newer_than_3_12_counts_only_when_it_holds_a_value(harness: tupl
     def canon(node: ast.stmt) -> str:
         return str(module._canon(ast.Module(body=[node], type_ignores=[])))
     plain = canon(ast.Import(names=[ast.alias(name="os")]))
-    for default in (0, False, "", None, []):
+    defaults: tuple[object, ...] = (0, False, "", None, [])
+    for default in defaults:
         assert canon(newer(names=[ast.alias(name="os")], extra=default)) == plain
     for value in (1, True, "x", [ast.alias(name="os")]):
         text = canon(newer(names=[ast.alias(name="os")], extra=value))
