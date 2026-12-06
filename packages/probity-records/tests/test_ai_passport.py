@@ -100,7 +100,8 @@ def answer(subject: str | None = "alice", _received: int = NOW, **over: Any) -> 
     b: dict[str, Any] = {"subject": subject, "revoked": False, "revoked_scopes": [], "min_required_revision": 1,
                          "evaluated_at": NOW_TEXT, "state_version": 1}  # fmt: skip
     b.update(over)
-    return pc.Response(200, json.dumps(b).encode(), (), (), _received)
+    return pc.Response(status=200, body=json.dumps(b).encode(), cache_control=(), age=(), requested_at_us=_received,
+                       received_at_us=_received)
 
 
 GOOD = answer()
@@ -598,7 +599,8 @@ def unresolved(**over: Any) -> pc.Response:
                          "evaluated_at": NOW_TEXT, "state_version": 0, "reason": "unresolved_identity"}  # fmt: skip
     b.update(over)
     b = {k: v for k, v in b.items() if v is not _ABSENT}
-    return pc.Response(status, json.dumps(b).encode(), cache, age, received)
+    return pc.Response(status=status, body=json.dumps(b).encode(), cache_control=cache, age=age,
+                       requested_at_us=received, received_at_us=received)
 
 
 _ABSENT = object()
@@ -626,7 +628,7 @@ def test_a_lower_ranked_issuer_attributes_after_a_fresh_unresolved_answer() -> N
     unresolved(state_version=3),
     unresolved(state_version=1),
     unresolved(revoked_scopes=[{"type": "x"}]),
-    pc.Response(200, b'{"subject":null', (), (), NOW),
+    pc.Response(status=200, body=b'{"subject":null', cache_control=(), age=(), requested_at_us=NOW, received_at_us=NOW),
     pc.Unanswered("timeout"),
     "not an answer",
 ], ids=["stale-evaluated", "stale-lifetime", "stale-age", "evaluated-in-future", "received-after-now", "a-subject",
@@ -780,7 +782,9 @@ def test_percent_decoded(value: Any, decoded: str | None) -> None:
 
 @pytest.mark.parametrize("revocation, outcome", [
     (answer(revoked=True), "deny"), (answer("bob"), "deny"), (answer(min_required_revision=2), "refetch"),
-    (pc.Unanswered("timeout"), "deny"), (pc.Response(500, b"", (), (), NOW), "deny"), (answer(_received=NOW + 1), "deny"),
+    (pc.Unanswered("timeout"), "deny"),
+    (pc.Response(status=500, body=b"", cache_control=(), age=(), requested_at_us=NOW, received_at_us=NOW), "deny"),
+    (answer(_received=NOW + 1), "deny"),
     ("not an answer", "deny"),
 ])  # fmt: skip
 def test_the_revocation_step_is_the_caller_rule(revocation: Any, outcome: str) -> None:
@@ -989,7 +993,8 @@ def test_a_presenter_field_beyond_the_bound_denies_at_bindings(presenter: ap.Pre
 
 @pytest.mark.parametrize("received", [None, 1.5, "now"])
 def test_a_revocation_answer_with_no_integer_receipt_time_denies_and_never_raises(received: Any) -> None:
-    response = pc.Response(200, GOOD.body, (), (), received)
+    response = pc.Response(status=200, body=GOOD.body, cache_control=(), age=(), requested_at_us=NOW,
+                           received_at_us=received)
     assert got(check(raw_of(body()), revocation=response)) == ("deny", "revocation")
 
 
