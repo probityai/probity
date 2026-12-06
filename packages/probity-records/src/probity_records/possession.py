@@ -58,6 +58,7 @@ from .core import (
 from .grants import micros
 from .identity import b64url, has_private_member, jwk_thumbprint, unb64url
 from .identity import public_jwk as jwk_bytes
+from .server_nonce import ReplicaNonce
 
 CNF_METHODS = ("jkt", "x5t#S256")
 DPOP_TYP = "dpop+jwt"
@@ -128,12 +129,14 @@ def cnf_for_certificate(der: bytes) -> dict[str, str]:
 @dataclass(frozen=True)
 class DpopProof:
     """A DPoP proof that passed every RFC 9449 section 4.3 check. It stays single-use: ``proof_key`` names it,
-    and ``replay_exp`` is the last second at which it could still pass the freshness check."""
+    and ``replay_exp`` is the last second at which it could still pass the freshness check. ``nonce_issued`` is the
+    second the server nonce it carried was issued, None when the verifier required no server nonce."""
 
     jkt: str
     jti: str
     iat: int
     replay_exp: int
+    nonce_issued: int | None = None
 
 
 def _segment_json(segment: str) -> Any:
@@ -300,7 +303,7 @@ def _int_claim(value: Any) -> bool:
 
 
 def _claims_problem(p: Any, method: str, url: str, now: int, skew: int, access_token: str | None,
-                    content: bytes, require_content_binding: bool) -> str | None:
+                    content: bytes, require_content_binding: bool, nonce: ReplicaNonce | None) -> str | None:
     if not isinstance(p, dict):
         return "dpop_malformed"
     if p.get("htm") != method:
@@ -326,6 +329,10 @@ def _claims_problem(p: Any, method: str, url: str, now: int, skew: int, access_t
         return "dpop_iat_future"
     if not _jti_ok(p.get("jti")):
         return "dpop_jti_invalid"
+    if nonce is not None:  # RFC 9449 section 4.3 item 10: only when the server provided a nonce
+        problem = nonce.problem(p.get("nonce"), now)
+        if problem:
+            return problem
     digest = p.get(CONTENT_DIGEST_CLAIM)
     if digest is None:
         return "dpop_content_unbound" if require_content_binding else None
@@ -335,13 +342,16 @@ def _claims_problem(p: Any, method: str, url: str, now: int, skew: int, access_t
 
 
 def check_dpop(proof: str, method: str, url: str, at: str, *, expected_jkt: str, access_token: str | None,
-               content: bytes = b"", skew: int = DEFAULT_SKEW,
-               require_content_binding: bool = True) -> tuple[DpopProof | None, str]:
+               content: bytes = b"", skew: int = DEFAULT_SKEW, require_content_binding: bool = True,
+               nonce: ReplicaNonce | None = None) -> tuple[DpopProof | None, str]:
     """Every RFC 9449 section 4.3 check of one proof that needs no memory of earlier proofs.
 
     ``url`` is the verifier's own external URL for the request, never one built from the client's Host
     header. ``expected_jkt`` comes from issuer-signed content (the grant's ``cnf``, the token's ``cnf``),
-    never from the proof. Returns the proof or the refusal code."""
+    never from the proof. With a ``nonce`` checker the proof's ``nonce`` claim must be a server nonce this replica
+    issued within its life (section 4.3 item 10, ``ReplicaNonce.problem``), and the proof is remembered only until
+    that life ends; without one a ``nonce`` claim is not read, because the server provided none. The configuration
+    decides which, never the request. Returns the proof or the refusal code."""
     if not isinstance(proof, str) or not proof.isascii():  # a request header is ASCII; the signing input is built from it
         return None, "dpop_malformed"
     if len(proof) > MAX_PROOF_BYTES:
@@ -364,17 +374,23 @@ def check_dpop(proof: str, method: str, url: str, at: str, *, expected_jkt: str,
     except ValueError as exc:
         return None, _segment_refusal(exc)
     now = micros(at) // 1_000_000  # whole seconds, by floor
-    problem = _claims_problem(claims, method, url, now, skew, access_token, content, require_content_binding)
+    problem = _claims_problem(claims, method, url, now, skew, access_token, content, require_content_binding, nonce)
     if problem:
         return None, problem
+    if nonce is None:
+        return DpopProof(jkt=expected_jkt, jti=claims["jti"], iat=claims["iat"],
+                         replay_exp=claims["iat"] + skew + REPLAY_GRACE), "ok"
+    issued = nonce.issued_at(claims["nonce"])
     return DpopProof(jkt=expected_jkt, jti=claims["jti"], iat=claims["iat"],
-                     replay_exp=claims["iat"] + skew + REPLAY_GRACE), "ok"
+                     replay_exp=min(claims["iat"] + skew, issued + nonce.life_s) + REPLAY_GRACE,
+                     nonce_issued=issued), "ok"
 
 
 def sign_dpop(key: Any, method: str, url: str, *, iat: int, jti: str, access_token: str | None = None,
-              content: bytes | None = b"") -> str:
+              content: bytes | None = b"", nonce: str | None = None) -> str:
     """A DPoP proof by ``key`` (EC P-256 or Ed25519, or a ``Signer``) for one request. ``content`` None leaves
-    the content digest claim out, which a verifier requiring content binding refuses."""
+    the content digest claim out, which a verifier requiring content binding refuses; ``nonce`` is the server nonce
+    the proof answers (RFC 9449 section 8), None for none."""
     if isinstance(key, Signer):
         key = key.key
     jwk = public_jwk(key)
@@ -384,6 +400,8 @@ def sign_dpop(key: Any, method: str, url: str, *, iat: int, jti: str, access_tok
         claims["ath"] = b64url(hashlib.sha256(access_token.encode("ascii")).digest())
     if content is not None:
         claims[CONTENT_DIGEST_CLAIM] = b64url(hashlib.sha256(content).digest())
+    if nonce is not None:
+        claims["nonce"] = nonce
     head = b64url(json.dumps({"alg": alg, "jwk": jwk, "typ": DPOP_TYP}, separators=(",", ":")).encode())
     body = b64url(json.dumps(claims, separators=(",", ":")).encode())
     signing_input = f"{head}.{body}".encode("ascii")
@@ -427,13 +445,14 @@ class CertificateProof:
 
 def check_possession(cnf: Mapping[str, str], *, method: str, url: str, at: str, access_token: str | None,
                      dpop: str | None = None, client_certificate: bytes | None = None, content: bytes = b"",
-                     skew: int = DEFAULT_SKEW,
-                     require_content_binding: bool = True) -> tuple[DpopProof | CertificateProof | None, str]:
+                     skew: int = DEFAULT_SKEW, require_content_binding: bool = True,
+                     nonce: ReplicaNonce | None = None) -> tuple[DpopProof | CertificateProof | None, str]:
     """Verify that one request proves possession of the key ``cnf`` names, by the method ``cnf`` names.
 
     ``cnf`` comes from issuer-signed content (the leaf grant, the agent token), never from the request. A ``jkt``
     needs a DPoP proof and ignores any client certificate; an ``x5t#S256`` needs the certificate and ignores any
-    DPoP header, so a proof by the other method never stands in. Returns the proof or the refusal code."""
+    DPoP header, so a proof by the other method never stands in. ``nonce`` is the server nonce checker a DPoP proof
+    is held to (``check_dpop``). Returns the proof or the refusal code."""
     problem = cnf_problem(cnf)
     if problem:
         return None, problem
@@ -441,7 +460,7 @@ def check_possession(cnf: Mapping[str, str], *, method: str, url: str, at: str, 
         if dpop is None:
             return None, "dpop_proof_missing"
         return check_dpop(dpop, method, url, at, expected_jkt=cnf["jkt"], access_token=access_token,
-                          content=content, skew=skew, require_content_binding=require_content_binding)
+                          content=content, skew=skew, require_content_binding=require_content_binding, nonce=nonce)
     reason = check_client_certificate(client_certificate, cnf["x5t#S256"], at)
     return (CertificateProof(cnf["x5t#S256"]), "ok") if reason == "ok" else (None, reason)
 

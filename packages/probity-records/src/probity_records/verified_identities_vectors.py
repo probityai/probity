@@ -3,7 +3,9 @@
 Each vector is ``{"id", "description", "tokens", "bundle", "at", "transport", "request", "expected"}``. ``tokens`` maps a
 role to a compact JWS; ``transport`` is a canonical identity string or null; ``request`` is null or
 ``{"method", "url", "contentB64", "dpop", "clientCertificateB64", "headers"}`` (absent values null; ``headers`` is the
-list of ``[name, value]`` header lines, where an agent stamp travels). ``expected`` is ``{"refused": code}`` or
+list of ``[name, value]`` header lines, where an agent stamp travels). A vector that configures the verifier carries
+``verifier``: ``{"nonce": {"keysB64", "server", "replica", "lifeS"}}`` is the server nonce checker the verifier holds
+(``server_nonce.ReplicaNonce``, its keys in base64); a vector without ``verifier`` is judged with none. ``expected`` is ``{"refused": code}`` or
 ``{"identities": [documents], "proof": proof | null, "stamp": {"nonce", "expires"} | null}``, where ``proof`` is
 ``possession_record`` of the proof and, for a DPoP proof, its single-use ``key`` (``proof_key(jkt, jti)``) and the
 last second ``expires`` (the proof's ``replay_exp``) a store must remember it: ``{"method": "dpop", "iat", "jkt",
@@ -46,6 +48,7 @@ from .possession import (
     public_jwk,
     sign_dpop,
 )
+from .server_nonce import ReplicaNonce
 from .stamp import (
     ALG,
     CONTENT_DIGEST_HEADER,
@@ -253,12 +256,43 @@ def request(*, dpop: str | None = None, cert: bytes | None = None, content: byte
 
 
 def _proof(access: str, *, key: Ed25519PrivateKey = HOLDER_KEY, url: str = URL, jti: str = "dpop-0001",
-           iat: int = NOW) -> str:
+           iat: int = NOW, nonce: Any = None) -> str:
     """A DPoP proof, re-signed with the claims segment shaped as in ``_segment``."""
-    head, body, _ = sign_dpop(key, "POST", url, iat=iat, jti=jti, access_token=access, content=BODY).split(".")
+    head, body, _ = sign_dpop(key, "POST", url, iat=iat, jti=jti, access_token=access, content=BODY,
+                              nonce=nonce).split(".")
     claims = json.loads(unb64url(body))
     shaped = _segment(claims, sort_keys=False)
     return f"{head}.{shaped}.{b64url(key.sign(f'{head}.{shaped}'.encode('ascii')))}"
+
+
+#: The deployment's server nonce keys: the current one, the one it replaced, and one the deployment never held.
+NONCE_KEY, OLD_NONCE_KEY, ROGUE_NONCE_KEY = bytes([0x4E]) * 32, bytes([0x4F]) * 32, bytes([0x52]) * 32
+NONCE_SERVER, NONCE_REPLICA = "gw", "gw-a-2"
+
+
+def nonce_verifier(keys: tuple[bytes, ...] = (NONCE_KEY,), server: str = NONCE_SERVER, replica: str = NONCE_REPLICA,
+                   life_s: int = 15) -> dict[str, Any]:  # fmt: skip
+    """The ``verifier`` member of a vector whose verifier holds a server nonce checker."""
+    return {"nonce": {"keysB64": [base64.b64encode(k).decode() for k in keys], "server": server, "replica": replica,
+                      "lifeS": life_s}}  # fmt: skip
+
+
+def replica_nonce(verifier: dict[str, Any] | None) -> ReplicaNonce | None:
+    """The server nonce checker a vector's ``verifier`` describes, None when it describes none."""
+    if not verifier or "nonce" not in verifier:
+        return None
+    n = verifier["nonce"]
+    return ReplicaNonce(tuple(unb64(k) for k in n["keysB64"]), n["server"], n["replica"], n["lifeS"])
+
+
+def issued_nonce(at: int, *, key: bytes = NONCE_KEY, server: str = NONCE_SERVER, replica: str = NONCE_REPLICA) -> str:
+    return ReplicaNonce((key,), server, replica).issue(at)
+
+
+def _respell(nonce: str, part: int, text: str) -> str:
+    parts = nonce.split(".")
+    parts[part] = text
+    return ".".join(parts)
 
 
 TRANSPORT = CanonicalIdentity(kind="transport", service=Ref("service", ENV, "spiffe://mesh.example.org", "billing-gw"))
@@ -277,8 +311,18 @@ def _cases() -> list[tuple[str, str, dict[str, Any]]]:
     sub_act = {"sub": "agent-refunds", "act": {"sub": "orchestrator"}}
 
     def c(tokens: dict, **kw: Any) -> dict[str, Any]:
-        return {"tokens": tokens, "bundle": kw.get("bundle", bundle(kw.get("profile", "basic"))), "at": kw.get("at", AT),
+        case = {"tokens": tokens, "bundle": kw.get("bundle", bundle(kw.get("profile", "basic"))), "at": kw.get("at", AT),
                 "transport": kw.get("transport"), "request": kw.get("request")}  # fmt: skip
+        if "verifier" in kw:
+            case["verifier"] = kw["verifier"]
+        return case
+
+    def nonced(nonce: Any, verifier: dict[str, Any] | None = None) -> dict[str, Any]:
+        """A key-bound agent token and its DPoP proof carrying ``nonce``, judged by a verifier with a nonce checker."""
+        return c({"user": user, "agent": bound}, request=request(dpop=_proof(bound, nonce=nonce)),
+                 verifier=nonce_verifier() if verifier is None else verifier)  # fmt: skip
+
+    fresh = issued_nonce(NOW - 3)
 
     return [
         ("VI1", "an agent acts for a user: kind agent, the act claim's digest", c({"user": user, "agent": agent})),
@@ -363,6 +407,31 @@ def _cases() -> list[tuple[str, str, dict[str, Any]]]:
                                              request=request(dpop=_proof(bound, key=OTHER_HOLDER)))),
         ("VR25", "a certificate-bound agent token with no certificate",
          c({"user": user, "agent": cert_bound}, request=request())),
+        # --- the server nonce (RFC 9449 section 8): accepted, and refused ---
+        ("VN1", "a DPoP proof carrying a nonce this replica issued 3 s ago: remembered only until the nonce life ends",
+         nonced(fresh)),
+        ("VN2", "a verifier that provides no nonce does not read a proof's nonce claim (RFC 9449 section 4.3)",
+         c({"user": user, "agent": bound}, request=request(dpop=_proof(bound, nonce="anything at all")))),
+        ("VN3", "a verifier that provides a nonce refuses a proof without one", nonced(None)),
+        ("VN4", "a nonce of three parts (no server name) is malformed", nonced(fresh.split(".", 1)[1])),
+        ("VN5", "the issued second spelled with a leading zero is a second spelling of one nonce, refused",
+         nonced(_respell(fresh, 2, "0" + fresh.split(".")[2]))),
+        ("VN6", "a tag in padded base64url is not the one spelling of the tag", nonced(fresh + "==")),
+        ("VN7", "a nonce whose tag verifies under no key the deployment holds is forged",
+         nonced(issued_nonce(NOW - 3, key=ROGUE_NONCE_KEY))),
+        ("VN8", "a nonce the token endpoint issued under the shared key is refused at the resource server",
+         nonced(issued_nonce(NOW - 3, server="sts"))),
+        ("VN9", "a nonce issued by another replica of this server: replay across replicas needs no shared store",
+         nonced(issued_nonce(NOW - 3, replica="gw-b-1"))),
+        ("VN10", "a nonce this replica issued before it restarted names its previous incarnation",
+         nonced(issued_nonce(NOW - 3, replica="gw-a-1"))),
+        ("VN11", "a nonce dated after the verifier's time", nonced(issued_nonce(NOW + 1))),
+        ("VN12", "a nonce exactly its life old is stale", nonced(issued_nonce(NOW - 15))),
+        ("VN13", "during key rotation a nonce issued under the previous key is still accepted",
+         nonced(issued_nonce(NOW - 3, key=OLD_NONCE_KEY), nonce_verifier(keys=(NONCE_KEY, OLD_NONCE_KEY)))),
+        ("VN14", "once rotation ends a nonce issued under the previous key is forged",
+         nonced(issued_nonce(NOW - 3, key=OLD_NONCE_KEY))),
+        ("VN15", "a nonce claim that is a number, not a string, is malformed", nonced(7)),
         # --- refused: the stamp ---
         ("VS1", "a stamp beside the tokens it replaces", c({"agent": agent}, request=request(headers=stamp()))),
         ("VS2", "a forged stamp: the signature bytes changed", c({}, request=request(headers=replace(
@@ -458,7 +527,8 @@ def judge(case: dict[str, Any]) -> dict[str, Any]:
         headers=tuple((name, value) for name, value in raw["headers"]))
     transport = None if case["transport"] is None else CanonicalIdentity.parse(case["transport"])
     try:
-        found = verify_request(case["tokens"], case["bundle"], case["at"], transport, request=facts)
+        found = verify_request(case["tokens"], case["bundle"], case["at"], transport, request=facts,
+                               nonce=replica_nonce(case.get("verifier")))  # fmt: skip
     except VerifiedIdentitiesRefused as exc:
         return {"refused": exc.code}
     return {"identities": [i.document() for i in found.identities], "proof": proof_document(found.proof),
@@ -502,6 +572,11 @@ EXPECTED_REFUSALS = {
     "VS31": "stamp_header_invalid", "VS32": "principal_role_not_configured", "VS33": "stamp_malformed",
     "VS34": "stamp_malformed", "VB1": "trust_bundle_malformed",
     "VB2": "trust_bundle_malformed",
+    "VN3": "possession_nonce_missing", "VN4": "possession_nonce_malformed", "VN5": "possession_nonce_malformed",
+    "VN6": "possession_nonce_malformed", "VN7": "possession_nonce_forged", "VN8": "possession_nonce_other_server",
+    "VN9": "possession_nonce_other_replica", "VN10": "possession_nonce_other_replica",
+    "VN11": "possession_nonce_future", "VN12": "possession_nonce_stale", "VN14": "possession_nonce_forged",
+    "VN15": "possession_nonce_malformed",
 }
 
 

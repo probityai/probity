@@ -3357,6 +3357,48 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_iat_outside_skew"
   },
   {
+   "code": "possession_nonce_forged",
+   "check": "possession.nonce",
+   "meaning": "the server nonce's tag verifies under no key the deployment holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_forged"
+  },
+  {
+   "code": "possession_nonce_future",
+   "check": "possession.nonce",
+   "meaning": "the server nonce is dated after the verifier's time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_future"
+  },
+  {
+   "code": "possession_nonce_malformed",
+   "check": "possession.nonce",
+   "meaning": "the proof's server nonce is not the one spelling of a nonce: four dot-separated parts, two names, the issued second with no leading zero, and the canonical base64url of a 16-byte tag",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_malformed"
+  },
+  {
+   "code": "possession_nonce_missing",
+   "check": "possession.nonce",
+   "meaning": "the verifier provides a server nonce and the proof carries none",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_missing"
+  },
+  {
+   "code": "possession_nonce_other_replica",
+   "check": "possession.nonce",
+   "meaning": "the server nonce was issued by another replica, or by this replica before it restarted",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_other_replica"
+  },
+  {
+   "code": "possession_nonce_other_server",
+   "check": "possession.nonce",
+   "meaning": "the server nonce was issued by another server, which RFC 9449 section 9 says it is accepted only by",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_other_server"
+  },
+  {
+   "code": "possession_nonce_stale",
+   "check": "possession.nonce",
+   "meaning": "the server nonce is older than its life",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_stale"
+  },
+  {
    "code": "possession_not_the_grant_key",
    "check": "possession.proof",
    "meaning": "the recorded proof of possession is by a key other than the grant's",

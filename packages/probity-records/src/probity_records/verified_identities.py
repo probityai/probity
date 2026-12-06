@@ -50,6 +50,7 @@ from .identity import (
     unb64url,
 )
 from .possession import CertificateProof, DpopProof, check_possession
+from .server_nonce import ReplicaNonce
 from .stamp import (
     StampRefused,
     VerifiedStamp,
@@ -344,8 +345,8 @@ def _actors(act: Any) -> list[Mapping[str, Any]]:
     return out
 
 
-def _possession(tokens: list[_Token], request: RequestFacts | None,
-                at: str) -> DpopProof | CertificateProof | None:  # fmt: skip
+def _possession(tokens: list[_Token], request: RequestFacts | None, at: str,
+                nonce: ReplicaNonce | None) -> DpopProof | CertificateProof | None:  # fmt: skip
     """The proof that the presenter holds the key every key-bound token names; None when no token is key-bound."""
     bound = [t for t in tokens if "cnf" in t.claims]
     if not bound:
@@ -360,7 +361,7 @@ def _possession(tokens: list[_Token], request: RequestFacts | None,
     presented = min(bound, key=lambda t: ("agent", "user", "sponsor").index(t.role))
     proof, reason = check_possession(cnf, method=facts.method, url=facts.url, at=at, access_token=presented.raw,
                                      dpop=facts.dpop, client_certificate=facts.client_certificate,
-                                     content=facts.content or b"")  # fmt: skip
+                                     content=facts.content or b"", nonce=nonce)  # fmt: skip
     if proof is None:
         raise _refuse(reason, "the key-bound credential is not proven held for this request")
     return proof
@@ -415,13 +416,14 @@ def _environment(identity: CanonicalIdentity, bundle: TrustBundle) -> None:
 
 
 def verify_request(tokens: Mapping[str, str], bundle: TrustBundle | Mapping[str, Any], at: str,
-                   transport: CanonicalIdentity | None = None, *,
-                   request: RequestFacts | None = None) -> VerifiedRequest:  # fmt: skip
+                   transport: CanonicalIdentity | None = None, *, request: RequestFacts | None = None,
+                   nonce: ReplicaNonce | None = None) -> VerifiedRequest:  # fmt: skip
     """The identities of one request and the single-use values it presented; VerifiedIdentitiesRefused otherwise.
 
     ``tokens`` maps a role (``user``, ``agent``, ``sponsor``) to the compact JWS presented for it; an agent stamp is
     read from ``request.headers`` instead. ``at`` is the verifier's time (ISO 8601). ``transport`` is the identity a terminating TLS layer verified for the
-    peer under a trust root it pins; it is never read from the request."""
+    peer under a trust root it pins; it is never read from the request. ``nonce`` is this verifier's server nonce
+    checker: with one, a proof of possession must carry a nonce it issued (``possession.check_dpop``)."""
     trust = bundle if isinstance(bundle, TrustBundle) else TrustBundle.parse(bundle)
     if transport is not None and (not isinstance(transport, CanonicalIdentity) or transport.kind != "transport"):
         raise TypeError("transport is a CanonicalIdentity of kind transport")
@@ -453,7 +455,7 @@ def verify_request(tokens: Mapping[str, str], bundle: TrustBundle | Mapping[str,
             identity = _identity_from_tokens(found, trust)
         except IdentityStringError as exc:
             raise _refuse(exc.code, str(exc).removeprefix(exc.code + ": ")) from exc
-        proof = _possession([found[r] for r in TOKEN_ROLES if r in found], request, at)
+        proof = _possession([found[r] for r in TOKEN_ROLES if r in found], request, at, nonce)
     _environment(identity, trust)
     try:
         identity.check(trust.profile)
