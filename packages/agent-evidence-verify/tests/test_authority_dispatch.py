@@ -969,6 +969,10 @@ def test_the_unaltered_suite_passes_and_counts_every_envelope(capsys):
 @pytest.mark.parametrize("which", sorted(UNNAMED))
 def test_an_altered_envelope_no_record_names_fails_the_run(suite, capsys, which, alteration):
     qhash = _alter(suite, UNNAMED[which], ALTERATIONS[alteration])
+    code, out = _run_suite(suite, capsys)
+    assert code == 1, out
+    assert out.startswith("8 of 8 records agree; 15 envelopes checked, 1 failed,")
+    assert f"FAIL portable-proofs.json: envelope {UNNAMED[which]} ({qhash}) fails its checks" in out
     report = _report(suite)
     # Every record still agrees: the failure is the envelope's own, reported against its file.
     assert report["counts"]["agreeing"] == 8
@@ -976,10 +980,6 @@ def test_an_altered_envelope_no_record_names_fails_the_run(suite, capsys, which,
     named = [p for p in report["problems"] if qhash in p]
     assert named and named[0].startswith(
         f"portable-proofs.json: envelope {UNNAMED[which]} ({qhash}) fails its checks: "), named
-    code, out = _run_suite(suite, capsys)
-    assert code == 1, out
-    assert out.startswith("8 of 8 records agree; 15 envelopes checked, 1 failed,")
-    assert f"FAIL portable-proofs.json: envelope {UNNAMED[which]} ({qhash}) fails its checks" in out
 
 
 @pytest.mark.parametrize("alteration", sorted(ALTERATIONS))
