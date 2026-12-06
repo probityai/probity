@@ -122,6 +122,9 @@ def test_the_proof_and_the_stamp_nonce_are_returned_for_a_store_to_spend() -> No
         "iat": NOW,
         "jkt": holder,
         "jti": "dpop-0001",
+        "binding": "dpop-content-digest",
+        "checked": NOW,
+        "freshness": "clock",
         "key": proof_key(holder, "dpop-0001"),
         "expires": NOW + DEFAULT_SKEW + REPLAY_GRACE,
     }
@@ -161,6 +164,7 @@ def test_a_certificate_proof_names_the_confirmed_thumbprint_and_has_nothing_to_s
     assert _proof_of("VI11") == {
         "method": "mtls",
         "x5t#S256": cnf_for_certificate(certificate())["x5t#S256"],
+        "binding": "mtls",
     }
 
 

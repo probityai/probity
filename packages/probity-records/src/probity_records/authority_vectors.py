@@ -10,7 +10,7 @@ the same decision, reason and problems in the same order.
 The trust document is ``{"recordSigners": [PEM], "grantRootKeyIds": [id], "quorumPolicies": {id: policy},
 "revocations": {"rootKeyIds": [id], "lists": [signed list]} (absent: none pinned), "waiveRevocation": bool,
 "possessionSkewSeconds": int}``. ``waiveRevocation`` is a JSON boolean and ``possessionSkewSeconds`` a whole number of
-seconds, 0 or more: a reader that finds anything else (a text ``"false"``, a ``0``, a ``true`` skew) refuses the trust
+seconds, 0 to 2**53 - 1: a reader that finds anything else (a text ``"false"``, a ``0``, a ``true`` skew) refuses the trust
 document rather than reading its truthiness, because a value that only looks like a waiver must never waive. Every chain these vectors pin has a head issued at or after the record's ``at``,
 except the cases that test exactly that.
 

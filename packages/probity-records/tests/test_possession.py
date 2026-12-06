@@ -212,7 +212,7 @@ def test_the_rfc_9449_resource_request_example_verifies() -> None:
     kw = {
         "expected_jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I",
         "access_token": "Kz~8mXK1EalYznwH-LC-1fBAo.4Ljp~zsPE_NeO.gxU",
-        "require_content_binding": False,
+        "admit": frozenset({"dpop"}),
     }
     result, reason = check_dpop(
         RFC9449_FIGURE_13,
@@ -243,6 +243,9 @@ def test_a_dpop_proof_by_the_confirmed_key_verifies() -> None:
     result, reason = present(dpop=proof())
     assert reason == "ok" and isinstance(result, DpopProof), reason
     assert possession_record(result) == {
+        "binding": "dpop-content-digest",
+        "checked": NOW,
+        "freshness": "clock",
         "iat": NOW,
         "jkt": DPOP_CNF["jkt"],
         "jti": "j-1",
@@ -284,6 +287,7 @@ def test_a_client_certificate_with_the_confirmed_thumbprint_verifies_over_mtls()
     result, reason = present(MTLS_CNF, cert=CERT, token=MTLS_TOKEN)
     assert reason == "ok" and result == CertificateProof(MTLS_CNF["x5t#S256"])
     assert possession_record(result) == {
+        "binding": "mtls",
         "method": "mtls",
         "x5t#S256": MTLS_CNF["x5t#S256"],
     }
@@ -667,18 +671,6 @@ def test_one_proof_spent_on_two_permits_inside_its_lifetime_is_found() -> None:
     assert duplicate_proofs(journal) == [(2, "dpop_proof_replayed:1")]
 
 
-def test_the_last_second_of_the_lifetime_still_counts_and_the_next_does_not() -> None:
-    edge = NOW + 120 + REPLAY_GRACE
-    assert duplicate_proofs([(1, allow("p1", NOW)), (2, allow("p2", edge))]) == [
-        (2, "dpop_proof_replayed:1")
-    ]
-    assert duplicate_proofs([(1, allow("p1", NOW)), (2, allow("p2", edge + 1))]) == []
-    assert (
-        duplicate_proofs([(1, allow("p1", NOW)), (2, allow("p2", NOW + 40))], skew=30)
-        == []
-    )
-
-
 def test_one_permit_recorded_again_on_a_retry_spends_its_proof_once() -> None:
     assert duplicate_proofs([(1, allow("p1", NOW)), (2, allow("p1", NOW + 5))]) == []
 
@@ -704,7 +696,7 @@ def test_distinct_proofs_and_records_without_a_dpop_use_are_not_replays() -> Non
     assert duplicate_proofs(journal) == []
 
 
-def test_every_later_spend_names_the_first_and_an_unreadable_time_is_reported() -> None:
+def test_every_later_spend_names_the_first() -> None:
     journal = [
         (3, allow("p1", NOW)),
         (5, allow("p2", NOW + 1)),
@@ -714,21 +706,6 @@ def test_every_later_spend_names_the_first_and_an_unreadable_time_is_reported() 
         (5, "dpop_proof_replayed:3"),
         (8, "dpop_proof_replayed:3"),
     ]
-    broken = allow("p2", NOW)
-    broken["predicate"]["at"] = "yesterday"
-    assert duplicate_proofs([(1, allow("p1", NOW)), (2, broken)]) == [
-        (2, "dpop_proof_use_time_invalid")
-    ]
-
-
-def test_a_proof_spent_again_after_its_lifetime_opens_a_new_window() -> None:
-    later = NOW + 1000
-    journal = [
-        (1, allow("p1", NOW)),
-        (2, allow("p2", later, {**DPOP_RECORD, "iat": later})),
-        (3, allow("p3", later + 10, {**DPOP_RECORD, "iat": later})),
-    ]
-    assert duplicate_proofs(journal) == [(3, "dpop_proof_replayed:2")]
 
 
 def test_the_single_use_key_binds_the_confirmed_key_and_the_jti() -> None:

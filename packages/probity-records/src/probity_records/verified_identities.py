@@ -22,7 +22,8 @@ for stamps and never used to find one. A header that names a key (``jku``, ``jwk
 implements none of.
 
 A token the identity provider bound to a key (RFC 7800 ``cnf``) is accepted only with a proof of possession for this
-request (``possession.check_possession``): a DPoP proof for this method and URL, or the client certificate, so the
+request (``possession.check_possession``): a DPoP proof or a ``pop`` RFC 9421 message signature for this method and
+URL, or the client certificate, so the
 token cannot be replayed on another route. This function remembers nothing; ``verify_request`` returns the proof and
 the stamp's ``nonce`` and ``expires`` so a service that keeps state spends them once.
 
@@ -49,7 +50,14 @@ from .identity import (
     public_jwk,
     unb64url,
 )
-from .possession import CertificateProof, DpopProof, check_possession
+from .possession import (
+    ARGUMENTS_BOUND,
+    CertificateProof,
+    DpopProof,
+    MessageSignatureProof,
+    check_possession,
+)
+from .server_nonce import ReplicaNonce
 from .stamp import (
     StampRefused,
     VerifiedStamp,
@@ -233,7 +241,7 @@ class RequestFacts:
     """What the service itself knows about the request: its method, its own external URL for the route (never one
     built from the client's Host header), the body bytes (None for no body), the possession proof presented (the
     DPoP proof header, or the DER client certificate the TLS layer verified), and the request's header lines as
-    (name, value) pairs, one per line received, from which an agent stamp is read."""
+    (name, value) pairs, one per line received, from which an agent stamp or a ``pop`` message signature is read."""
 
     method: str
     url: str
@@ -249,7 +257,7 @@ class VerifiedRequest:
     stamp's ``nonce`` until its ``expires``."""
 
     identities: tuple[CanonicalIdentity, ...]
-    proof: DpopProof | CertificateProof | None
+    proof: DpopProof | MessageSignatureProof | CertificateProof | None
     stamp: VerifiedStamp | None
 
 
@@ -344,8 +352,9 @@ def _actors(act: Any) -> list[Mapping[str, Any]]:
     return out
 
 
-def _possession(tokens: list[_Token], request: RequestFacts | None,
-                at: str) -> DpopProof | CertificateProof | None:  # fmt: skip
+def _possession(tokens: list[_Token], request: RequestFacts | None, at: str, nonce: ReplicaNonce | None,
+                holder_jwk: Mapping[str, Any] | None,
+                admit: frozenset[str] = ARGUMENTS_BOUND) -> DpopProof | MessageSignatureProof | CertificateProof | None:
     """The proof that the presenter holds the key every key-bound token names; None when no token is key-bound."""
     bound = [t for t in tokens if "cnf" in t.claims]
     if not bound:
@@ -360,7 +369,8 @@ def _possession(tokens: list[_Token], request: RequestFacts | None,
     presented = min(bound, key=lambda t: ("agent", "user", "sponsor").index(t.role))
     proof, reason = check_possession(cnf, method=facts.method, url=facts.url, at=at, access_token=presented.raw,
                                      dpop=facts.dpop, client_certificate=facts.client_certificate,
-                                     content=facts.content or b"")  # fmt: skip
+                                     content=facts.content or b"", nonce=nonce, signature_headers=facts.headers,
+                                     signature_jwk=holder_jwk, admit=admit)  # fmt: skip
     if proof is None:
         raise _refuse(reason, "the key-bound credential is not proven held for this request")
     return proof
@@ -415,13 +425,19 @@ def _environment(identity: CanonicalIdentity, bundle: TrustBundle) -> None:
 
 
 def verify_request(tokens: Mapping[str, str], bundle: TrustBundle | Mapping[str, Any], at: str,
-                   transport: CanonicalIdentity | None = None, *,
-                   request: RequestFacts | None = None) -> VerifiedRequest:  # fmt: skip
+                   transport: CanonicalIdentity | None = None, *, request: RequestFacts | None = None,
+                   nonce: ReplicaNonce | None = None,
+                   holder_jwk: Mapping[str, Any] | None = None,
+                   admit: frozenset[str] = ARGUMENTS_BOUND) -> VerifiedRequest:  # fmt: skip
     """The identities of one request and the single-use values it presented; VerifiedIdentitiesRefused otherwise.
 
     ``tokens`` maps a role (``user``, ``agent``, ``sponsor``) to the compact JWS presented for it; an agent stamp is
     read from ``request.headers`` instead. ``at`` is the verifier's time (ISO 8601). ``transport`` is the identity a terminating TLS layer verified for the
-    peer under a trust root it pins; it is never read from the request."""
+    peer under a trust root it pins; it is never read from the request. ``nonce`` is this verifier's server nonce
+    checker: with one, a proof of possession must carry a nonce it issued (``possession.check_dpop``). ``holder_jwk`` is
+    the public JWK of the key a key-bound token confirms, as this verifier holds it (the agent's registered key): a
+    ``pop`` message signature (``possession.check_message_signature``) is checked with it once its thumbprint is the
+    token's ``cnf.jkt``, never with a key the request names."""
     trust = bundle if isinstance(bundle, TrustBundle) else TrustBundle.parse(bundle)
     if transport is not None and (not isinstance(transport, CanonicalIdentity) or transport.kind != "transport"):
         raise TypeError("transport is a CanonicalIdentity of kind transport")
@@ -441,7 +457,7 @@ def verify_request(tokens: Mapping[str, str], bundle: TrustBundle | Mapping[str,
     except (TypeError, ValueError) as exc:
         raise TypeError("at is an ISO 8601 time") from exc
     stamp: VerifiedStamp | None = None
-    proof: DpopProof | CertificateProof | None = None
+    proof: DpopProof | MessageSignatureProof | CertificateProof | None = None
     if stamped is not None:
         if tokens:
             raise _refuse("identity_sources_mixed", "a stamp is presented alone, never beside the tokens it replaces")
@@ -453,7 +469,7 @@ def verify_request(tokens: Mapping[str, str], bundle: TrustBundle | Mapping[str,
             identity = _identity_from_tokens(found, trust)
         except IdentityStringError as exc:
             raise _refuse(exc.code, str(exc).removeprefix(exc.code + ": ")) from exc
-        proof = _possession([found[r] for r in TOKEN_ROLES if r in found], request, at)
+        proof = _possession([found[r] for r in TOKEN_ROLES if r in found], request, at, nonce, holder_jwk, admit)
     _environment(identity, trust)
     try:
         identity.check(trust.profile)

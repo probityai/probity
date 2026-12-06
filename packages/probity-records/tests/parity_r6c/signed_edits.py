@@ -262,6 +262,62 @@ def _signed_claim(token: str, name: str) -> Any:
         return None
 
 
+# --- the header lines of a pop message signature -------------------------------------------------------------------
+
+Headers = list[list[str]]  # [name, value] lines, as the vectors write a request's headers
+
+
+def _drop(*names: str) -> Callable[[Headers], Headers]:
+    return lambda h: [[n, v] for n, v in h if n.lower() not in names]
+
+
+def _value(name: str, value: str) -> Callable[[Headers], Headers]:
+    return lambda h: [[n, value if n.lower() == name else v] for n, v in h]
+
+
+def _twice(name: str, as_name: str | None = None) -> Callable[[Headers], Headers]:
+    return lambda h: [*h, *([as_name or n, v] for n, v in h if n.lower() == name)]
+
+
+def _relabel(h: Headers) -> Headers:
+    """The pop signature under another label: no Signature-Input or Signature line names ``pop`` any more."""
+    return [[n, "sig1=" + v[4:] if n.lower() in ("signature-input", "signature") and v.startswith("pop=") else v]
+            for n, v in h]
+
+
+#: Each edit of the header lines of a pop signature, named for the lines it leaves: a line given twice, a line that is
+#: no structured field, a member that is no signature, a field dropped, the label changed. They reach the checks
+#: check_message_signature makes before it looks at any key (httpsig_missing, httpsig_repeated, httpsig_malformed).
+HEADER_EDITS: dict[str, Callable[[Headers], Headers]] = {
+    "input-twice": _twice("signature-input"), "input-twice-lowercase": _twice("signature-input", "signature-input"),
+    "signature-twice": _twice("signature"), "content-digest-twice": _twice("content-digest"),
+    "authorization-twice": _twice("authorization"),
+    "input-unparseable": _value("signature-input", 'pop=("@method"'),
+    "signature-unparseable": _value("signature", "pop=:AAAA"),
+    "signature-text": _value("signature", 'pop="text"'), "signature-parameter": _value("signature", "pop=:AAAA:;a=1"),
+    "signature-dropped": _drop("signature"), "input-dropped": _drop("signature-input"),
+    "both-dropped": _drop("signature-input", "signature"), "content-digest-dropped": _drop("content-digest"),
+    "authorization-dropped": _drop("authorization"),
+    "content-digest-control-byte": lambda h: [[n, v + "\x01" if n.lower() == "content-digest" else v] for n, v in h],
+    "authorization-non-ascii": lambda h: [[n, v + "é" if n.lower() == "authorization" else v] for n, v in h],
+    "label-other": _relabel, "no-headers": lambda h: [],
+}  # fmt: skip
+
+
+def _carries_pop(headers: Any) -> bool:
+    return isinstance(headers, list) and any(n.lower() == "signature-input" and v.startswith("pop=") for n, v in headers)
+
+
+def _header_edits(row: Row) -> Iterator[tuple[str, Row]]:
+    request = row.get("request")
+    if request is None or not _carries_pop(request.get("headers")):
+        return
+    for name, edit in HEADER_EDITS.items():
+        r = copy.deepcopy(row)
+        r["request"]["headers"] = edit(r["request"]["headers"])
+        yield f"headers/{name}", r
+
+
 def request_edits(row: Row) -> Iterator[tuple[str, Row]]:
     """Every signed edit of one shared row, named ``<row id>/<family>/<edit>[/<role>]``."""
     for name, (roles, edit) in TOKEN_EDITS.items():
@@ -284,6 +340,8 @@ def request_edits(row: Row) -> Iterator[tuple[str, Row]]:
         yield f"{row['id']}/{name}", r
     for name, r in _cert_edits(row):
         yield f"{row['id']}/{name}", r
+    for name, r in _header_edits(row):
+        yield f"{row['id']}/{name}", r
 
 
 # --- the possession checks a request does not reach alone ----------------------------------------------------------
@@ -302,11 +360,34 @@ def possession_cases(rows: list[Row]) -> Iterator[tuple[str, dict[str, Any]]]:
             yield f"{row['id']}/possession/{name}", {"cnf": c, "request": request, "at": row["at"], "accessToken": token}
 
 
+def message_signature_cases(rows: list[Row]) -> Iterator[tuple[str, dict[str, Any]]]:
+    """check_message_signature itself over the request of every row that carries a pop signature, as presented and with
+    each header edit. check_possession calls it only for a request that carries the pop label, so the two
+    ``httpsig_missing`` branches (no Signature-Input or Signature line, no ``pop`` member in either) are reached only here."""
+    for row in rows:
+        request, agent = row.get("request"), row["tokens"].get("agent")
+        cnf = _signed_claim(agent, "cnf") if isinstance(agent, str) else None
+        if request is None or cnf is None or not _carries_pop(request.get("headers")):
+            continue
+        case = {"cnf": cnf, "method": request["method"], "url": request["url"], "contentB64": request["contentB64"],
+                "jwk": (row.get("verifier") or {}).get("holderJwk"), "at": row["at"], "accessToken": agent}  # fmt: skip
+        yield f"{row['id']}/message-signature/as-presented", {**case, "headers": copy.deepcopy(request["headers"])}
+        for name, edit in HEADER_EDITS.items():
+            yield f"{row['id']}/message-signature/{name}", {**case, "headers": edit(copy.deepcopy(request["headers"]))}
+
+
 def _record_variants(record: dict[str, Any], cnf: dict[str, Any]) -> Iterator[tuple[str, Any, Any]]:
     yield "as-recorded", record, cnf
     for member in record:
         yield f"drop-{member}", {k: x for k, x in record.items() if k != member}, cnf
     yield "extra-member", {**record, "extra": 1}, cnf
+    other = {"dpop": "mtls", "httpsig": "mtls", "mtls": "dpop-content-digest"}[record["method"]]  # another method's profile
+    for name, binding in (("binding-int", 5), ("binding-null", None), ("binding-list", ["mtls"]), ("binding-object", {}),
+                          ("binding-unknown", "no-such-profile"), ("binding-bearer", "bearer"),
+                          ("binding-other-method", other), ("binding-upper-case", str(record.get("binding", other)).upper()),
+                          ("binding-padded", str(record.get("binding", other)) + " "), ("binding-proto", "__proto__"),
+                          ("binding-to-string", "toString"), ("binding-constructor", "constructor")):  # fmt: skip
+        yield name, {**record, "binding": binding}, cnf
     for name, method in (("method-other", "jwt"), ("method-int", 1), ("method-list", ["dpop"]),
                          ("method-null", None), ("method-object", {"m": "dpop"})):  # fmt: skip
         yield name, {**record, "method": method}, cnf
@@ -343,10 +424,11 @@ def _authorize(n: int, record: Any, at: Any, permit: Any) -> list[Any]:
 
 
 def spent_cases(rows: list[Row]) -> Iterator[tuple[str, dict[str, Any]]]:
-    """duplicate_proofs over journals that spend each verified DPoP proof once, twice, late, and at no readable time."""
+    """duplicate_proofs over journals that spend each verified DPoP proof and pop signature once, twice, late, at no
+    readable time, and under a permit id that is no text."""
     for row in rows:
         proof = (row.get("expected") or {}).get("proof")
-        if not isinstance(proof, dict) or proof.get("method") != "dpop":
+        if not isinstance(proof, dict) or proof.get("method") not in ("dpop", "httpsig"):
             continue
         rec = {k: proof[k] for k in ("iat", "jkt", "jti", "method")}
         live, late = row["at"], datetime.fromtimestamp(proof["expires"] + 1, UTC).isoformat()
@@ -362,6 +444,14 @@ def spent_cases(rows: list[Row]) -> Iterator[tuple[str, dict[str, Any]]]:
             "time-unreadable-second": [_authorize(1, rec, live, "p1"), _authorize(2, rec, "yesterday", "p2")],
             "iat-bool": [_authorize(1, {**rec, "iat": True}, live, "p1"), _authorize(2, {**rec, "iat": True}, live, "p2")],
             "other-phase": [[1, {"predicate": {"phase": "observe", "authority": {"possession": rec}}}]],
+            # a permit id no comparison both readers make alike (a Python bool is an int, a TypeScript object an identity)
+            "permit-int": [_authorize(1, rec, live, 5)], "permit-bool": [_authorize(1, rec, live, True)],
+            "permit-float": [_authorize(1, rec, live, 1.5)], "permit-list": [_authorize(1, rec, live, ["p1"])],
+            "permit-object": [_authorize(1, rec, live, {"a": 1})],
+            "permit-after-valid": [_authorize(1, rec, live, "p1"), _authorize(2, rec, live, 5)],
+            "permit-spends-nothing": [_authorize(1, rec, live, 5), _authorize(2, rec, live, "p1"),
+                                      _authorize(3, rec, live, "p2")],
+            "permit-same-object-twice": [_authorize(1, rec, live, {"a": 1}), _authorize(2, rec, live, {"a": 1})],
         }
         for name, records in journals.items():
             yield f"{row['id']}/spent/{name}", {"records": records}

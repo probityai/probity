@@ -29,6 +29,7 @@ Issues = "https://github.com/probityai/probity/issues"
 [dependency-groups]
 dev = [
     "hypothesis>=6.170.14,<7",
+    "http-message-signatures==3.1.0",
     "mypy>=1.18,<2",
     "pytest>=9.2.0,<10",
     "ruff==0.17.3",

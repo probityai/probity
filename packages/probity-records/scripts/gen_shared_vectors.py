@@ -2,7 +2,10 @@
 
 Each journal case is ``{"id", "description", "journal": [line, ...], "checkpoint", "keys": [pem],
 "trust": {...}, "expected": {"verdict", "records", "verified", "failures", "checkpoint"}}``; the
-expected block is this package's own ``verify_journal`` result. ``identity.json`` holds the
+expected block is this package's own ``verify_journal`` result. A ``grants.json`` case also carries
+``possessionLabels``: the printed label of each authorize line's possession record (``possession_labels``). The
+possession record rows live in ``grants.json`` (GV31 to GV52), where a record is read in the journal that carries
+it, rather than in ``identity.json``, whose rows are principal blocks with no journal. ``identity.json`` holds the
 principal-level vectors of ``identity_vectors`` (autonomous blocks included), ``standing_grants.json`` its standing
 grant chains, ``identities.json`` journals whose records name the parties to a call (the strict profile, the parties
 a permit's later records name, the approver an allow counts), ``approvers.json`` journals whose approval two
@@ -87,7 +90,11 @@ from probity_records.identity_vectors import base as identity_base
 from probity_records.identity_vectors import second_approver as identity_second_approver
 from probity_records.identity_vectors import vectors as identity_vectors
 from probity_records.journal import GAP_TYPE, JOURNAL_SUBJECT, TORN_TAIL_TYPE
-from probity_records.possession import cnf_for_certificate, cnf_for_signer
+from probity_records.possession import (
+    cnf_for_certificate,
+    cnf_for_signer,
+    possession_label,
+)
 from probity_records.quorum import (
     DEPUTY_DOMAIN,
     VOTE_DOMAIN,
@@ -185,13 +192,19 @@ def grant_case(
     ctx: dict | None = None,
     possession: list[dict | None] | None = None,
     argsb64: Callable[[str], Any] | None = None,
+    after_us: list[int] | None = None,
 ) -> Journal:
     """One authorize and one intent record per call. Each allow carries the proof it rested on: by default a DPoP
     proof of its own by the leaf grant's key (``SUB``), else ``possession[n]``, where None leaves the member out.
     ``argsb64`` rewrites the ``argsB64`` member each allow carries, from the canonical spelling to the spelling the
-    gate signs: the vectors that pin the one strict reader of that member (a result of ``MISSING`` drops it)."""
-    j = Journal(directory, GATE, clock=recording_clock())
+    gate signs: the vectors that pin the one strict reader of that member (a result of ``MISSING`` drops it).
+    ``after_us[n]`` records call ``n`` that many microseconds after ``RECORDED_AT`` (never decreasing); by default
+    every record is written at ``RECORDED_AT``."""
+    clock = recording_clock()
+    j = Journal(directory, GATE, clock=clock)
     for n, args in enumerate(calls):
+        if after_us is not None:
+            clock.advance(from_datetime(RECORDED_AT) + after_us[n] * 1_000 - clock.now())
         pid = permit_id("p", f"c{n}", args_sha256(args))
         common = {
             "run_id": "r1",
@@ -426,6 +439,46 @@ CLIENT_CERT = b"probity-shared-vectors/client-certificate"
 def mtls_use() -> dict:
     """The possession record of mutual TLS with the certificate ``mtls_chain``'s grant confirms."""
     return {"method": "mtls", "x5t#S256": cnf_for_certificate(CLIENT_CERT)["x5t#S256"]}
+
+
+#: The whole second of the verifier's clock at ``RECORDED_AT``: the ``checked`` of a profile-named record whose online
+#: check ran when the case records it.
+CHECKED = int(RECORDED_AT.timestamp())
+
+
+def httpsig_use(jti: str, holder: Signer = SUB, *, ago: int = 0, checked: int = 0, drop: str | None = None) -> dict:
+    """The possession record of a pop message signature by ``holder`` (the leaf grant's cnf key by default), created
+    ``ago`` seconds before ``RECORDED_AT`` and checked ``checked`` seconds after it; ``drop`` leaves one member out."""
+    record = {
+        "checked": CHECKED + checked,
+        "iat": int(RECORDED_AT.timestamp()) - ago,
+        "jkt": cnf_for_signer(holder)["jkt"],
+        "jti": jti,
+        "method": "httpsig",
+        "binding": "httpsig-content-digest",
+        "freshness": "clock",
+    }
+    if drop is not None:
+        del record[drop]
+    return record
+
+
+def possession_labels(lines: list[str]) -> dict[str, str | None]:
+    """The printed label (``possession.possession_label``) of the possession record each authorize line carries, by
+    line number from 1; None for a record no reader admits. A second reader derives each word for word from the record
+    alone. A label names the profile the presenter used, never by itself that the arguments were bound: that is proved
+    only where the request body exists (the proof-level rows of ``verified_identities.json``)."""
+    labels: dict[str, str | None] = {}
+    for n, line in enumerate(lines, 1):
+        pred = json.loads(base64.b64decode(json.loads(line)["payload"]))["predicate"]
+        authority = pred.get("authority")
+        if pred.get("phase") != "authorize" or not isinstance(authority, dict) or "possession" not in authority:
+            continue
+        try:
+            labels[str(n)] = possession_label(authority["possession"])
+        except ValueError:
+            labels[str(n)] = None
+    return labels
 
 
 def mtls_chain() -> list[dict]:
@@ -3344,6 +3397,156 @@ def main(out: Path) -> None:
                 "an allow whose argsB64 is a number",
                 lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: 7),
             ),
+            (
+                "GV31",
+                "an allow whose possession record is a pop message signature by the leaf grant's key: held",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001")]),
+            ),
+            (
+                "GV32",
+                "one pop message signature spent by two permits inside its lifetime: a replay",
+                lambda d: grant_case(
+                    d,
+                    chain(),
+                    [usd, eur],
+                    possession=[httpsig_use("pop-client-0001"), httpsig_use("pop-client-0001")],
+                ),
+            ),
+            (
+                "GV33",
+                "a pop message signature record with no iat",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001", drop="iat")]),
+            ),
+            (
+                "GV34",
+                ("a pop message signature created an hour before the record's own time, outside the window its online "
+                "check admits"),
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001", ago=3600)]),
+            ),
+            (
+                "GV35",
+                "a DPoP proof made an hour before the record's own time, past the possession skew",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "iat": int(RECORDED_AT.timestamp()) - 3600}]
+                ),
+            ),
+            (
+                "GV36",
+                "a DPoP proof's jti used again as a pop signature's nonce by the same key: one single-use key, a replay",
+                lambda d: grant_case(
+                    d, chain(), [usd, eur], possession=[dpop_use("proof-1"), httpsig_use("proof-1")]
+                ),
+            ),
+            (
+                "GV37",
+                "an allow whose DPoP possession record names its binding profile and freshness: held",
+                lambda d: grant_case(
+                    d, chain(), [usd],
+                    possession=[{**dpop_use("proof-1"), "binding": "dpop-content-digest", "checked": CHECKED,
+                                "freshness": "server-nonce"}],
+                ),
+            ),
+            (
+                "GV38",
+                "a DPoP possession record naming its binding but not its freshness",
+                lambda d: grant_case(d, chain(), [usd], possession=[{**dpop_use("proof-1"), "binding": "dpop",
+                                                                         "checked": CHECKED}]),
+            ),
+            (
+                "GV39",
+                "a DPoP possession record naming the mtls binding, which a DPoP proof cannot carry",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "binding": "mtls", "checked": CHECKED,
+                                              "freshness": "clock"}]
+                ),
+            ),
+            (
+                "GV40",
+                "a pop signature possession record with no binding: an httpsig record has no earlier form, so it is refused",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001", drop="binding")]),
+            ),
+            (
+                "GV41",
+                "an mTLS possession record naming the mtls binding: held",
+                lambda d: grant_case(d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "mtls"}]),
+            ),
+            (
+                "GV42",
+                "a DPoP possession record naming a freshness no reader knows",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "binding": "dpop", "checked": CHECKED,
+                                              "freshness": "soon"}]
+                ),
+            ),
+            # A pop signature's record is held to the window its online check admits (possession.admit_window), read on
+            # the record's checked, the clock the check read: created - 5 s to created + 14 s. The journal's at orders
+            # the chain and dates nothing about a proof, so a held write never moves a verdict (GV45, GV49). The replay
+            # memory reads no clock: it finds every second spend of one proof by itself.
+            (
+                "GV44",
+                "one pop signature spent by two permits, recorded 1 s and 14 s after its created: a replay",
+                lambda d: grant_case(
+                    d, chain(), [usd, eur],
+                    possession=[httpsig_use("pop-client-0002", ago=1), httpsig_use("pop-client-0002", ago=1, checked=13)],
+                    after_us=[0, 13_000_000],
+                ),
+            ),
+            (
+                "GV45",
+                "an honest pop signature record whose journal at is held 60 s past its check (checked = created): held",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[httpsig_use("pop-client-0002")], after_us=[60_000_000]
+                ),
+            ),
+            (
+                "GV46",
+                ("a pop signature checked 15 s after its created, one second past the last its online check admits: "
+                "refused at the call site"),
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=15)]),
+            ),
+            (
+                "GV47",
+                ("a pop signature whose created is 5 s after the record's own time, as far ahead as the online check "
+                "admits: held"),
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=-5)]),
+            ),
+            (
+                "GV48",
+                "a pop signature whose created is 6 s after the record's own time: refused at the call site",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=-6)]),
+            ),
+            (
+                "GV49",
+                ("an honest DPoP record naming its profile whose journal at is held 600 s past its check, beyond the "
+                "auditor's 120 s skew: held"),
+                lambda d: grant_case(
+                    d, chain(), [usd],
+                    possession=[{**dpop_use("proof-1"), "binding": "dpop-content-digest", "checked": CHECKED,
+                                 "freshness": "clock"}],
+                    after_us=[600_000_000],
+                ),
+            ),
+            (
+                "GV50",
+                "an mTLS possession record naming the dpop binding, which a certificate proof cannot carry",
+                lambda d: grant_case(d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "dpop"}]),
+            ),
+            (
+                "GV51",
+                ("a pop signature possession record naming the dpop-content-digest binding, which a message "
+                "signature cannot carry"),
+                lambda d: grant_case(
+                    d, chain(), [usd],
+                    possession=[{**httpsig_use("pop-client-0001"), "binding": "dpop-content-digest"}],
+                ),
+            ),
+            (
+                "GV52",
+                "an mTLS possession record naming a freshness, which a certificate proof does not have",
+                lambda d: grant_case(
+                    d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "mtls", "freshness": "clock"}]
+                ),
+            ),
         ],
         "quorum": [
             (
@@ -3469,6 +3672,8 @@ def main(out: Path) -> None:
                     },
                 }
             )
+            if family == "grants":
+                out_rows[-1]["possessionLabels"] = possession_labels(lines)
         (out / f"{family}.json").write_text(
             json.dumps(out_rows, indent=2, sort_keys=True) + "\n"
         )

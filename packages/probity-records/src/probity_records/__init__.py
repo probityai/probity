@@ -109,6 +109,7 @@ from .revocation import (
                    sign_revocations,
                    verify_approval_live,
 )
+from .server_nonce import ReplicaNonce
 from .signing import (
                    AwsKmsKey,
                    DelegatedKey,
@@ -162,6 +163,7 @@ __all__ = [
                    "GcpKmsKey",
                    "Journal",
                    "QuorumResult",
+                   "ReplicaNonce",
                    "RevocationError",
                    "RevocationState",
                    "Signer",
