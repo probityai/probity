@@ -318,7 +318,8 @@ export function replicaNonceProblem(n: ReplicaNonce, nonce: J, now: bigint): str
   if (parts.length !== 4) return "possession_nonce_malformed";
   const [server, replica, issued, tagText] = parts;
   let tag: Buffer | null = null;
-  if (NONCE_TAG.test(tagText)) { const raw = Buffer.from(tagText, "base64url"); if (raw.length === 16 && b64u(raw) === tagText) tag = raw; }
+  // strictB64url: the one canonical base64url reader (server_nonce._canonical_tag reads through identity.unb64url).
+  if (NONCE_TAG.test(tagText)) { try { const raw = strictB64url(tagText); if (raw.length === 16) tag = raw; } catch { tag = null; } }
   if (!NONCE_NAME.test(server) || !NONCE_NAME.test(replica) || !NONCE_ISSUED.test(issued) || tag === null) return "possession_nonce_malformed";
   let verified = false;
   for (const key of n.keys) verified = timingSafeEqual(tag, nonceTag(key, server, replica, issued)) || verified;  // every key is tried
