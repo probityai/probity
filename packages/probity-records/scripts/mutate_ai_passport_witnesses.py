@@ -73,13 +73,13 @@ def w064_no_instant_the_grammar_admits_overflows() -> None:
     for text in ("0001-01-01T00:00:00+23:59", "0001-01-01T00:00:00Z", "9999-12-31T23:59:59.999999-23:59",
                  "9999-12-31T23:59:59.999999Z", "0001-01-01T00:00:00.000001+23:59", "9999-12-31T23:59:59Z"):
         assert isinstance(grants.micros(text), int), text
-    for text in ("0000-01-01T00:00:00Z", "2026-13-01T00:00:00Z", "2026-02-30T00:00:00Z", "2026-01-01T24:00:00Z",
+    for value in ("0000-01-01T00:00:00Z", "2026-13-01T00:00:00Z", "2026-02-30T00:00:00Z", "2026-01-01T24:00:00Z",
                  "2026-01-01T00:00:00+24:00", "2026-01-01", "x", 5, None):
         try:
-            grants.micros(text)
+            grants.micros(value)
         except ValueError:
             continue
-        raise AssertionError(f"{text!r} read as an instant")
+        raise AssertionError(f"{value!r} read as an instant")
 
 
 def w117_an_absent_answer_is_never_an_unresolved_identity() -> None:
@@ -100,13 +100,14 @@ def w145_an_unresolved_identity_is_read_from_an_object() -> None:
         assert passport_check.answer_of(body) is None, body
 
 
-_ANSWER = {"subject": None, "revoked": True, "revoked_scopes": [], "min_required_revision": 0, "state_version": 0,
+_ANSWER: dict[str, Any] = {"subject": None, "revoked": True, "revoked_scopes": [], "min_required_revision": 0, "state_version": 0,
            "evaluated_at": "2026-11-01T00:00:00Z", "reason": "unresolved_identity"}
 
 
 def w148_an_answer_holds_a_boolean_revoked() -> None:
     assert passport_check.answer_of(json.dumps(_ANSWER).encode()) is not None
-    for revoked in (1, 0, "true", "", None, [], [True], {}):
+    not_booleans: tuple[object, ...] = (1, 0, "true", "", None, [], [True], {})
+    for revoked in not_booleans:
         assert passport_check.answer_of(json.dumps({**_ANSWER, "revoked": revoked}).encode()) is None, revoked
 
 

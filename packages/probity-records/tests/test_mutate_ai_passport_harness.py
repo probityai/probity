@@ -17,6 +17,7 @@ import re
 import shutil
 import sys
 import tomllib
+from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
@@ -774,11 +775,19 @@ def test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant(
         assert expect in out and "MUTANT " not in out and "MUTANTS " not in out, out
 
 
-def _without(key: str) -> Any:
+def _without(key: str) -> Callable[[str], str]:
     return lambda text: re.sub(rf"^{key} = .*\n", "", text, flags=re.MULTILINE)
 
 
-MALFORMED = {
+def _first_before(edit: Callable[[str], str]) -> Callable[[str], str]:
+    """The registry text with ``edit`` applied to the hex of its first ``before`` digest."""
+    def spell(match: re.Match[str]) -> str:
+        return f'before = "{edit(match.group(1))}"'
+
+    return lambda text: re.sub(r'before = "([0-9a-f]+)"', spell, text, count=1)
+
+
+MALFORMED: dict[str, Callable[[str], str]] = {
     "bad-toml": lambda text: "equivalent = [",
     "another-table": lambda text: "x = 1\n",
     "unknown-key": lambda text: text + "extra = 1\n",
@@ -786,8 +795,8 @@ MALFORMED = {
     "missing-holder": _without("holder"),
     "wrong-type": lambda text: text.replace(f'reason = "{REASON}"', "reason = 5"),
     "unknown-class": lambda text: text.replace('class = "algebraic"', 'class = "magic"'),
-    "short-digest": lambda text: re.sub(r'before = "([0-9a-f]+)"', lambda m: f'before = "{m[1][:-1]}"', text, count=1),
-    "upper-case-digest": lambda text: re.sub(r'before = "([0-9a-f]+)"', lambda m: f'before = "{m[1].upper()}"', text, count=1),
+    "short-digest": _first_before(lambda digest: digest[:-1]),
+    "upper-case-digest": _first_before(str.upper),
     "empty-reason": lambda text: text.replace(f'reason = "{REASON}"', 'reason = ""'),
     "witness-not-a-name": lambda text: text.replace('witness = "w1_holds"', 'witness = "w1 holds"'),
     "duplicate-identity": lambda text: text + "\n" + text,
