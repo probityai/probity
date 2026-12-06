@@ -307,7 +307,7 @@ def decide(data: Any, payload: bytes, selected_limit: float | None = None) -> di
         raise RecordError("the record is not a JSON object")
     order = checks(selected_limit)
     contract = data.get("contractId")
-    state: dict[str, Any] = {}
+    state: dict[str, dict[str, Any]] = {}
 
     def shape() -> dict[str, Any]:
         if "shape" not in state:
@@ -577,7 +577,8 @@ def _granted(grant: dict[str, Any]) -> object:
     A member that is not a list of strings is returned as it is, so it equals no scope.
     """
     allowed, denied = grant.get("allowedActions"), grant.get("deniedActions", [])
-    if not all(isinstance(v, list) and all(isinstance(a, str) for a in v) for v in (allowed, denied)):
+    if not (isinstance(allowed, list) and isinstance(denied, list)
+            and all(isinstance(a, str) for a in [*allowed, *denied])):
         return {"allowedActions": allowed, "deniedActions": denied}
     return sorted(set(allowed) - set(denied))
 
