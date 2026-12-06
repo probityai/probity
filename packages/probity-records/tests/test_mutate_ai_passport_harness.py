@@ -464,7 +464,8 @@ def test_a_control_that_fails_in_one_worker_copy_only_stops_the_run_and_names_th
         monkeypatch.setattr(module, name, Path(f"src/tinypkg/{value}.py"))
     monkeypatch.setattr(module, "TESTS", ("tests/test_a.py", "tests/test_b.py"))
     monkeypatch.setattr(module, "MEMORY_CAP_BYTES", CAP)
-    _only(monkeypatch, module, [SPARE, SPARE, SPARE])
+    # Three distinct survivors of spare(): the harness refuses two mutants with one identity before any control runs.
+    _only(monkeypatch, module, [SPARE, ("a", "return x + 0", "return x * 1"), ("a", "return x + 0", "return 0 + x")])
     monkeypatch.chdir(project)
     assert module.main(["--jobs", "2"]) == 2
     out = capsys.readouterr().out
