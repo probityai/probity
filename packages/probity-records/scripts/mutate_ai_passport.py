@@ -713,17 +713,83 @@ def entry_digest(entry: dict[str, Any]) -> str:
     return hashlib.sha256(text.encode("ascii")).hexdigest()
 
 
+def ast_fields() -> dict[str, tuple[str, ...]]:
+    """The field names of every node class of the running interpreter's ``_ast``: the generator of ``FIELDS_312``."""
+    import _ast
+    return {name: cls._fields for name, cls in sorted(vars(_ast).items()) if isinstance(cls, type) and issubclass(cls, ast.AST)}
+
+
+#: ``ast_fields()`` on CPython 3.12.14, the package's floor: the grammar a canonical text is written in. A test regenerates
+#: it on every 3.12 interpreter and must find it unchanged.
+FIELDS_312: dict[str, tuple[str, ...]] = {
+    'AST': (), 'Add': (), 'And': (), 'AnnAssign': ('target', 'annotation', 'value', 'simple'), 'Assert': ('test', 'msg'),
+    'Assign': ('targets', 'value', 'type_comment'), 'AsyncFor': ('target', 'iter', 'body', 'orelse', 'type_comment'),
+    'AsyncFunctionDef': ('name', 'args', 'body', 'decorator_list', 'returns', 'type_comment', 'type_params'),
+    'AsyncWith': ('items', 'body', 'type_comment'), 'Attribute': ('value', 'attr', 'ctx'),
+    'AugAssign': ('target', 'op', 'value'), 'Await': ('value',), 'BinOp': ('left', 'op', 'right'), 'BitAnd': (),
+    'BitOr': (), 'BitXor': (), 'BoolOp': ('op', 'values'), 'Break': (), 'Call': ('func', 'args', 'keywords'),
+    'ClassDef': ('name', 'bases', 'keywords', 'body', 'decorator_list', 'type_params'),
+    'Compare': ('left', 'ops', 'comparators'), 'Constant': ('value', 'kind'), 'Continue': (), 'Del': (),
+    'Delete': ('targets',), 'Dict': ('keys', 'values'), 'DictComp': ('key', 'value', 'generators'), 'Div': (), 'Eq': (),
+    'ExceptHandler': ('type', 'name', 'body'), 'Expr': ('value',), 'Expression': ('body',), 'FloorDiv': (),
+    'For': ('target', 'iter', 'body', 'orelse', 'type_comment'), 'FormattedValue': ('value', 'conversion', 'format_spec'),
+    'FunctionDef': ('name', 'args', 'body', 'decorator_list', 'returns', 'type_comment', 'type_params'),
+    'FunctionType': ('argtypes', 'returns'), 'GeneratorExp': ('elt', 'generators'), 'Global': ('names',), 'Gt': (),
+    'GtE': (), 'If': ('test', 'body', 'orelse'), 'IfExp': ('test', 'body', 'orelse'), 'Import': ('names',),
+    'ImportFrom': ('module', 'names', 'level'), 'In': (), 'Interactive': ('body',), 'Invert': (), 'Is': (), 'IsNot': (),
+    'JoinedStr': ('values',), 'LShift': (), 'Lambda': ('args', 'body'), 'List': ('elts', 'ctx'),
+    'ListComp': ('elt', 'generators'), 'Load': (), 'Lt': (), 'LtE': (), 'MatMult': (), 'Match': ('subject', 'cases'),
+    'MatchAs': ('pattern', 'name'), 'MatchClass': ('cls', 'patterns', 'kwd_attrs', 'kwd_patterns'),
+    'MatchMapping': ('keys', 'patterns', 'rest'), 'MatchOr': ('patterns',), 'MatchSequence': ('patterns',),
+    'MatchSingleton': ('value',), 'MatchStar': ('name',), 'MatchValue': ('value',), 'Mod': (),
+    'Module': ('body', 'type_ignores'), 'Mult': (), 'Name': ('id', 'ctx'), 'NamedExpr': ('target', 'value'),
+    'Nonlocal': ('names',), 'Not': (), 'NotEq': (), 'NotIn': (), 'Or': (), 'ParamSpec': ('name',), 'Pass': (), 'Pow': (),
+    'RShift': (), 'Raise': ('exc', 'cause'), 'Return': ('value',), 'Set': ('elts',), 'SetComp': ('elt', 'generators'),
+    'Slice': ('lower', 'upper', 'step'), 'Starred': ('value', 'ctx'), 'Store': (), 'Sub': (),
+    'Subscript': ('value', 'slice', 'ctx'), 'Try': ('body', 'handlers', 'orelse', 'finalbody'),
+    'TryStar': ('body', 'handlers', 'orelse', 'finalbody'), 'Tuple': ('elts', 'ctx'),
+    'TypeAlias': ('name', 'type_params', 'value'), 'TypeIgnore': ('lineno', 'tag'), 'TypeVar': ('name', 'bound'),
+    'TypeVarTuple': ('name',), 'UAdd': (), 'USub': (), 'UnaryOp': ('op', 'operand'), 'While': ('test', 'body', 'orelse'),
+    'With': ('items', 'body', 'type_comment'), 'Yield': ('value',), 'YieldFrom': ('value',), 'alias': ('name', 'asname'),
+    'arg': ('arg', 'annotation', 'type_comment'),
+    'arguments': ('posonlyargs', 'args', 'vararg', 'kwonlyargs', 'kw_defaults', 'kwarg', 'defaults'), 'boolop': (),
+    'cmpop': (), 'comprehension': ('target', 'iter', 'ifs', 'is_async'), 'excepthandler': (), 'expr': (),
+    'expr_context': (), 'keyword': ('arg', 'value'), 'match_case': ('pattern', 'guard', 'body'), 'mod': (), 'operator': (),
+    'pattern': (), 'stmt': (), 'type_ignore': (), 'type_param': (), 'unaryop': (),
+    'withitem': ('context_expr', 'optional_vars'),
+}
+
+
 def _canon(node: ast.AST) -> str:
     """``node`` as text that no layout, comment or interpreter version changes. ``ast.dump`` is not that: Python 3.13
     leaves out the empty and ``None`` fields that 3.12 prints, so one tree has two dumps. Here a node is its class name and
-    its fields in order, with ``None`` and empty lists left out (a constant is the one node that keeps its ``None``)."""
+    its fields in order, with ``None`` and empty lists left out (a constant is the one node that keeps its ``None``).
+
+    Two more rules keep one tree one text on every interpreter the package allows. An empty string constant among the
+    values of an f-string is left out: 3.12.3 and 3.12.4 end the format spec ``>{b}`` with one and later 3.12 releases do
+    not, and it adds nothing to the string. A field that the node's class lacks in the 3.12 grammar (``FIELDS_312``) is
+    left out while it holds the default of its type (``None``, an empty list, ``False``, ``0`` or ``""``): 3.15 adds
+    ``is_lazy=0`` to every import. Holding any other value it is kept, since it then says what 3.12 cannot (``lazy
+    import``), so the text and every digest over it move. A class that 3.12 lacks keeps every field."""
+    def fields(node: ast.AST) -> list[tuple[str, object]]:
+        grammar = FIELDS_312.get(type(node).__name__)
+        out = []
+        for name, item in ast.iter_fields(node):
+            if isinstance(node, ast.JoinedStr) and name == "values" and isinstance(item, list):
+                item = [part for part in item
+                        if not (isinstance(part, ast.Constant) and type(part.value) is str and not part.value)]
+            if name in ("kind", "type_comment") or item is None or (isinstance(item, list) and not item):
+                continue
+            if grammar is not None and name not in grammar and type(item) in (bool, int, str) and not item:
+                continue
+            out.append((name, item))
+        return out
+
     def walk(value: object) -> object:
         if isinstance(value, ast.Constant):
             return ["Constant", type(value.value).__name__, repr(value.value)]
         if isinstance(value, ast.AST):
-            return [type(value).__name__, *([name, walk(item)] for name, item in ast.iter_fields(value)
-                                            if name not in ("kind", "type_comment") and item is not None
-                                            and not (isinstance(item, list) and not item))]
+            return [type(value).__name__, *([name, walk(item)] for name, item in fields(value))]
         if isinstance(value, list):
             return [walk(item) for item in value]
         return repr(value)

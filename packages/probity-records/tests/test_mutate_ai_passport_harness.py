@@ -1675,10 +1675,54 @@ w = {**a, 1: 2, None: 3}, {1, 2}, (*a,), a[1:2:3, ...], -a ** 2, not a, a if b e
 
 
 def test_the_canonical_form_is_one_pinned_text(harness: tuple[ModuleType, Path]) -> None:
-    """I6: the canonical text of a fixed source is one value on every supported interpreter (3.12, 3.13, 3.14)."""
+    """I6: the canonical text of a fixed source is one value on every interpreter the package allows, patch releases
+    included: 3.12.3 (the CI runner's own 3.12, whose f-string format spec ends in an empty constant), the newest 3.12,
+    3.13, 3.14 and 3.15 (which adds ``is_lazy`` to every import)."""
     module, _ = harness
     canon = module._canon(ast.parse(CANON_SOURCE))
     assert hashlib.sha256(canon.encode()).hexdigest() == "8e09ced37a98c504cba1c85e28f5ebae4e5ba65b1310bdfdc832877a9688c05d"
+
+
+def test_the_3_12_field_table_is_the_3_12_grammar(harness: tuple[ModuleType, Path]) -> None:
+    """I6: ``FIELDS_312`` is what its generator prints on a 3.12 interpreter; a newer one keeps every 3.12 class and field,
+    so the table names exactly the fields a newer grammar added."""
+    module, _ = harness
+    live = module.ast_fields()
+    if sys.version_info[:2] == (3, 12):
+        assert live == module.FIELDS_312
+    else:
+        assert all(set(fields) <= set(live[name]) for name, fields in module.FIELDS_312.items())
+
+
+def test_a_field_newer_than_3_12_counts_only_when_it_holds_a_value(harness: tuple[ModuleType, Path]) -> None:
+    """I6: a field the 3.12 class lacks (3.15's ``is_lazy``, here ``extra`` on a stand-in ``Import``) is left out at the
+    default of its type and kept at any other value, which says something 3.12 cannot; a 3.12 field at its default and
+    every field of a class 3.12 lacks are kept."""
+    module, _ = harness
+    newer = type("Import", (ast.stmt,), {"_fields": ("names", "extra")})
+    def canon(node: ast.stmt) -> str:
+        return str(module._canon(ast.Module(body=[node], type_ignores=[])))
+    plain = canon(ast.Import(names=[ast.alias(name="os")]))
+    for default in (0, False, "", None, []):
+        assert canon(newer(names=[ast.alias(name="os")], extra=default)) == plain
+    for value in (1, True, "x", [ast.alias(name="os")]):
+        text = canon(newer(names=[ast.alias(name="os")], extra=value))
+        assert text != plain and '"extra"' in text
+    assert '["level","0"]' in module._canon(ast.parse("from os import path"))
+    assert module._canon(type("Unknown", (ast.stmt,), {"_fields": ("flag",)})(flag=0)) == '["Unknown",["flag","0"]]'
+
+
+def test_an_empty_string_in_an_f_string_is_no_part_of_its_text(harness: tuple[ModuleType, Path]) -> None:
+    """I6: 3.12.3 ends the format spec of ``f"{a:>{b}}"`` with ``Constant('')`` and later 3.12 releases do not; both
+    trees give one text, while a non-empty constant still counts."""
+    module, _ = harness
+    name = ast.Name(id="b", ctx=ast.Load())
+    def spec(*tail: ast.expr) -> str:
+        values: list[ast.expr] = [ast.Constant(value=">"), ast.FormattedValue(value=name, conversion=-1), *tail]
+        return str(module._canon(ast.JoinedStr(values=values)))
+    assert spec(ast.Constant(value="")) == spec()
+    assert spec(ast.Constant(value="x")) != spec()
+    assert module._canon(ast.JoinedStr(values=[ast.Constant(value="")])) == module._canon(ast.JoinedStr(values=[]))
 
 
 def test_the_identity_of_every_real_mutant_is_pinned() -> None:
