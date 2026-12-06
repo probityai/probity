@@ -13,6 +13,7 @@ import functools
 import hashlib
 import importlib.metadata
 import importlib.util
+import json
 import re
 import shutil
 import sys
@@ -58,13 +59,17 @@ MUTANTS = [
 ]
 
 
-def _load() -> ModuleType:
+def _load(*, real: bool = False) -> ModuleType:
+    """A fresh copy of the harness. For a tiny package its reviewed set is emptied (a test that registers an entry
+    declares it, through ``_register``); ``real`` keeps the reviewed set of the real registry."""
     spec = importlib.util.spec_from_file_location("mutate_ai_passport_under_test", SCRIPT)
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
+    if not real:
+        module.REVIEWED = frozenset()
     return module
 
 
@@ -606,7 +611,7 @@ def test_every_mutant_of_the_real_corpus_compiles() -> None:
 
 REGISTRY_TOML = "scripts/mutate_ai_passport.equivalent.toml"
 WITNESS_PY = "scripts/mutate_ai_passport_witnesses.py"
-WITNESS_OK = "def w1_holds():\n    assert 1 + 1 == 2\n"
+WITNESS_OK = "def w1_holds():\n    assert len('ab') == 2\n"
 REASON = "the two read the same"
 
 
@@ -618,7 +623,13 @@ def _register(module: ModuleType, project: Path, numbers: list[int], *, klass: s
     text = "\n".join(module.entry_text(project, ids, n, klass=klass, reason=REASON, premises=list(premises), dists=list(dists),
                                        helpers=list(helpers), witness=witness) for n in numbers) or "equivalent = []\n"
     _write(project, {REGISTRY_TOML: text, WITNESS_PY: witnesses})
+    _review(module, ids, numbers)
     return text
+
+
+def _review(module: ModuleType, ids: list[tuple[str, str, str, str, str]], numbers: list[int]) -> None:
+    """Declare the entries of mutants ``numbers`` reviewed: the harness admits a registry of exactly its reviewed set."""
+    module.REVIEWED = frozenset(":".join(ids[n - 1][:4]) for n in numbers)
 
 
 def _static(module: ModuleType, project: Path) -> Any:
@@ -758,10 +769,15 @@ def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
 @pytest.mark.parametrize(("witnesses", "name", "expect"), [
     ("def w1_holds():\n    assert False, 'it does not'\n", "w1_holds", "WITNESS red w1_holds"),
     ("def w1_holds():\n    raise RuntimeError('it does not')\n", "w1_holds", "WITNESS red w1_holds"),
-    ("import no_such_module_here\n\n\ndef w1_holds():\n    assert True\n", "w1_holds", "WITNESS red w1_holds"),
+    ("import no_such_module_here\n\n\ndef w1_holds():\n    assert len('ab') == 2\n", "w1_holds", "WITNESS red w1_holds"),
     ("def w1_holds():\n    pass\n", "w1_holds", "REGISTRY bad"),  # a witness that asserts nothing
     (WITNESS_OK, "w2_missing", "REGISTRY bad"),  # a witness that is no function of the module
     ("w1_holds = 1\n", "w1_holds", "REGISTRY bad"),
+    # a witness that asserts nothing it always reaches: a constant truth, a dead branch, a nested def, a swallowed failure
+    ("def w1_holds():\n    assert True\n", "w1_holds", "REGISTRY bad"),
+    ("def w1_holds():\n    if False:\n        assert 1 == 2\n", "w1_holds", "REGISTRY bad"),
+    ("def w1_holds():\n    def inner():\n        assert False\n    return None\n", "w1_holds", "REGISTRY bad"),
+    ("def w1_holds():\n    try:\n        assert False\n    except AssertionError:\n        pass\n", "w1_holds", "REGISTRY bad"),
 ])
 def test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
@@ -901,7 +917,7 @@ PINNED = [
 
 @functools.cache
 def _real() -> tuple[ModuleType, Path, list[tuple[str, str, str, str, str]]]:
-    module = _load()
+    module = _load(real=True)
     package = SCRIPT.parents[1]
     return module, package, module.identities(package)
 
@@ -929,8 +945,9 @@ def test_the_real_witnesses_hold_on_the_unmutated_package() -> None:
     witnesses = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(witnesses)
     entries, _ = module.load_registry(package)
-    assert set(witnesses.witnesses()) == {e["witness"] for e in entries}, "an entry without its witness, or a witness without an entry"
-    for name, witness in witnesses.witnesses().items():
+    found = {name: value for name, value in vars(witnesses).items() if re.fullmatch(r"w\d{3}_\w+", name)}
+    assert set(found) == {e["witness"] for e in entries}, "an entry without its witness, or a witness without an entry"
+    for name, witness in found.items():
         witness()
         assert module._witness_problem(package, [name]) is None, name
 
@@ -940,3 +957,253 @@ def test_the_real_premises_and_callsites_have_not_drifted() -> None:
     checked = module.check_registry(package, ids)
     assert checked.lines == [] and not checked.failed
     assert checked.total == len(checked.entries) == 17
+
+
+# ---- round 2: the attacks of the first fresh read (VERDICT r1, F1-F12), each under the name the contract gives it ---------
+
+
+def _no_mutant_line(out: str) -> bool:
+    return not re.search(r"^MUTANTS? ", out, re.MULTILINE)
+
+
+def _refusals(module: ModuleType, capsys: pytest.CaptureFixture[str],
+              argvs: tuple[list[str], ...] = (["--jobs", "1"], ["anchors"])) -> list[tuple[list[str], object, str]]:
+    """Each run of ``argvs`` that is NOT a refusal (exit 2 and no mutant line); a traceback is no refusal either."""
+    wrong: list[tuple[list[str], object, str]] = []
+    for argv in argvs:
+        try:
+            code: object = module.main(argv)
+        except BaseException as err:
+            code = f"raised {type(err).__name__}: {err}"
+        out = capsys.readouterr().out
+        if code != 2 or not _no_mutant_line(out):
+            wrong.append((argv, code, out[-600:]))
+    return wrong
+
+
+def _real_copy(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[ModuleType, Path]:
+    """A copy of the real package (its sources, scripts and project file) and a harness run from inside it."""
+    package = SCRIPT.parents[1]
+    dest = tmp_path / "pkg"
+    dest.mkdir()
+    for part in ("src", "scripts"):
+        shutil.copytree(package / part, dest / part, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(package / "pyproject.toml", dest / "pyproject.toml")
+    monkeypatch.chdir(dest)
+    return _load(real=True), dest
+
+
+TWO_SURVIVORS = [SPARE, ("a", "return x + 0", "return x * 1")]
+
+
+def test_a_registry_with_its_entries_out_of_order_stops_the_run(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        tmp_path: Path) -> None:
+    """I3 reordered: the one order is ascending mutant number; any other order exits 2, in a run and in anchors mode."""
+    module, project = harness
+    _only(monkeypatch, module, TWO_SURVIVORS)
+    _register(module, project, [1, 2])
+    assert module.main(["anchors"]) == 0, "in ascending order the two entries pass"
+    capsys.readouterr()
+    ids = module.identities(project)
+    texts = [module.entry_text(project, ids, n, klass="algebraic", reason=REASON, premises=[], dists=[], helpers=[],
+                               witness="w1_holds") for n in (1, 2)]
+    (project / REGISTRY_TOML).write_text(texts[1] + "\n" + texts[0])
+    assert module.load_registry(project)[1] is None, "both entries are well formed"
+    assert not _refusals(module, capsys), "a registry in descending mutant order is not refused"
+    real, pkg = _real_copy(tmp_path, monkeypatch)
+    registry = pkg / real.REGISTRY
+    head, *entries = registry.read_text().split("[[equivalent]]\n")
+    entries[0], entries[1] = entries[1], entries[0]
+    registry.write_text(head + "".join("[[equivalent]]\n" + entry for entry in entries))
+    assert real.load_registry(pkg)[1] is None
+    assert not _refusals(real, capsys), "the real registry with entries 013 and 030 swapped is not refused"
+
+
+@pytest.mark.parametrize("argv", [["--jobs", "1"], ["anchors"]])
+def test_an_entry_outside_the_reviewed_set_stops_the_run(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        argv: list[str]) -> None:
+    """I3 extra: a well-formed entry the reviewed set does not hold, and a reviewed entry the registry lacks, each exit 2."""
+    module, project = harness
+    _only(monkeypatch, module, TWO_SURVIVORS)
+    _register(module, project, [1, 2])
+    _review(module, module.identities(project), [1])
+    assert not _refusals(module, capsys, (argv,)), "an entry outside the reviewed set passes"
+    _register(module, project, [1])
+    _review(module, module.identities(project), [1, 2])
+    assert not _refusals(module, capsys, (argv,)), "a reviewed entry missing from the registry passes"
+
+
+def test_an_entry_outside_the_reviewed_set_stops_the_anchors_run(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """F2: an 18th valid entry (written by entry_text, kept in ascending order, a real witness) on a copy of the real
+    package: the harness itself refuses it, not only the pinned-set test."""
+    module, pkg = _real_copy(tmp_path, monkeypatch)
+    ids = module.identities(pkg)
+    extra = module.entry_text(pkg, ids, 1, klass="algebraic", reason="registered without review", premises=[], dists=[],
+                              helpers=[], witness="w305_nothing_is_all_of_an_empty_list")
+    registry = pkg / module.REGISTRY
+    head, sep, rest = registry.read_text().partition("[[equivalent]]\n")
+    registry.write_text(head + extra + "\n" + sep + rest)
+    assert module.load_registry(pkg)[1] is None
+    assert not _refusals(module, capsys, (["anchors"], ["--jobs", "1"])), "an entry outside the reviewed set passes"
+
+
+WHITESPACE_REASONS = [" ", "\t\n", " "]
+PADDED: dict[str, Callable[[str], str]] = {
+    "digest-trailing-space": lambda t: re.sub(r'before = "([0-9a-f]+)"', r'before = "\1 "', t, count=1),
+    "digest-trailing-newline": lambda t: re.sub(r'before = "([0-9a-f]+)"', r'before = "\1\\n"', t, count=1),
+    "path-leading-space": lambda t: t.replace('path = "src/tinypkg/a.py"', 'path = " src/tinypkg/a.py"', 1),
+    "scope-trailing-space": lambda t: t.replace('scope = "spare"', 'scope = "spare "', 1),
+    "dist-leading-space": lambda t: t.replace('dist = "pytest"', 'dist = " pytest"'),
+    "version-trailing-space": lambda t: re.sub(r'version = "([^"]+)"', r'version = "\1 "', t),
+    "premise-path-trailing-space": lambda t: t.replace('{ path = "src/tinypkg/a.py"', '{ path = "src/tinypkg/a.py "'),
+    "reason-padded": lambda t: t.replace(f'reason = "{REASON}"', f'reason = " {REASON}"'),
+}
+
+
+@pytest.mark.parametrize("edit", [*(f"reason={r!r}" for r in WHITESPACE_REASONS), *PADDED])
+def test_a_field_of_only_whitespace_or_padded_with_it_is_refused(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        edit: str) -> None:
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    text = _register(module, project, [1], premises=("src/tinypkg/a.py:gate",), dists=("pytest",))
+    if edit.startswith("reason="):
+        reason = WHITESPACE_REASONS[[f"reason={r!r}" for r in WHITESPACE_REASONS].index(edit)]
+        edited = text.replace(f'reason = "{REASON}"', f"reason = {json.dumps(reason)}")
+    else:
+        edited = PADDED[edit](text)
+    assert edited != text, edit
+    (project / REGISTRY_TOML).write_text(edited, encoding="utf-8")
+    assert not _refusals(module, capsys), f"{edit} passes the field check"
+
+
+def test_a_repeated_key_helper_callsite_or_premise_is_refused(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """A key repeated in an entry, a helper named twice, a callsite listed twice, one premise or distribution listed twice:
+    each exits 2; and the writer, entry_text, refuses to write a repeated premise or distribution."""
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _write(project, {"src/tinypkg/c.py": "from .a import gate\n\n\ndef first(x):\n    return gate(x)\n"})
+    _only(monkeypatch, module, [SPARE])
+    text = _register(module, project, [1], klass="caller-precondition", helpers=("gate",))
+    edits: list[Callable[[str], str]] = [
+        lambda t: t.replace('witness = "w1_holds"', 'witness = "w1_holds"\nwitness = "w1_holds"'),
+        lambda t: t.replace('"c:first"]', '"c:first", "c:first"]'),
+        lambda t: t.replace('callsites = { "gate"', 'callsites = { "gate" = ["c:first"], "gate"'),
+    ]
+    for edit in edits:
+        edited = edit(text)
+        assert edited != text
+        (project / REGISTRY_TOML).write_text(edited)
+        assert not _refusals(module, capsys), edited
+    for premises, dists in ((("src/tinypkg/a.py:gate", "src/tinypkg/a.py:gate"), ()), ((), ("pytest", "pytest"))):
+        ids = module.identities(project)
+        lines = ["[[equivalent]]", *module.entry_text(project, ids, 1, klass="algebraic", reason=REASON, premises=[], dists=[],
+                                                      helpers=[], witness="w1_holds").splitlines()[1:]]
+        once = module.entry_text(project, ids, 1, klass="algebraic", reason=REASON, premises=list(premises[:1]),
+                                 dists=list(dists[:1]), helpers=[], witness="w1_holds")
+        premise_line = next(line for line in once.splitlines() if line.startswith("  {"))
+        twice = "\n".join(lines).replace("premises = [", "premises = [\n" + premise_line + "\n" + premise_line) + "\n"
+        (project / REGISTRY_TOML).write_text(twice)
+        assert not _refusals(module, capsys), f"a premise listed twice passes: {twice}"
+        with pytest.raises(ValueError):
+            module.entry_text(project, ids, 1, klass="algebraic", reason=REASON, premises=list(premises), dists=list(dists),
+                              helpers=[], witness="w1_holds")
+
+
+COMPUTED = {
+    "vars-concat": "from . import a\n\n\ndef use(x):\n    return vars(a)['ga' + 'te'](x)\n",
+    "getattr-concat": "from . import a\n\n\ndef use(x):\n    return getattr(a, 'ga' + 'te')(x)\n",
+    "fstring": "from . import a\n\nN = 'te'\n\n\ndef use(x):\n    return getattr(a, f'ga{N}')(x)\n",
+    "join": "from . import a\n\n\ndef use(x):\n    return getattr(a, ''.join(['g', 'ate']))(x)\n",
+    "globals-concat": "from .a import *  # noqa: F403\n\n\ndef use(x):\n    return globals()['ga' + 'te'](x)\n",
+    "sys-modules": "import sys\n\n\ndef use(x):\n    return getattr(sys.modules['tinypkg.a'], 'ga' + 'te')(x)\n",
+}
+
+
+@pytest.mark.parametrize("kind", list(COMPUTED))
+def test_a_helper_reached_by_a_computed_name_is_never_a_clean_callsite_set(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        kind: str) -> None:
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _write(project, {"src/tinypkg/c.py": "from .a import gate\n\n\ndef first(x):\n    return gate(x)\n"})
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], klass="caller-precondition", helpers=("gate",))
+    assert _static(module, project).lines == []
+    _write(project, {"src/tinypkg/d.py": COMPUTED[kind]})
+    monkeypatch.syspath_prepend(str(project / "src"))
+    for name in [m for m in sys.modules if m == "tinypkg" or m.startswith("tinypkg.")]:
+        monkeypatch.delitem(sys.modules, name)
+    assert importlib.import_module("tinypkg.d").use(4) == "big", "the new caller really reaches gate"
+    checked = _static(module, project)
+    assert checked.failed, f"{kind}: a new caller of gate by a computed name leaves the call-site set clean"
+    assert not _refusals(module, capsys)
+
+
+REBIND = {
+    "redefined-def": GATE + "\n\ndef gate(x):\n    return 'big'\n",
+    "assigned-lambda": GATE + "\n\ngate = lambda x: 'big'  # noqa: E731\n",
+    "rebound-in-if": GATE + "\n\nif True:\n    def gate(x):\n        return 'big'\n",
+    "globals-write": GATE + "\n\nglobals()['gate'] = lambda x: 'big'\n",
+    "global-in-a-function": GATE + "\n\ndef _swap():\n    global gate\n    gate = lambda x: 'big'  # noqa: E731\n\n\n_swap()\n",
+    "imported-over": GATE + "\n\nfrom tinypkg.b import walk as gate  # noqa: E402\n",
+}
+
+
+@pytest.mark.parametrize("how", list(REBIND))
+def test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        how: str) -> None:
+    """F6: the premise gate keeps its first def byte for byte while a later binding changes what it does."""
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], premises=("src/tinypkg/a.py:gate",))
+    assert _static(module, project).lines == []
+    (project / "src/tinypkg/a.py").write_text(REBIND[how])
+    if how != "imported-over":
+        namespace: dict[str, Any] = {}
+        exec(compile(REBIND[how], "a.py", "exec"), namespace)
+        assert namespace["gate"](1) == "big", "the edit changes what gate does"
+    assert _static(module, project).failed, f"{how}: gate now does something else and the premise holds"
+    assert not _refusals(module, capsys)
+
+
+FORGED = {
+    "rebound-to-lambda": "def w1_holds():\n    assert False, 'never checked'\n\n\nw1_holds = lambda: None  # noqa: E731\n",
+    "decorated-away": "def _skip(f):\n    return lambda: None\n\n\n@_skip\ndef w1_holds():\n    assert False\n",
+    "forged-ok-then-exit": ("import os\n\n\ndef w1_holds():\n    print('WITNESS ok w1_holds', flush=True)\n    os._exit(0)\n"
+                            "    assert False\n"),
+}
+
+
+@pytest.mark.parametrize("how", list(FORGED))
+def test_a_witness_that_forges_its_own_proof_or_is_rebound_stops_the_run(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        how: str) -> None:
+    """F7, F9: the launcher calls the def S5 read, and the proof that a witness held is the launcher's own."""
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], witnesses=FORGED[how])
+    assert not _refusals(module, capsys), f"{how} passes"
+
+
+@pytest.mark.parametrize("bad", ["def broken(:\n", b"\xff\xfe = 1\n"])
+def test_an_unreadable_source_file_stops_the_run_with_exit_2(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        bad: str | bytes) -> None:
+    """F10: a file under the sources that does not parse or decode: exit 2 and no mutant line, never a traceback."""
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _write(project, {"src/tinypkg/c.py": "from .a import gate\n\n\ndef first(x):\n    return gate(x)\n"})
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], klass="caller-precondition", helpers=("gate",))
+    target = project / "src/tinypkg/zz_broken.py"
+    if isinstance(bad, bytes):
+        target.write_bytes(bad)
+    else:
+        target.write_text(bad)
+    assert not _refusals(module, capsys)
