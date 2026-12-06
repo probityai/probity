@@ -92,7 +92,7 @@ before = "a7f419ea6e16bc38629ac079a24687fb3b80cdba6f8c3642379e60fdd86581b9"
 after = "2cf57cd003e6833705ce8c3223748efd202043c2d4fea5742841d5fdc7e9a8c8"
 holder = "275c875291a38e274abb142ea58b5a92b2204198378a6871ee670e46ddf03fd0"
 class = "dataflow"
-reason = "An absent higher-ranked answer becomes None instead of Unanswered. Observation is a frozen dataclass with no __post_init__, so building it does not raise. decide reaches _admit, where _received_ok(None) is False (it is neither Unanswered nor Response), so the code is passport_check_observation_invalid; with Unanswered it is passport_check_unanswered. Neither is passport_check_identity_unresolved, so _unresolved is False and the deny is the same. This holds for any mapping whose get returns None for an absent key."
+reason = "An absent higher-ranked answer becomes None instead of Unanswered. Observation is a frozen dataclass with no __post_init__, so building it does not raise. decide reaches _admit, where _received_ok(obs.received, obs.decided_at_us) is False for a received None (it is neither Unanswered nor Response), so the code is passport_check_observation_invalid; with Unanswered it is passport_check_unanswered. Neither is passport_check_identity_unresolved, so _unresolved is False and the deny is the same. This holds for any mapping whose get returns None for an absent key."
 premises = [
   { path = "src/probity_records/passport_check.py", scope = "decide", digest = "ace4b0018ba7211398206d114d5bc96832bdcdcd996d273bc23328b40e82f0e7" },
   { path = "src/probity_records/passport_check.py", scope = "_admit", digest = "a28dea6e0548a2233830e7fd233280784dccbe1483a87c7d6f94352a0f2302cb" },
