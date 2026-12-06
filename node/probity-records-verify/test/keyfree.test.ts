@@ -5,12 +5,20 @@
 //   signing or private-key function of node:crypto is bound by an import;
 // - an identifier in REFUSED_NAMES: a node:crypto or WebCrypto name that makes a signature or makes or loads a
 //   private key, the globals that reach node:crypto or WebCrypto without an import (crypto, globalThis,
-//   process.getBuiltinModule, process.binding), and code from text (eval, Function, constructor);
+//   getBuiltinModule, _linkedBinding, dlopen), and code from text (eval, Function, constructor);
 // - the same names written as a string or template literal anywhere (an element key, a destructuring key, a
-//   Reflect.get argument, a computed member), since the compiler resolves each to the same property.
-// Verifying a signature and loading a public key are not signing code. A comment, or a string that is not exactly a
-// refused name, does not count. The scan is a guard against a change that adds signing code, not a proof against
-// code written to hide from it: a property name computed at run time is not followed.
+//   Reflect.get argument, a computed member), since the compiler resolves each to the same property;
+// - any use of `process` but one: the receiver of a member named in PROCESS_MEMBERS (`process.argv`), so no route
+//   reaches process.binding or the other node internals on it (an alias, an argument, a destructuring, an element
+//   key, `this.process`, the string "process"); from node:process only the default import, named `process`, and the
+//   named imports in PROCESS_MEMBERS, and no re-export. The word `binding` is not refused: it is a member of the
+//   possession record, and its one route to node internals is a member of `process`, which this rule closes.
+// Verifying a signature and loading a public key are not signing code, and neither is createHmac: the server-nonce
+// tag is an HMAC-SHA-256 under a key the caller supplies, which the reader computes to check a nonce (and a replica
+// to issue one); it is no signature a third party could rely on, loads no private key and makes no evidence record.
+// A comment, or a string that is not exactly a refused name, does not count. The scan is a guard against a change
+// that adds signing code, not a proof against code written to hide from it: a property name computed at run time on
+// a receiver other than `process` is not followed.
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
@@ -23,7 +31,7 @@ const SIGNING_NAMES = [
 ];
 const DYNAMIC_NAMES = [
   "require", "getBuiltinModule", "createRequire", "globalThis", "global", "crypto", "webcrypto", "subtle", "eval",
-  "Function", "Reflect", "constructor", "__proto__", "binding", "_linkedBinding", "dlopen", "mainModule", "execve",
+  "Function", "Reflect", "constructor", "__proto__", "_linkedBinding", "dlopen", "mainModule", "execve",
   "WebAssembly",
 ];
 const REFUSED_NAMES = new Set([...SIGNING_NAMES, ...DYNAMIC_NAMES]);
@@ -31,8 +39,20 @@ const REFUSED_NAMES = new Set([...SIGNING_NAMES, ...DYNAMIC_NAMES]);
 const RUNTIME_DEPENDENCIES = ["@bufbuild/cel", "jcs-admit"];
 const ALLOWED_IMPORTS = new Set(["node:crypto", "node:fs", "node:net", "node:path", "node:url", "node:process", "node:buffer",
   ...RUNTIME_DEPENDENCIES]);
-// What a module may bind from node:crypto: hashing, public keys and verification.
-const CRYPTO_IMPORTS = new Set(["createHash", "createPublicKey", "verify", "timingSafeEqual", "KeyObject"]);
+// What a module may bind from node:crypto: hashing, the server-nonce HMAC, public keys and verification.
+const CRYPTO_IMPORTS = new Set(["createHash", "createHmac", "createPublicKey", "verify", "timingSafeEqual", "KeyObject"]);
+// The members of `process` the package reads; every other use of `process` is refused.
+const PROCESS_MEMBERS = new Set(["argv", "exit", "exitCode", "stdout", "stderr", "env"]);
+
+// `process` as the receiver of a member in PROCESS_MEMBERS (`process.argv`, `process.exit(1)`), or as the name of the
+// default import of node:process. Anything else (an alias, an argument, a shorthand, a parameter, `typeof`, an element
+// access, a parenthesised or cast receiver, the name of another object's member) is a route to its internals.
+function processUseAllowed(n: ts.Identifier): boolean {
+  const p = n.parent;
+  if (ts.isPropertyAccessExpression(p) && p.expression === n) return ts.isIdentifier(p.name) && PROCESS_MEMBERS.has(p.name.text);
+  return ts.isImportClause(p) && p.name === n && ts.isImportDeclaration(p.parent)
+    && ts.isStringLiteral(p.parent.moduleSpecifier) && p.parent.moduleSpecifier.text === "node:process";
+}
 
 export function signingCode(name: string, text: string): string[] {
   const file = ts.createSourceFile(name, text, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
@@ -56,7 +76,19 @@ export function signingCode(name: string, text: string): string[] {
           if (!CRYPTO_IMPORTS.has(imported)) found.push(`${line(n)}:node:crypto ${imported}`);
         }
       }
+      if (spec && ts.isStringLiteral(spec) && spec.text === "node:process") {
+        const clause = ts.isImportDeclaration(n) ? n.importClause : undefined;
+        const named = clause?.namedBindings && ts.isNamedImports(clause.namedBindings) ? clause.namedBindings : undefined;
+        if (ts.isExportDeclaration(n) || (clause?.namedBindings && !named)) found.push(`${line(n)}:node:process bound whole`);
+        // The default import is `process` itself, so the rule on `process` reads every use of it; any other name is an alias.
+        if (clause?.name && clause.name.text !== "process") found.push(`${line(n)}:node:process as ${clause.name.text}`);
+        for (const el of named?.elements ?? []) {
+          const imported = (el.propertyName ?? el.name).text;
+          if (!PROCESS_MEMBERS.has(imported)) found.push(`${line(n)}:node:process ${imported}`);
+        }
+      }
     }
+    if (ts.isIdentifier(n) && n.text === "process" && !processUseAllowed(n)) found.push(`${line(n)}:process`);
     if (ts.isImportEqualsDeclaration(n) && ts.isExternalModuleReference(n.moduleReference)) {
       found.push(`${line(n)}:import = require`);
     }
@@ -64,7 +96,7 @@ export function signingCode(name: string, text: string): string[] {
       found.push(`${line(n)}:import()`);
     }
     if ((ts.isIdentifier(n) || ts.isPrivateIdentifier(n)) && REFUSED_NAMES.has(n.text)) found.push(`${line(n)}:${n.text}`);
-    if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && REFUSED_NAMES.has(n.text)
+    if ((ts.isStringLiteral(n) || ts.isNoSubstitutionTemplateLiteral(n)) && (REFUSED_NAMES.has(n.text) || n.text === "process")
       && !(n.parent && (ts.isImportDeclaration(n.parent) || ts.isExportDeclaration(n.parent)))) {
       found.push(`${line(n)}:"${n.text}"`);
     }
