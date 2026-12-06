@@ -41,6 +41,7 @@ import re
 from dataclasses import dataclass
 from typing import Final
 
+from .core import decimal
 from .identity import b64url, unb64url
 
 #: The domain tag of a nonce's MAC. Version 2: the MAC input names the server as well as the replica.
@@ -115,7 +116,7 @@ class ReplicaNonce:
         """A fresh nonce issued at ``now`` (whole seconds since the epoch) under ``keys[0]``."""
         if isinstance(now, bool) or not isinstance(now, int) or not 0 <= now <= MAX_ISSUED:
             raise ValueError(f"now is a whole number of seconds from 0 to {MAX_ISSUED}")
-        issued = str(now)
+        issued = f"{now:d}"  # an int checked above; ``:d`` writes decimal digits and refuses any other type
         return f"{self.server}.{self.replica}.{issued}.{b64url(_tag(self.keys[0], self.server, self.replica, issued))}"
 
     def problem(self, nonce: object, now: int) -> str | None:
@@ -141,7 +142,7 @@ class ReplicaNonce:
             return "possession_nonce_other_server"
         if replica != self.replica:
             return "possession_nonce_other_replica"
-        when = int(issued)  # at most twelve ASCII digits, checked above
+        when = decimal(issued)  # at most twelve ASCII digits, checked above
         if when > now:
             return "possession_nonce_future"
         if now - when >= self.life_s:
@@ -150,7 +151,7 @@ class ReplicaNonce:
 
     def issued_at(self, nonce: str) -> int:
         """The ``issued`` second of a nonce ``problem`` accepted."""
-        return int(nonce.split(".")[2])
+        return decimal(nonce.split(".")[2])
 
 
 __all__ = ["MAX_NONCE_BYTES", "MAX_NONCE_LIFE_S", "NONCE_CODES", "NONCE_DOMAIN", "ReplicaNonce"]
