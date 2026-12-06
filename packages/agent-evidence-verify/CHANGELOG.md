@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.0 (unreleased)
+## 0.13.0 (2026-12-06)
 
 A minor release: `authority-at-dispatch` fails a run on any envelope that fails its checks, so a run that passed under
 0.12.0 can now fail.
@@ -20,7 +20,7 @@ A minor release: `authority-at-dispatch` fails a run on any envelope that fails 
   `failed` under a `record` member no profile reads and judged `record_statements` as if no record had been
   supplied, so the baseline profile accepted.
 
-## 0.12.0 (unreleased)
+## 0.12.0 (2026-12-04)
 
 - `approval-binding/v1` runs the 22 checks of the published reference reader in its order, where it ran 16.
   0.11.0 allowed four records the published corpus denies (an approval the server never issued, a request answered
