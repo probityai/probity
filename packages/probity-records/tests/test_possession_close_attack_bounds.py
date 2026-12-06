@@ -20,6 +20,7 @@ from probity_records.authority import Trust, _iat_problem
 from probity_records.identifiers import same_identifier
 from probity_records.possession import (
     admit_window,
+    check_dpop,
     check_message_signature,
     cnf_for_jwk,
     duplicate_proofs,
@@ -70,6 +71,8 @@ def test_a_skew_no_window_can_be_built_from_is_refused_by_every_entry(skew: Any)
         admit_window("httpsig", T, skew)  # the pop window ignores the skew, never a skew no reader can hold
     with pytest.raises(TypeError):
         Trust(grant_root_key_ids=frozenset(), possession_skew_seconds=skew)
+    with pytest.raises(TypeError):  # the online check holds its skew to the same range (TypeScript has no skew: row S5)
+        check_dpop("a.b.c", "POST", URL, _iso(T), expected_jkt=CNF["jkt"], access_token=None, skew=skew)
     spend = {"predicate": {"phase": "authorize", "permitId": "A",
                            "authority": {"possession": {"iat": T, "jkt": "K", "jti": "n", "method": "dpop"}}}}
     with pytest.raises(TypeError):
@@ -84,7 +87,16 @@ def test_the_largest_skew_both_readers_hold_is_admitted_everywhere() -> None:
 
 
 def _lines(row: dict[str, Any]) -> list[dict[str, Any]]:
-    return [json.loads(base64.b64decode(json.loads(t)["payload"])) for t in row["journal"]]
+    """Each line's statement body; a line that is no envelope of a JSON object (a torn or junk line some rows pin, such
+    as RV2) is an empty body here, as it is no verified record for either reader."""
+    out: list[dict[str, Any]] = []
+    for t in row["journal"]:
+        try:
+            body = json.loads(base64.b64decode(json.loads(t)["payload"]))
+        except (ValueError, TypeError, KeyError):
+            body = {}
+        out.append(body if isinstance(body, dict) else {})
+    return out
 
 
 def test_the_vector_census_agrees_with_the_window_and_the_memory_on_every_row() -> None:
@@ -104,9 +116,9 @@ def test_the_vector_census_agrees_with_the_window_and_the_memory_on_every_row() 
             skew = (row.get("trust") or {}).get("possessionSkewSeconds", possession.DEFAULT_SKEW)
             bodies = list(enumerate(_lines(row), 1))
             for n, body in bodies:
-                pred = body.get("predicate", {})
-                record = (pred.get("authority") or {}).get("possession") if isinstance(pred.get("authority"),
-                                                                                      dict) else None
+                pred = body.get("predicate")
+                pred = pred if isinstance(pred, dict) else {}
+                record = pred["authority"].get("possession") if isinstance(pred.get("authority"), dict) else None
                 if not isinstance(record, dict) or not isinstance(record.get("checked"), int) or not isinstance(record.get("iat"), int):
                     continue
                 if pred.get("phase") != "authorize" or pred.get("decision") != "allow":

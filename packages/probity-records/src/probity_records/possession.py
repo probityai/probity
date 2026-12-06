@@ -392,6 +392,7 @@ def check_dpop(proof: str, method: str, url: str, at: str, *, expected_jkt: str,
     digest claim is plain ``dpop`` (``dpop_content_unbound`` unless admitted), one with the claim is
     ``dpop-content-digest`` (``possession_binding_not_admitted`` unless admitted). Returns the proof or the refusal
     code; the proof names its ``binding`` and its ``freshness``."""
+    skew_problem(skew)  # the online skew is held to the range the offline readers admit
     if not isinstance(proof, str) or not proof.isascii():  # a request header is ASCII; the signing input is built from it
         return None, "dpop_malformed"
     if len(proof) > MAX_PROOF_BYTES:
@@ -898,7 +899,7 @@ def duplicate_proofs(records: Iterable[tuple[int, Mapping[str, Any]]], *,
         method, key, iat = spent
         permit = body["predicate"].get("permitId")
         if permit is not None and not isinstance(permit, str):  # no comparison both readers make alike: refused
-            found.append((n, f"{method}_proof_permit_invalid"))
+            found.append((n, "dpop_proof_permit_invalid" if method == "dpop" else "httpsig_proof_permit_invalid"))
             continue
         lo, hi = admit_window(method, iat, skew)
         hi += REPLAY_GRACE
