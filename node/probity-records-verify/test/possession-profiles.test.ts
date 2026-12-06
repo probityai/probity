@@ -34,7 +34,9 @@ test("a record names its binding and freshness, and a mismatched pair is refused
   for (const spelling of ["1.0", "1e3", '"1"', "true", "null", "9007199254740992"]) {
     const read = parseReceived(Buffer.from(JSON.stringify({ ...DPOP, checked: 0 }).replace('"checked":0', `"checked":${spelling}`)));
     assert.equal(possessionRecordProblem(read, { jkt: JKT }), "possession_record_malformed", spelling);
-    assert.equal(possessionRecordProblem({ ...read, binding: "httpsig-content-digest", method: "httpsig" }, { jkt: JKT }), "possession_record_malformed", spelling);
+    // Read the httpsig spelling from its own bytes: a spread copy drops the side table parsePy keeps of float spellings.
+    const signed = parseReceived(Buffer.from(JSON.stringify({ ...DPOP, binding: "httpsig-content-digest", checked: 0, method: "httpsig" }).replace('"checked":0', `"checked":${spelling}`)));
+    assert.equal(possessionRecordProblem(signed, { jkt: JKT }), "possession_record_malformed", spelling);
   }
   const { checked: _k, ...noChecked } = DPOP;
   assert.equal(possessionRecordProblem(noChecked, { jkt: JKT }), "possession_record_malformed");

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import base64
+import importlib.util
 import json
 from datetime import UTC, datetime
 from pathlib import Path
@@ -12,8 +13,11 @@ import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from hypothesis import example, given, settings
 from hypothesis import strategies as st
-from probity_records.authority import _iat_problem
+from probity_records.authority import Trust, _iat_problem
+from probity_records.clock import FixedClock, from_datetime
 from probity_records.core import admitted_loads
+from probity_records.grants import verify_grant_allow
+from probity_records.journal import Journal, verify_journal
 from probity_records.possession import (
     ARGUMENTS_BOUND,
     BINDING_LABELS,
@@ -30,6 +34,7 @@ from probity_records.possession import (
     sign_dpop,
     sign_message_signature,
 )
+from probity_records.records import TOOL_CALL_RECORD, tool_call_predicate
 from probity_records.verified_identities_vectors import judge, replica_nonce
 
 VECTORS = Path(__file__).resolve().parents[1] / "vectors" / "shared" / "verified_identities.json"
@@ -239,3 +244,126 @@ def test_possession_time_is_read_from_the_check_never_the_journal(method: str, i
     permuted = [_spend(n, {**body["predicate"]["authority"]["possession"], "checked": stamps[-n]}, ats[-n],
                        body["predicate"]["permitId"]) for n, body in lines]
     assert duplicate_proofs(permuted, skew=skew) == duplicate_proofs(lines, skew=skew)
+
+
+_GEN_SPEC = importlib.util.spec_from_file_location(
+    "gen_shared_vectors_m1b", Path(__file__).resolve().parents[1] / "scripts" / "gen_shared_vectors.py")
+assert _GEN_SPEC is not None and _GEN_SPEC.loader is not None
+_gsv = importlib.util.module_from_spec(_GEN_SPEC)
+_GEN_SPEC.loader.exec_module(_gsv)
+_SEC_NS = 1_000_000_000
+
+
+def _record(method: str, iat: int, checked: int) -> dict[str, Any]:
+    return {"binding": f"{method}-content-digest", "checked": checked, "freshness": "clock", "iat": iat,
+            "jkt": _CNF["jkt"], "jti": _JTI[method], "method": method}
+
+
+def test_one_instant_in_every_offset_spelling_gives_one_verdict() -> None:
+    """One instant written with Z or any numeric offset is one ``at``: the legacy DPoP rule reads it as one time, and a
+    profile-named record ignores it."""
+    legacy = {"iat": _T0, "jkt": _CNF["jkt"], "jti": "j-1", "method": "dpop"}
+    profile = _record("httpsig", _T0, _T0)
+    for apart, want in ((120, None), (121, "possession_iat_outside_skew")):
+        moment = datetime.fromtimestamp(_T0 + apart, UTC)
+        spellings = [moment.isoformat().replace("+00:00", "Z"), moment.isoformat()]
+        spellings += [moment.astimezone(datetime.strptime(o, "%z").tzinfo).isoformat() for o in ("+0530", "-0800")]
+        assert {_iat_problem(legacy, s, 120) for s in spellings} == {want}
+        assert {_iat_problem(profile, s, 120) for s in spellings} == {None}
+
+
+def test_a_replay_is_found_in_either_order_with_other_spends_between() -> None:
+    """The memory keeps every spend of a key: p1 at iat 0, p2 at iat 100, then p3 at iat 0 is a replay of line 1 (a
+    single anchor would have compared it with line 2 only); p1, p2, p1 is a replay then a retry; p1, p2, p3 names line 1
+    twice. Journal order alone decides which line is later."""
+    a, b = _record("httpsig", _T0, _T0), _record("httpsig", _T0 + 100, _T0 + 100)
+    assert duplicate_proofs([_spend(1, a, 0, "p1"), _spend(2, b, 0, "p2"), _spend(3, a, 0, "p3")]) == [
+        (3, "httpsig_proof_replayed:1")]
+    assert duplicate_proofs([_spend(1, a, 0, "p1"), _spend(2, a, 0, "p2"), _spend(3, a, 0, "p1")]) == [
+        (2, "httpsig_proof_replayed:1")]
+    assert duplicate_proofs([_spend(1, a, 9, "p1"), _spend(2, a, 0, "p2"), _spend(3, a, 5, "p3")]) == [
+        (2, "httpsig_proof_replayed:1"), (3, "httpsig_proof_replayed:1")]
+    assert duplicate_proofs([_spend(1, a, 0, "p2"), _spend(2, a, 0, "p1")]) == [(2, "httpsig_proof_replayed:1")]
+
+
+@pytest.mark.parametrize("skew", _SKEWS)
+def test_the_window_is_the_online_bound_at_every_edge_and_skew(skew: int) -> None:
+    """I3: an httpsig record passes iff created - 5 <= checked <= created + 14 whatever the skew; a DPoP record iff
+    iat - skew <= checked <= iat + skew; one past each edge is refused. The record's ``at`` is never read."""
+    for d, ok in ((-6, False), (-5, True), (14, True), (15, False)):
+        got = _iat_problem(_record("httpsig", _T0, _T0 + d), "1970-01-01T00:00:00Z", skew)
+        assert got == (None if ok else "possession_iat_outside_skew"), (skew, d)
+    for d, ok in ((-skew - 1, False), (-skew, True), (skew, True), (skew + 1, False)):
+        got = _iat_problem(_record("dpop", _T0, _T0 + d), "1970-01-01T00:00:00Z", skew)
+        assert got == (None if ok else "possession_iat_outside_skew"), (skew, d)
+
+
+def _append_call(j: Journal, n: int, args: dict[str, Any], possession: dict[str, Any]) -> None:
+    grants = _gsv.chain()
+    pid = _gsv.permit_id("p", f"c{n}", _gsv.args_sha256(args))
+    common = {"run_id": "r1", "tool_call_id": f"c{n}", "tool": "refund", "args_sha256_hex": _gsv.args_sha256(args),
+              "permit_id": pid}
+    digest = verify_grant_allow(grants, "refund", args, _gsv.AT, {_gsv.ROOT.key_id}, ctx=_gsv.CTX)["grantDigest"]
+    j.append(TOOL_CALL_RECORD, f"tool-call:c{n}", _gsv.args_sha256(args),
+             tool_call_predicate(phase="authorize", decision="allow", reason=_gsv.GRANT_ALLOW,
+                                 authority=_gsv.evidence_with(grants, args, _gsv.CTX, possession), grant_digest=digest,
+                                 **common))
+    j.append(TOOL_CALL_RECORD, f"tool-call:c{n}", _gsv.args_sha256(args),
+             tool_call_predicate(phase="intent", grant_digest=digest, **common))
+
+
+@pytest.mark.parametrize("method", ["httpsig", "dpop"])
+@pytest.mark.parametrize("move", ["hold-21s", "hold-1h", "writer-ahead-121s", "step-back-30s"])
+def test_a_held_ahead_or_stepped_back_journal_moves_no_possession_verdict(tmp_path: Path, method: str,
+                                                                         move: str) -> None:
+    """The journal-write-hold family through real Journal writers: a write held past the check, a second writer whose
+    clock runs ahead (``Journal._stamp`` holds ``at`` at the file's latest line) and a wall-clock step back all move the
+    honest record's ``at``, never its verdict, in both proof kinds; the record was checked at RECORDED_AT."""
+    start = from_datetime(_gsv.RECORDED_AT)
+    usd = {"amount_cents": 3500, "currency": "USD", "note": "ticket-9"}
+    eur = {"amount_cents": 2000, "currency": "EUR", "note": None}
+    honest = _gsv.httpsig_use("pop-hold-0001") if method == "httpsig" else {
+        **_gsv.dpop_use("dpop-hold"), "binding": "dpop-content-digest", "checked": _gsv.CHECKED, "freshness": "clock"}
+    if move.startswith("hold"):
+        clock = FixedClock(start)
+        j = Journal(tmp_path, _gsv.GATE, clock=clock)
+        _append_call(j, 0, usd, _gsv.dpop_use("other-call"))
+        clock.advance((21 if move == "hold-21s" else 3600) * _SEC_NS)
+        _append_call(j, 1, eur, honest)
+    elif move == "writer-ahead-121s":
+        _append_call(Journal(tmp_path, _gsv.GATE, clock=FixedClock(start + 121 * _SEC_NS)), 0, usd,
+                     {**_gsv.dpop_use("other-call"), "iat": _gsv.CHECKED + 121})
+        j = Journal(tmp_path, _gsv.GATE, clock=FixedClock(start))
+        _append_call(j, 1, eur, honest)
+    else:
+        clock = FixedClock(start + 30 * _SEC_NS)
+        j = Journal(tmp_path, _gsv.GATE, clock=clock)
+        _append_call(j, 0, usd, {**_gsv.dpop_use("other-call"), "iat": _gsv.CHECKED + 30})
+        clock.step_wall(-30 * _SEC_NS)
+        _append_call(j, 1, eur, honest)
+    trust = Trust(grant_root_key_ids=frozenset({_gsv.ROOT.key_id}), waive_revocation=True)
+    report = verify_journal(tmp_path, [_gsv.GATE.public_pem()], j.checkpoint(), trust=trust)
+    preds = [json.loads(base64.b64decode(json.loads(t)["payload"]))["predicate"]
+             for t in j.path.read_text().splitlines() if t.strip()]
+    assert preds[2]["at"] > _gsv.RECORDED_AT.isoformat().replace("+00:00", "Z")  # the honest line's at was moved
+    assert [f for f in report["failures"] if "possession" in f or "proof" in f] == [], report["failures"]
+
+
+def test_every_profile_record_of_the_shared_vectors_carries_its_check_time() -> None:
+    """Census of grants.json: every DPoP or pop record that names its profile carries an exact integer ``checked`` and
+    no legacy record does; GV43 is gone; GV45 and GV49 (an honest record held 60 s and 600 s) carry no possession
+    finding."""
+    rows = {r["id"]: r for r in json.loads(GRANTS.read_text())}
+    assert "GV43" not in rows
+    profiled = 0
+    for row in rows.values():
+        for record in _possession_records(row["journal"]).values():
+            if isinstance(record, dict) and record.get("method") in ("dpop", "httpsig"):
+                if "binding" in record:
+                    profiled += 1
+                    assert isinstance(record.get("checked"), int), row["id"]
+                elif record["method"] == "dpop":  # the earlier DPoP form (GV40 is an httpsig record missing binding)
+                    assert "checked" not in record, row["id"]
+    assert profiled >= 17
+    for vid in ("GV45", "GV49"):
+        assert not [f for f in rows[vid]["expected"]["failures"] if "possession" in f or "proof" in f], vid
