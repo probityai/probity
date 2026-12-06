@@ -379,6 +379,7 @@ def test_the_protected_header_is_read_up_to_4096_bytes(size: int, outcome: tuple
                          ids=["f+2^53", "f-2^53", "f+2^54", "i-2^53", "i+2^53"])  # fmt: skip
 def test_a_signed_number_at_or_beyond_2_53_in_the_protected_header_is_refused(number: float) -> None:
     assert got(check(jws(body(), {**HDR, "n": number}))) == ("reject", "signature")
+    assert got(check(jws(body(), {**HDR, "n": 2.0**53 - 1}))) == ("accept", "revocation")  # control: just inside, in the header
 
 
 @pytest.mark.parametrize("number", [2.0**53, -(2.0**53), 1e20], ids=["+2^53", "-2^53", "1e20"])
