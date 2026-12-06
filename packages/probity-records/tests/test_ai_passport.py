@@ -203,7 +203,9 @@ def test_sign_refuses_what_the_verifier_would_reject(passport: dict[str, Any], k
     {"status": {}},
     {"parent": {"issuer": ISS2, "subject": "fleet"}},
     {"parent": {}},
-], ids=["other-subject", "http", "dot-segment", "no-query", "no-mechanism", "parent-other-issuer", "parent-empty"])
+    {"parent": {"subject": "fleet"}},
+], ids=["other-subject", "http", "dot-segment", "no-query", "no-mechanism", "parent-other-issuer", "parent-empty",
+        "parent-no-issuer"])
 def test_sign_refuses_a_passport_every_verifier_would_deny(over: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         ap.sign(body(**over), KEY, "k1", now_us=NOW)
@@ -220,6 +222,23 @@ def test_sign_refuses_a_key_off_p256() -> None:
         ap.sign(body(), ec.generate_private_key(ec.SECP384R1()), "k1", now_us=NOW)
     with pytest.raises(ValueError):
         ap.sign(body(), "not a key", "k1", now_us=NOW)  # type: ignore[arg-type]
+
+
+def test_sign_refuses_a_passport_that_already_carries_signatures_by_its_own_rule() -> None:
+    with pytest.raises(ValueError, match="already carries signatures"):
+        ap.sign(body(signatures=[]), KEY, "k1", now_us=NOW)
+
+
+def test_sign_refuses_an_empty_kid_by_its_own_rule() -> None:
+    with pytest.raises(ValueError, match="non-empty kid") as caught:
+        ap.sign(body(), KEY, "", now_us=NOW)
+    assert not isinstance(caught.value, ap.AnchorsInvalid)
+
+
+@pytest.mark.parametrize("typ", [None, 5, ["jose"]], ids=["none", "int", "list"])
+def test_sign_refuses_a_typ_that_is_not_a_string(typ: Any) -> None:
+    with pytest.raises(ValueError, match="typ string"):
+        ap.sign(body(), KEY, "k1", typ, now_us=NOW)
 
 
 @pytest.mark.parametrize("typ", ["ai-passport+jws", "AI-Passport+JWS", "application/ai-passport+jws", "JOSE",
@@ -514,7 +533,9 @@ def _text_of(us: int) -> str:
         "identifier-list", "identifier-empty", "authenticated-string", "authenticated-int", "unauthenticated",
         "resolved-list", "resolved-by-presenter", "not-a-presenter"])  # fmt: skip
 def test_a_presenter_field_of_the_wrong_type_denies_at_bindings(presenter: Any) -> None:
-    for a in (anchors(grants=(ap.Grant(AUTH, frozenset({"t1"})),)), _two()):
+    # The first two configurations deny every presenter for another reason (a tenant grant; two unranked co-acceptors),
+    # which hides the field checks: plain ``anchors()`` has nothing else to deny with.
+    for a in (anchors(grants=(ap.Grant(AUTH, frozenset({"t1"})),)), _two(), anchors()):
         assert got(check(raw_of(body()), a, presenter=presenter)) == ("deny", "bindings")
 
 
@@ -529,6 +550,13 @@ def test_a_shared_authority_needs_the_tenant_the_authentication_established() ->
 def test_an_authority_the_issuer_may_not_bind_denies() -> None:
     a = anchors(grants=(ap.Grant("https://other.example/idp"),))
     assert got(check(raw_of(body()), a, presenter=ap.Presenter(AUTH, "alice@idp"))) == ("deny", "bindings")
+
+
+@pytest.mark.parametrize("authority", [AUTH[:-1], "https://idp.example.net"])
+def test_a_grant_matches_the_presenters_authority_whole_not_as_a_prefix(authority: str) -> None:
+    passport = body(bindings=[{"authority": {"id": authority}, "identifier": "alice@idp"}])
+    verdict = check(raw_of(passport), anchors(grants=(ap.Grant(AUTH),)), presenter=ap.Presenter(authority, "alice@idp"))
+    assert got(verdict) == ("deny", "bindings")
 
 
 def test_a_configured_mapping_resolves_a_presenter() -> None:
@@ -595,13 +623,14 @@ def test_a_lower_ranked_issuer_attributes_after_a_fresh_unresolved_answer() -> N
     unresolved(_status=400),
     unresolved(revoked=False),
     unresolved(state_version=3),
+    unresolved(state_version=1),
     unresolved(revoked_scopes=[{"type": "x"}]),
     pc.Response(200, b'{"subject":null', (), (), NOW),
     pc.Unanswered("timeout"),
     "not an answer",
 ], ids=["stale-evaluated", "stale-lifetime", "stale-age", "evaluated-in-future", "received-after-now", "a-subject",
-        "no-reason", "binding-revoked", "ambiguous", "404", "400", "not-revoked", "state-version", "scopes",
-        "malformed-body", "timeout", "wrong-type"])  # fmt: skip
+        "no-reason", "binding-revoked", "ambiguous", "404", "400", "not-revoked", "state-version",
+        "state-version-1", "scopes", "malformed-body", "timeout", "wrong-type"])  # fmt: skip
 def test_any_other_higher_ranked_answer_denies(higher: Any) -> None:
     verdict = check(raw_of(body()), _two(), presenter=PRESENTER, higher_ranked={ISS2: higher})
     assert got(verdict) == ("deny", "bindings")
@@ -639,12 +668,32 @@ def test_an_issuer_that_does_not_accept_the_authority_is_not_a_co_acceptor() -> 
     assert got(check(raw_of(body()), a, presenter=PRESENTER)) == ("accept", "revocation")
 
 
+def test_a_higher_ranked_issuer_that_does_not_accept_the_authority_is_never_asked() -> None:
+    """Three issuers, the highest of which does not accept AUTH: only ISS2 is asked, never the highest."""
+    a = ap.Anchors({ISS: ap.IssuerAnchor(ISS, {"k1": PUB}), ISS2: ap.IssuerAnchor(ISS2, {"k1": PUB2}),
+                    UNRESOLVED_ISSUER: ap.IssuerAnchor(UNRESOLVED_ISSUER, {"k1": PUB2},
+                                                       grants=(ap.Grant("https://other.example/idp"),))},
+                   {AUTH: (UNRESOLVED_ISSUER, ISS2, ISS)})  # fmt: skip
+    verdict = check(raw_of(body()), a, presenter=PRESENTER, higher_ranked={ISS2: unresolved()})
+    assert got(verdict) == ("accept", "revocation") and verdict.attributed == (AUTH, "alice@idp")
+
+
+def test_a_higher_ranked_issuer_too_long_for_the_caller_rule_is_never_read_as_answered() -> None:
+    """The observation names the higher issuer, whose name must fit the caller rule's 2048 characters."""
+    long_issuer = "https://" + "a" * 2050 + ".example.com"
+    a = ap.Anchors({ISS: ap.IssuerAnchor(ISS, {"k1": PUB}), long_issuer: ap.IssuerAnchor(long_issuer, {"k1": PUB2})},
+                   {AUTH: (long_issuer, ISS)})  # fmt: skip
+    verdict = check(raw_of(body()), a, presenter=PRESENTER, higher_ranked={long_issuer: unresolved()})
+    assert got(verdict) == ("deny", "bindings")
+
+
 # --- parent -----------------------------------------------------------------------------------------------------------
 
 
 @pytest.mark.parametrize("parent, outcome", [
     ({"issuer": ISS, "subject": "fleet"}, ("accept", "revocation")), ({"issuer": ISS2, "subject": "fleet"},
     ("deny", "parent")), ({}, ("deny", "parent")), ("fleet", ("deny", "parent")), ({"issuer": ISS}, ("deny", "parent")),
+    ({"subject": "fleet"}, ("deny", "parent")),
 ])  # fmt: skip
 def test_a_parent_resolves_only_under_the_same_issuer(parent: Any, outcome: tuple[str, str]) -> None:
     assert got(check(jws(body(parent=parent), {"alg": "ES256", "kid": "k1"}))) == outcome
@@ -680,6 +729,8 @@ def test_a_status_uri_on_the_issuer_or_under_a_configured_responder_is_asked(uri
     RESPONDER + "\\..\\admin?subject={subject}", RESPONDER + "x?subject={subject}",
     "https://status.example.net/other?subject={subject}", "https://status.example.net:444/revocation?subject={subject}",
     "https://status.example.net/revocation/%zz?subject={subject}",
+    ISS + "/revocation#f?subject={subject}", "https://status.example.net/Revocation?subject={subject}",
+    "https://issuer.example.com:0/revocation?subject={subject}",
 ])  # fmt: skip
 def test_any_other_status_uri_denies_without_asking(uri: str) -> None:
     raw = jws(body(status={"revocation_check": {"uri": uri}}), {"alg": "ES256", "kid": "k1"})
@@ -690,6 +741,17 @@ def test_any_other_status_uri_denies_without_asking(uri: str) -> None:
                                     {"other_mechanism": {"uri": ISS}}])  # fmt: skip
 def test_a_status_naming_no_supported_mechanism_denies(status: dict[str, Any]) -> None:
     assert got(check(jws(body(status=status), {"alg": "ES256", "kid": "k1"}))) == ("deny", "status")
+
+
+def test_a_subject_holding_an_ampersand_is_not_asked_by_a_uri_with_two_parameters() -> None:
+    subject = "alice&x=1"
+    raw = jws(body(subject=subject, status={"revocation_check": {"uri": ISS + "/revocation?subject=alice&x=1"}}), HDR)
+    assert got(check(raw, revocation=answer(subject))) == ("deny", "status")
+
+
+def test_revocation_uri_of_a_subject_that_is_not_a_string_is_none() -> None:
+    assert ap.revocation_uri(body(subject=5)) is None
+    assert ap.revocation_uri({k: v for k, v in body().items() if k != "subject"}) is None
 
 
 def test_revocation_uri_expands_the_subject_percent_encoded() -> None:
@@ -785,6 +847,33 @@ def test_a_configuration_that_would_raise_or_mislead_is_refused_when_built(build
         build()
 
 
+def test_an_issuer_without_a_host_is_refused_when_built() -> None:
+    with pytest.raises(ap.AnchorsInvalid):
+        ap.Anchors({"https:///x": _anchor(issuer="https:///x")})
+
+
+def test_a_rank_with_an_unhashable_member_is_refused_when_built() -> None:
+    with pytest.raises(ap.AnchorsInvalid):
+        ap.Anchors({ISS: _anchor()}, rank=_bad({AUTH: ([ISS],)}))
+
+
+def test_a_key_that_is_not_a_key_object_is_refused_when_built() -> None:
+    with pytest.raises(ap.AnchorsInvalid):
+        ap.Anchors({ISS: _anchor(keys={"k1": _bad("not a key")})})
+
+
+# Nothing after the colon, a digit first, white space inside: each is no absolute URI wherever one is read.
+@pytest.mark.parametrize("uri", ["https:", "1ttp://x.example/a", "https://idp.example.net/tenant 42", "https://idp.example.net/ten\tant"],
+                         ids=["bare-scheme", "digit-first", "space", "tab"])  # fmt: skip
+def test_an_absolute_uri_needs_a_letter_first_something_after_the_colon_and_no_white_space(uri: str) -> None:
+    assert got(check(jws(body(bindings=[{"authority": {"id": uri}, "identifier": "a"}]), HDR))) == ("reject", "members")
+    assert got(check(raw_of(body()), anchors(), presenter=ap.Presenter(uri, "alice@idp"))) == ("deny", "bindings")
+    with pytest.raises(ap.AnchorsInvalid):
+        ap.Anchors({ISS: _anchor()}, rank={uri: (ISS,)})
+    with pytest.raises(ap.AnchorsInvalid):
+        ap.Anchors({ISS: _anchor(grants=(ap.Grant(uri),))})
+
+
 def test_verify_refuses_a_caller_error_with_a_type_error() -> None:
     with pytest.raises(TypeError):
         ap.verify(raw_of(body()), anchors={}, now_us=NOW, revocation=GOOD)  # type: ignore[arg-type]
@@ -816,6 +905,21 @@ def test_a_jwks_entry_that_is_not_one_p256_public_key_is_refused(jwks: Any) -> N
         ap.keys_of_jwks(jwks)
 
 
+def test_a_jwks_entry_of_another_key_type_is_refused_by_its_kty() -> None:
+    with pytest.raises(ap.AnchorsInvalid, match="ES256 P-256 key with a kid"):
+        ap.keys_of_jwks({"keys": [_jwk(kty="RSA", n=b64(b"\x01" * 256), e=b64(b"\x01\x00\x01"))]})
+
+
+def test_a_jwks_entry_of_another_curve_names_the_curve_rule() -> None:
+    with pytest.raises(ap.AnchorsInvalid, match="ES256 P-256 key with a kid"):
+        ap.keys_of_jwks({"keys": [_jwk(crv="P-384")]})
+
+
+def test_a_jwks_entry_with_a_private_member_names_the_private_key() -> None:
+    with pytest.raises(ap.AnchorsInvalid, match="private key"):
+        ap.keys_of_jwks({"keys": [_jwk(d="AAAA")]})
+
+
 def test_ranked_applies_one_order_to_each_authority() -> None:
     assert ap.ranked([ISS, ISS2], [AUTH, "https://b.example"]) == {AUTH: (ISS, ISS2), "https://b.example": (ISS, ISS2)}
 
@@ -834,7 +938,9 @@ def test_a_status_path_outside_the_unreserved_allowlist_denies(path: str) -> Non
 
 
 @pytest.mark.parametrize("prefix", ["https://status.example.net/revocation;x", "https://status.example.net/a%2Fb",
-                                    "https://status.example.net/..;", "https://status.example.net/a%41"])  # fmt: skip
+                                    "https://status.example.net/..;", "https://status.example.net/a%41",
+                                    "https://status.example.net/r#", "https://status.example.net/r?",
+                                    "https:///revocation", "https://:443/revocation"])  # fmt: skip
 def test_a_responder_prefix_outside_the_allowlist_is_refused_when_built(prefix: str) -> None:
     with pytest.raises(ap.AnchorsInvalid):
         anchors(responders=(prefix,))
