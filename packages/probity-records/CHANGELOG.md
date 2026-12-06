@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (2026-12-06)
 
 - **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
   under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
