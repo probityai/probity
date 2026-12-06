@@ -175,7 +175,7 @@ requires-dist = [
     { name = "inspect-ai", marker = "extra == 'inspect-historical'", specifier = "==0.3.281" },
     { name = "jcs-admit", marker = "extra == 'witness'", specifier = "~=0.1.0" },
     { name = "jsonschema", marker = "extra == 'test'", specifier = ">=4,<5" },
-    { name = "probity-records", specifier = ">=0.9.0,<0.16" },
+    { name = "probity-records", specifier = ">=0.9.0,<0.17" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8,<10" },
     { name = "rfc8785", specifier = "==0.1.4" },
 ]
@@ -4180,7 +4180,7 @@ provides-extras = ["agentdojo"]
 
 [[package]]
 name = "probity-records"
-version = "0.15.0"
+version = "0.16.0"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "agent-evidence-vectors" },
@@ -4189,9 +4189,9 @@ dependencies = [
     { name = "cryptography" },
     { name = "jcs-admit" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/fb/64/244ef8fd82358c76481c82ebec2afc8e1ac323c7ad0462d2be2cff94852f/probity_records-0.15.0.tar.gz", hash = "sha256:1af86db30c7b63bba8eb173989ca5f304124e6f85afa8406407c8419b3d4f508", size = 477446, upload-time = "2026-12-01T01:10:34.704Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/fd/4f/c2a4fa0b59f1dd8bc1f76e43c70956d19ede3df120082c90bf27326a2540/probity_records-0.16.0.tar.gz", hash = "sha256:85308b8409f46b6e6fb897f8de07634be8a8298477de8cfc0211924d13a3904a", size = 491592, upload-time = "2026-12-01T20:09:03.711Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/85/a4/2ca66bbf12882d5eafc1504db705f61547324419efa47006de9d737cbdfc/probity_records-0.15.0-py3-none-any.whl", hash = "sha256:56f2995c17fc8c822805853ffc0054708fcad2c1ad556105c9b541c3dc698177", size = 305333, upload-time = "2026-12-01T01:10:33.477Z" },
+    { url = "https://files.pythonhosted.org/packages/cb/e9/796b979b6d68e7622526311f9b09c26f9f0b722f727d2c3e4986b7a6ca26/probity_records-0.16.0-py3-none-any.whl", hash = "sha256:3a8617356551d139a41e50688b7d909212d10bbd43ab1f10f57bfb4ddb49abb3", size = 309303, upload-time = "2026-12-01T20:09:02.462Z" },
 ]
 
 [[package]]
