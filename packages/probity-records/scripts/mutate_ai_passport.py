@@ -680,27 +680,37 @@ _DIST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
 _VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+!_-]*")
 _PROSE = re.compile(r"[!-~](?:[ -~]*[!-~])?")
 
-#: The entries a reviewer has judged, by identity (path:scope:before:after). The registry holds exactly these, in ascending
-#: mutant number: a new entry is a diff here and in the registry, so whoever verifies the change reads both.
-REVIEWED = frozenset({
-    "src/probity_records/ai_passport.py:_signature:2b20463a99f804bd94fbf15cb082b98895d4d6c647fbd035eea15961fafa65ad:3109432ef6caa05debd27ca518cc3844e3ef82831885d51bfee216f725635543",
-    "src/probity_records/ai_passport.py:_admitted:4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9:619b1ba17bdb9b17ec7fbf0c19088476101aeaa0b6edeb72c91fd8cbdad55549",
-    "src/probity_records/ai_passport.py:_admitted:4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9:d721c43df3dde7c01589b0f0598e4249d186c2702bb0c6803f458d6076286226",
-    "src/probity_records/ai_passport.py:members_of:0af2c638374d8d803326ea6130910089eb532a97bc9191fe2685c3cc92327c30:52731601aba0dd266779f66753e61b95be67399b328be3a70f49e79aa55b0e0a",
-    "src/probity_records/ai_passport.py:members_of:7a7b50c6ade254a0a2e931144545859242857ed41504788e81fc506abbf99fde:42de3db6b971f293edd7cc24b2385321f77a52f618da20aca88219f9977ba650",
-    "src/probity_records/ai_passport.py:_bindings:a7f419ea6e16bc38629ac079a24687fb3b80cdba6f8c3642379e60fdd86581b9:2cf57cd003e6833705ce8c3223748efd202043c2d4fea5742841d5fdc7e9a8c8",
-    "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:8e8c66470f3d1d013d32c97aa70ef37e43887e6f4171432e8ac3df6667d5457c",
-    "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:21831d6e374ebef7960c4952f5d21283a8b216b9e21d7ddd5f5020b5dfb98ac9",
-    "src/probity_records/ai_passport.py:_status_form:ad443caa573b9be43fe13e68cc4ab5b9dcab94b0c3ff91e3e2c55e8e28bdf2ba:3b71b380726bb522ac94103fda3706feeb038dd027d5fe2728986bf41daf2d48",
-    "src/probity_records/ai_passport.py:_subject_query:93ab80c869506ce5279b22f33cdd8f29c799fc1032f5f79206f095a583cb6278:30a74443c838db7bf4d5eaf63a3bd0d444a86c663aa6ce998f2ec17dc66ed069",
-    "src/probity_records/ai_passport.py:_plain_path:70867bf1aadd082ebf311d31ce65b992bb10fdf3e9411bad19174cf5d96f80cf:139e859936a7240d6646a3633e9e99005fac3b2f2ba17c531dccd995a3e1eaeb",
-    "src/probity_records/ai_passport.py:_SEGMENT:07fcfbe10b6f2501e8e115de2e059b28d75d31209feb8ebd3caaaa6e325dde0f:6ebb92038b5765735de407f8f53fcbd4e9e3e6bbf70e7bf56d73b1d3c9c0b7fd",
-    "src/probity_records/ai_passport.py:_responder_prefix:51562be888e89d61be516c2820827e60a43f2520679c4467054007260f92fd83:225d2136bce5c23c456da01ca9b07a3db1602f71275c421b28269935ed2733d0",
-    "src/probity_records/ai_passport_responder.py:_QUERY:2b9fe0154cf9c5801c7aa539e879b79e84c0c2566b9009e2744897209d4e82f1:8b7674faf44348ca457004d96980679d91ecf4ec57e29c8bd876af307a7f8702",
-    "src/probity_records/ai_passport_responder.py:parameters:8551e3635451394df183cca370a070a17da71f3df3b70d405b0cb480e2e0311b:5ba7267a21c59873947335a1a1ff995f360755e8b55d77b256679c38c6ecee05",
-    "src/probity_records/ai_passport_responder.py:_own:3210a259a952f7f4d331c12c221b0ed4027e1647299f6eab47023b9f9f922482:506a16b7de846ca959311d8d1011b3eb920a6be9bccba0ff3a2370dc6568ee0c",
-    "src/probity_records/ai_passport_responder.py:_state:3551e750bc8f9bb15b0bb68a9121f36633e8406ea2374f2c2bdfe8c95ea0c573:0174aa337f33bb3636d9f479abb332ff77e097b77d2dfd8204009e8af8e31751",
-})
+#: The entries a reviewer has judged: each identity (path:scope:before:after) and the digest of the WHOLE entry as it was
+#: read (``entry_digest``: every field, its premises, call sites, reason and witness). The registry holds exactly these, in
+#: ascending mutant number, each unchanged: an entry with a premise dropped, a call-site set cut or another witness is a
+#: claim nobody reviewed. A new or changed entry is a diff here and in the registry, so whoever verifies the change reads
+#: both. A premise of the code that moves is drift (EQUIVALENT_DRIFT), never a change of the entry.
+REVIEWED: dict[str, str] = {
+    "src/probity_records/ai_passport.py:_signature:2b20463a99f804bd94fbf15cb082b98895d4d6c647fbd035eea15961fafa65ad:3109432ef6caa05debd27ca518cc3844e3ef82831885d51bfee216f725635543": "9afa53bc52f622f456d3752b13554f7e6f9ed5c78a207b1ef640f0db29d30b5c",
+    "src/probity_records/ai_passport.py:_admitted:4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9:619b1ba17bdb9b17ec7fbf0c19088476101aeaa0b6edeb72c91fd8cbdad55549": "b88ba1aa8c98eda0642e3fd7f241a20410d826fd8bd584cb49bbce0e9cad82a6",
+    "src/probity_records/ai_passport.py:_admitted:4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9:d721c43df3dde7c01589b0f0598e4249d186c2702bb0c6803f458d6076286226": "defb2d6590c50b5cb671742de9c8b9da9e8d0f8e15f583003cb380e358ebbf94",
+    "src/probity_records/ai_passport.py:members_of:0af2c638374d8d803326ea6130910089eb532a97bc9191fe2685c3cc92327c30:52731601aba0dd266779f66753e61b95be67399b328be3a70f49e79aa55b0e0a": "b21de3448a17cad2d80dbd90c86920b4476c37d7f84b792dbadad4e3d58f2f8c",
+    "src/probity_records/ai_passport.py:members_of:7a7b50c6ade254a0a2e931144545859242857ed41504788e81fc506abbf99fde:42de3db6b971f293edd7cc24b2385321f77a52f618da20aca88219f9977ba650": "e238fc67387b1451212c802cc8f1efeee9039ffcb02ab48e430f840a171c3d2e",
+    "src/probity_records/ai_passport.py:_bindings:a7f419ea6e16bc38629ac079a24687fb3b80cdba6f8c3642379e60fdd86581b9:2cf57cd003e6833705ce8c3223748efd202043c2d4fea5742841d5fdc7e9a8c8": "90f1e6067431f0a75f9b8aaf25de09df0efa5cb7a5ab1732f9944ae4d2e17d8e",
+    "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:8e8c66470f3d1d013d32c97aa70ef37e43887e6f4171432e8ac3df6667d5457c": "7eeb119027ecce463962ae54cbcb2a33f3d98ede344e501d831401f582c618b7",
+    "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:21831d6e374ebef7960c4952f5d21283a8b216b9e21d7ddd5f5020b5dfb98ac9": "643acb269d9128e247b135a4bd974452ab483a09de9cfa840ed14f82b4225b0e",
+    "src/probity_records/ai_passport.py:_status_form:ad443caa573b9be43fe13e68cc4ab5b9dcab94b0c3ff91e3e2c55e8e28bdf2ba:3b71b380726bb522ac94103fda3706feeb038dd027d5fe2728986bf41daf2d48": "d186e488b3553167fa0cc94724968da115beeb9ef2cb247bffe37d80e8852bd1",
+    "src/probity_records/ai_passport.py:_subject_query:93ab80c869506ce5279b22f33cdd8f29c799fc1032f5f79206f095a583cb6278:30a74443c838db7bf4d5eaf63a3bd0d444a86c663aa6ce998f2ec17dc66ed069": "ea5fcdcd3f79492e197ff61e05ecd1e8d15363edb279d83ef3d1d2b18bdd906a",
+    "src/probity_records/ai_passport.py:_plain_path:70867bf1aadd082ebf311d31ce65b992bb10fdf3e9411bad19174cf5d96f80cf:139e859936a7240d6646a3633e9e99005fac3b2f2ba17c531dccd995a3e1eaeb": "f5e9053a4ce9f70571caf78d84508a80e73c0fff66895bb8c36e3b6c9cfd9db3",
+    "src/probity_records/ai_passport.py:_SEGMENT:07fcfbe10b6f2501e8e115de2e059b28d75d31209feb8ebd3caaaa6e325dde0f:6ebb92038b5765735de407f8f53fcbd4e9e3e6bbf70e7bf56d73b1d3c9c0b7fd": "fcbbbf664f9dce96ebcc8f832ff250be0e89523b1d45b53f277355057802356b",
+    "src/probity_records/ai_passport.py:_responder_prefix:51562be888e89d61be516c2820827e60a43f2520679c4467054007260f92fd83:225d2136bce5c23c456da01ca9b07a3db1602f71275c421b28269935ed2733d0": "9e55c18e6e6a2c98a2b2e2e69aa32930cb25cbbdf0e053fd63bfce367bc28faf",
+    "src/probity_records/ai_passport_responder.py:_QUERY:2b9fe0154cf9c5801c7aa539e879b79e84c0c2566b9009e2744897209d4e82f1:8b7674faf44348ca457004d96980679d91ecf4ec57e29c8bd876af307a7f8702": "55dcc9cf8dbaf62b1ddb9840f94271bbc7f2fe876846babdfc57b9e1b74065c2",
+    "src/probity_records/ai_passport_responder.py:parameters:8551e3635451394df183cca370a070a17da71f3df3b70d405b0cb480e2e0311b:5ba7267a21c59873947335a1a1ff995f360755e8b55d77b256679c38c6ecee05": "f0df5cce503e7fb313a8fe2501923a9c60a7cc2e860db27b87fbccbfba0c9cd5",
+    "src/probity_records/ai_passport_responder.py:_own:3210a259a952f7f4d331c12c221b0ed4027e1647299f6eab47023b9f9f922482:506a16b7de846ca959311d8d1011b3eb920a6be9bccba0ff3a2370dc6568ee0c": "927fe223a19ee1b026fea917ba722bdeb5dcab10a67bed8905718b4bf9876269",
+    "src/probity_records/ai_passport_responder.py:_state:3551e750bc8f9bb15b0bb68a9121f36633e8406ea2374f2c2bdfe8c95ea0c573:0174aa337f33bb3636d9f479abb332ff77e097b77d2dfd8204009e8af8e31751": "b6638806c98022509b6e80a8f46639cfa89bcbf25c20b3c52d23e2696e47520b",
+}
+
+
+def entry_digest(entry: dict[str, Any]) -> str:
+    """The sha256 of one registry entry as read (every field, keys sorted, ASCII JSON): what ``REVIEWED`` pins. It is
+    read from the parsed table, so a TOML respelling of the same values (a literal string, an escape, CRLF) pins the same."""
+    text = json.dumps(entry, sort_keys=True, separators=(",", ":"), ensure_ascii=True)
+    return hashlib.sha256(text.encode("ascii")).hexdigest()
 
 
 def _canon(node: ast.AST) -> str:
@@ -825,11 +835,14 @@ def identity_problems(ids: list[tuple[str, str, str, str, str]]) -> list[str]:
 # A call-site set and a premise digest are facts about names, and Python can reach a name without spelling it. These checks
 # hold only while no module they read reaches a name by a string it computes, so the scan refuses every such form it knows,
 # a closed list: a call of getattr, setattr, delattr or hasattr (or their dunder methods) whose name is not a constant
-# string, and any of them passed as a value; globals(), vars(), locals(); the namespaces __dict__, __globals__, f_globals,
-# f_locals, __builtins__ and sys.modules; eval, exec, compile, __import__, breakpoint; importlib's import_module and
-# module_from_spec, operator's attrgetter and methodcaller, inspect's getmembers, pkgutil's resolve_name, gc's object walks,
-# pickle's find_class; an import of builtins, __main__, code, codeop, copyreg, ctypes, gc, importlib.util, marshal, pickle,
-# pkgutil, runpy or shelve; and a star import. A form of the list in a def that a reviewer has read and pinned by its digest
+# string (or a dunder name given to setattr or delattr), and any of them passed as a value; globals(), vars(), locals(); the
+# namespaces __dict__, __globals__, f_globals, f_locals and __builtins__; an attribute named modules or sys on any
+# expression (sys.modules by every road: os.sys, importlib.sys, (sys,)[0]); a store into any dunder attribute
+# (f.__code__ = ..., which changes a function while its def stays byte for byte); eval, exec, compile, __import__,
+# breakpoint; importlib's import_module and module_from_spec, operator's attrgetter and methodcaller, inspect's
+# getmembers, pkgutil's resolve_name, gc's object walks, pickle's find_class, unittest.mock and its patch; an import of
+# builtins, __main__, code, codeop, copyreg, ctypes, gc, importlib.util, marshal, mock, pickle, pkgutil, runpy, shelve or
+# unittest.mock; and a star import. A form of the list in a def that a reviewer has read and pinned by its digest
 # (``DYNAMIC_REVIEWED``) is allowed while the def is unchanged. A way to reach a name that is outside this list (reading
 # process memory, say) is not seen: that is the residual of a static read, and the list grows with each one found.
 
@@ -840,18 +853,30 @@ _NAMESPACE_ATTRS = frozenset({"__dict__", "__globals__", "f_globals", "f_locals"
 _REFUSED_NAMES = frozenset({"eval", "exec", "compile", "__import__", "breakpoint", "__builtins__"})
 _REFUSED_ANYWHERE = frozenset({"import_module", "module_from_spec", "attrgetter", "methodcaller", "getmembers",
                                "getmembers_static", "getattr_static", "resolve_name", "locate", "get_objects",
-                               "get_referrers", "get_referents", "find_class", "__import__"})
+                               "get_referrers", "get_referents", "find_class", "__import__", "patch", "monkeypatch"})
+#: The import table of the interpreter (``sys.modules``) and the ``sys`` module itself, reached from any expression: the
+#: object before the dot is often a module that imported sys (``os.sys``, ``importlib.sys``) or sys in another shape
+#: (``(sys,)[0]``), so the attribute name is what the scan refuses.
+_REFUSED_ATTRS = frozenset({"modules", "sys"})
 #: A constant name a getattr-like call may not read: it would hand over a namespace or a refused form by another road.
-_UNREADABLE = _NAMESPACE_ATTRS | _NAMESPACE_CALLS | _ATTRIBUTE_CALLS | _REFUSED_NAMES | _REFUSED_ANYWHERE | {"modules"}
+_UNREADABLE = (_NAMESPACE_ATTRS | _NAMESPACE_CALLS | _ATTRIBUTE_CALLS | _REFUSED_NAMES | _REFUSED_ANYWHERE
+               | _REFUSED_ATTRS)
+#: The calls that store or delete an attribute by name: a constant dunder name is a store into the object's machinery.
+_STORE_CALLS = frozenset({"setattr", "delattr", "__setattr__", "__delattr__"})
 _REFUSED_MODULES = frozenset({"__main__", "builtins", "code", "codeop", "copyreg", "ctypes", "gc", "importlib.util", "marshal",
-                              "pickle", "pkgutil", "runpy", "shelve"})
+                              "mock", "pickle", "pkgutil", "runpy", "shelve", "unittest.mock"})
 #: The defs that use a form of the list above, each read by a reviewer and pinned by its digest: none of them can reach a
 #: registered helper or rebind a premise. A change of one of these defs refuses the run until it is read again.
 #: canonical_identity reads the fields of its own frozen dataclass by name; clock_tripwire swaps the clock readers of the
-#: standard library's own modules (time, datetime, uuid, asyncio, threading) and reads frames' module names.
+#: standard library's own modules (time, datetime, uuid, asyncio, threading) and reads frames' module names; clock_lint's
+#: AST visitor keeps a dict of its own named ``modules`` (an import alias of the scanned text to a module name), which is
+#: never the interpreter's sys.modules.
 DYNAMIC_REVIEWED: dict[str, str] = {
     "src/probity_records/canonical_identity.py:CanonicalIdentity._value": "930a44db7baab23ce057bece3dcf562cfb30b2f1e6c07fde56f9d33a727e3e93",
     "src/probity_records/canonical_identity.py:Ref.__post_init__": "22a2b4372853604cc331a3ac1d8067fc3db5e61dd3d13275fed995de5a6d670a",
+    "src/probity_records/clock_lint.py:_Visitor.__init__": "2d5e4bfea4c5a54c8feed55a53a69d349c17d057a489e37d3886e45900348fbe",
+    "src/probity_records/clock_lint.py:_Visitor._resolve": "c7e2dbbdf1826c944627f66c2d67eb25b97366ca7d45261b2d0dac44a8f85c32",
+    "src/probity_records/clock_lint.py:_Visitor.visit_Import": "3c0f7d0302ff94473a6a30a1c27da1a03dd3db60d7764c531a3baa412b8871a7",
     "src/probity_records/clock_tripwire.py:Tripwire._attribute": "7ba41f8eb1886fef0c95929431586e76ad1fa48df6a07d523ce341883a60399d",
     "src/probity_records/clock_tripwire.py:Tripwire._release": "17e6fd45179efd4857ef0eede706d7d4512daee88cc02cac8d09a34212b78016",
     "src/probity_records/clock_tripwire.py:Tripwire._wrap": "2cebd8b3745e4248cdf8bc0496d870f55a954bc3af2db4af5b98f2e0169d3176",
@@ -864,14 +889,20 @@ def _refused_module(name: str) -> bool:
     return any(name == refused or name.startswith(refused + ".") for refused in _REFUSED_MODULES)
 
 
-def _constant_name(call: ast.Call) -> bool:
-    """Whether the name a getattr-like call reads is a constant string that names no namespace or refused form: the second
-    argument of ``getattr(obj, name)`` and of ``object.__setattr__(obj, name, value)``, the first of
-    ``obj.__getattribute__(name)``. ``getattr(m, "__dict__")`` and ``getattr(sys, "modules")`` are the refused forms."""
+def _dunder(name: str) -> bool:
+    return name.startswith("__") and name.endswith("__")
+
+
+def _constant_name(call: ast.Call, func: str) -> bool:
+    """Whether the name a getattr-like call ``func`` reads is a constant string that names no namespace or refused form:
+    the second argument of ``getattr(obj, name)`` and of ``object.__setattr__(obj, name, value)``, the first of
+    ``obj.__getattribute__(name)``. ``getattr(m, "__dict__")`` and ``getattr(sys, "modules")`` are the refused forms, and
+    so is a dunder name given to a call that stores or deletes (``setattr(f, "__code__", other)``)."""
     if not call.args:
         return False
     named = call.args[1] if len(call.args) >= 2 else call.args[0]
-    return isinstance(named, ast.Constant) and isinstance(named.value, str) and named.value not in _UNREADABLE
+    return (isinstance(named, ast.Constant) and isinstance(named.value, str) and named.value not in _UNREADABLE
+            and not (func in _STORE_CALLS and _dunder(named.value)))
 
 
 def _owner(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> tuple[str, ast.AST | None]:
@@ -892,8 +923,6 @@ def _sites(rel: str, tree: ast.Module) -> list[str]:
     ``path:qualname form``, less those in a def that ``DYNAMIC_REVIEWED`` pins at its current digest."""
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     found: list[str] = []
-    sys_names = {"sys", *(alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
-                          for alias in node.names if alias.name == "sys")}
 
     def site(node: ast.AST, form: str) -> None:
         qualname, inner = _owner(node, parents)
@@ -914,21 +943,21 @@ def _sites(rel: str, tree: ast.Module) -> list[str]:
                 if alias.name == "*":
                     site(node, f"imports every name of {module or '.'}")
                 elif (node.level == 0 and (_refused_module(module) or _refused_module(f"{module}.{alias.name}"))) or (
-                        alias.name in _REFUSED_NAMES | _REFUSED_ANYWHERE | _NAMESPACE_CALLS | _ATTRIBUTE_CALLS | {"modules"}):
+                        alias.name in _REFUSED_NAMES | _REFUSED_ANYWHERE | _NAMESPACE_CALLS | _ATTRIBUTE_CALLS | _REFUSED_ATTRS):
                     site(node, f"imports {alias.name} from {module or '.'}")
         elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
             called = isinstance(up, ast.Call) and up.func is node
             if node.id in _REFUSED_NAMES or node.id in _REFUSED_ANYWHERE or node.id in _NAMESPACE_CALLS:
                 site(node, f"uses {node.id}")
-            elif node.id in _ATTRIBUTE_CALLS and not (called and isinstance(up, ast.Call) and _constant_name(up)):
+            elif node.id in _ATTRIBUTE_CALLS and not (called and isinstance(up, ast.Call) and _constant_name(up, node.id)):
                 site(node, f"uses {node.id} with a computed name" if called else f"passes {node.id} as a value")
         elif isinstance(node, ast.Attribute):
             called = isinstance(up, ast.Call) and up.func is node
-            if node.attr in _REFUSED_ANYWHERE or node.attr in _NAMESPACE_ATTRS:
+            if node.attr in _REFUSED_ANYWHERE or node.attr in _NAMESPACE_ATTRS or node.attr in _REFUSED_ATTRS:
                 site(node, f"uses .{node.attr}")
-            elif node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id in sys_names:
-                site(node, f"uses {node.value.id}.modules")  # sys under any name it is imported as
-            elif node.attr in _ATTRIBUTE_CALLS and not (called and isinstance(up, ast.Call) and _constant_name(up)):
+            elif _dunder(node.attr) and not isinstance(node.ctx, ast.Load):  # f.__code__ = ..., del f.__defaults__
+                site(node, f"stores into .{node.attr}")
+            elif node.attr in _ATTRIBUTE_CALLS and not (called and isinstance(up, ast.Call) and _constant_name(up, node.attr)):
                 site(node, f"uses .{node.attr} with a computed name" if called else f"passes .{node.attr} as a value")
     return found
 
@@ -1178,6 +1207,10 @@ def load_registry(root: Path) -> tuple[list[dict[str, Any]], str | None]:
     keys = [_key(e) for e in entries]
     if len(set(keys)) != len(keys):
         return [], "two entries share one identity"
+    witnesses = [e["witness"] for e in entries]
+    if len(set(witnesses)) != len(witnesses):
+        twice = sorted(name for name in set(witnesses) if witnesses.count(name) > 1)[0]
+        return [], f"the witness {twice} is named by more than one entry: each entry has its own"
     return entries, None
 
 
@@ -1226,86 +1259,221 @@ def _decides(test: ast.expr) -> bool:
 
 
 def _witness_live(fn: ast.FunctionDef) -> str | None:
-    """Why the witness ``fn`` can pass without checking anything, or None. It takes no argument and has no decorator; it
-    has an assert that decides something, or a raise, that it reaches whenever it runs to its end; it neither returns nor
-    yields; and nothing in it catches a failed assert."""
-    if fn.decorator_list:
-        return "has a decorator"
+    """Why the witness ``fn`` can pass without checking anything, or None. It takes no argument; it has an assert that
+    decides something, or a raise, that it reaches whenever it runs to its end; it does not return; and nothing in it
+    catches a failed assert. (A decorator, a yield, an await and a ``with`` are outside the witness grammar.)"""
     a = fn.args
     if a.posonlyargs or a.args or a.vararg or a.kwonlyargs or a.kwarg:
         return "takes an argument"
     own = _own(fn.body)
-    if any(isinstance(node, (ast.Return, ast.Yield, ast.YieldFrom, ast.Await)) for node in own):
-        return "returns or yields"
+    if any(isinstance(node, ast.Return) for node in own):
+        return "returns"
     if any(isinstance(node, ast.ExceptHandler) and _catches_a_failure(node.type) for node in own):
         return "catches a failed assert"
-    if any((isinstance(node, ast.Name) and node.id == "suppress") or (isinstance(node, ast.Attribute) and node.attr == "suppress")
-           for node in own):
-        return "suppresses exceptions"
     if not any(isinstance(s, ast.Raise) or (isinstance(s, ast.Assert) and _decides(s.test)) for s in _reached(fn.body)):
         return "asserts nothing that it always reaches"
     return None
 
 
-def _witness_module_problem(tree: ast.Module) -> str | None:
-    """Why the witness module is outside its grammar, or None: a docstring, imports (no star), undecorated defs and
-    single-name assignments of literals at the top level, each name bound once; no global or nonlocal; no attribute store,
-    setattr or delattr; no store into a top-level name; and a top-level def named only to call it."""
+# ---- the witness grammar: an allow-list -----------------------------------------------------------------------------------
+#
+# A witness runs in the launcher's own process, so a witness that reaches the launcher (its frame, its globals, the import
+# table, the process) can print the launcher's proof or end the process with it. A list of what is refused never closes
+# that: Python reaches sys.modules through os.sys, importlib.sys, (sys,)[0] and more. So the witness module is read against
+# what it MAY contain, and anything else is refused with the kind of thing it is (node, import, attribute, name, call,
+# bound again, store). Each name below is one the 17 real witnesses use (the census of the module at 63d3a4d6), with the
+# witness that needs it; ``test_the_witness_grammar_is_the_census_of_the_real_witnesses`` holds the table to that census,
+# so a name nobody uses cannot sit on it. A new witness that needs a name off the table adds it here with its reason, in
+# the same diff as the witness, and a reviewer reads both. With no ``print`` and no ``os``, a witness can neither write a
+# verdict line nor end the process early, whatever it reads; the launcher's own checks stay as a second line.
+
+#: The node types a witness module may hold, each with what needs it.
+WITNESS_NODES: dict[str, str] = {
+    "Module": "the module", "Expr": "the docstring and calls as statements", "Import": "import of a stdlib module",
+    "ImportFrom": "from-import", "alias": "an imported name", "FunctionDef": "a witness or a helper",
+    "arguments": "a def's parameters", "arg": "a helper's parameter (_refused, observation)", "Assign": "a name bound",
+    "AnnAssign": "an annotated binding (_ANSWER, nested, values)", "AugAssign": "w182 counts (seen += 1)",
+    "For": "a loop over the inputs", "If": "w182 skips what _origin refuses", "Try": "w064 and _refused read a refusal",
+    "ExceptHandler": "the refusal that is read", "Raise": "w064 fails on an instant it should refuse",
+    "Assert": "the fact", "Return": "a helper's value (_refused, observation)", "Continue": "w064 and w182 go on",
+    "BoolOp": "and/or in a fact", "And": "and", "Or": "or", "BinOp": "arithmetic of the inputs", "Add": "+",
+    "Sub": "-", "Mult": "*", "Pow": "**", "LShift": "<<", "BitOr": "| of re flags", "UnaryOp": "- and not",
+    "USub": "unary -", "Not": "not", "Compare": "a comparison", "Eq": "==", "Gt": ">", "In": "in", "NotIn": "not in",
+    "Is": "is", "IsNot": "is not", "Call": "a call", "keyword": "a keyword argument", "Attribute": "a dotted name",
+    "Subscript": "an index or a generic annotation", "Name": "a name", "Load": "a read", "Store": "a binding",
+    "Constant": "a literal", "List": "a list display", "Tuple": "a tuple display", "Dict": "a dict display",
+    "JoinedStr": "an f-string message", "FormattedValue": "a value in an f-string",
+    "GeneratorExp": "all() and sum() over the inputs", "comprehension": "the loop of a generator",
+}
+#: ``import X`` (never ``as``): the standard-library modules a witness may import, and the attributes it may read of each.
+WITNESS_MODULES: dict[str, dict[str, str]] = {
+    "ast": {"parse": "w145 parses passport_check", "walk": "w145", "Constant": "w145 counts one constant"},
+    "inspect": {"getsource": "w145 reads passport_check's source"},
+    "itertools": {"product": "w182 and w193 enumerate every short URL"},
+    "json": {"dumps": "w148 writes an answer body"},
+    "re": {"compile": "w187 compiles a pattern", "ASCII": "w187", "IGNORECASE": "w187"},
+    "sys": {"maxunicode": "w187 walks every code point"},
+}
+#: ``from X import Y`` of the standard library (never ``as``), each with what needs it.
+WITNESS_FROM: dict[str, str] = {
+    "__future__.annotations": "annotations stay text", "typing.Any": "annotations of answers",
+    "urllib.parse.urlsplit": "w182 and w193 split URLs",
+}
+#: The attributes a witness may read of a value (anything that is not an imported module).
+WITNESS_VALUE_ATTRS: dict[str, str] = {
+    "code": "w117 reads a decision's code", "encode": "w148 encodes an answer", "path": "w182 reads a URL's path",
+    "query": "w193 reads a URL's query", "join": "w182 and w193 join URL parts", "partition": "w157 splits a query",
+    "fullmatch": "w187 matches a pattern", "pattern": "w187 reads a pattern's text", "value": "w145 reads a constant",
+    "startswith": "w171 and w182 read a prefix",
+}
+#: The builtins a witness may name; ``type`` only as a call of one argument (three arguments build a class).
+WITNESS_BUILTINS: dict[str, str] = {
+    "AssertionError": "w064 fails", "ValueError": "w064 reads a refusal", "all": "w013 and w305",
+    "bool": "w187", "chr": "w187", "dict": "an annotation", "hex": "w187's message", "int": "w064 and annotations",
+    "isinstance": "w013, w063, w064, w315", "len": "_refused", "list": "an annotation", "object": "w315 and annotations",
+    "range": "a loop", "repr": "w193's message", "str": "w013 and w315", "sum": "w145", "tuple": "an annotation",
+    "type": "w315",
+}
+
+
+def _first_party(root: Path, name: str) -> frozenset[str] | None:
+    """The names module ``name`` of the package under ``SOURCES`` binds at its top level by a def, a class or an
+    assignment (never by an import, which would hand over another module), or None when there is no such module."""
+    try:
+        tree = ast.parse((root / SOURCES / f"{name}.py").read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    own: set[str] = set()
+    imported: set[str] = set()
+    for statement in tree.body:
+        if isinstance(statement, _DEFS):
+            own.add(statement.name)
+        elif isinstance(statement, ast.Assign):
+            own.update(t.id for t in statement.targets if isinstance(t, ast.Name))
+        elif isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name):
+            own.add(statement.target.id)
+        elif isinstance(statement, (ast.Import, ast.ImportFrom)):
+            imported.update(alias.asname or alias.name.split(".")[0] for alias in statement.names)
+    return frozenset(name for name in own - imported if not _dunder(name))
+
+
+def _witness_top(tree: ast.Module, root: Path) -> tuple[dict[str, str], dict[str, frozenset[str]], set[str], str | None]:
+    """The top level of the witness module: a docstring, imports of the table, defs with no decorator, and single-name
+    assignments of literals, each name bound once. Returns the stdlib modules imported (local name to module),
+    the first-party modules imported (local name to the names they bind), every top-level name, and why not."""
+    modules: dict[str, str] = {}
+    own: dict[str, frozenset[str]] = {}
     top: set[str] = set()
-    defs: set[str] = set()
     for index, statement in enumerate(tree.body):
+        where = f"line {statement.lineno}"
+        bound: list[str]
         if index == 0 and isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant):
             continue
-        if isinstance(statement, (ast.Import, ast.ImportFrom)):
-            bound = [alias.asname or alias.name.split(".")[0] for alias in statement.names]
+        if isinstance(statement, ast.Import):
+            for alias in statement.names:
+                if alias.name not in WITNESS_MODULES or alias.asname:
+                    return {}, {}, top, f"{where}: import: import {alias.name} is not on the witness grammar's table"
+                modules[alias.name] = alias.name
+            bound = [alias.name for alias in statement.names]
+        elif isinstance(statement, ast.ImportFrom):
+            package = SOURCES.name
+            for alias in statement.names:
+                if statement.level == 0 and statement.module == package and alias.name != "*":
+                    names = _first_party(root, alias.name)
+                    if names is None:
+                        return {}, {}, top, f"{where}: import: {package}.{alias.name} is no module of the package"
+                    own[alias.asname or alias.name] = names
+                elif statement.level or alias.asname or f"{statement.module}.{alias.name}" not in WITNESS_FROM:
+                    return {}, {}, top, f"{where}: import: from {statement.module or '.'} import {alias.name} is not on the table"
+            bound = [alias.asname or alias.name for alias in statement.names]
         elif isinstance(statement, ast.FunctionDef):
+            if statement.decorator_list:
+                return {}, {}, top, f"{where}: decorator: {statement.name} has one"
             bound = [statement.name]
-            defs.add(statement.name)
         elif (isinstance(statement, ast.Assign) and len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name)) or (
                 isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.value is not None):
-            value = statement.value
             try:
-                ast.literal_eval(value)  # type: ignore[arg-type]
+                ast.literal_eval(statement.value)  # type: ignore[arg-type]
             except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
-                return f"line {statement.lineno}: a top-level assignment of something other than a literal"
+                return {}, {}, top, f"{where}: top-level: an assignment of something other than a literal"
             target = statement.targets[0] if isinstance(statement, ast.Assign) else statement.target
             bound = [target.id] if isinstance(target, ast.Name) else []
         else:
-            return f"line {statement.lineno}: a top-level {type(statement).__name__} statement"
+            return {}, {}, top, f"{where}: top-level: a {type(statement).__name__} statement"
         for name in bound:
             if name in top:
-                return f"{name} is bound twice"
+                return {}, {}, top, f"{where}: bound again: {name} is bound twice"
             top.add(name)
+    return modules, own, top, None
+
+
+def _witness_grammar(tree: ast.Module, root: Path) -> str | None:
+    """Why the witness module is outside the witness grammar (the allow-list above), or None. Every node is of a type on
+    the table; the top level is as ``_witness_top`` reads it; an imported stdlib module is read only through an attribute
+    on its table, a first-party module only through a name it binds itself (or whole, by ``inspect.getsource``), any other
+    value only through an attribute on the value table; a name is a top-level name, a local of the module or a builtin on
+    the table; no top-level name is bound again inside a def; nothing stores into an attribute or into a top-level name.
+    A witness that can skip its own assert (behind a ``try``, an ``if``) is refused by ``_witness_live``."""
+    for node in ast.walk(tree):
+        if type(node).__name__ not in WITNESS_NODES:
+            return f"line {getattr(node, 'lineno', 0)}: node: a {type(node).__name__} is not on the witness grammar's table"
+    modules, own, top, why = _witness_top(tree, root)
+    if why is not None:
+        return why
+    inner = [node for statement in tree.body if isinstance(statement, ast.FunctionDef)
+             for part in (statement.args, *statement.body) for node in ast.walk(part)]
+    local = {n.id for n in inner if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
+    local |= {n.arg for n in inner if isinstance(n, ast.arg)} | {n.name for n in inner if isinstance(n, _DEFS)}
+    local |= {n.name for n in inner if isinstance(n, ast.ExceptHandler) and n.name}
+    rebound = sorted(local & top)
+    if rebound:
+        return f"bound again: the top-level name {rebound[0]} is bound again inside a def"
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     for node in ast.walk(tree):
-        if isinstance(node, (ast.Global, ast.Nonlocal)):
-            return f"line {node.lineno}: global or nonlocal"
-        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
-            return f"line {node.lineno}: a store into an attribute"
+        where = f"line {getattr(node, 'lineno', 0)}"
+        up = parents.get(node)
         if isinstance(node, ast.Subscript) and not isinstance(node.ctx, ast.Load) and isinstance(node.value, ast.Name) and node.value.id in top:
-            return f"line {node.lineno}: a store into the top-level {node.value.id}"
-        if isinstance(node, ast.Name) and node.id in ("setattr", "delattr"):
-            return f"line {node.lineno}: {node.id}"
-        if isinstance(node, ast.Name) and node.id in defs and not isinstance(node.ctx, ast.Load):
-            return f"line {node.lineno}: {node.id} is bound again"
-        if isinstance(node, ast.Name) and node.id in defs:
-            up = parents.get(node)
-            if not (isinstance(up, ast.Call) and up.func is node):
-                return f"line {node.lineno}: {node.id} is used other than by a call"
+            return f"{where}: store: into the top-level {node.value.id}"
+        if isinstance(node, ast.Attribute):
+            base = node.value.id if isinstance(node.value, ast.Name) else None
+            if not isinstance(node.ctx, ast.Load):
+                return f"{where}: store: into the attribute {node.attr}"
+            allowed: dict[str, str] | frozenset[str]
+            if base in modules:
+                allowed = WITNESS_MODULES[modules[base]]
+            elif base in own:
+                allowed = own[base]
+            else:
+                allowed = WITNESS_VALUE_ATTRS
+            if node.attr not in allowed:  # no table holds a dunder: _first_party leaves them out
+                return f"{where}: attribute: {base or 'a value'}.{node.attr} is not on the witness grammar's table"
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            dotted = isinstance(up, ast.Attribute) and up.value is node
+            if node.id in modules and not dotted:
+                return f"{where}: name: the module {node.id} is used as a value"
+            if node.id in own and not dotted and not (
+                    isinstance(up, ast.Call) and up.args == [node] and not up.keywords and isinstance(up.func, ast.Attribute)
+                    and isinstance(up.func.value, ast.Name) and modules.get(up.func.value.id) == "inspect"
+                    and up.func.attr == "getsource"):
+                return f"{where}: name: the module {node.id} is used as a value other than by inspect.getsource"
+            if node.id not in top and node.id not in local and node.id not in WITNESS_BUILTINS:
+                return f"{where}: name: {node.id} is not on the witness grammar's table"
+            if node.id == "type" and node.id not in local | top and not (
+                    isinstance(up, ast.Call) and up.func is node and len(up.args) == 1 and not up.keywords):
+                return f"{where}: call: type other than of one argument"
     return None
 
 
 def _witness_defs(root: Path, names: list[str]) -> tuple[dict[str, int], str | None]:
     """The line of the def of each witness in ``names`` and None, or no line and why the witness module cannot serve
-    them (S5): the module is outside its grammar or reaches a name by a computed one, or a name is no live function."""
+    them (S5): the module is outside the witness grammar, or a name is no live function of it."""
     try:
         tree = ast.parse((root / WITNESSES).read_text(encoding="utf-8"))
     except (OSError, SyntaxError, ValueError, RecursionError, MemoryError) as err:
         return {}, f"{WITNESSES}: {type(err).__name__}: {err}"
-    why = _witness_module_problem(tree)
-    sites = _sites(WITNESSES.as_posix(), tree)
-    if why is not None or sites:
-        return {}, f"{WITNESSES}: {why or sites[0]}"
+    why = _witness_grammar(tree, root)
+    if why is not None:
+        return {}, f"{WITNESSES}: outside the witness grammar: {why}"
     defs = {s.name: s for s in tree.body if isinstance(s, ast.FunctionDef)}
     lines: dict[str, int] = {}
     for name in names:
@@ -1354,10 +1522,13 @@ def check_registry(root: Path, ids: list[tuple[str, str, str, str, str]]) -> Che
         return checked
     checked.total = len(entries)
     keys = {_key(e) for e in entries}
-    for key in sorted(keys - REVIEWED):
+    for key in sorted(keys - REVIEWED.keys()):
         checked.refuse(f"an entry outside the reviewed set: {key}")
-    for key in sorted(REVIEWED - keys):
+    for key in sorted(REVIEWED.keys() - keys):
         checked.refuse(f"a reviewed entry is not in the registry: {key}")
+    for entry in entries:  # the drift checks below still run: a changed entry and a moved premise are both reported
+        if _key(entry) in REVIEWED and entry_digest(entry) != REVIEWED[_key(entry)]:
+            checked.refuse(f"an entry differs from its reviewed content: {_key(entry)}")
     if not entries:
         return checked
     _, why = _witness_defs(root, sorted({e["witness"] for e in entries}))
@@ -1370,7 +1541,6 @@ def check_registry(root: Path, ids: list[tuple[str, str, str, str, str]]) -> Che
         for premise in entry["premises"]:
             if "path" in premise:
                 scan.tree(premise["path"])
-    scan.tree(WITNESSES.as_posix())
     for problem in scan.problems:
         checked.refuse(problem)
     for line in scan.sites():
