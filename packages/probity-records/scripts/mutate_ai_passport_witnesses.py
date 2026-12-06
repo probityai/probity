@@ -18,7 +18,6 @@ import itertools
 import json
 import re
 import sys
-from collections.abc import Callable
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -178,8 +177,3 @@ def w305_nothing_is_all_of_an_empty_list() -> None:
 def w315_an_unresolvable_parent_is_not_a_string() -> None:
     assert type(ar.UNRESOLVABLE) is object
     assert not isinstance(ar.UNRESOLVABLE, str)
-
-
-def witnesses() -> dict[str, Callable[[], None]]:
-    """Every witness of this module, by name."""
-    return {name: fn for name, fn in globals().items() if re.fullmatch(r"w\d{3}_\w+", name) and callable(fn)}

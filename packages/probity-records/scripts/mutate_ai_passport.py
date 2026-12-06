@@ -47,6 +47,7 @@ import importlib.metadata
 import json
 import os
 import re
+import secrets
 import shutil
 import subprocess
 import sys
@@ -667,6 +668,39 @@ def green(root: Path, src: str | None = None, label: str | None = None) -> bool:
 _DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
 _HEX = re.compile(r"[0-9a-f]{64}")
 _KEYS = frozenset({"path", "scope", "before", "after", "holder", "class", "reason", "premises", "callsites", "witness"})
+#: The grammar of every string of the registry, which is what ``entry_text`` writes and nothing else. Each is ASCII
+#: (``entry_text`` writes no other byte), so a text has one spelling; no field is blank or padded.
+_IDENT = r"[A-Za-z_][A-Za-z0-9_]*"
+_DOTTED = rf"{_IDENT}(?:\.{_IDENT})*"
+_NAME = re.compile(_IDENT)
+_SCOPE = re.compile(rf"<module>|{_DOTTED}")
+_PATH = re.compile(rf"src(?:/{_IDENT})+\.py")
+_SITE = re.compile(rf"(?:<package>|{_DOTTED}):(?:<module>|{_DOTTED})")
+_DIST = re.compile(r"[A-Za-z0-9](?:[A-Za-z0-9._-]*[A-Za-z0-9])?")
+_VERSION = re.compile(r"[A-Za-z0-9][A-Za-z0-9.+!_-]*")
+_PROSE = re.compile(r"[!-~](?:[ -~]*[!-~])?")
+
+#: The entries a reviewer has judged, by identity (path:scope:before:after). The registry holds exactly these, in ascending
+#: mutant number: a new entry is a diff here and in the registry, so whoever verifies the change reads both.
+REVIEWED = frozenset({
+    "src/probity_records/ai_passport.py:_signature:2b20463a99f804bd94fbf15cb082b98895d4d6c647fbd035eea15961fafa65ad:3109432ef6caa05debd27ca518cc3844e3ef82831885d51bfee216f725635543",
+    "src/probity_records/ai_passport.py:_admitted:4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9:619b1ba17bdb9b17ec7fbf0c19088476101aeaa0b6edeb72c91fd8cbdad55549",
+    "src/probity_records/ai_passport.py:_admitted:4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9:d721c43df3dde7c01589b0f0598e4249d186c2702bb0c6803f458d6076286226",
+    "src/probity_records/ai_passport.py:members_of:0af2c638374d8d803326ea6130910089eb532a97bc9191fe2685c3cc92327c30:52731601aba0dd266779f66753e61b95be67399b328be3a70f49e79aa55b0e0a",
+    "src/probity_records/ai_passport.py:members_of:7a7b50c6ade254a0a2e931144545859242857ed41504788e81fc506abbf99fde:42de3db6b971f293edd7cc24b2385321f77a52f618da20aca88219f9977ba650",
+    "src/probity_records/ai_passport.py:_bindings:a7f419ea6e16bc38629ac079a24687fb3b80cdba6f8c3642379e60fdd86581b9:2cf57cd003e6833705ce8c3223748efd202043c2d4fea5742841d5fdc7e9a8c8",
+    "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:8e8c66470f3d1d013d32c97aa70ef37e43887e6f4171432e8ac3df6667d5457c",
+    "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:21831d6e374ebef7960c4952f5d21283a8b216b9e21d7ddd5f5020b5dfb98ac9",
+    "src/probity_records/ai_passport.py:_status_form:ad443caa573b9be43fe13e68cc4ab5b9dcab94b0c3ff91e3e2c55e8e28bdf2ba:3b71b380726bb522ac94103fda3706feeb038dd027d5fe2728986bf41daf2d48",
+    "src/probity_records/ai_passport.py:_subject_query:93ab80c869506ce5279b22f33cdd8f29c799fc1032f5f79206f095a583cb6278:30a74443c838db7bf4d5eaf63a3bd0d444a86c663aa6ce998f2ec17dc66ed069",
+    "src/probity_records/ai_passport.py:_plain_path:70867bf1aadd082ebf311d31ce65b992bb10fdf3e9411bad19174cf5d96f80cf:139e859936a7240d6646a3633e9e99005fac3b2f2ba17c531dccd995a3e1eaeb",
+    "src/probity_records/ai_passport.py:_SEGMENT:07fcfbe10b6f2501e8e115de2e059b28d75d31209feb8ebd3caaaa6e325dde0f:6ebb92038b5765735de407f8f53fcbd4e9e3e6bbf70e7bf56d73b1d3c9c0b7fd",
+    "src/probity_records/ai_passport.py:_responder_prefix:51562be888e89d61be516c2820827e60a43f2520679c4467054007260f92fd83:225d2136bce5c23c456da01ca9b07a3db1602f71275c421b28269935ed2733d0",
+    "src/probity_records/ai_passport_responder.py:_QUERY:2b9fe0154cf9c5801c7aa539e879b79e84c0c2566b9009e2744897209d4e82f1:8b7674faf44348ca457004d96980679d91ecf4ec57e29c8bd876af307a7f8702",
+    "src/probity_records/ai_passport_responder.py:parameters:8551e3635451394df183cca370a070a17da71f3df3b70d405b0cb480e2e0311b:5ba7267a21c59873947335a1a1ff995f360755e8b55d77b256679c38c6ecee05",
+    "src/probity_records/ai_passport_responder.py:_own:3210a259a952f7f4d331c12c221b0ed4027e1647299f6eab47023b9f9f922482:506a16b7de846ca959311d8d1011b3eb920a6be9bccba0ff3a2370dc6568ee0c",
+    "src/probity_records/ai_passport_responder.py:_state:3551e750bc8f9bb15b0bb68a9121f36633e8406ea2374f2c2bdfe8c95ea0c573:0174aa337f33bb3636d9f479abb332ff77e097b77d2dfd8204009e8af8e31751",
+})
 
 
 def _canon(node: ast.AST) -> str:
@@ -786,27 +820,266 @@ def identity_problems(ids: list[tuple[str, str, str, str, str]]) -> list[str]:
     return lines
 
 
-def _modules(root: Path) -> dict[str, ast.Module]:
-    base = root / SOURCES
-    found: dict[str, ast.Module] = {}
-    for path in sorted(base.rglob("*.py")):
-        parts = path.relative_to(base).with_suffix("").parts
-        found[".".join(parts[:-1] if parts[-1] == "__init__" else parts) or "<package>"] = ast.parse(path.read_text(encoding="utf-8"))
+# ---- what the registry's facts are read from: every module parsed once, and every name bound or reached ---------------------
+#
+# A call-site set and a premise digest are facts about names, and Python can reach a name without spelling it. These checks
+# hold only while no module they read reaches a name by a string it computes, so the scan refuses every such form it knows,
+# a closed list: a call of getattr, setattr, delattr or hasattr (or their dunder methods) whose name is not a constant
+# string, and any of them passed as a value; globals(), vars(), locals(); the namespaces __dict__, __globals__, f_globals,
+# f_locals, __builtins__ and sys.modules; eval, exec, compile, __import__, breakpoint; importlib's import_module and
+# module_from_spec, operator's attrgetter and methodcaller, inspect's getmembers, pkgutil's resolve_name, gc's object walks,
+# pickle's find_class; an import of builtins, __main__, code, codeop, copyreg, ctypes, gc, importlib.util, marshal, pickle,
+# pkgutil, runpy or shelve; and a star import. A form of the list in a def that a reviewer has read and pinned by its digest
+# (``DYNAMIC_REVIEWED``) is allowed while the def is unchanged. A way to reach a name that is outside this list (reading
+# process memory, say) is not seen: that is the residual of a static read, and the list grows with each one found.
+
+_ATTRIBUTE_CALLS = frozenset({"getattr", "setattr", "delattr", "hasattr", "__getattribute__", "__getattr__", "__setattr__",
+                              "__delattr__"})
+_NAMESPACE_CALLS = frozenset({"globals", "vars", "locals"})
+_NAMESPACE_ATTRS = frozenset({"__dict__", "__globals__", "f_globals", "f_locals", "__builtins__"})
+_REFUSED_NAMES = frozenset({"eval", "exec", "compile", "__import__", "breakpoint", "__builtins__"})
+_REFUSED_ANYWHERE = frozenset({"import_module", "module_from_spec", "attrgetter", "methodcaller", "getmembers",
+                               "getmembers_static", "resolve_name", "get_objects", "get_referrers", "get_referents",
+                               "find_class"})
+_REFUSED_MODULES = frozenset({"__main__", "builtins", "code", "codeop", "copyreg", "ctypes", "gc", "importlib.util", "marshal",
+                              "pickle", "pkgutil", "runpy", "shelve"})
+#: The defs that use a form of the list above, each read by a reviewer and pinned by its digest: none of them can reach a
+#: registered helper or rebind a premise. A change of one of these defs refuses the run until it is read again.
+#: canonical_identity reads the fields of its own frozen dataclass by name; clock_tripwire swaps the clock readers of the
+#: standard library's own modules (time, datetime, uuid, asyncio, threading) and reads frames' module names.
+DYNAMIC_REVIEWED: dict[str, str] = {
+    "src/probity_records/canonical_identity.py:CanonicalIdentity._value": "930a44db7baab23ce057bece3dcf562cfb30b2f1e6c07fde56f9d33a727e3e93",
+    "src/probity_records/canonical_identity.py:Ref.__post_init__": "22a2b4372853604cc331a3ac1d8067fc3db5e61dd3d13275fed995de5a6d670a",
+    "src/probity_records/clock_tripwire.py:Tripwire._attribute": "7ba41f8eb1886fef0c95929431586e76ad1fa48df6a07d523ce341883a60399d",
+    "src/probity_records/clock_tripwire.py:Tripwire._release": "17e6fd45179efd4857ef0eede706d7d4512daee88cc02cac8d09a34212b78016",
+    "src/probity_records/clock_tripwire.py:Tripwire._wrap": "2cebd8b3745e4248cdf8bc0496d870f55a954bc3af2db4af5b98f2e0169d3176",
+    "src/probity_records/clock_tripwire.py:Tripwire.install": "6e0872a20222d85e2444191fd1a3671b14362cb70dcab6018f9e3021ec0da607",
+    "src/probity_records/clock_tripwire.py:_forbidden_name": "2cf7d49dc6deff17ddff4144e62b63c4782a35f0f200bd0aaf64b29a0fae0ef2",
+}
+
+
+def _refused_module(name: str) -> bool:
+    return any(name == refused or name.startswith(refused + ".") for refused in _REFUSED_MODULES)
+
+
+def _constant_name(call: ast.Call) -> bool:
+    """Whether the name a getattr-like call reads is a constant string: the second argument of ``getattr(obj, name)`` and
+    of ``object.__setattr__(obj, name, value)``, the first of ``obj.__getattribute__(name)``."""
+    if not call.args:
+        return False
+    named = call.args[1] if len(call.args) >= 2 else call.args[0]
+    return isinstance(named, ast.Constant) and isinstance(named.value, str)
+
+
+def _owner(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> tuple[str, ast.AST | None]:
+    """The dotted qualname of the defs around ``node`` and the innermost one (None at module level)."""
+    names: list[str] = []
+    inner: ast.AST | None = None
+    up = parents.get(node)
+    while up is not None:
+        if isinstance(up, _DEFS):
+            names.append(up.name)
+            inner = inner or up
+        up = parents.get(up)
+    return ".".join(reversed(names)) or "<module>", inner
+
+
+def _sites(rel: str, tree: ast.Module) -> list[str]:
+    """Every place in ``tree`` that reaches a name by a string it computes or through a namespace (the list above), as
+    ``path:qualname form``, less those in a def that ``DYNAMIC_REVIEWED`` pins at its current digest."""
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    found: list[str] = []
+
+    def site(node: ast.AST, form: str) -> None:
+        qualname, inner = _owner(node, parents)
+        key = f"{rel}:{qualname}"
+        if inner is not None and DYNAMIC_REVIEWED.get(key) == _digest(inner):
+            return
+        found.append(f"{key} {form}")
+
+    for node in ast.walk(tree):
+        up = parents.get(node)
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                if _refused_module(alias.name):
+                    site(node, f"imports {alias.name}")
+        elif isinstance(node, ast.ImportFrom):
+            module = node.module or ""
+            for alias in node.names:
+                if alias.name == "*":
+                    site(node, f"imports every name of {module or '.'}")
+                elif (node.level == 0 and (_refused_module(module) or _refused_module(f"{module}.{alias.name}"))) or (
+                        alias.name in _REFUSED_NAMES | _REFUSED_ANYWHERE | _NAMESPACE_CALLS | _ATTRIBUTE_CALLS | {"modules"}):
+                    site(node, f"imports {alias.name} from {module or '.'}")
+        elif isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load):
+            called = isinstance(up, ast.Call) and up.func is node
+            if node.id in _REFUSED_NAMES or node.id in _REFUSED_ANYWHERE or node.id in _NAMESPACE_CALLS:
+                site(node, f"uses {node.id}")
+            elif node.id in _ATTRIBUTE_CALLS and not (called and isinstance(up, ast.Call) and _constant_name(up)):
+                site(node, f"uses {node.id} with a computed name" if called else f"passes {node.id} as a value")
+        elif isinstance(node, ast.Attribute):
+            called = isinstance(up, ast.Call) and up.func is node
+            if node.attr in _REFUSED_ANYWHERE or node.attr in _NAMESPACE_ATTRS:
+                site(node, f"uses .{node.attr}")
+            elif node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id == "sys":
+                site(node, "uses sys.modules")
+            elif node.attr in _ATTRIBUTE_CALLS and not (called and isinstance(up, ast.Call) and _constant_name(up)):
+                site(node, f"uses .{node.attr} with a computed name" if called else f"passes .{node.attr} as a value")
     return found
 
 
-def callers(root: Path, helper: str) -> list[str]:
-    """Every place under ``SOURCES`` that names ``helper``, as ``module:qualname`` (``<module>`` outside any def): a name
-    that is read, an attribute of that name, an import of it (and then each read of the name it is imported as), and a
-    string that is that name (``getattr``, ``__all__``). A new caller anywhere is a new element."""
+_COMPREHENSIONS = (ast.ListComp, ast.SetComp, ast.DictComp, ast.GeneratorExp)
+
+
+def _bound(body: list[ast.stmt], name: str) -> int:
+    """How many times the statements ``body`` bind ``name`` in their own namespace (a module's, a class's or a function's):
+    each def or class, assignment, augmented or annotated target, import (a star import counts), loop or ``with`` target,
+    exception name, match capture, deletion and walrus, in any branch at any depth."""
+    count = 0
+    stack: list[ast.AST] = list(body)
+    while stack:
+        node = stack.pop()
+        if isinstance(node, _DEFS):
+            count += node.name == name
+            stack.extend(node.decorator_list)
+            if isinstance(node, ast.ClassDef):
+                stack.extend([*node.bases, *(keyword.value for keyword in node.keywords)])
+            else:
+                stack.extend(d for d in (*node.args.defaults, *node.args.kw_defaults) if d is not None)
+            continue  # the body is a namespace of its own
+        if isinstance(node, ast.Lambda):
+            stack.extend(d for d in (*node.args.defaults, *node.args.kw_defaults) if d is not None)
+            continue
+        if isinstance(node, _COMPREHENSIONS):  # its targets are its own; a walrus in it binds here
+            count += sum(isinstance(sub, ast.NamedExpr) and sub.target.id == name for sub in ast.walk(node))
+            continue
+        if isinstance(node, ast.Name):
+            count += node.id == name and not isinstance(node.ctx, ast.Load)
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            count += sum(alias.name == "*" or (alias.asname or alias.name.split(".")[0]) == name for alias in node.names)
+        elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)):
+            count += node.name == name
+        elif isinstance(node, ast.MatchMapping):
+            count += node.rest == name
+        stack.extend(ast.iter_child_nodes(node))
+    return count
+
+
+def _simple(statement: ast.stmt, name: str) -> bool:
+    """Whether ``statement`` binds ``name`` unconditionally and alone: a def or class of that name, or an assignment (with
+    a value) to that one name."""
+    if isinstance(statement, _DEFS):
+        return statement.name == name
+    if isinstance(statement, ast.Assign):
+        return len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name) and statement.targets[0].id == name
+    return (isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.target.id == name
+            and statement.value is not None)
+
+
+def _stores(trees: list[ast.Module], name: str, *, module_level: bool) -> int:
+    """How many times ``trees`` rebind ``name`` from outside its own namespace: an attribute store or delete of that name
+    (``m.name = ...``, from any module), a setattr or delattr of it, and, for a module-level name, a ``global`` of it."""
+    count = 0
+    for tree in trees:
+        for node in ast.walk(tree):
+            if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+                count += node.attr == name
+            elif isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)):
+                func = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+                count += (func in ("setattr", "delattr", "__setattr__", "__delattr__") and len(node.args) >= 2
+                          and isinstance(node.args[1], ast.Constant) and node.args[1].value == name)
+            elif module_level and isinstance(node, ast.Global):
+                count += name in node.names
+    return count
+
+
+def _statement(tree: ast.Module, scope: str, others: list[ast.Module] | None = None) -> tuple[ast.AST | None, str | None]:
+    """The one statement ``scope`` names (dotted for a method or a nested def) and None, or None and why there is no one.
+
+    Python runs the last binding of a name, so a digest of the first one says nothing once there is another: each part of
+    the scope must be bound exactly once in its namespace, by an unconditional def, class or single-name assignment, and by
+    nothing else anywhere the scan reads (``others``: the modules that could store into it). A name bound twice, in a
+    branch, by an import, through ``global`` or from outside is not statically digestible."""
+    body: list[ast.stmt] = tree.body
+    node: ast.AST | None = None
+    trees = [tree, *(others or [])]
+    for depth, part in enumerate(scope.split(".")):
+        simple = [s for s in body if _simple(s, part)]
+        if not simple:
+            return None, f"{scope}: {part} is not a def, class or assignment of its namespace"
+        count = _bound(body, part) + _stores(trees, part, module_level=depth == 0)
+        if count != 1 or len(simple) != 1:
+            return None, f"{scope}: {part} is bound {count} times, not once by one unconditional statement"
+        node = simple[0]
+        body = node.body if isinstance(node, _DEFS) else []
+    return node, None
+
+
+class _Scan:
+    """The modules the registry's facts are read from, each parsed once, and what could not be read. A file that does not
+    exist is no problem here (a premise whose file is gone is drift); one that cannot be read, decoded or parsed is."""
+
+    def __init__(self, root: Path) -> None:
+        self.root = root
+        self.problems: list[str] = []
+        self._trees: dict[str, ast.Module | None] = {}
+
+    def tree(self, rel: str) -> ast.Module | None:
+        if rel not in self._trees:
+            self._trees[rel] = None
+            try:
+                self._trees[rel] = ast.parse((self.root / rel).read_text(encoding="utf-8"), filename=rel)
+            except FileNotFoundError:
+                pass
+            except (OSError, ValueError, SyntaxError, RecursionError, MemoryError) as err:
+                self.problems.append(f"{rel}: {type(err).__name__}: {' '.join(str(err).split())[:200]}")
+        return self._trees[rel]
+
+    def sources(self) -> dict[str, ast.Module]:
+        """Every module under ``SOURCES`` by its dotted name (``<package>`` for the package's own ``__init__``)."""
+        base = self.root / SOURCES
+        found: dict[str, ast.Module] = {}
+        for path in sorted(base.rglob("*.py")):
+            parts = path.relative_to(base).with_suffix("").parts
+            tree = self.tree(path.relative_to(self.root).as_posix())
+            if tree is not None:
+                found[".".join(parts[:-1] if parts[-1] == "__init__" else parts) or "<package>"] = tree
+        return found
+
+    def premise(self, path: str, scope: str) -> tuple[str | None, str | None]:
+        """The digest of the statement ``scope`` of ``path`` and None, or None and why it has none."""
+        tree = self.tree(path)
+        if tree is None:
+            return None, f"{path} cannot be read"
+        others = [t for rel, t in self._trees.items() if t is not None and rel != path]
+        node, why = _statement(tree, scope, others)
+        return (None, why) if node is None else (_digest(node), None)
+
+    def sites(self) -> list[str]:
+        return [line for rel, tree in sorted(self._trees.items()) if tree is not None for line in _sites(rel, tree)]
+
+
+def _callers(modules: dict[str, ast.Module], helper: str) -> list[str]:
     found: set[str] = set()
-    for module, tree in _modules(root).items():
+    for module, tree in modules.items():
         aliases = {helper}
         for node in ast.walk(tree):
             if isinstance(node, ast.ImportFrom):
                 aliases.update(a.asname or a.name for a in node.names if a.name == helper)
         found.update(_references(tree, module, helper, aliases, []))
     return sorted(found)
+
+
+def callers(root: Path, helper: str) -> list[str]:
+    """Every place under ``SOURCES`` that names ``helper``, as ``module:qualname`` (``<module>`` outside any def): a name
+    that is read, an attribute of that name, an import of it (and then each read of the name it is imported as), and a
+    string that is that name (``getattr``, ``__all__``). A new caller anywhere is a new element. A name reached in any
+    other way is a computed-name site, which ``check_registry`` refuses."""
+    scan = _Scan(root)
+    modules = scan.sources()
+    if scan.problems:
+        raise ValueError(scan.problems[0])
+    return _callers(modules, helper)
 
 
 def _references(node: ast.AST, module: str, helper: str, aliases: set[str], names: list[str]) -> set[str]:
@@ -820,37 +1093,18 @@ def _references(node: ast.AST, module: str, helper: str, aliases: set[str], name
     return found
 
 
-def _statement(tree: ast.Module, scope: str) -> ast.AST | None:
-    """The def, class or assignment ``scope`` names (dotted for a method), or None."""
-    body: list[ast.stmt] = tree.body
-    node: ast.AST | None = None
-    for part in scope.split("."):
-        node = next((s for s in body if (isinstance(s, _DEFS) and s.name == part)
-                     or (isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name) and s.target.id == part)
-                     or (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
-                         and s.targets[0].id == part)), None)  # fmt: skip
-        if node is None:
-            return None
-        body = node.body if isinstance(node, _DEFS) else []
-    return node
-
-
 def premise_digest(root: Path, path: str, scope: str) -> str | None:
-    """The digest of the statement ``scope`` of module ``path``, or None when the file or the statement is not there."""
-    try:
-        node = _statement(ast.parse((root / path).read_text(encoding="utf-8")), scope)
-    except (OSError, SyntaxError, ValueError):
-        return None
-    return None if node is None else _digest(node)
+    """The digest of the statement ``scope`` of module ``path``, or None when the file or the one statement is not there."""
+    return _Scan(root).premise(path, scope)[0]
 
 
-def _text(value: object) -> bool:
-    return isinstance(value, str) and value != ""
+def _is(value: object, pattern: re.Pattern[str]) -> bool:
+    return isinstance(value, str) and pattern.fullmatch(value) is not None
 
 
 def _entry_problem(entry: object) -> str | None:
-    """Why one entry of the registry is malformed, or None. Every field is required but ``callsites``, which the class
-    ``caller-precondition`` requires and no other class may carry."""
+    """Why one entry of the registry is outside its grammar, or None. Every field is required but ``callsites``, which the
+    class ``caller-precondition`` requires and no other class may carry; every string has one spelling; no list repeats."""
     if not isinstance(entry, dict):
         return "an entry is not a table"
     unknown = sorted(set(entry) - _KEYS)
@@ -859,31 +1113,32 @@ def _entry_problem(entry: object) -> str | None:
     missing = sorted(_KEYS - {"callsites"} - set(entry))
     if missing:
         return f"missing key {missing[0]!r}"
-    for key in ("path", "scope", "reason", "witness"):
-        if not _text(entry[key]):
-            return f"{key} is not a non-empty string"
-    if not entry["witness"].isidentifier():
-        return "witness is not the name of a function"
-    for key in ("before", "after", "holder"):
-        if not isinstance(entry[key], str) or not _HEX.fullmatch(entry[key]):
-            return f"{key} is not 64 lower-case hex digits"
+    for key, pattern in (("path", _PATH), ("scope", _SCOPE), ("reason", _PROSE), ("witness", _NAME), ("before", _HEX),
+                         ("after", _HEX), ("holder", _HEX)):
+        if not _is(entry[key], pattern):
+            return f"{key} {entry[key]!r} is outside the registry's grammar"
     if entry["class"] not in CLASSES:
         return f"class is none of {', '.join(CLASSES)}"
     if not isinstance(entry["premises"], list):
         return "premises is not an array"
+    seen: set[tuple[str, ...]] = set()
     for premise in entry["premises"]:
         if not isinstance(premise, dict):
             return "a premise is not a table"
         shape = set(premise)
         if shape == {"path", "scope", "digest"}:
-            if not (_text(premise["path"]) and _text(premise["scope"]) and isinstance(premise["digest"], str)
-                    and _HEX.fullmatch(premise["digest"])):  # fmt: skip
-                return "a premise has a path, a scope or a digest that is malformed"
+            if not (_is(premise["path"], _PATH) and _is(premise["scope"], _NAME) and _is(premise["digest"], _HEX)):
+                return "a premise has a path, a scope or a digest outside the registry's grammar"
+            key: tuple[str, ...] = ("code", premise["path"], premise["scope"])
         elif shape == {"dist", "version"}:
-            if not (_text(premise["dist"]) and _text(premise["version"])):
-                return "a premise names no distribution or no version"
+            if not (_is(premise["dist"], _DIST) and _is(premise["version"], _VERSION)):
+                return "a premise has a distribution or a version outside the registry's grammar"
+            key = ("dist", re.sub(r"[-_.]+", "-", premise["dist"]).lower())
         else:
             return "a premise is neither {path, scope, digest} nor {dist, version}"
+        if key in seen:
+            return f"the premise {':'.join(key[1:])} is listed twice"
+        seen.add(key)
     sites = entry.get("callsites")
     if (entry["class"] == "caller-precondition") != ("callsites" in entry):
         return "callsites is required by the class caller-precondition and by no other"
@@ -891,10 +1146,14 @@ def _entry_problem(entry: object) -> str | None:
         if not isinstance(sites, dict) or not sites:
             return "callsites is not a table of helpers"
         for helper, where in sites.items():
-            if (not _text(helper) or not isinstance(where, list) or not where or not all(_text(w) for w in where)
-                    or len(set(where)) != len(where)):  # fmt: skip
-                return f"callsites of {helper!r} is not a list of distinct module:qualname"
+            if not (_is(helper, _NAME) and isinstance(where, list) and where and all(_is(w, _SITE) for w in where)
+                    and where == sorted(set(where))):  # fmt: skip
+                return f"callsites of {helper!r} is not a sorted list of distinct module:qualname"
     return None
+
+
+def _key(entry: dict[str, Any]) -> str:
+    return f"{entry['path']}:{entry['scope']}:{entry['before']}:{entry['after']}"
 
 
 def load_registry(root: Path) -> tuple[list[dict[str, Any]], str | None]:
@@ -911,25 +1170,152 @@ def load_registry(root: Path) -> tuple[list[dict[str, Any]], str | None]:
         why = _entry_problem(entry)
         if why is not None:
             return [], why
-    keys = [(e["path"], e["scope"], e["before"], e["after"]) for e in entries]
+    keys = [_key(e) for e in entries]
     if len(set(keys)) != len(keys):
         return [], "two entries share one identity"
     return entries, None
 
 
-def _witness_problem(root: Path, names: list[str]) -> str | None:
-    """Why the witness module cannot serve ``names`` (each a top-level function that asserts or raises), or None."""
+# ---- the witnesses: a closed module, live functions, and a launcher whose proof is its own -------------------------------------
+
+
+def _own(body: list[ast.stmt]) -> list[ast.AST]:
+    """Every node of ``body`` that is not inside a nested def, class or lambda."""
+    found: list[ast.AST] = []
+    stack: list[ast.AST] = list(body)
+    while stack:
+        node = stack.pop()
+        found.append(node)
+        if not isinstance(node, (*_DEFS, ast.Lambda)):
+            stack.extend(ast.iter_child_nodes(node))
+    return found
+
+
+def _reached(body: list[ast.stmt]) -> list[ast.stmt]:
+    """The statements of ``body`` that run whenever the body runs to its end: its own, and those of every ``for`` and
+    ``with`` in it (never one behind an ``if``, ``while``, ``try`` or ``match``)."""
+    found: list[ast.stmt] = []
+    for statement in body:
+        found.append(statement)
+        if isinstance(statement, (ast.For, ast.AsyncFor, ast.With, ast.AsyncWith)):
+            found += _reached(statement.body)
+    return found
+
+
+def _catches_a_failure(kind: ast.expr | None) -> bool:
+    """Whether an ``except`` of ``kind`` catches a failed assert: a bare except, AssertionError or a parent of it, or a
+    type the read cannot name."""
+    if kind is None:
+        return True
+    if isinstance(kind, ast.Tuple):
+        return any(_catches_a_failure(item) for item in kind.elts)
+    name = kind.id if isinstance(kind, ast.Name) else kind.attr if isinstance(kind, ast.Attribute) else None
+    return name is None or name in ("AssertionError", "Exception", "BaseException")
+
+
+def _decides(test: ast.expr) -> bool:
+    """Whether an assert of ``test`` checks anything: it reads a name, an attribute or a call (a test of constants alone
+    decides nothing), or it is the constant False, a failure on purpose."""
+    return (isinstance(test, ast.Constant) and test.value is False) or any(
+        isinstance(node, (ast.Name, ast.Attribute, ast.Call)) for node in ast.walk(test))
+
+
+def _witness_live(fn: ast.FunctionDef) -> str | None:
+    """Why the witness ``fn`` can pass without checking anything, or None. It takes no argument and has no decorator; it
+    has an assert that decides something, or a raise, that it reaches whenever it runs to its end; it neither returns nor
+    yields; and nothing in it catches a failed assert."""
+    if fn.decorator_list:
+        return "has a decorator"
+    a = fn.args
+    if a.posonlyargs or a.args or a.vararg or a.kwonlyargs or a.kwarg:
+        return "takes an argument"
+    own = _own(fn.body)
+    if any(isinstance(node, (ast.Return, ast.Yield, ast.YieldFrom, ast.Await)) for node in own):
+        return "returns or yields"
+    if any(isinstance(node, ast.ExceptHandler) and _catches_a_failure(node.type) for node in own):
+        return "catches a failed assert"
+    if any((isinstance(node, ast.Name) and node.id == "suppress") or (isinstance(node, ast.Attribute) and node.attr == "suppress")
+           for node in own):
+        return "suppresses exceptions"
+    if not any(isinstance(s, ast.Raise) or (isinstance(s, ast.Assert) and _decides(s.test)) for s in _reached(fn.body)):
+        return "asserts nothing that it always reaches"
+    return None
+
+
+def _witness_module_problem(tree: ast.Module) -> str | None:
+    """Why the witness module is outside its grammar, or None: a docstring, imports (no star), undecorated defs and
+    single-name assignments of literals at the top level, each name bound once; no global or nonlocal; no attribute store,
+    setattr or delattr; no store into a top-level name; and a top-level def named only to call it."""
+    top: set[str] = set()
+    defs: set[str] = set()
+    for index, statement in enumerate(tree.body):
+        if index == 0 and isinstance(statement, ast.Expr) and isinstance(statement.value, ast.Constant):
+            continue
+        if isinstance(statement, (ast.Import, ast.ImportFrom)):
+            bound = [alias.asname or alias.name.split(".")[0] for alias in statement.names]
+        elif isinstance(statement, ast.FunctionDef):
+            bound = [statement.name]
+            defs.add(statement.name)
+        elif (isinstance(statement, ast.Assign) and len(statement.targets) == 1 and isinstance(statement.targets[0], ast.Name)) or (
+                isinstance(statement, ast.AnnAssign) and isinstance(statement.target, ast.Name) and statement.value is not None):
+            value = statement.value
+            try:
+                ast.literal_eval(value)  # type: ignore[arg-type]
+            except (ValueError, TypeError, SyntaxError, MemoryError, RecursionError):
+                return f"line {statement.lineno}: a top-level assignment of something other than a literal"
+            target = statement.targets[0] if isinstance(statement, ast.Assign) else statement.target
+            bound = [target.id] if isinstance(target, ast.Name) else []
+        else:
+            return f"line {statement.lineno}: a top-level {type(statement).__name__} statement"
+        for name in bound:
+            if name in top:
+                return f"{name} is bound twice"
+            top.add(name)
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    for node in ast.walk(tree):
+        if isinstance(node, (ast.Global, ast.Nonlocal)):
+            return f"line {node.lineno}: global or nonlocal"
+        if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+            return f"line {node.lineno}: a store into an attribute"
+        if isinstance(node, ast.Subscript) and not isinstance(node.ctx, ast.Load) and isinstance(node.value, ast.Name) and node.value.id in top:
+            return f"line {node.lineno}: a store into the top-level {node.value.id}"
+        if isinstance(node, ast.Name) and node.id in ("setattr", "delattr"):
+            return f"line {node.lineno}: {node.id}"
+        if isinstance(node, ast.Name) and node.id in defs and not isinstance(node.ctx, ast.Load):
+            return f"line {node.lineno}: {node.id} is bound again"
+        if isinstance(node, ast.Name) and node.id in defs:
+            up = parents.get(node)
+            if not (isinstance(up, ast.Call) and up.func is node):
+                return f"line {node.lineno}: {node.id} is used other than by a call"
+    return None
+
+
+def _witness_defs(root: Path, names: list[str]) -> tuple[dict[str, int], str | None]:
+    """The line of the def of each witness in ``names`` and None, or no line and why the witness module cannot serve
+    them (S5): the module is outside its grammar or reaches a name by a computed one, or a name is no live function."""
     try:
         tree = ast.parse((root / WITNESSES).read_text(encoding="utf-8"))
-    except (OSError, SyntaxError, ValueError) as err:
-        return f"{WITNESSES}: {type(err).__name__}: {err}"
+    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError) as err:
+        return {}, f"{WITNESSES}: {type(err).__name__}: {err}"
+    why = _witness_module_problem(tree)
+    sites = _sites(WITNESSES.as_posix(), tree)
+    if why is not None or sites:
+        return {}, f"{WITNESSES}: {why or sites[0]}"
     defs = {s.name: s for s in tree.body if isinstance(s, ast.FunctionDef)}
+    lines: dict[str, int] = {}
     for name in names:
         if name not in defs:
-            return f"witness {name!r} is no function of {WITNESSES}"
-        if not any(isinstance(n, (ast.Assert, ast.Raise)) for n in ast.walk(defs[name])):
-            return f"witness {name!r} asserts nothing"
-    return None
+            return {}, f"witness {name!r} is no function of {WITNESSES}"
+        why = _witness_live(defs[name])
+        if why is not None:
+            return {}, f"witness {name!r} {why}"
+        lines[name] = defs[name].lineno
+    return lines, None
+
+
+def _witness_problem(root: Path, names: list[str]) -> str | None:
+    """Why the witness module cannot serve ``names``, or None."""
+    return _witness_defs(root, names)[1]
 
 
 @dataclass
@@ -947,32 +1333,60 @@ class Checked:
     def failed(self) -> bool:
         return bool(self.bad or self.orphan or self.drift)
 
+    def refuse(self, why: str) -> None:
+        self.bad = self.bad or why
+        self.lines.append(f"REGISTRY bad: {why}")
+
 
 def check_registry(root: Path, ids: list[tuple[str, str, str, str, str]]) -> Checked:
-    """The static checks of the registry (S1 to S5): its form, that each entry is exactly one current mutant, that every
-    digest and distribution it leans on is as recorded, that every call-site set is exact, and that every witness exists."""
+    """The static checks of the registry (S1 to S5): its grammar and order, that it is exactly the reviewed set, that each
+    entry is one current mutant, that every name it leans on is bound once and reached by no computed name, that every
+    digest and distribution is as recorded, that every call-site set is exact, and that every witness is live."""
     checked = Checked()
     entries, why = load_registry(root)
     if why is not None:
-        checked.bad = why
-        checked.lines.append(f"REGISTRY bad: {why}")
+        checked.refuse(why)
         return checked
     checked.total = len(entries)
-    names = sorted({e["witness"] for e in entries})
-    why = _witness_problem(root, names) if entries else None
-    if why is not None:
-        checked.bad = why
-        checked.lines.append(f"REGISTRY bad: {why}")
+    keys = {_key(e) for e in entries}
+    for key in sorted(keys - REVIEWED):
+        checked.refuse(f"an entry outside the reviewed set: {key}")
+    for key in sorted(REVIEWED - keys):
+        checked.refuse(f"a reviewed entry is not in the registry: {key}")
+    if not entries:
         return checked
+    _, why = _witness_defs(root, sorted({e["witness"] for e in entries}))
+    if why is not None:
+        checked.refuse(why)
+    scan = _Scan(root)
+    modules = scan.sources()
+    for entry in entries:
+        scan.tree(entry["path"])
+        for premise in entry["premises"]:
+            if "path" in premise:
+                scan.tree(premise["path"])
+    scan.tree(WITNESSES.as_posix())
+    for problem in scan.problems:
+        checked.refuse(problem)
+    for line in scan.sites():
+        checked.refuse(f"a name is reached by a computed one, so no premise or call-site set is provable: {line}")
     index = {(p, s, b, a): n for n, (p, s, b, a, _) in enumerate(ids, 1)}
+    last = 0
     for entry in entries:
         number = index.get((entry["path"], entry["scope"], entry["before"], entry["after"]))
         if number is None:
             checked.orphan += 1
             checked.lines.append(f"EQUIVALENT_ORPHAN {entry['path']} {entry['scope']} {entry['before'][:16]} {entry['after'][:16]}")
             continue
+        if number < last:
+            checked.refuse(f"the entries are not in ascending mutant order: {number:03d} after {last:03d}")
+        last = max(last, number)
         checked.entries[number] = entry
         broken = [] if ids[number - 1][4] == entry["holder"] else ["holder"]
+        if entry["scope"] != "<module>":
+            _, why = scan.premise(entry["path"], entry["scope"])
+            if why is not None:
+                checked.refuse(f"entry {number:03d}: its own scope is not statically digestible: {why}")
         for premise in entry["premises"]:
             if "dist" in premise:
                 try:
@@ -981,10 +1395,14 @@ def check_registry(root: Path, ids: list[tuple[str, str, str, str, str]]) -> Che
                     current = None
                 if current != premise["version"]:
                     broken.append(f"{premise['dist']}=={premise['version']}")
-            elif premise_digest(root, premise["path"], premise["scope"]) != premise["digest"]:
+                continue
+            digest, why = scan.premise(premise["path"], premise["scope"])
+            if digest is None and why is not None and " is bound " in why:
+                checked.refuse(f"entry {number:03d}: the premise {premise['path']}:{premise['scope']} is not statically digestible: {why}")
+            elif digest != premise["digest"]:
                 broken.append(f"{premise['path']}:{premise['scope']}")
         for helper, where in entry.get("callsites", {}).items():
-            if callers(root, helper) != sorted(where):
+            if _callers(modules, helper) != where:
                 broken.append(f"callsites {helper}")
         for what in broken:
             checked.drift += 1
@@ -992,41 +1410,85 @@ def check_registry(root: Path, ids: list[tuple[str, str, str, str, str]]) -> Che
     return checked
 
 
-#: The child that runs witnesses: it loads the witness module by path, calls each named function and prints one line for each.
+#: The child that runs witnesses. It reads the run's nonce from its stdin before any witness module code runs, compiles the
+#: witness module itself, and calls a name only when the object bound to it is a plain function whose code is the code of
+#: the def that S5 read (no decorator, no rebinding, no other globals, no defaults). Its proof is its own: a line
+#: ``WITNESS ok <nonce> <name>`` after each call that returned, and ``WITNESSES done <nonce>`` after the last. A witness that
+#: prints a verdict, or ends the process early, proves nothing without the nonce. Residual: a witness runs in this process,
+#: so code that reads this frame could read the nonce; the witness grammar refuses every form of the scan's list that
+#: reaches a frame or a namespace, so that takes a form outside the list.
 _WITNESS_LAUNCHER = """\
-import importlib.util, sys
-path = sys.argv.pop(1)
-spec = importlib.util.spec_from_file_location("witnesses", path)
-module = importlib.util.module_from_spec(spec)
-sys.modules["witnesses"] = module
-spec.loader.exec_module(module)
-red = 0
-for name in sys.argv[1:]:
+import importlib.util, sys, types
+NONCE = sys.stdin.readline().strip()
+sys.stdin.close()
+FUNCTION, CODE = types.FunctionType, types.CodeType
+PATH = sys.argv[1]
+NAMES = sys.argv[2::2]
+LINES = [int(line) for line in sys.argv[3::2]]
+if sys.flags.optimize:
+    for name in NAMES:
+        print(f"WITNESS red {name}: the interpreter runs with -O, which drops every assert", flush=True)
+    sys.exit(1)
+with open(PATH, "rb") as handle:
+    SOURCE = handle.read()
+EXPECTED = {}
+PENDING = [compile(SOURCE, PATH, "exec", dont_inherit=True)]
+while PENDING:
+    for CONST in PENDING.pop().co_consts:
+        if isinstance(CONST, CODE):
+            EXPECTED.setdefault((CONST.co_name, CONST.co_firstlineno), CONST)
+            PENDING.append(CONST)
+SPEC = importlib.util.spec_from_file_location("witnesses", PATH)
+MODULE = importlib.util.module_from_spec(SPEC)
+sys.modules["witnesses"] = MODULE
+SPEC.loader.exec_module(MODULE)
+NAMESPACE = MODULE.__dict__
+RED = 0
+for NAME, LINE in zip(NAMES, LINES):
+    FN = NAMESPACE.get(NAME)
+    if not (type(FN) is FUNCTION and FN.__code__ == EXPECTED.get((NAME, LINE)) and FN.__globals__ is NAMESPACE
+            and FN.__closure__ is None and FN.__defaults__ is None and FN.__kwdefaults__ is None):
+        RED += 1
+        print(f"WITNESS red {NAME}: the object bound to it is not the def at line {LINE} that the static check read", flush=True)
+        continue
     try:
-        getattr(module, name)()
+        FN()
     except BaseException as err:
-        red += 1
-        print(f"WITNESS red {name}: {type(err).__name__}: {' '.join(str(err).split())[:300]}", flush=True)
+        RED += 1
+        print(f"WITNESS red {NAME}: {type(err).__name__}: {' '.join(str(err).split())[:300]}", flush=True)
     else:
-        print(f"WITNESS ok {name}", flush=True)
-sys.exit(1 if red else 0)
+        print(f"WITNESS ok {NONCE} {NAME}", flush=True)
+print(f"WITNESSES done {NONCE}", flush=True)
+sys.exit(1 if RED else 0)
 """
 
 
 def run_witnesses(root: Path, src: str, names: list[str], label: str) -> list[str]:
     """The witnesses ``names`` run in one process on the unmutated copy ``root`` with that copy's environment: a line
-    ``WITNESS red <name>: <why>`` for each that is not green, and none for green ones. A witness with no verdict is red."""
+    ``WITNESS red <name>: <why>`` for each that is not green, and none for green ones. A witness is green only when the
+    launcher printed its ok line with this run's nonce and then its own last line, and ended with status 0."""
     if not names:
         return []
+    lines, why = _witness_defs(root, names)
+    if why is not None:
+        return [f"WITNESS red {name}: {why} in {label}" for name in names]
+    nonce = secrets.token_hex(16)
+    argv = [sys.executable, "-c", _WITNESS_LAUNCHER, str(root / WITNESSES), *(word for n in names for word in (n, str(lines[n])))]
     try:
-        done = subprocess.run([sys.executable, "-c", _WITNESS_LAUNCHER, str(root / WITNESSES), *names], cwd=root, env=_env(src), capture_output=True,
-                              encoding="utf-8", errors="replace", check=False, timeout=TIMEOUT_S)
+        done = subprocess.run(argv, input=nonce + "\n", cwd=root, env=_env(src), capture_output=True, encoding="utf-8",
+                              errors="replace", check=False, timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return [f"WITNESS red {name}: ran past {TIMEOUT_S} s in {label}" for name in names]
-    said = {name: status for status, name in re.findall(r"^WITNESS (ok|red) (\w+)", done.stdout, re.MULTILINE)}
-    red = [line for line in done.stdout.splitlines() if line.startswith("WITNESS red ")]
+    out = done.stdout.splitlines()
+    finished = f"WITNESSES done {nonce}" in out and done.returncode in (0, 1)
+    ok = {line.split(" ", 3)[3] for line in out if line.startswith(f"WITNESS ok {nonce} ")} if finished else set()
+    red = [line for line in out if line.startswith("WITNESS red ")]
+    said = {line.split(" ", 3)[2].rstrip(":") for line in red}
     tail = " | ".join((done.stdout + done.stderr).splitlines()[-3:])
-    red += [f"WITNESS red {name}: no verdict in {label} (status {done.returncode}) {tail}" for name in names if name not in said]
+    red += [f"WITNESS red {name}: no verdict of the launcher in {label} (status {done.returncode}) {tail}"
+            for name in names if name not in ok and name not in said]
+    if not red and done.returncode != 0:
+        red = [f"WITNESS red {name}: the launcher ended with status {done.returncode} in {label}" for name in names]
     return red
 
 
@@ -1040,27 +1502,40 @@ def entry_text(root: Path, ids: list[tuple[str, str, str, str, str]], number: in
                premises: list[str], dists: list[str], helpers: list[str], witness: str) -> str:
     """The registry entry of mutant ``number``, every digest and every call-site set read from the code. ``premises`` are
     ``path:scope`` of the statements the reason leans on, ``dists`` the distributions, ``helpers`` the names whose callers
-    the reason needs. Nothing generated is ever typed by hand."""
+    the reason needs. Nothing generated is ever typed by hand, and the entry is checked by the reader's own grammar before
+    it is written, so this never prints what the checker refuses."""
     path, scope, before, after, holder = ids[number - 1]
-    lines = ["[[equivalent]]", f"path = {_toml(path)}", f"scope = {_toml(scope)}", f"before = {_toml(before)}",
-             f"after = {_toml(after)}", f"holder = {_toml(holder)}", f"class = {_toml(klass)}", f"reason = {_toml(reason)}",
-             "premises = ["]
+    scan = _Scan(root)
+    modules = scan.sources()
+    table: list[dict[str, str]] = []
     for spec in premises:
         where, _, name = spec.rpartition(":")
-        digest = premise_digest(root, where, name)
+        digest, why = scan.premise(where, name)
         if digest is None:
-            raise ValueError(f"premise {spec!r} is not in the code")
-        lines.append(f"  {{ path = {_toml(where)}, scope = {_toml(name)}, digest = {_toml(digest)} }},")
+            raise ValueError(f"premise {spec!r} is not in the code: {why}")
+        table.append({"path": where, "scope": name, "digest": digest})
     for dist in dists:
         try:
             version = importlib.metadata.version(dist)
         except importlib.metadata.PackageNotFoundError:
             raise ValueError(f"distribution {dist!r} is not installed") from None
-        lines.append(f"  {{ dist = {_toml(dist)}, version = {_toml(version)} }},")
+        table.append({"dist": dist, "version": version})
+    entry: dict[str, Any] = {"path": path, "scope": scope, "before": before, "after": after, "holder": holder,
+                             "class": klass, "reason": reason, "premises": table, "witness": witness}
+    if helpers:
+        entry["callsites"] = {helper: _callers(modules, helper) for helper in helpers}
+    if scan.problems:
+        raise ValueError(scan.problems[0])
+    why = _entry_problem(entry)
+    if why is not None:
+        raise ValueError(why)
+    lines = ["[[equivalent]]", *(f"{key} = {_toml(entry[key])}" for key in ("path", "scope", "before", "after", "holder",
+                                                                              "class", "reason")), "premises = ["]
+    lines += ["  { " + ", ".join(f"{key} = {_toml(value)}" for key, value in premise.items()) + " }," for premise in table]
     lines.append("]")
     if helpers:
         lines.append("callsites = { " + ", ".join(
-            f"{_toml(h)} = [{', '.join(_toml(c) for c in callers(root, h))}]" for h in helpers) + " }")
+            f"{_toml(h)} = [{', '.join(_toml(c) for c in sites)}]" for h, sites in entry["callsites"].items()) + " }")
     lines.append(f"witness = {_toml(witness)}")
     return "\n".join(lines) + "\n"
 
@@ -1112,7 +1587,14 @@ def main(argv: list[str]) -> int:
     if args.mode != "equivalents" and any(facts):
         parser.error("--print and the facts of an entry belong to the equivalents mode")
     here = Path.cwd()
-    bad = [i for i, (path, old, _) in enumerate(MUTANTS, 1) if (here / path).read_text(encoding="utf-8").count(old) != 1]
+    try:  # a mutated module that cannot be read, decoded or parsed is no list of mutants: refused, never a traceback
+        texts = {path: (here / path).read_text(encoding="utf-8") for path in {path for path, _, _ in MUTANTS}}
+        for path, text in texts.items():
+            ast.parse(text, filename=path.as_posix())
+    except (OSError, ValueError, SyntaxError, RecursionError, MemoryError) as err:
+        print(f"SOURCE bad: {type(err).__name__}: {' '.join(str(err).split())[:200]}")
+        return 2
+    bad = [i for i, (path, old, _) in enumerate(MUTANTS, 1) if texts[path].count(old) != 1]
     for i in bad:
         print(f"BAD_ANCHOR {i:03d} {MUTANTS[i - 1][1]!r}")
     if args.mode == "anchors":
@@ -1212,9 +1694,16 @@ def main(argv: list[str]) -> int:
     loose = sum(1 for n, found in results.items() if n not in checked.entries
                 and (found == "SURVIVED" or found.startswith("ERROR") or found == "invalid"))
     not_killed = len(stale) + loose
-    print(f"MUTANTS total={len(MUTANTS)} not_killed={not_killed} survived={survived} equivalent={len(equivalent)} "
-          f"stale={len(stale)} error={error} timeout={timed_out} killed_memory={memory} invalid={invalid}", flush=True)
+    print(summary_line(len(MUTANTS), not_killed, survived, len(equivalent), len(stale), error, timed_out, memory, invalid),
+          flush=True)
     return 1 if not_killed and not args.report else 0
+
+
+def summary_line(total: int, not_killed: int, survived: int, equivalent: int, stale: int, error: int, timed_out: int,
+                 memory: int, invalid: int) -> str:
+    """The last line of a run. A lander reads its prefix ``MUTANTS total=T not_killed=N `` and the fields in this order."""
+    return (f"MUTANTS total={total} not_killed={not_killed} survived={survived} equivalent={equivalent} stale={stale} "
+            f"error={error} timeout={timed_out} killed_memory={memory} invalid={invalid}")
 
 
 def killed_in(root: Path, src: str, number: int) -> str:
