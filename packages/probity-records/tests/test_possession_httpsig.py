@@ -209,7 +209,9 @@ def _authorize(n: int, record: dict[str, Any], at: str, permit: str) -> tuple[in
 
 
 def test_a_replayed_signature_is_found_offline_by_duplicate_proofs() -> None:
-    record = {"iat": NOW, "jkt": CNF["jkt"], "jti": "pop-client-0001", "method": "httpsig"}
+    record = {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW, "jkt": CNF["jkt"],
+              "jti": "pop-client-0001", "method": "httpsig"}
+    assert possession_record_problem(record, CNF) is None
     inside = datetime.fromtimestamp(NOW + 20, UTC).isoformat()
     after = datetime.fromtimestamp(NOW + 21, UTC).isoformat()
     assert duplicate_proofs([_authorize(1, record, AT, "p1"), _authorize(2, record, inside, "p2")]) == [
@@ -217,7 +219,7 @@ def test_a_replayed_signature_is_found_offline_by_duplicate_proofs() -> None:
     assert duplicate_proofs([_authorize(1, record, AT, "p1"), _authorize(2, record, after, "p2")]) == []
     assert duplicate_proofs([_authorize(1, record, AT, "p1"), _authorize(2, record, AT, "p1")]) == []
     assert duplicate_proofs([_authorize(1, record, 7, "p1")]) == [(1, "httpsig_proof_use_time_invalid")]  # type: ignore[arg-type]
-    dpop = {**record, "method": "dpop"}
+    dpop = {**record, "method": "dpop", "binding": "dpop-content-digest"}
     assert duplicate_proofs([_authorize(1, dpop, AT, "p1"), _authorize(2, record, inside, "p2")]) == [
         (2, "httpsig_proof_replayed:1")]
     assert proof_key(CNF["jkt"], "pop-client-0001") == base64.urlsafe_b64encode(
