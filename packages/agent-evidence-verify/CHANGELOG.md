@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.13.0 (unreleased)
+## 0.13.0 (2026-12-06)
 
 A minor release: `authority-at-dispatch` fails a run on any envelope that fails its checks, so a run that passed under
 0.12.0 can now fail.

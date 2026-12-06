@@ -4,9 +4,9 @@ Probity Verify checks a claim against local evidence and a consumer-held policy.
 Use it when you need a decision you can replay from the same bytes.
 Python 3.12 or newer and [uv](https://docs.astral.sh/uv/) are required.
 
-Version 0.12.0 is published on [PyPI](https://pypi.org/project/agent-evidence-verify/0.12.0/).
-Its wheel modules are identical to the source at tag `agent-evidence-verify-v0.12.0`, commit
-`00dda3c967da16e06aa6219521c5cbf11c7990ff`, and the wheel carries the source-coverage
+Version 0.13.0 is published on [PyPI](https://pypi.org/project/agent-evidence-verify/0.13.0/).
+Its wheel modules are identical to the source at tag `agent-evidence-verify-v0.13.0`, commit
+`76a4f0b6e8b85af072f053b666e9302ef5e60377`, and the wheel carries the source-coverage
 sample inputs as package resources. The [release guide](RELEASING.md) gives the
 installed-resource recipe and the artifact checks.
 
@@ -16,7 +16,7 @@ Run these commands from a new working directory:
 
 ```sh
 uv venv --python 3.12 verify-env
-uv pip install --python verify-env/bin/python agent-evidence-verify==0.12.0
+uv pip install --python verify-env/bin/python agent-evidence-verify==0.13.0
 samples="$(verify-env/bin/python -c 'import importlib.resources as r; print(r.files("agent_evidence_verify") / "samples")')"
 verify-env/bin/agent-evidence-verify "$samples/case.json" --policy "$samples/policy-june.json"
 ```
@@ -32,11 +32,11 @@ The release files and their SHA-256 digests are recorded in [release.json](relea
 
 | file | SHA-256 |
 | --- | --- |
-| `agent_evidence_verify-0.12.0-py3-none-any.whl` | `6d6100c7d4cd9944c629681446071da61d644171330fb6d1bbb38428317f093f` |
-| `agent_evidence_verify-0.12.0.tar.gz` | `942a651c7329b8e3e599a87ef5a9faf7141ffa3e618f4b7c671db1f4fd555a28` |
+| `agent_evidence_verify-0.13.0-py3-none-any.whl` | `9036ff25063927739eff09e2ce3b2d65fe18bc5d4b7f37d701104226ee1c6bd5` |
+| `agent_evidence_verify-0.13.0.tar.gz` | `48374bdec5b6d22beb321ea559c342d9ad090c1dd2f103b9ffc900e24a2ea845` |
 
 To require these digests at install time, put the line
-`agent-evidence-verify==0.12.0 --hash=sha256:6d6100c7d4cd9944c629681446071da61d644171330fb6d1bbb38428317f093f`
+`agent-evidence-verify==0.13.0 --hash=sha256:9036ff25063927739eff09e2ce3b2d65fe18bc5d4b7f37d701104226ee1c6bd5`
 in a requirements file and install it with `uv pip install --require-hashes -r`.
 
 The packet includes:
