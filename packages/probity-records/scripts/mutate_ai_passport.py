@@ -1023,7 +1023,7 @@ def run_witnesses(root: Path, src: str, names: list[str], label: str) -> list[st
                               encoding="utf-8", errors="replace", check=False, timeout=TIMEOUT_S)
     except subprocess.TimeoutExpired:
         return [f"WITNESS red {name}: ran past {TIMEOUT_S} s in {label}" for name in names]
-    said = {name: status for status, name in re.findall(r"^WITNESS (ok|red) (\w+)", done.stdout, re.M)}
+    said = {name: status for status, name in re.findall(r"^WITNESS (ok|red) (\w+)", done.stdout, re.MULTILINE)}
     red = [line for line in done.stdout.splitlines() if line.startswith("WITNESS red ")]
     tail = " | ".join((done.stdout + done.stderr).splitlines()[-3:])
     red += [f"WITNESS red {name}: no verdict in {label} (status {done.returncode}) {tail}" for name in names if name not in said]
@@ -1142,17 +1142,19 @@ def main(argv: list[str]) -> int:
     checked = check_registry(here, ids)
     names = sorted({entry["witness"] for entry in checked.entries.values()})
 
+    def registry_summary(witness_red: int) -> str:
+        return (f"REGISTRY entries={checked.total} orphan={checked.orphan} drift={checked.drift} "
+                f"witness_red={witness_red}")
+
     def registry_line(witness_red: int) -> None:
-        print("\n".join(checked.lines + [f"REGISTRY entries={checked.total} orphan={checked.orphan} drift={checked.drift} "
-                                          f"witness_red={witness_red}"]), flush=True)
+        print("\n".join([*checked.lines, registry_summary(witness_red)]), flush=True)
 
     if checked.failed:
         registry_line(0)
         return 2
     if args.mode == "anchors":
         red = run_witnesses(here, str(here / "src"), names, str(here))
-        print("\n".join(red + [f"REGISTRY entries={checked.total} orphan={checked.orphan} drift={checked.drift} "
-                              f"witness_red={len(red)}"]), flush=True)
+        print("\n".join([*red, registry_summary(len(red))]), flush=True)
         return 2 if red else 0
     results: dict[int, str] = {}
     out = threading.Lock()

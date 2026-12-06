@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """The facts each entry of ``mutate_ai_passport.equivalent.toml`` leans on, as functions that assert them.
 
 An entry says that no input at the package's public boundary tells a mutant from the original. Its reason rests on facts

@@ -774,7 +774,7 @@ def test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant(
 
 
 def _without(key: str) -> Any:
-    return lambda text: re.sub(rf"^{key} = .*\n", "", text, flags=re.M)
+    return lambda text: re.sub(rf"^{key} = .*\n", "", text, flags=re.MULTILINE)
 
 
 MALFORMED = {
@@ -833,7 +833,7 @@ def test_a_no_op_or_duplicate_mutant_is_refused(
     assert line in capsys.readouterr().out
     assert module.main(["--jobs", "1"]) == 1
     out = capsys.readouterr().out
-    assert line in out and not re.search(r"^MUTANT \d", out, re.M) and "not_killed" not in out
+    assert line in out and not re.search(r"^MUTANT \d", out, re.MULTILINE) and "not_killed" not in out
 
 
 def test_the_equivalents_print_command_writes_an_entry_read_from_the_code(
