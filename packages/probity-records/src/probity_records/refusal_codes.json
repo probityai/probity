@@ -1455,6 +1455,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/dpop_proof_missing"
   },
   {
+   "code": "dpop_proof_permit_invalid",
+   "check": "possession.proof",
+   "meaning": "a recorded DPoP proof use names a permit id that is neither text nor null, so no reader can compare it with another spend",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/dpop_proof_permit_invalid"
+  },
+  {
    "code": "dpop_proof_replayed",
    "check": "possession.proof",
    "meaning": "a DPoP proof is presented a second time",
@@ -2017,6 +2023,12 @@
    "check": "possession.httpsig",
    "meaning": "the pop signature's created is more than 5 seconds after the verifier's time",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_not_yet_valid"
+  },
+  {
+   "code": "httpsig_proof_permit_invalid",
+   "check": "possession.proof",
+   "meaning": "a recorded pop message signature use names a permit id that is neither text nor null, so no reader can compare it with another spend",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_proof_permit_invalid"
   },
   {
    "code": "httpsig_proof_replayed",

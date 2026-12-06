@@ -1155,6 +1155,20 @@ const FRESHNESS_LABELS: Record<string, string> = { "server-nonce": "fresh by ser
 const SPENT_METHODS = ["dpop", "httpsig"], POP_MAX_LIFETIME = 15, POP_CREATED_AHEAD = 5;
 const MAX_JTI_BYTES = 128, DEFAULT_SKEW = 120, REPLAY_GRACE = 5;
 
+/** possession.skew_problem: TypeError unless skew is a whole number of seconds both readers hold exactly, 0 to
+ * 2**53 - 1 (never a boolean, a fraction or text). A negative skew would invert every window and blind the memory. */
+export function skewProblem(skew: unknown): void {
+  if (typeof skew !== "number" || !Number.isSafeInteger(skew) || skew < 0) throw new TypeError("possession_skew_seconds is a whole number of seconds, 0 to 2**53 - 1");
+}
+/** The auditor's DPoP skew from a trust document (Trust.possession_skew_seconds): absent is DEFAULT_SKEW; any other
+ * value skewProblem refuses, a float spelling read by parsePy included, is TypeError, as Python's Trust refuses it. */
+export function possessionSkew(trust: TrustDoc | null): number {
+  if (trust === null || trust === undefined || !Object.hasOwn(trust, "possessionSkewSeconds")) return DEFAULT_SKEW;
+  const skew = trust.possessionSkewSeconds;
+  skewProblem(skew);
+  if (!exactInt(trust, "possessionSkewSeconds")) throw new TypeError("possession_skew_seconds is a whole number of seconds, 0 to 2**53 - 1");
+  return skew as number;
+}
 /** possession.admit_window: the first and last whole second of the verifier's clock at which the online check of a
  * `method` proof whose own time is `iat` admits it, exactly the online comparison. httpsig: created - POP_CREATED_AHEAD
  * to created + POP_MAX_LIFETIME - 1 (created <= now + 5, now < expires <= created + 15; the record carries no expires,
@@ -1162,6 +1176,7 @@ const MAX_JTI_BYTES = 128, DEFAULT_SKEW = 120, REPLAY_GRACE = 5;
  * whatever the auditor's skew. dpop: iat - skew to iat + skew. BigInt, so a skew of 2**53 - 1 loses nothing. Read by
  * iatProblem (against the record's checked) and by duplicateProofs (each spend plus REPLAY_GRACE). */
 export function admitWindow(method: string, iat: number, skew: number): [bigint, bigint] {
+  skewProblem(skew);
   const t = BigInt(iat);
   if (method === "httpsig") return [t - BigInt(POP_CREATED_AHEAD), t + BigInt(POP_MAX_LIFETIME - 1)];
   return [t - BigInt(skew), t + BigInt(skew)];
@@ -1196,12 +1211,16 @@ export function possessionLabel(record: J): string {
 /** possession.duplicate_proofs, each finding spelled line_<n>:<code>, named by the method of the later record. No clock
  * is read, neither the journal's at nor the record's checked. Both methods spend one key, jkt.jti; each spent record
  * occupies the seconds [lo, hi + REPLAY_GRACE] of its own admitWindow(method, iat, skew), read from the signed iat
- * alone. Record n is a replay when the earliest earlier record of the same key whose seconds meet its own names another
- * permit; a retry under one permit spends the proof once. A captured proof replayed carries the same iat, so it always
+ * alone. Record n is a replay when the earliest earlier spend of the same proof (key, method and iat) names another
+ * permit; when the proof was never spent before, when the earliest earlier record of the same key whose seconds meet
+ * its own names another permit. A retry under one permit spends the proof once; an older spend of the same nonce under
+ * another iat never hides a later spend of one proof. A permitId that is neither text nor absent (or null) is
+ * <method>_proof_permit_invalid and spends nothing; a skew skewProblem refuses is TypeError. A captured proof replayed carries the same iat, so it always
  * meets the first spend. A named bound: one nonce or jti reused with a new iat whose seconds meet the first's is a
  * replay. The memory finds every second spend of one proof by itself; iatProblem audits each record's checked. */
 export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SKEW): string[] {
-  const found: string[] = [], spentBy = new Map<string, [number, bigint, bigint, J][]>();  // key -> [record, first second, last second, permit][]
+  skewProblem(skew);
+  const found: string[] = [], spentBy = new Map<string, [number, bigint, bigint, J, string, number][]>();  // key -> [record, first second, last second, permit, method, iat][]
   for (const [n, body] of bodies) {
     const pred = body.predicate;
     if (!isObj(pred) || pred.phase !== "authorize" || !isObj(pred.authority)) continue;
@@ -1209,12 +1228,13 @@ export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SK
     if (!isObj(rec) || !SPENT_METHODS.includes(rec.method) || typeof rec.jkt !== "string" || typeof rec.jti !== "string"
         || !exactInt(rec, "iat")) continue;
     const key = `${rec.jkt}.${rec.jti}`, permit = pred.permitId ?? null, method: string = rec.method;
+    if (permit !== null && typeof permit !== "string") { found.push(`line_${n}:${method}_proof_permit_invalid`); continue; }
     const [lo, top] = admitWindow(method, rec.iat, skew), hi = top + BigInt(REPLAY_GRACE);
     let earlier = spentBy.get(key);
     if (earlier === undefined) spentBy.set(key, (earlier = []));
-    const match = earlier.find((e) => e[1] <= hi && lo <= e[2]);
+    const match = earlier.find((e) => e[4] === method && e[5] === rec.iat) ?? earlier.find((e) => e[1] <= hi && lo <= e[2]);
     if (match !== undefined && match[3] !== permit) found.push(`line_${n}:${method}_proof_replayed:${match[0]}`);
-    earlier.push([n, lo, hi, permit]);
+    earlier.push([n, lo, hi, permit, method, rec.iat]);
   }
   return found;
 }
@@ -1265,7 +1285,7 @@ function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], whe
     if (!Object.hasOwn(ev, "possession")) problems.push(`${where}:possession_record_missing`);
     else {
       const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf)
-        ?? iatProblem(ev.possession, at, trust.possessionSkewSeconds ?? DEFAULT_SKEW);
+        ?? iatProblem(ev.possession, at, possessionSkew(trust));
       if (p) problems.push(`${where}:${p}`);
     }
   }
@@ -2062,6 +2082,7 @@ const BLANK_LINE = /^[ \t\n\r\x0b\x0c]*$/;
 export function verifyJournal(lines: string[], publicPems: string[], checkpointEnv: J | null, trust: TrustDoc | null): Report {
   const keys = publicPems.map((p) => createPublicKey(p));
   if (!keys.length) throw new Error("verify_journal needs at least one trusted public key");
+  const skew = possessionSkew(trust);  // refused before any line is judged, as Python's Trust refuses it
   let prev = GENESIS, verified = 0;
   const failures: string[] = [], bodies: [number, J][] = [];
   lines = lines.filter((l) => !BLANK_LINE.test(l));
@@ -2081,7 +2102,7 @@ export function verifyJournal(lines: string[], publicPems: string[], checkpointE
     if (!problems.length) verified++;
     if (pinned && !revocationCurrent(trust, (body.predicate ?? {}).at)) stale = true;
   });
-  failures.push(...crossChecks(bodies, trust?.possessionSkewSeconds ?? DEFAULT_SKEW));
+  failures.push(...crossChecks(bodies, skew));
   let checkpoint = "not_supplied";
   if (checkpointEnv !== null) {
     try {

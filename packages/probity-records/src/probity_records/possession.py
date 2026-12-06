@@ -53,6 +53,7 @@ from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from . import httpsig
 from .certificate import CertificateRefused, certificate_facts, spki_key
 from .core import (
+    MAX_EXACT_INT,
     TOKEN_MAX_DEPTH,
     JsonRefused,
     Signer,
@@ -776,6 +777,13 @@ _UNRECORDED_MEMBERS = {"dpop": {"iat", "jkt", "jti", "method"}, "mtls": {"method
 SPENT_METHODS: Final = ("dpop", "httpsig")
 
 
+def skew_problem(skew: Any) -> None:
+    """``TypeError`` unless ``skew`` is a whole number of seconds both readers hold exactly, 0 to 2**53 - 1 (never a
+    ``bool``): the one rule ``Trust``, ``admit_window`` and ``duplicate_proofs`` apply, as the TypeScript twin does."""
+    if type(skew) is not int or not 0 <= skew <= MAX_EXACT_INT:
+        raise TypeError("possession_skew_seconds is a whole number of seconds, 0 to 2**53 - 1")
+
+
 def admit_window(method: str, iat: int, skew: int) -> tuple[int, int]:
     """The first and the last whole second of the verifier's clock at which the online check of a ``method`` proof
     whose own time is ``iat`` admits it: exactly the online comparison, on the same integers.
@@ -789,7 +797,10 @@ def admit_window(method: str, iat: int, skew: int) -> tuple[int, int]:
       the auditor pins.
 
     The call-site check (``authority._iat_problem``) holds a record's ``checked`` to this window, and the replay memory
-    (``duplicate_proofs``) remembers each spent proof over it plus ``REPLAY_GRACE``."""
+    (``duplicate_proofs``) remembers each spent proof over it plus ``REPLAY_GRACE``. A ``skew`` that is not a whole
+    number of seconds from 0 to 2**53 - 1 is ``TypeError`` (``skew_problem``), for either method: a negative skew would
+    invert every window and blind the memory, and a larger one has two readings in the TypeScript twin."""
+    skew_problem(skew)
     if method == "httpsig":
         return iat - POP_CREATED_AHEAD, iat + POP_MAX_LIFETIME - 1
     return iat - skew, iat + skew
@@ -862,29 +873,40 @@ def duplicate_proofs(records: Iterable[tuple[int, Mapping[str, Any]]], *,
     reason or decision) spends that proof under ``proof_key(jkt, jti)``, as a live store spends it. Each spent record
     occupies the seconds ``[lo, hi + REPLAY_GRACE]`` of its own ``admit_window(method, iat, skew)``, read from the key
     holder's signed ``iat`` alone, with ``skew`` the one the auditor pins. Record ``n`` is a replay when the earliest
-    earlier record of the same key whose seconds meet its own names another permit; one permit's records spend a proof
-    once, however often a retry re-records the permit. A replay of a captured proof carries the same ``iat``, so it
-    always meets the first spend and is always found; an honest gateway never admits one proof twice, its store keeping
-    the key past the proof's last admissible second.
+    earlier spend of the same proof (the same key, method and ``iat``) names another permit; when the proof was never
+    spent before, when the earliest earlier record of the same key whose seconds meet its own names another permit.
+    One permit's records spend a proof once, however often a retry re-records the permit; a later spend of one proof
+    is never hidden by an older spend of the same nonce under another ``iat``. A ``permitId`` that is neither text nor
+    absent (or null) has no comparison both readers make alike: that record is ``<method>_proof_permit_invalid`` and
+    spends nothing. A ``skew`` ``skew_problem`` refuses is ``TypeError``. A replay of a captured proof carries the same
+    ``iat``, so it always meets the first spend of that proof and is always found; an honest gateway never admits one
+    proof twice, its store keeping the key past the proof's last admissible second.
 
     A named bound: a key holder that reuses one nonce or ``jti`` with a new ``iat`` whose seconds meet the first's is
     reported as a replay, even where the online store had already forgotten the first (RFC 9421 section 7.2.2 and RFC
     9449 section 11.1 make the value single-use). Returns ``(n, "<method>_proof_replayed:<m>")`` for record ``n``
     spending what record ``m`` spent, named by the method of record ``n``. The memory finds every second spend of one
     proof by itself; the call-site window (``authority._iat_problem``) audits each record's ``checked``."""
-    spent_by: dict[str, list[tuple[int, int, int, Any]]] = {}  # proof key -> [(record, first second, last second, permit)]
+    skew_problem(skew)
+    # proof key -> [(record, first second, last second, permit, method, iat)]
+    spent_by: dict[str, list[tuple[int, int, int, str | None, str, int]]] = {}
     found: list[tuple[int, str]] = []
     for n, body in records:
         spent = _spent_proof(body)
         if spent is None:
             continue
         method, key, iat = spent
+        permit = body["predicate"].get("permitId")
+        if permit is not None and not isinstance(permit, str):  # no comparison both readers make alike: refused
+            found.append((n, f"{method}_proof_permit_invalid"))
+            continue
         lo, hi = admit_window(method, iat, skew)
         hi += REPLAY_GRACE
-        permit = body["predicate"].get("permitId")
         earlier = spent_by.setdefault(key, [])
-        match = next((e for e in earlier if e[1] <= hi and lo <= e[2]), None)
+        match = next((e for e in earlier if e[4] == method and e[5] == iat), None)  # the same proof spent before
+        if match is None:
+            match = next((e for e in earlier if e[1] <= hi and lo <= e[2]), None)
         if match is not None and match[3] != permit:
             found.append((n, f"{method}_proof_replayed:{match[0]}"))
-        earlier.append((n, lo, hi, permit))
+        earlier.append((n, lo, hi, permit, method, iat))
     return found

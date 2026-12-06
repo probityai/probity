@@ -33,6 +33,7 @@ from .possession import (
     SPENT_METHODS,
     admit_window,
     possession_record_problem,
+    skew_problem,
 )
 from .records import TOOL_CALL_RECORD
 from .revocation import RevocationState
@@ -80,8 +81,7 @@ class Trust:
         # skew, so a pin that is not what it says is refused at construction, never read as its truthiness.
         if type(self.waive_revocation) is not bool:
             raise TypeError("waive_revocation is a bool: the auditor's explicit statement, never a truthy value")
-        if type(self.possession_skew_seconds) is not int or self.possession_skew_seconds < 0:
-            raise TypeError("possession_skew_seconds is a whole number of seconds, 0 or more")
+        skew_problem(self.possession_skew_seconds)  # 0 to 2**53 - 1, as both readers hold it exactly
         if self.identity_profile not in IDENTITY_PROFILES:
             raise ValueError(f"identity_profile_unknown: {IDENTITY_PROFILES}")
         if self.waive_revocation and self.revocations is not None:
