@@ -1118,10 +1118,10 @@ def _entry_problem(entry: object) -> str | None:
     missing = sorted(_KEYS - {"callsites"} - set(entry))
     if missing:
         return f"missing key {missing[0]!r}"
-    for key, pattern in (("path", _PATH), ("scope", _SCOPE), ("reason", _PROSE), ("witness", _NAME), ("before", _HEX),
-                         ("after", _HEX), ("holder", _HEX)):
-        if not _is(entry[key], pattern):
-            return f"{key} {entry[key]!r} is outside the registry's grammar"
+    for column, pattern in (("path", _PATH), ("scope", _SCOPE), ("reason", _PROSE), ("witness", _NAME), ("before", _HEX),
+                            ("after", _HEX), ("holder", _HEX)):
+        if not _is(entry[column], pattern):
+            return f"{column} {entry[column]!r} is outside the registry's grammar"
     if entry["class"] not in CLASSES:
         return f"class is none of {', '.join(CLASSES)}"
     if not isinstance(entry["premises"], list):
@@ -1134,16 +1134,16 @@ def _entry_problem(entry: object) -> str | None:
         if shape == {"path", "scope", "digest"}:
             if not (_is(premise["path"], _PATH) and _is(premise["scope"], _NAME) and _is(premise["digest"], _HEX)):
                 return "a premise has a path, a scope or a digest outside the registry's grammar"
-            key: tuple[str, ...] = ("code", premise["path"], premise["scope"])
+            premise_id: tuple[str, ...] = ("code", premise["path"], premise["scope"])
         elif shape == {"dist", "version"}:
             if not (_is(premise["dist"], _DIST) and _is(premise["version"], _VERSION)):
                 return "a premise has a distribution or a version outside the registry's grammar"
-            key = ("dist", re.sub(r"[-_.]+", "-", premise["dist"]).lower())
+            premise_id = ("dist", re.sub(r"[-_.]+", "-", premise["dist"]).lower())
         else:
             return "a premise is neither {path, scope, digest} nor {dist, version}"
-        if key in seen:
-            return f"the premise {':'.join(key[1:])} is listed twice"
-        seen.add(key)
+        if premise_id in seen:
+            return f"the premise {':'.join(premise_id[1:])} is listed twice"
+        seen.add(premise_id)
     sites = entry.get("callsites")
     if (entry["class"] == "caller-precondition") != ("callsites" in entry):
         return "callsites is required by the class caller-precondition and by no other"
