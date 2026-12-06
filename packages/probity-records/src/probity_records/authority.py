@@ -28,7 +28,12 @@ from . import governance, grants, quorum
 from .core import admitted_loads, call_args_of, load_public, open_envelope
 from .grants import micros, ts
 from .identifiers import same_identifier
-from .possession import DEFAULT_SKEW, SPENT_METHODS, possession_record_problem
+from .possession import (
+    DEFAULT_SKEW,
+    SPENT_METHODS,
+    pop_record_window,
+    possession_record_problem,
+)
 from .records import TOOL_CALL_RECORD
 from .revocation import RevocationState
 from .signing import Delegation, verify_session_key
@@ -63,7 +68,8 @@ class Trust:
     #: of witnesses (keys the customer holds) cosigned.
     witness_policy: str | None = None
     #: The DPoP freshness skew (seconds) the verifier at the call site applied: a proof stays single-use for
-    #: ``iat`` plus this plus ``possession.REPLAY_GRACE`` seconds, and the journal is checked for reuse inside it.
+    #: ``iat`` plus this plus ``possession.REPLAY_GRACE`` seconds, and the journal is checked for reuse inside it. A
+    #: ``pop`` signature's window is fixed by its profile (``possession.pop_record_window``) and ignores this skew.
     possession_skew_seconds: int = DEFAULT_SKEW
     #: The auditor's explicit statement that no revocation chain is checked. Without a chain and without it, every
     #: revocation check is unestablished (``revocation_not_pinned``), never skipped in silence.
@@ -128,16 +134,24 @@ def _args(evidence: Mapping[str, Any], pred: Mapping[str, Any], problems: list[s
 
 
 def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
-    """A DPoP proof or a ``pop`` message signature is fresh at the call site only within ``skew`` seconds of the use:
-    ``|iat - at| <= skew``, with the record's own ``at`` as the use time and a signature's ``created`` as its ``iat``
-    (``check_dpop`` applied the same bound when the call was made; ``check_message_signature`` a tighter one).
+    """A DPoP proof is fresh at the call site only within ``skew`` seconds of the use, ``|iat - at| <= skew``, with the
+    record's own ``at`` as the use time (``check_dpop`` applied the same bound when the call was made). A ``pop``
+    message signature is fresh only inside ``possession.pop_record_window`` of its ``created`` (its ``iat``): the
+    window ``check_message_signature`` admits, read at the record's write time. That window is fixed by the profile,
+    not by the auditor's skew, and it is the window ``duplicate_proofs`` remembers the signature for, so a signature
+    two permits spend is refused here or found there, never neither.
 
     Called only once ``verify_grant_allow`` returned a ``grantDigest``, which it never does for an ``at`` outside the
     timestamp grammar (``grant_use_time_invalid``), and once ``possession_record_problem`` accepted the record, so
     ``at`` parses and ``iat`` is an integer: nothing here is read that could refuse."""
-    if record.get("method") not in SPENT_METHODS:
+    method = record.get("method")
+    if method not in SPENT_METHODS:
         return None
-    apart = abs(record["iat"] * 1_000_000 - micros(at))
+    used = micros(at)
+    if method == "httpsig":
+        first, last = pop_record_window(record["iat"])
+        return None if first <= used <= last else "possession_iat_outside_skew"
+    apart = abs(record["iat"] * 1_000_000 - used)
     return "possession_iat_outside_skew" if apart > skew * 1_000_000 else None
 
 

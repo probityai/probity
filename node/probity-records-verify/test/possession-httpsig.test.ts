@@ -1,11 +1,11 @@
 // The RFC 9421 possession signature (label pop): the TypeScript twin of possession.check_message_signature and of the
 // offline readers of its record, held to the Python answers by tests/test_possession_httpsig.py and the shared vectors
-// VH1 to VH22 (proof level) and GV31 to GV36 (record level).
+// VH1 to VH22 (proof level) and GV31 to GV36 and GV43 to GV49 (record level).
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { carriesMessageSignature, checkMessageSignature, judgeVerified } from "../src/verified.ts";
-import { duplicateProofs, possessionRecordProblem } from "../src/verify.ts";
+import { duplicateProofs, iatProblem, popRecordWindow, possessionRecordProblem, verifyJournal } from "../src/verify.ts";
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
 const rows: any[] = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
@@ -68,4 +68,51 @@ test("an httpsig record is read like a DPoP record, and replay is found offline 
   assert.deepEqual(duplicateProofs([use(1, rec, AT, "p1"), use(2, rec, iso(NOW + 21), "p2")]), []);
   assert.deepEqual(duplicateProofs([use(1, rec, 7, "p1")]), ["line_1:httpsig_proof_use_time_invalid"]);
   assert.deepEqual(duplicateProofs([use(1, { ...rec, method: "dpop", binding: "dpop-content-digest" }, AT, "p1"), use(2, rec, iso(NOW + 20), "p2")]), ["line_2:httpsig_proof_replayed:1"]);
+});
+
+// The time of second `s` plus `us` microseconds after NOW, as the journal writes it.
+const after = (s: number, us = 0): string => `${new Date((NOW + s) * 1000).toISOString().slice(0, 19)}.${String(us).padStart(6, "0")}Z`;
+
+test("a signature record is held to the window its online check admits, whatever the auditor's skew", () => {
+  const rec = { binding: "httpsig-content-digest", freshness: "clock", iat: NOW, jkt, jti: "client-nonce-0001", method: "httpsig" };
+  assert.deepEqual(popRecordWindow(NOW), [BigInt(NOW - 5) * 1000000n, BigInt(NOW + 20) * 1000000n]);
+  for (const skew of [0, 120, 3600]) {
+    for (const [at, expect] of [[after(60), "possession_iat_outside_skew"], [after(120), "possession_iat_outside_skew"],
+      [after(-60), "possession_iat_outside_skew"], [after(-6, 999999), "possession_iat_outside_skew"], [after(-5), null], [AT, null],
+      [after(14, 999999), null], [after(20), null], [after(20, 1), "possession_iat_outside_skew"]] as [string, string | null][]) {
+      assert.equal(iatProblem(rec, at, skew), expect, `${at} skew ${skew}`);
+    }
+  }
+  const dpop = { ...rec, method: "dpop", binding: "dpop-content-digest" };
+  assert.equal(iatProblem(dpop, after(60), 120), null);
+  assert.equal(iatProblem(dpop, after(121), 120), "possession_iat_outside_skew");
+});
+
+test("a signature two permits spend is refused at the call site or found by the replay memory, never neither", () => {
+  const rec = { binding: "httpsig-content-digest", freshness: "clock", iat: NOW, jkt, jti: "client-nonce-0001", method: "httpsig" };
+  const use = (n: number, at: string, permit: string): [number, any] => [n, { predicate: { phase: "authorize", at, permitId: permit, authority: { possession: rec } } }];
+  const first = use(1, after(1), "p1");
+  assert.deepEqual(duplicateProofs([first, use(2, after(10), "p2")]), ["line_2:httpsig_proof_replayed:1"]);
+  assert.deepEqual(duplicateProofs([first, use(2, after(20), "p2")]), ["line_2:httpsig_proof_replayed:1"]);
+  assert.deepEqual(duplicateProofs([first, use(2, after(20, 1), "p2")]), []);
+  assert.equal(iatProblem(rec, after(20, 1), 120), "possession_iat_outside_skew");
+  assert.deepEqual(duplicateProofs([first, use(2, after(60), "p2")]), []);  // the memory has ended (C11)
+  assert.equal(iatProblem(rec, after(60), 120), "possession_iat_outside_skew");  // and the call site refuses it
+  const times = [after(-6, 999999), after(-5), after(20), after(20, 1)];
+  for (let s = -20; s <= 60; s++) times.push(after(Math.floor(s / 2), 500000 * (((s % 2) + 2) % 2)));
+  for (const at of times) {
+    for (const skew of [0, 120, 3600]) {
+      const found = duplicateProofs([first, use(2, at, "p2")], skew), refused = iatProblem(rec, at, skew);
+      if (refused === null) assert.deepEqual(found, ["line_2:httpsig_proof_replayed:1"], `${at} skew ${skew}`);
+      else assert.equal(refused, "possession_iat_outside_skew");
+    }
+  }
+});
+
+test("the record-level replay rows of the shared vectors give the Python report", () => {
+  const grants: any[] = JSON.parse(readFileSync(new URL("grants.json", dir), "utf8"));
+  const rows = grants.filter((r) => ["GV43", "GV44", "GV45", "GV46", "GV47", "GV48", "GV49"].includes(r.id));
+  assert.equal(rows.length, 7);
+  for (const r of rows) assert.deepEqual(verifyJournal(r.journal, r.keys, r.checkpoint, r.trust), r.expected, r.id);
+  assert.ok(rows.find((r) => r.id === "GV43").expected.failures.includes("line_3:possession_iat_outside_skew"));
 });

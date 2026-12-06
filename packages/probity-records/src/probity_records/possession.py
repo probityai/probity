@@ -763,8 +763,21 @@ _RECORD_MEMBERS = {"dpop": {"binding", "freshness", "iat", "jkt", "jti", "method
                    "mtls": {"binding", "method", "x5t#S256"}}
 _UNRECORDED_MEMBERS = {"dpop": {"iat", "jkt", "jti", "method"}, "mtls": {"method", "x5t#S256"}}
 #: The methods whose record names a single-use proof by a ``jkt`` key, and how long after its ``iat`` each is live
-#: offline: a DPoP proof within the auditor's skew, a ``pop`` signature within its longest lifetime.
+#: offline: a DPoP proof within the auditor's skew, a ``pop`` signature within ``pop_record_window``.
 SPENT_METHODS: Final = ("dpop", "httpsig")
+
+
+def pop_record_window(iat: int) -> tuple[int, int]:
+    """The first and the last microsecond at which a journal may record the use of a ``pop`` signature whose
+    ``created`` is ``iat``: the one window both the call-site check (``authority._iat_problem``) and the replay memory
+    (``duplicate_proofs``) read, so no record either admits lies outside what the other covers.
+
+    ``check_message_signature`` accepts only while ``created <= now + POP_CREATED_AHEAD`` and
+    ``now < expires <= created + POP_MAX_LIFETIME``, with ``now`` the verifier's whole second. A record's own ``at`` is
+    the journal's write time, never before that check, so its first second is ``iat - POP_CREATED_AHEAD``; its last is
+    ``iat + POP_MAX_LIFETIME + REPLAY_GRACE``, the end of the online single-use entry (``replay_exp``), the grace being
+    the time between the check and the write. The auditor's skew plays no part: the online window is fixed."""
+    return (iat - POP_CREATED_AHEAD) * 1_000_000, (iat + POP_MAX_LIFETIME + REPLAY_GRACE) * 1_000_000
 
 
 def possession_record_problem(record: Any, cnf: Any) -> str | None:
@@ -831,10 +844,10 @@ def duplicate_proofs(records: Iterable[tuple[int, Mapping[str, Any]]], *,
     one permit's records spend it once, however often a retry re-records the permit. Both are spent under one key,
     ``proof_key(jkt, jti)``, as a live store spends them. A DPoP proof stays live until ``iat + skew + REPLAY_GRACE``,
     the last second it could pass the freshness check, with ``skew`` the one the auditor pins; a ``pop`` signature
-    until ``iat + POP_MAX_LIFETIME + REPLAY_GRACE``, past the longest ``expires`` its ``created`` allows. Returns
+    to the end of ``pop_record_window``, the last instant ``authority._iat_problem`` admits a record of it. Returns
     ``(n, "<method>_proof_replayed:<m>")`` for record ``n`` spending what record ``m`` spent, named by the method of
     record ``n``, and ``(n, "<method>_proof_use_time_invalid")`` when the record's own time cannot be read."""
-    first: dict[str, tuple[int, int, Any]] = {}  # proof key -> (record, last live second, permit)
+    first: dict[str, tuple[int, int, Any]] = {}  # proof key -> (record, last live microsecond, permit)
     found: list[tuple[int, str]] = []
     for n, body in records:
         spent = _spent_proof(body)
@@ -848,12 +861,12 @@ def duplicate_proofs(records: Iterable[tuple[int, Mapping[str, Any]]], *,
             found.append((n, "dpop_proof_use_time_invalid" if method == "dpop" else "httpsig_proof_use_time_invalid"))
             continue
         earlier = first.get(key)
-        live = earlier is not None and used <= earlier[1] * 1_000_000
+        live = earlier is not None and used <= earlier[1]
         if live and earlier is not None and earlier[2] != permit:
             found.append((n, f"dpop_proof_replayed:{earlier[0]}" if method == "dpop"
                           else f"httpsig_proof_replayed:{earlier[0]}"))
             continue
         if not live:
-            life = skew if method == "dpop" else POP_MAX_LIFETIME
-            first[key] = (n, iat + life + REPLAY_GRACE, permit)
+            last = (iat + skew + REPLAY_GRACE) * 1_000_000 if method == "dpop" else pop_record_window(iat)[1]
+            first[key] = (n, last, permit)
     return found

@@ -1149,9 +1149,18 @@ export const BINDING_LABELS: Record<string, string> = {
   bearer: "not holder-bound",
 };
 const FRESHNESS_LABELS: Record<string, string> = { "server-nonce": "fresh by server nonce, at most 15 s", clock: "no freshness challenge" };
-// possession.SPENT_METHODS: a record of a single-use proof by a jkt key; possession.POP_MAX_LIFETIME.
-const SPENT_METHODS = ["dpop", "httpsig"], POP_MAX_LIFETIME = 15;
+// possession.SPENT_METHODS: a record of a single-use proof by a jkt key; possession.POP_MAX_LIFETIME, POP_CREATED_AHEAD.
+const SPENT_METHODS = ["dpop", "httpsig"], POP_MAX_LIFETIME = 15, POP_CREATED_AHEAD = 5;
 const MAX_JTI_BYTES = 128, DEFAULT_SKEW = 120, REPLAY_GRACE = 5;
+
+/** possession.pop_record_window: the first and last microsecond at which a journal may record the use of a pop
+ * signature whose created is `iat`, read by both iatProblem and duplicateProofs: from iat - POP_CREATED_AHEAD (the
+ * online check admits created <= now + 5) to iat + POP_MAX_LIFETIME + REPLAY_GRACE (the end of the online single-use
+ * entry; the record is written after the check). The auditor's skew plays no part. */
+export function popRecordWindow(iat: number): [bigint, bigint] {
+  const created = BigInt(iat);
+  return [(created - BigInt(POP_CREATED_AHEAD)) * MICROS, (created + BigInt(POP_MAX_LIFETIME + REPLAY_GRACE)) * MICROS];
+}
 /** possession.possession_record_problem. */
 export function possessionRecordProblem(record: J, cnf: J): string | null {
   if (!isObj(record) || typeof record.method !== "string" || !Object.hasOwn(POSSESSION_MEMBERS, record.method)) return "possession_record_malformed";
@@ -1180,9 +1189,9 @@ export function possessionLabel(record: J): string {
 // A DPoP proof or pop signature spent by two permits inside its lifetime (possession.duplicate_proofs): a replay.
 /** possession.duplicate_proofs, each finding spelled line_<n>:<code>, named by the method of the later record. Both
  * methods spend one key, jkt.jti; a DPoP proof is live until iat + skew + REPLAY_GRACE, a pop signature until
- * iat + POP_MAX_LIFETIME + REPLAY_GRACE. */
+ * the end of popRecordWindow, the last instant iatProblem admits a record of it. */
 export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SKEW): string[] {
-  const found: string[] = [], first = new Map<string, [number, number, J]>();  // key -> [record, last live second, permit]
+  const found: string[] = [], first = new Map<string, [number, bigint, J]>();  // key -> [record, last live microsecond, permit]
   for (const [n, body] of bodies) {
     const pred = body.predicate;
     if (!isObj(pred) || pred.phase !== "authorize" || !isObj(pred.authority)) continue;
@@ -1193,18 +1202,24 @@ export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SK
     let used: bigint;  // microseconds
     try { used = ts(pred.at); } catch { found.push(`line_${n}:${method}_proof_use_time_invalid`); continue; }
     const earlier = first.get(key);
-    const live = earlier !== undefined && used <= BigInt(earlier[1]) * MICROS;
+    const live = earlier !== undefined && used <= earlier[1];
     if (live && earlier![2] !== permit) { found.push(`line_${n}:${method}_proof_replayed:${earlier![0]}`); continue; }
-    if (!live) first.set(key, [n, rec.iat + (method === "dpop" ? skew : POP_MAX_LIFETIME) + REPLAY_GRACE, permit]);
+    if (!live) first.set(key, [n, method === "dpop" ? BigInt(rec.iat + skew + REPLAY_GRACE) * MICROS : popRecordWindow(rec.iat)[1], permit]);
   }
   return found;
 }
 
-/** authority._iat_problem: a DPoP proof or a pop signature is fresh at the call site only within the pinned skew of
- * the record's own time, |iat - at| <= skew; read only once possessionRecordProblem accepted the record. */
-function iatProblem(record: J, at: string, skew: number): string | null {
+/** authority._iat_problem: a DPoP proof is fresh at the call site only within the pinned skew of the record's own
+ * time, |iat - at| <= skew; a pop signature only inside popRecordWindow of its created (the window duplicateProofs
+ * remembers it for). Read only once possessionRecordProblem accepted the record. */
+export function iatProblem(record: J, at: string, skew: number): string | null {
   if (!SPENT_METHODS.includes(record.method)) return null;
-  const apart = BigInt(record.iat) * MICROS - ts(at);
+  const used = ts(at);
+  if (record.method === "httpsig") {
+    const [firstUs, lastUs] = popRecordWindow(record.iat);
+    return firstUs <= used && used <= lastUs ? null : "possession_iat_outside_skew";
+  }
+  const apart = BigInt(record.iat) * MICROS - used;
   return (apart < 0n ? -apart : apart) > BigInt(skew) * MICROS ? "possession_iat_outside_skew" : null;
 }
 

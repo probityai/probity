@@ -185,13 +185,19 @@ def grant_case(
     ctx: dict | None = None,
     possession: list[dict | None] | None = None,
     argsb64: Callable[[str], Any] | None = None,
+    after_us: list[int] | None = None,
 ) -> Journal:
     """One authorize and one intent record per call. Each allow carries the proof it rested on: by default a DPoP
     proof of its own by the leaf grant's key (``SUB``), else ``possession[n]``, where None leaves the member out.
     ``argsb64`` rewrites the ``argsB64`` member each allow carries, from the canonical spelling to the spelling the
-    gate signs: the vectors that pin the one strict reader of that member (a result of ``MISSING`` drops it)."""
-    j = Journal(directory, GATE, clock=recording_clock())
+    gate signs: the vectors that pin the one strict reader of that member (a result of ``MISSING`` drops it).
+    ``after_us[n]`` records call ``n`` that many microseconds after ``RECORDED_AT`` (never decreasing); by default
+    every record is written at ``RECORDED_AT``."""
+    clock = recording_clock()
+    j = Journal(directory, GATE, clock=clock)
     for n, args in enumerate(calls):
+        if after_us is not None:
+            clock.advance(from_datetime(RECORDED_AT) + after_us[n] * 1_000 - clock.now())
         pid = permit_id("p", f"c{n}", args_sha256(args))
         common = {
             "run_id": "r1",
@@ -3382,7 +3388,8 @@ def main(out: Path) -> None:
             ),
             (
                 "GV34",
-                "a pop message signature created an hour before the record's own time, past the possession skew",
+                ("a pop message signature created an hour before the record's own time, outside the window its online "
+                "check admits"),
                 lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001", ago=3600)]),
             ),
             (
@@ -3435,6 +3442,59 @@ def main(out: Path) -> None:
                 lambda d: grant_case(
                     d, chain(), [usd], possession=[{**dpop_use("proof-1"), "binding": "dpop", "freshness": "soon"}]
                 ),
+            ),
+            # A pop signature's record is held to the window its online check admits (possession.pop_record_window):
+            # created - 5 s to created + 15 s + 5 s of grace, the record being written after the check. The replay
+            # memory ends where that window ends, so a signature two permits spend is refused or found, never neither.
+            (
+                "GV43",
+                ("one pop signature spent by two permits, recorded 1 s and 60 s after its created: the second record "
+                "lies outside the window any online check admits, so it is refused at the call site"),
+                lambda d: grant_case(
+                    d, chain(), [usd, eur], possession=[httpsig_use("pop-client-0002", ago=1)] * 2,
+                    after_us=[0, 59_000_000],
+                ),
+            ),
+            (
+                "GV44",
+                "one pop signature spent by two permits, recorded 1 s and 14 s after its created: a replay",
+                lambda d: grant_case(
+                    d, chain(), [usd, eur], possession=[httpsig_use("pop-client-0002", ago=1)] * 2,
+                    after_us=[0, 13_000_000],
+                ),
+            ),
+            (
+                "GV45",
+                ("one pop signature spent by two permits, the second recorded at the window's last instant (created "
+                "+ 20 s): the replay memory reaches it, a replay"),
+                lambda d: grant_case(
+                    d, chain(), [usd, eur], possession=[httpsig_use("pop-client-0002", ago=1)] * 2,
+                    after_us=[0, 19_000_000],
+                ),
+            ),
+            (
+                "GV46",
+                "a pop signature recorded 1 microsecond past its window's last instant: refused at the call site",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=20)], after_us=[1]
+                ),
+            ),
+            (
+                "GV47",
+                ("a pop signature whose created is 5 s after the record's own time, as far ahead as the online check "
+                "admits: held"),
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=-5)]),
+            ),
+            (
+                "GV48",
+                "a pop signature whose created is 6 s after the record's own time: refused at the call site",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=-6)]),
+            ),
+            (
+                "GV49",
+                ("a pop signature created 60 s before the record's own time, inside the auditor's DPoP skew but "
+                "outside the window its own online check admits: refused"),
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=60)]),
             ),
         ],
         "quorum": [
