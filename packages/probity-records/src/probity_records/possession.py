@@ -640,9 +640,9 @@ def check_message_signature(headers: httpsig.Headers, *, method: str, target_uri
         return None, "httpsig_signature_unverified"
     if not _verify_sig(POP_ALGS[alg], key, base, signature.value):
         return None, "httpsig_signature_unverified"
-    problem = _authorization_problem(fields[AUTHORIZATION_HEADER], access_token)
-    if problem:
-        return None, problem
+    unpresented = _authorization_problem(fields[AUTHORIZATION_HEADER], access_token)
+    if unpresented:
+        return None, unpresented
     if expires <= created:
         return None, "httpsig_malformed"
     if expires - created > POP_MAX_LIFETIME:
@@ -652,9 +652,9 @@ def check_message_signature(headers: httpsig.Headers, *, method: str, target_uri
         return None, "httpsig_not_yet_valid"
     if now >= expires:
         return None, "httpsig_expired"
-    issued, problem = _pop_nonce_problem(params["nonce"], nonce, now)
-    if problem:
-        return None, problem
+    issued, stale = _pop_nonce_problem(params["nonce"], nonce, now)
+    if stale:
+        return None, stale
     if "httpsig-content-digest" not in admit:
         return None, "possession_binding_not_admitted"
     last = expires if issued is None or nonce is None else min(expires, issued + nonce.life_s)
