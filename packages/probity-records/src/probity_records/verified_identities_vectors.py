@@ -26,7 +26,7 @@ from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Any
 
-from agent_evidence_verify import structured_fields as sf
+from agent_evidence_verify import structured_fields as sf  # type: ignore[import-untyped]
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa

@@ -303,7 +303,7 @@ def _int_claim(value: Any) -> bool:
 
 
 def _claims_problem(p: Any, method: str, url: str, now: int, skew: int, access_token: str | None,
-                    content: bytes, require_content_binding: bool, nonce: ReplicaNonce | None) -> str | None:
+                    content: bytes, require_content_binding: bool, nonce: ReplicaNonce | None = None) -> str | None:
     if not isinstance(p, dict):
         return "dpop_malformed"
     if p.get("htm") != method:
