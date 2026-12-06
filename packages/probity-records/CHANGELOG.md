@@ -144,6 +144,9 @@
   - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
     `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
     `passport_receipt_type_unexpected`.
+- **Changed: dependency ranges.** `agent-evidence-verify` is admitted below 0.15 (0.16.0 required below 0.13, so it
+  refused verify 0.13.0) and `agent-evidence-vectors` below 0.41 (0.16.0 required below 0.40, so it refused vectors
+  0.40.0). The suite runs against vectors 0.40.0, which the package lock now holds.
 
 ## 0.16.0 (2026-12-01)
 
