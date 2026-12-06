@@ -1,4 +1,4 @@
-"""Conformance vectors for passport-check/v1 receipts (``passport_check``).
+"""Conformance vectors for passport-check/v2 receipts (``passport_check``).
 
 Each vector is ``{"id", "description", "input", "expected"}``. ``input`` is ``{"envelope", "keys", "action_sha256"}``:
 the DSSE envelope as a JSON value, the base64 raw Ed25519 keys the reader trusts, and the action the reader expects the
@@ -15,7 +15,7 @@ from __future__ import annotations
 import base64
 import json
 import sys
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any
 
@@ -61,28 +61,47 @@ def _at(text: str) -> int:
     return micros(text)
 
 
+def _rfc3339(us: int) -> str:
+    """The RFC 3339 text in UTC of an instant in microseconds since the epoch, with a fraction only when it has one."""
+    from datetime import UTC, datetime, timedelta
+
+    moment = datetime(1970, 1, 1, tzinfo=UTC) + timedelta(microseconds=us)
+    return moment.strftime("%Y-%m-%dT%H:%M:%S.%fZ" if moment.microsecond else "%Y-%m-%dT%H:%M:%SZ")
+
+
 def observation(body: bytes | None = None, *, status: int = 200, cache: tuple[str, ...] = ("max-age=60",),
-                age: tuple[str, ...] = (), received: str = NOW, decided: str = NOW, reused: bool = False,
-                irreversible: bool = False, limit: int = 5, revision: int = 3, refetched: bool = False, answered_by: str = ISSUER,
-                applied: Applied | None = None, applied_received: str = NOW,
+                age: tuple[str, ...] = (), requested: str | None = None, received: str = NOW, decided: str = NOW,
+                reused: bool = False, irreversible: bool = False, limit: int = 5, revision: int = 3,
+                refetched: bool = False, answered_by: str = ISSUER, asked: Mapping[str, str] | None = None,
+                applied: Applied | None = None,
                 unanswered: str | None = None) -> tuple[Observation, dict[str, str]]:
+    """An observation and the timestamps its record spells, from the vectors' defaults. The request is sent at the
+    receipt unless ``requested`` says otherwise (no round trip). The applied answer's stamps are derived from its own
+    instants."""
     raw = json.dumps(answer()).encode() if body is None else body
+    sent = received if requested is None else requested
     got: Response | Unanswered = (Unanswered(unanswered) if unanswered is not None
-                                  else Response(status, raw, cache, age, _at(received)))
+                                  else Response(status=status, body=raw, cache_control=cache, age=age,
+                                                requested_at_us=_at(sent), received_at_us=_at(received)))
     held = Held(ISSUER, SUBJECT, revision, PASSPORT_SHA, refetched)
-    obs = Observation(asked={"subject": SUBJECT}, held=held, answered_by=answered_by, received=got, applied=applied,
-                      decided_at_us=_at(decided), reused=reused, irreversible=irreversible,
-                      irreversible_limit_s=limit)
-    stamps = {"decidedAt": decided} if unanswered is not None else {"decidedAt": decided, "receivedAt": received}
+    obs = Observation(asked={"subject": SUBJECT} if asked is None else asked, held=held, answered_by=answered_by,
+                      received=got, applied=applied, decided_at_us=_at(decided), reused=reused,
+                      irreversible=irreversible, irreversible_limit_s=limit)
+    stamps = {"decidedAt": decided}
+    if unanswered is None:
+        stamps |= {"requestedAt": sent, "receivedAt": received}
     if applied is not None:
-        stamps["appliedReceivedAt"] = applied_received
+        stamps |= {"appliedRequestedAt": _rfc3339(applied.requested_at_us),
+                   "appliedReceivedAt": _rfc3339(applied.received_at_us)}
     return obs, stamps
 
 
-def retained(earlier: dict[str, Any], *, received: str = NOW, cache: tuple[str, ...] = ("max-age=3600",),
-             age: tuple[str, ...] = ()) -> Applied:
-    """The earlier answer the caller applied: its body bytes, received at ``received`` with these field values."""
-    return Applied(json.dumps(earlier).encode(), cache, age, _at(received))
+def retained(earlier: dict[str, Any], *, received: str = NOW, requested: str | None = None,
+             cache: tuple[str, ...] = ("max-age=3600",), age: tuple[str, ...] = (), issuer: str = ISSUER) -> Applied:
+    """The earlier answer the caller applied: its body bytes from ``issuer``'s responder, asked for at ``requested``
+    (the receipt unless given) and received at ``received`` with these field values."""
+    return Applied(issuer=issuer, body=json.dumps(earlier).encode(), cache_control=cache, age=age,
+                   requested_at_us=_at(received if requested is None else requested), received_at_us=_at(received))
 
 
 def predicate(obs_stamps: tuple[Observation, dict[str, str]], **decision: str) -> dict[str, Any]:
@@ -121,7 +140,7 @@ def _case(vid: str, description: str, env: dict[str, Any], expected: dict[str, A
 
 
 def _with(pred: dict[str, Any], path: tuple[str, ...], value: Any) -> dict[str, Any]:
-    out = json.loads(json.dumps(pred))
+    out: dict[str, Any] = json.loads(json.dumps(pred))
     node = out
     for key in path[:-1]:
         node = node[key]
@@ -129,10 +148,26 @@ def _with(pred: dict[str, Any], path: tuple[str, ...], value: Any) -> dict[str, 
     return out
 
 
+def _without(pred: dict[str, Any], path: tuple[str, ...]) -> dict[str, Any]:
+    out = _with(pred, path, None)
+    node = out
+    for key in path[:-1]:
+        node = node[key]
+    del node[path[-1]]
+    return out
+
+
+def _b64_answer(body: dict[str, Any]) -> str:
+    return base64.b64encode(json.dumps(body).encode()).decode("ascii")
+
+
 PROCEED_OK = ("proceed", "ok")
 LATER = "2026-10-15T14:03:41Z"  # 30 s after NOW
 TEN_MIN = "2026-10-15T14:13:11Z"
 EARLIER = "2026-10-15T13:03:11Z"  # one hour before NOW
+OTHER_ISSUER = "https://other-issuer.example.com"
+#: passport-check/v1, which v2 replaces: a receipt under it is another type.
+PASSPORT_CHECK_V1 = PASSPORT_CHECK.replace("/predicate/v2/", "/predicate/v1/")
 
 
 def vectors() -> list[dict[str, Any]]:
@@ -141,6 +176,13 @@ def vectors() -> list[dict[str, Any]]:
                                                  b'"min_required_revision":1,"evaluated_at":"' + NOW.encode()
                                                  + b'","state_version":12}')
     revoked13 = answer(revoked=True, state_version=13, reason="withdrawn_by_operator")
+    #: The same answer evaluated when it was received, an hour ago: fresh then under max-age=60, past it now.
+    revoked13_earlier = dict(revoked13, evaluated_at=EARLIER)
+    lower_revoked = json.dumps(answer(state_version=12, revoked=True)).encode()
+    e6_other = predicate(observation(lower_revoked, applied=retained(answer(state_version=13), issuer=OTHER_ISSUER)))
+    e6_same = predicate(observation(lower_revoked, applied=retained(answer(state_version=13))))
+    e1_edge = predicate(observation(json.dumps(answer(state_version=13)).encode(),
+                                    applied=retained(dict(revoked13, evaluated_at="2026-10-15T14:08:11Z"))))
     cases: list[Callable[[], dict[str, Any]]] = [
         lambda: _case("PC-01", "a fresh not-revoked answer for the held Passport: proceed", envelope(fresh),
                       _pass(*PROCEED_OK)),
@@ -183,7 +225,7 @@ def vectors() -> list[dict[str, Any]]:
                       unanswered="timeout"))), _pass("deny", "passport_check_unanswered")),
         lambda: _case("PC-14", "signed by a key the reader does not trust", envelope(fresh, OTHER),
                       _fail("passport_receipt_signature_unverified")),
-        lambda: _case("PC-15", "the predicate carries a member passport-check/v1 does not define",
+        lambda: _case("PC-15", "the predicate carries a member passport-check/v2 does not define",
                       envelope(dict(fresh, reputation=5)), _fail("passport_receipt_malformed")),
         lambda: _case("PC-16", "the statement's subject is not the action the predicate records",
                       raw_envelope(statement(ACTION, "ab" * 32, PASSPORT_CHECK, fresh)),
@@ -225,8 +267,8 @@ def vectors() -> list[dict[str, Any]]:
                                                      applied=retained(revoked13)))),
                       _pass("deny", "passport_check_revoked")),
         lambda: _case("PC-29", "an older answer after a newer one that is past its directive",
-                      envelope(predicate(observation(applied=retained(revoked13, cache=("max-age=60",),
-                                                                      received=EARLIER), applied_received=EARLIER))),
+                      envelope(predicate(observation(applied=retained(revoked13_earlier, cache=("max-age=60",),
+                                                                      received=EARLIER)))),
                       _pass("deny", "passport_check_superseded")),
         lambda: _case("PC-30", "another predicate type", raw_envelope(statement(
                       ACTION, ACTION_SHA, PASSPORT_CHECK.replace("passport-check", "passport-chek"), fresh)),
@@ -272,9 +314,8 @@ def vectors() -> list[dict[str, Any]]:
                       _pass("deny", "passport_check_irreversible_reuse")),
         lambda: _case("PC-41", "a retained answer received an hour ago under max-age=60 is past its directive: its "
                                "headers say so, so a newer one that is lower is superseded, recorded as proceed",
-                      envelope(_with(predicate(observation(applied=retained(revoked13, cache=("max-age=60",),
-                                                                            received=EARLIER),
-                                                           applied_received=EARLIER)),
+                      envelope(_with(predicate(observation(applied=retained(revoked13_earlier, cache=("max-age=60",),
+                                                                            received=EARLIER))),
                                      ("decision",), {"outcome": "proceed", "code": "ok"})),
                       _fail("passport_receipt_proceed_unsupported")),
         lambda: _case("PC-42", "a Cache-Control with a quoted comma: max-age inside the quoted-string is not a "
@@ -289,12 +330,13 @@ def vectors() -> list[dict[str, Any]]:
                       envelope(predicate(observation(cache=("max-age=3600",), decided="2026-10-15T14:03:13Z",
                                                      irreversible=True, limit=1))),
                       _pass("deny", "passport_check_irreversible_reuse")),
-        lambda: _case("PC-45", "a lower state_version answer and a retained one received just now under max-age=3600 "
-                               "but evaluated a week ago: the retained one is past its directive",
-                      envelope(predicate(observation(json.dumps(answer(state_version=12)).encode(),
-                                                     applied=retained(answer(state_version=13,
-                                                                             evaluated_at="2026-10-08T14:03:11Z"))))),
-                      _pass("deny", "passport_check_superseded")),
+        lambda: _case("PC-45", "a retained answer evaluated a week before its own receipt: the rule could never have "
+                               "applied it",
+                      envelope(_with(predicate(observation(json.dumps(answer(state_version=12)).encode(),
+                                                           applied=retained(answer(state_version=13)))),
+                                     ("applied", "bodyB64"),
+                                     _b64_answer(answer(state_version=13, evaluated_at="2026-10-08T14:03:11Z")))),
+                      _fail("passport_receipt_malformed")),
         lambda: _case("PC-46", "an answer with no Cache-Control that came with Age 0: a cache served a single-use answer",
                       envelope(predicate(observation(cache=(), age=("0",)))), _pass("deny", "passport_check_stale")),
         lambda: _case("PC-47", "a recorded observation outside its bounds: a limit of 86401 s",
@@ -314,6 +356,77 @@ def vectors() -> list[dict[str, Any]]:
                       _pass("deny", "passport_check_irreversible_reuse")),
         lambda: _case("PC-51", "an irreversible action, limit 0, acts at once on an answer that came with no Age",
                       envelope(predicate(observation(cache=("max-age=600",), irreversible=True, limit=0))),
+                      _pass(*PROCEED_OK)),
+        lambda: _case("PC-52", "a lower revoked new answer and a higher retained one from another issuer: the retained "
+                               "answer is about another subject and is ignored",
+                      envelope(e6_other), _pass("deny", "passport_check_revoked")),
+        lambda: _case("PC-53", "a lower revoked new answer and a higher retained one from the held issuer: the retained "
+                               "answer decides",
+                      envelope(e6_same), _pass(*PROCEED_OK)),
+        lambda: _case("PC-54", "a retained answer from another issuer substituted for a lower revoked one, recorded as "
+                               "proceed",
+                      envelope(_with(e6_other, ("decision",), {"outcome": "proceed", "code": "ok"})),
+                      _fail("passport_receipt_proceed_unsupported")),
+        lambda: _case("PC-55", "a retained answer recorded without its issuer",
+                      envelope(_without(e6_same, ("applied", "issuer"))), _fail("passport_receipt_malformed")),
+        lambda: _case("PC-56", "equal versions, the retained answer revoked and evaluated 301 s after its own receipt: "
+                               "the rule could never have applied it",
+                      envelope(_with(e1_edge, ("applied", "bodyB64"),
+                                     _b64_answer(dict(revoked13, evaluated_at="2026-10-15T14:08:12Z")))),
+                      _fail("passport_receipt_malformed")),
+        lambda: _case("PC-57", "equal versions, the retained answer revoked and evaluated exactly 300 s after its own "
+                               "receipt: admitted and merged",
+                      envelope(e1_edge), _pass("deny", "passport_check_revoked")),
+        lambda: _case("PC-58", "an answer evaluated 400 s after its receipt, reused 150 s later: still beyond the skew",
+                      envelope(predicate(observation(json.dumps(answer(evaluated_at="2026-10-15T14:09:51Z")).encode(),
+                                                     cache=("max-age=600",), decided="2026-10-15T14:05:41Z",
+                                                     reused=True))),
+                      _pass("deny", "passport_check_evaluated_in_future")),
+        lambda: _case("PC-59", "a retained answer that came with Age 60 under max-age=60: stale when it arrived",
+                      envelope(_with(predicate(observation(json.dumps(answer(state_version=12)).encode(),
+                                                           applied=retained(answer(state_version=13),
+                                                                            cache=("max-age=60",)))),
+                                     ("applied", "age"), ["60"])),
+                      _fail("passport_receipt_malformed")),
+        lambda: _case("PC-60", "Age 50 under max-age=60, the request sent 10 s before the receipt: 60 s old",
+                      envelope(predicate(observation(age=("50",), requested="2026-10-15T14:03:01Z"))),
+                      _pass("deny", "passport_check_stale")),
+        lambda: _case("PC-61", "Age 50 under max-age=60, the request sent 9 s before the receipt: 59 s old",
+                      envelope(predicate(observation(age=("50",), requested="2026-10-15T14:03:02Z"))),
+                      _pass(*PROCEED_OK)),
+        lambda: _case("PC-62", "an irreversible action, limit 0, acts at once on an answer with Age 0 that took 3 s to "
+                               "arrive: its own wait is not a reuse",
+                      envelope(predicate(observation(age=("0",), requested="2026-10-15T14:03:08Z", irreversible=True,
+                                                     limit=0))),
+                      _pass(*PROCEED_OK)),
+        lambda: _case("PC-63", "an irreversible action, limit 5 s, reuses at once an answer with Age 2 that took 4 s to "
+                               "arrive: 6 s old",
+                      envelope(predicate(observation(age=("2",), requested="2026-10-15T14:03:07Z", reused=True,
+                                                     irreversible=True))),
+                      _pass("deny", "passport_check_irreversible_reuse")),
+        lambda: _case("PC-64", "a request recorded as sent after its response arrived",
+                      envelope(_with(predicate(observation(decided=LATER, reused=True)), ("received", "requestedAt"),
+                                     "2026-10-15T14:03:12Z")),
+                      _fail("passport_receipt_malformed")),
+        lambda: _case("PC-65", "a lower new answer and a retained one with Age 3400 under max-age=3600, its request sent "
+                               "150 s before its receipt 100 s ago: 3550 s old on arrival, 3650 s old now",
+                      envelope(predicate(observation(
+                          json.dumps(answer(state_version=12)).encode(),
+                          applied=retained(answer(state_version=13, evaluated_at="2026-10-15T13:02:21Z"),
+                                           received="2026-10-15T14:01:31Z", requested="2026-10-15T13:59:01Z",
+                                           age=("3400",))))),
+                      _pass("deny", "passport_check_superseded")),
+        lambda: _case("PC-66", "a well-formed passport-check/v1 receipt: v2 replaces v1, so it is another type",
+                      raw_envelope(statement(ACTION, ACTION_SHA, PASSPORT_CHECK_V1,
+                                             _without(fresh, ("received", "requestedAt")))),
+                      _fail("passport_receipt_type_unexpected")),
+        lambda: _case("PC-67", "asked by identity, the answer came from another issuer's responder",
+                      envelope(predicate(observation(answered_by=OTHER_ISSUER,
+                                                     asked={"authority": "https://idp.example", "identifier": "a"}))),
+                      _pass("deny", "passport_check_issuer_mismatch")),
+        lambda: _case("PC-68", "no Age, evaluated_at 200 s before the decision under max-age=60: Date is not recorded, "
+                               "so only evaluated_at plus the skew bounds it (fresh until 360 s)",
+                      envelope(predicate(observation(json.dumps(answer(evaluated_at="2026-10-15T14:00:31Z")).encode()))),
                       _pass(*PROCEED_OK)),
     ]
     return [make() for make in cases]

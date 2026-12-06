@@ -3,7 +3,9 @@ turn red every time.
 
 Run from packages/probity-records: ``uv run python scripts/mutate_passport_check.py``. Exit 0 when every mutant is
 killed, 1 when one survives (the tests do not hold that rule) or a target text is not in the module exactly once, 2
-when the unmutated tests are not green. ``anchors`` as the only argument checks the targets and runs no test.
+when the unmutated tests are not green. ``anchors`` as the only argument checks the targets and runs no test. A test
+run that outlives ``TIMEOUT_S`` counts as killed (a mutant that makes the rule loop for ever is caught, not waited on);
+a missing target is never a kill.
 """
 
 from __future__ import annotations
@@ -14,6 +16,8 @@ from pathlib import Path
 
 MODULE = Path("src/probity_records/passport_check.py")
 TEST = "tests/test_passport_check.py"
+#: The longest one run of the test file may take before its mutant counts as killed.
+TIMEOUT_S = 600
 #: (text in the module, its replacement). Each target is in the module exactly once.
 MUTANTS: list[tuple[str, str]] = [
     ('        if member is None:\n            return None\n', '        if False:\n            return None\n'),
@@ -28,9 +32,12 @@ MUTANTS: list[tuple[str, str]] = [
     ('        if reuse:\n            return "passport_check_not_reusable"', '        if False:\n            return "passport_check_not_reusable"'),
     ('        if got.age:\n            return "passport_check_stale"', '        if False:\n            return "passport_check_stale"'),
     ('    elif current >= lifetime:', '    elif current > lifetime:'),
-    ('    current = upstream + now - got.received_at_us', '    current = now - got.received_at_us'),
+    ('    initial = upstream + delay\n', '    initial = delay\n'),  # Age dropped
+    ('    initial = upstream + delay\n', '    initial = upstream\n'),  # the response delay dropped (RFC 9111 4.2.3)
+    ('    current = initial + now - got.received_at_us', '    current = initial'),  # resident time dropped
     ('if now - answer.evaluated_at_us > lifetime + SKEW_US:', 'if now - answer.evaluated_at_us > lifetime + 2 * SKEW_US:'),
-    ('    if answer.evaluated_at_us - now > SKEW_US:\n        return "passport_check_evaluated_in_future"', '    if False:\n        return "passport_check_evaluated_in_future"'),
+    ('    if answer.evaluated_at_us - got.received_at_us > SKEW_US:\n        return "passport_check_evaluated_in_future"', '    if False:\n        return "passport_check_evaluated_in_future"'),
+    ('if answer.evaluated_at_us - got.received_at_us > SKEW_US:', 'if answer.evaluated_at_us - now > SKEW_US:'),  # anchored on the decision
     ('limit_s == 0 or max(now - answer.evaluated_at_us, current) > limit_s * 1_000_000', 'max(now - answer.evaluated_at_us, current) > limit_s * 1_000_000'),
     ('max(now - answer.evaluated_at_us, current) > limit_s', 'current > limit_s'),
     ('max(now - answer.evaluated_at_us, current) > limit_s', 'now - answer.evaluated_at_us > limit_s'),
@@ -57,7 +64,14 @@ MUTANTS: list[tuple[str, str]] = [
     ('        if held.refetched:\n', '        if False:\n'),
     ('    admitted = _admit(obs)\n    if admitted is None:\n', '    admitted = _admit(obs) or _Admitted(None)\n    if False:\n'),
     ('    if not observation_ok(obs):\n        raise _malformed("the recorded observation', '    if False:\n        raise _malformed("the recorded observation'),
-    ('    return None if retained is None else _Admitted(_Retained(retained, applied))', '    return _Admitted(None if retained is None else _Retained(retained, applied))'),
+    ('    if retained is None or _judge(retained, applied, False', '    if retained is not None and _judge(retained, applied, False'),  # an unreadable retained answer admitted
+    ('if retained is None or _judge(retained, applied, False, applied.received_at_us, None) is not None:', 'if retained is None:'),  # the admission at receipt dropped
+    ('_judge(retained, applied, False, applied.received_at_us, None)', '_judge(retained, applied, True, applied.received_at_us, None)'),  # admitted as a reuse
+    ('    if retained.got.issuer != obs.answered_by:\n        return answer\n', ''),  # the retained issuer ignored
+    ('    if retained.got.issuer != obs.answered_by:\n', '    if obs.held is not None and retained.got.issuer != obs.held.issuer:\n'),  # bound to the held issuer only
+    ('not _text_ok(applied.issuer) or ', ''),
+    ('and got.requested_at_us <= got.received_at_us', 'and True'),  # a negative response delay admitted
+    ('and exact_int(got.requested_at_us) and ', 'and '),
     ('and got.received_at_us <= decided_at_us', 'and True'),
     ('and 0 <= obs.irreversible_limit_s <= MAX_LIMIT_S', 'and True'),
     ('isinstance(got.body, bytes) and len(got.body) <= MAX_BODY_BYTES', 'isinstance(got.body, bytes)'),
@@ -80,6 +94,15 @@ MUTANTS: list[tuple[str, str]] = [
     ('if got["outcome"] != "response":', 'if False:'),
     ('set(asked) in ({"subject"}, {"authority", "identifier"})', 'True'),
     ('return received.outcome in UNANSWERED', 'return True'),
+    # The four guards the r4 verification found no test for (X16, X17, X18, X20).
+    (r'[ \t]*+(?:,|\Z)', r'[ \t]*+(?:,|$)'),  # X16: $ matches before a final line feed; the loop never ends
+    (r'\x5d-\x7e\x80-\xff]|', r'\x5d-\x7e\x80-\U0010ffff]|'),  # X17: quoted text above Latin-1
+    (('        if reuse:\n            return "passport_check_not_reusable"  # applied once, to the request it answered\n'
+      '        if got.age:\n            return "passport_check_stale"'),
+     ('        if got.age:\n            return "passport_check_stale"\n'
+      '        if reuse:\n            return "passport_check_not_reusable"  # applied once, to the request it answered')),  # X18
+    ('if held is not None and obs.answered_by != held.issuer:',
+     'if held is not None and "subject" in obs.asked and obs.answered_by != held.issuer:'),  # X20
 ]
 
 #: Ruling 2 (a first use counts its Age against the irreversible limit): step 7b of ``_judge``.
@@ -88,17 +111,21 @@ MUTANTS += [
     ("    " + FIRST_USE_AGE + "\n", "    if False:\n"),  # 7b dropped
     (FIRST_USE_AGE, FIRST_USE_AGE.replace("upstream >", "upstream >=")),  # equal to the limit denies
     (FIRST_USE_AGE, FIRST_USE_AGE.replace("upstream >", "current >")),  # Age plus holding
+    (FIRST_USE_AGE, FIRST_USE_AGE.replace("upstream >", "initial >")),  # the response delay counted against 7b
     (FIRST_USE_AGE, "if not reuse and upstream > (limit_s or 0) * 1_000_000:"),  # reaches a reversible action
-    ('    if upstream is None:\n        return "passport_check_age_invalid"\n    current =',  # 7b before step 1
+    ('    if upstream is None:\n        return "passport_check_age_invalid"\n    # RFC 9111',  # 7b before step 1
      ("    if not reuse and limit_s is not None and (upstream is None or upstream > limit_s * 1_000_000):\n"
       '        return "passport_check_irreversible_reuse"\n'
-      '    if upstream is None:\n        return "passport_check_age_invalid"\n    current =')),
+      '    if upstream is None:\n        return "passport_check_age_invalid"\n    # RFC 9111')),
 ]
 
 
 def green() -> bool:
-    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", TEST],
-                          capture_output=True, text=True, check=False)
+    try:
+        done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", TEST],
+                              capture_output=True, text=True, check=False, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return False
     return done.returncode == 0
 
 

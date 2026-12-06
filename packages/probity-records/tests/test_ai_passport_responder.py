@@ -156,11 +156,26 @@ def test_an_identity_names_its_authority_and_not_the_identifier_alone(identifier
 
 
 @pytest.mark.parametrize("identifier", ["a1", "old"], ids=["active", "withdrawn"])
-def test_an_authority_that_is_not_an_absolute_uri_never_resolves_a_binding(identifier: str) -> None:
-    bindings = (ar.Binding("not-a-uri", "a1"), ar.Binding("not-a-uri", "old", True))
+@pytest.mark.parametrize("authority", [AUTH + "-evil", AUTH + "/x", AUTH[:-1]], ids=["longer", "below", "shorter"])
+def test_an_identity_matches_its_authority_whole_not_as_a_prefix(authority: str, identifier: str) -> None:
+    status, got = body_of(f"authority={quote(authority, safe='')}&identifier={identifier}")
+    assert (status, got["subject"], got["reason"]) == (200, None, "unresolved_identity")
+
+
+@pytest.mark.parametrize("identifier", ["a1", "old"], ids=["active", "withdrawn"])
+@pytest.mark.parametrize("authority", ["not-a-uri", "https://idp x", "https://idp.example.net/tenant 42"],
+                         ids=["no-scheme", "space-in-host", "space-in-path"])  # fmt: skip
+def test_an_authority_that_is_not_an_absolute_uri_never_resolves_a_binding(authority: str, identifier: str) -> None:
+    bindings = (ar.Binding(authority, "a1"), ar.Binding(authority, "old", True))
     records = {"alice": ar.Subject((ar.Issued(3),), 12, bindings=bindings)}
-    _, got = body_of(f"authority=not-a-uri&identifier={identifier}", records)
+    _, got = body_of(f"authority={quote(authority, safe='')}&identifier={identifier}", records)
     assert got["subject"] is None and got["reason"] == "unresolved_identity"
+
+
+def test_a_subject_holding_the_same_active_binding_twice_is_still_that_one_subject() -> None:
+    records = {"alice": ar.Subject((ar.Issued(1),), 1, bindings=(ar.Binding(AUTH, "a1"), ar.Binding(AUTH, "a1")))}
+    status, got = body_of("authority=https%3A%2F%2Fidp.example.net%2Ftenant-42&identifier=a1", records)
+    assert (status, got["subject"], got["revoked"], got["state_version"]) == (200, "alice", False, 1) and "reason" not in got
 
 
 def test_an_identity_bound_to_two_subjects_is_ambiguous() -> None:
@@ -250,7 +265,7 @@ def test_a_parent_cycle_ends_revoked() -> None:
 
 
 @pytest.mark.parametrize("parents", [{"a": "b", "b": "a"}, {"self": "self"}], ids=["two-cycle", "self-cycle"])
-def test_a_parent_cycle_ends_after_each_subject_is_read_once(parents: dict[str, str]) -> None:
+def test_a_parent_cycle_ends_after_a_number_of_reads_linear_in_its_length(parents: dict[str, str]) -> None:
     records = _CountingRecords({name: ar.Subject((ar.Issued(1),), 1, parent=parent) for name, parent in parents.items()})
     got = body_of(f"subject={next(iter(parents))}", records)[1]
     assert got["revoked"] is True and got["reason"] == "parent_revoked" and records.reads <= 2 * len(parents) + 2
