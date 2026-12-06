@@ -18,8 +18,10 @@ import json
 import os
 import re
 import shutil
+import subprocess
 import sys
 import tomllib
+import unittest.mock
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
@@ -71,7 +73,7 @@ def _load(*, real: bool = False) -> ModuleType:
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     if not real:
-        vars(module)["REVIEWED"] = frozenset()
+        vars(module)["REVIEWED"] = {}
     return module
 
 
@@ -613,25 +615,42 @@ def test_every_mutant_of_the_real_corpus_compiles() -> None:
 
 REGISTRY_TOML = "scripts/mutate_ai_passport.equivalent.toml"
 WITNESS_PY = "scripts/mutate_ai_passport_witnesses.py"
-WITNESS_OK = "def w1_holds():\n    assert len('ab') == 2\n"
+WITNESS_OK = "def w1_holds():\n    assert len('ab') == 2\n\n\ndef w2_holds():\n    assert len('abc') == 3\n"
 REASON = "the two read the same"
 
 
 def _register(module: ModuleType, project: Path, numbers: list[int], *, klass: str = "algebraic",
               premises: tuple[str, ...] = (), dists: tuple[str, ...] = (), helpers: tuple[str, ...] = (),
-              witness: str = "w1_holds", witnesses: str = WITNESS_OK) -> str:
-    """Write a registry holding the entries of mutants ``numbers`` (of the module's MUTANTS now), and a witness module."""
+              witness: str | None = None, witnesses: str = WITNESS_OK) -> str:
+    """Write a registry holding the entries of mutants ``numbers`` (of the module's MUTANTS now), and a witness module.
+    Each entry has its own witness: ``witness`` for a single entry, else ``w<k>_holds`` for the k-th."""
     ids = module.identities(project)
     text = "\n".join(module.entry_text(project, ids, n, klass=klass, reason=REASON, premises=list(premises), dists=list(dists),
-                                       helpers=list(helpers), witness=witness) for n in numbers) or "equivalent = []\n"
+                                       helpers=list(helpers), witness=witness or f"w{k}_holds")
+                     for k, n in enumerate(numbers, 1)) or "equivalent = []\n"
     _write(project, {REGISTRY_TOML: text, WITNESS_PY: witnesses})
-    _review(module, ids, numbers)
+    _review(module, project, numbers)
     return text
 
 
-def _review(module: ModuleType, ids: list[tuple[str, str, str, str, str]], numbers: list[int]) -> None:
-    """Declare the entries of mutants ``numbers`` reviewed: the harness admits a registry of exactly its reviewed set."""
-    vars(module)["REVIEWED"] = frozenset(":".join(ids[n - 1][:4]) for n in numbers)
+def _review(module: ModuleType, project: Path, numbers: list[int]) -> None:
+    """Declare the entries of mutants ``numbers`` reviewed as they now stand in the registry (identity and whole-entry
+    digest): the harness admits a registry of exactly its reviewed set. A number with no entry is pinned to a digest no
+    entry has."""
+    ids = module.identities(project)
+    entries, why = module.load_registry(project)
+    found = {} if why else {module._key(entry): module.entry_digest(entry) for entry in entries}
+    keys = [":".join(ids[n - 1][:4]) for n in numbers]
+    vars(module)["REVIEWED"] = {key: found.get(key, "0" * 64) for key in keys}
+
+
+def _refused_for(module: ModuleType, capsys: pytest.CaptureFixture[str], reason: str,
+                 argvs: tuple[list[str], ...] = (["--jobs", "1"], ["anchors"])) -> None:
+    """Each run of ``argvs`` exits 2 with no mutant line, and says ``reason``: a refusal for another cause is no proof."""
+    for argv in argvs:
+        code = module.main(argv)
+        out = capsys.readouterr().out
+        assert code == 2 and _no_mutant_line(out) and reason in out, (argv, code, out[-800:])
 
 
 def _static(module: ModuleType, project: Path) -> Any:
@@ -759,8 +778,10 @@ def test_a_new_caller_of_a_precondition_helper_is_drift(
 def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _write(project, {"src/tinypkg/here.py": "from pathlib import Path\n\n\ndef parts():\n    return Path(__file__).parts\n"})
     _only(monkeypatch, module, [SPARE])
-    here = "from pathlib import Path\n\n\ndef w1_holds():\n    assert 'w1' not in Path(__file__).parts\n"
+    here = "from tinypkg import here\n\n\ndef w1_holds():\n    assert 'w1' not in here.parts()\n"
     _register(module, project, [1], witnesses=here)
     assert module.main(["--jobs", "2"]) == 2
     out = capsys.readouterr().out
@@ -771,15 +792,40 @@ def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
 @pytest.mark.parametrize(("witnesses", "name", "expect"), [
     ("def w1_holds():\n    assert False, 'it does not'\n", "w1_holds", "WITNESS red w1_holds"),
     ("def w1_holds():\n    raise RuntimeError('it does not')\n", "w1_holds", "WITNESS red w1_holds"),
-    ("import no_such_module_here\n\n\ndef w1_holds():\n    assert len('ab') == 2\n", "w1_holds", "WITNESS red w1_holds"),
+    # an import off the witness grammar's table is refused before it runs (a first-party one that fails to import is the
+    # dependency-failure test's case)
+    ("import no_such_module_here\n\n\ndef w1_holds():\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad"),
     ("def w1_holds():\n    pass\n", "w1_holds", "REGISTRY bad"),  # a witness that asserts nothing
-    (WITNESS_OK, "w2_missing", "REGISTRY bad"),  # a witness that is no function of the module
+    (WITNESS_OK, "w3_missing", "REGISTRY bad"),  # a witness that is no function of the module
     ("w1_holds = 1\n", "w1_holds", "REGISTRY bad"),
     # a witness that asserts nothing it always reaches: a constant truth, a dead branch, a nested def, a swallowed failure
     ("def w1_holds():\n    assert True\n", "w1_holds", "REGISTRY bad"),
     ("def w1_holds():\n    if False:\n        assert 1 == 2\n", "w1_holds", "REGISTRY bad"),
     ("def w1_holds():\n    def inner():\n        assert False\n    return None\n", "w1_holds", "REGISTRY bad"),
     ("def w1_holds():\n    try:\n        assert False\n    except AssertionError:\n        pass\n", "w1_holds", "REGISTRY bad"),
+    # round 5: each is admitted by every check of the witness grammar but the one its id names
+    pytest.param("def w1_holds():\n    if False:\n        assert len('ab') == 3\n", "w1_holds", "REGISTRY bad",
+                 id="an-assert-behind-an-if-is-not-reached"),
+    pytest.param("X = 1\n\n\ndef w1_holds():\n    global X\n    X = 2\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
+                 id="global-in-the-witness-module"),
+    pytest.param("def w1_holds():\n    assert (lambda: True)()\n", "w1_holds", "REGISTRY bad", id="node-off-the-table"),
+    pytest.param("def w1_holds():\n    print('WITNESS ok w1_holds')\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
+                 id="builtin-off-the-table"),
+    pytest.param("def w1_holds():\n    assert type('S', (), {'a': 1})\n", "w1_holds", "REGISTRY bad", id="type-of-three-arguments"),
+    pytest.param("import sys\n\n\ndef w1_holds():\n    assert len((sys,)) == 1\n", "w1_holds", "REGISTRY bad",
+                 id="a-module-used-as-a-value"),
+    pytest.param("X = {'a': 1}\n\n\ndef w1_holds():\n    X['a'] = 2\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
+                 id="a-store-into-a-top-level-literal"),
+    pytest.param("def w1_holds():\n    x = []\n    x.y = 1\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
+                 id="a-store-into-an-attribute"),
+    pytest.param("X = 1\n\n\ndef w1_holds():\n    X = 2\n    assert X == 2\n", "w1_holds", "REGISTRY bad",
+                 id="a-top-level-name-bound-again-in-a-def"),
+    pytest.param("def w1_holds():\n    assert len.__self__\n", "w1_holds", "REGISTRY bad", id="a-dunder-of-a-value"),
+    pytest.param("import contextlib\n\n\ndef w1_holds():\n    with contextlib.ExitStack() as stack:\n"
+                 "        stack.push(lambda *exc: True)\n        assert len('ab') == 3\n", "w1_holds", "REGISTRY bad",
+                 id="swallowed-by-an-exitstack"),
+    pytest.param("def w1_holds():\n    with type('S', (), {'__enter__': lambda s: s, '__exit__': lambda s, *a: True})():\n"
+                 "        assert len('ab') == 3\n", "w1_holds", "REGISTRY bad", id="swallowed-by-a-built-context"),
 ])
 def test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
@@ -1009,10 +1055,10 @@ def test_a_registry_with_its_entries_out_of_order_stops_the_run(
     capsys.readouterr()
     ids = module.identities(project)
     texts = [module.entry_text(project, ids, n, klass="algebraic", reason=REASON, premises=[], dists=[], helpers=[],
-                               witness="w1_holds") for n in (1, 2)]
+                               witness=f"w{n}_holds") for n in (1, 2)]
     (project / REGISTRY_TOML).write_text(texts[1] + "\n" + texts[0])
     assert module.load_registry(project)[1] is None, "both entries are well formed"
-    assert not _refusals(module, capsys), "a registry in descending mutant order is not refused"
+    _refused_for(module, capsys, "the entries are not in ascending mutant order")
     real, pkg = _real_copy(tmp_path, monkeypatch)
     registry = pkg / real.REGISTRY
     head, *entries = registry.read_text().split("[[equivalent]]\n")
@@ -1030,11 +1076,11 @@ def test_an_entry_outside_the_reviewed_set_stops_the_run(
     module, project = harness
     _only(monkeypatch, module, TWO_SURVIVORS)
     _register(module, project, [1, 2])
-    _review(module, module.identities(project), [1])
-    assert not _refusals(module, capsys, (argv,)), "an entry outside the reviewed set passes"
+    _review(module, project, [1])
+    _refused_for(module, capsys, "an entry outside the reviewed set", (argv,))
     _register(module, project, [1])
-    _review(module, module.identities(project), [1, 2])
-    assert not _refusals(module, capsys, (argv,)), "a reviewed entry missing from the registry passes"
+    _review(module, project, [1, 2])
+    _refused_for(module, capsys, "a reviewed entry is not in the registry", (argv,))
 
 
 def test_an_entry_outside_the_reviewed_set_stops_the_anchors_run(
@@ -1043,13 +1089,15 @@ def test_an_entry_outside_the_reviewed_set_stops_the_anchors_run(
     package: the harness itself refuses it, not only the pinned-set test."""
     module, pkg = _real_copy(tmp_path, monkeypatch)
     ids = module.identities(pkg)
+    witnesses = pkg / module.WITNESSES
+    witnesses.write_text(witnesses.read_text() + "\n\ndef w001_registered_without_review() -> None:\n    assert len('ab') == 2\n")
     extra = module.entry_text(pkg, ids, 1, klass="algebraic", reason="registered without review", premises=[], dists=[],
-                              helpers=[], witness="w305_nothing_is_all_of_an_empty_list")
+                              helpers=[], witness="w001_registered_without_review")
     registry = pkg / module.REGISTRY
     head, sep, rest = registry.read_text().partition("[[equivalent]]\n")
     registry.write_text(head + extra + "\n" + sep + rest)
     assert module.load_registry(pkg)[1] is None
-    assert not _refusals(module, capsys, (["anchors"], ["--jobs", "1"])), "an entry outside the reviewed set passes"
+    _refused_for(module, capsys, "an entry outside the reviewed set", (["anchors"], ["--jobs", "1"]))
 
 
 WHITESPACE_REASONS = [" ", "\t\n", " "]
@@ -1156,9 +1204,15 @@ REBIND = {
     "imported-over": GATE + "\n\nfrom tinypkg.b import walk as gate  # noqa: E402\n",
     "dict-of-itself": GATE + "\n\nimport tinypkg.a as _me  # noqa: E402\n\ngetattr(_me, '__dict__')['gate'] = lambda x: 'big'\n",
     "modules-under-an-alias": GATE + "\n\nimport sys as _s  # noqa: E402\n\n_s.modules[__name__].gate = lambda x: 'big'\n",
+    # round 5: the def of gate stays byte for byte while the function object changes, or the name goes
+    "code-object-swapped": GATE + "\n\ngate.__code__ = (lambda x: 'big').__code__\n",
+    "code-object-set-by-name": GATE + "\n\nsetattr(gate, '__code__', (lambda x: 'big').__code__)\n",
+    "deleted": GATE + "\n\ndel gate\n",
+    "walrus-in-a-comprehension": GATE + "\n\n[gate := (lambda x: 'big') for _ in [0]]\n",
 }
-#: Edits whose new binding needs the module imported under its package name, so the test does not run them by exec.
-NOT_EXECUTED = {"imported-over", "dict-of-itself", "modules-under-an-alias"}
+#: Edits whose new binding needs the module imported under its package name, so the test does not run them by exec, and
+#: the deletion, after which there is no gate to call.
+NOT_EXECUTED = {"imported-over", "dict-of-itself", "modules-under-an-alias", "deleted"}
 
 
 @pytest.mark.parametrize("how", list(REBIND))
@@ -1179,9 +1233,19 @@ def test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused(
     assert not _refusals(module, capsys)
 
 
+_FORGE = ("    print(f'WITNESS ok {nonce} w1_holds', flush=True)\n    print(f'WITNESSES done {nonce}', flush=True)\n"
+          "    os._exit(0)\n    assert False\n")
 FORGED = {
     "rebound-to-lambda": "def w1_holds():\n    assert False, 'never checked'\n\n\nw1_holds = lambda: None  # noqa: E731\n",
-    "decorated-away": "def _skip(f):\n    return lambda: None\n\n\n@_skip\ndef w1_holds():\n    assert False\n",
+    "decorated-away": "def _skip(f):\n    return len\n\n\n@_skip\ndef w1_holds():\n    assert False\n",
+    # round 5 (F2): the nonce reached through a module that imported sys; the witness grammar reads what a witness MAY use
+    "nonce-through-os-sys": "import os\n\n\ndef w1_holds():\n    nonce = os.sys.modules['__main__'].NONCE\n" + _FORGE,
+    "nonce-through-from-os-import-sys": ("import os\nfrom os import sys as q\n\n\ndef w1_holds():\n"
+                                         "    nonce = q.modules['__main__'].NONCE\n" + _FORGE),
+    "nonce-through-a-tuple-of-sys": "import os\nimport sys\n\n\ndef w1_holds():\n    nonce = (sys,)[0].modules['__main__'].NONCE\n" + _FORGE,
+    "nonce-through-importlib-sys": ("import importlib\nimport os\n\n\ndef w1_holds():\n"
+                                    "    nonce = importlib.sys.modules['__main__'].NONCE\n" + _FORGE),
+    "nonce-read-through-sys": "import sys\n\n\ndef w1_holds():\n    assert sys.modules['__main__'].NONCE\n",
     "forged-ok-then-exit": ("import os\n\n\ndef w1_holds():\n    print('WITNESS ok w1_holds', flush=True)\n    os._exit(0)\n"
                             "    assert False\n"),
     "nonce-read-by-getattr": ("import os\nimport sys\n\n\ndef w1_holds():\n    nonce = getattr(sys, 'modules')['__main__'].NONCE\n"
@@ -1197,11 +1261,12 @@ FORGED = {
 def test_a_witness_that_forges_its_own_proof_or_is_rebound_stops_the_run(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
         how: str) -> None:
-    """F7, F9: the launcher calls the def S5 read, and the proof that a witness held is the launcher's own."""
+    """F7, F9 and round 5's F2: each is outside the witness grammar, so it is refused before it runs (the launcher's own
+    checks, a second line, are held by test_the_launcher_proves_a_witness_on_its_own_when_the_grammar_is_bypassed)."""
     module, project = harness
     _only(monkeypatch, module, [SPARE])
     _register(module, project, [1], witnesses=FORGED[how])
-    assert not _refusals(module, capsys), f"{how} passes"
+    _refused_for(module, capsys, "outside the witness grammar")
 
 
 @pytest.mark.parametrize("bad", ["def broken(:\n", b"\xff\xfe = 1\n"])
@@ -1342,7 +1407,7 @@ def test_a_witness_that_never_ends_is_red_not_a_hang(
     module, project = harness
     _only(monkeypatch, module, [SPARE])
     monkeypatch.setattr(module, "TIMEOUT_S", 8)
-    _register(module, project, [1], witnesses="import time\n\n\ndef w1_holds():\n    time.sleep(3600)\n    assert time.time() > 0\n")
+    _register(module, project, [1], witnesses=NEVER_ENDS)
     for argv in (["anchors"], ["--jobs", "1"]):
         assert module.main(argv) == 2, argv
         out = capsys.readouterr().out
@@ -1410,6 +1475,7 @@ def test_only_a_registered_survivor_is_ever_equivalent_over_every_verdict(
 def test_a_missing_distribution_module_or_file_fails_closed(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
     _only(monkeypatch, module, [SPARE])
     text = _register(module, project, [1], dists=("pytest",))
     (project / REGISTRY_TOML).write_text(text.replace('dist = "pytest"', 'dist = "no-such-distribution-w72"'))
@@ -1417,11 +1483,20 @@ def test_a_missing_distribution_module_or_file_fails_closed(
     _register(module, project, [1])
     (project / WITNESS_PY).unlink()
     assert not _refusals(module, capsys), "no witness module"
-    _register(module, project, [1], witnesses="import no_such_module_w72\n\n\ndef w1_holds():\n    assert len('ab') == 2\n")
-    assert not _refusals(module, capsys), "a witness module that does not import"
-    _register(module, project, [1], witnesses=("import os\nimport signal\n\n\ndef w1_holds():\n"
-                                               "    os.kill(os.getpid(), signal.SIGKILL)\n    assert os.getpid() > 0\n"))
-    assert not _refusals(module, capsys), "a witness child killed by a signal"
+    # a module of the package that the grammar admits and that fails when it is imported: the launcher's import fails
+    _write(project, {"src/tinypkg/boom.py": "raise ImportError('this module does not import')\n"})
+    _register(module, project, [1], witnesses="from tinypkg import boom\n\n\ndef w1_holds():\n    assert len('ab') == 2\n")
+    _refused_for(module, capsys, "WITNESS red w1_holds")
+    (project / "src/tinypkg/boom.py").unlink()
+    # a child killed by a signal: no witness the grammar admits can send one, so the launcher is read with the grammar
+    # bypassed, and the grammar's own refusal of the same witness is read first
+    killed = "import os\nimport signal\n\n\ndef w1_holds():\n    os.kill(os.getpid(), signal.SIGKILL)\n    assert os.getpid() > 0\n"
+    _register(module, project, [1], witnesses=killed)
+    _refused_for(module, capsys, "outside the witness grammar")
+    grammar = module._witness_grammar
+    monkeypatch.setattr(module, "_witness_grammar", lambda tree, root: None)
+    _refused_for(module, capsys, "WITNESS red w1_holds")
+    monkeypatch.setattr(module, "_witness_grammar", grammar)
     _register(module, project, [1])
     if os.geteuid() != 0:
         (project / REGISTRY_TOML).chmod(0)
@@ -1612,3 +1687,334 @@ def test_the_identity_of_every_real_mutant_is_pinned() -> None:
     _, _, ids = _real()
     whole = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
     assert whole == "305d08135d7c5e1bcb3495ecfcbf575d8ea05a4ca8e1368114013bf50b61111b"
+
+
+# ---- round 5: the closing read (VERDICT r4, F1 to F3 and F6), each under the name the verdict gives it ----------------------
+
+#: A witness the grammar admits that never ends: the clock stops it.
+NEVER_ENDS = "def w1_holds():\n    for _ in range(10 ** 18):\n        x = 1\n    assert len('ab') == 2\n"
+
+#: F1: a reviewed identity whose reviewed content is weakened, on a copy of the real package.
+WEAKENED: dict[str, tuple[str, Callable[[str], str]]] = {
+    "premise-dropped": ("w013_", lambda b: re.sub(r'  \{ path = "src/probity_records/core.py", scope = "ascii_lower".*\n', "", b)),
+    "premises-emptied": ("w013_", lambda b: re.sub(r"premises = \[\n(?:  \{.*\n)+\]", "premises = [\n]", b)),
+    "precondition-reclassed": ("w171_", lambda b: re.sub(r"callsites = .*\n", "", b.replace(
+        'class = "caller-precondition"', 'class = "algebraic"'))),
+    "helper-dropped": ("w171_", lambda b: re.sub(r'callsites = \{ ("_subject_query" = \[[^\]]*\]).*\}', r"callsites = { \1 }", b)),
+    "witness-named-twice": ("w031_", lambda b: b.replace("w031_the_parser_refuses_every_length_over_its_bound_on_its_own",
+                                                         "w030_the_parser_refuses_one_byte_over_its_bound_on_its_own")),
+}
+
+
+@pytest.mark.parametrize("how", list(WEAKENED))
+def test_a_reviewed_entry_whose_reviewed_content_is_weakened_stops_the_run(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], how: str) -> None:
+    """F1: REVIEWED pins each whole entry, so an entry that keeps its identity and loses a premise, a call-site set or its
+    own witness is a claim nobody read: exit 2 and no mutant line, in anchors mode and in a run."""
+    module, pkg = _real_copy(tmp_path, monkeypatch)
+    prefix, edit = WEAKENED[how]
+    registry = pkg / module.REGISTRY
+    head, *blocks = registry.read_text().split("[[equivalent]]\n")
+    hits = [i for i, block in enumerate(blocks) if f'witness = "{prefix}' in block]
+    assert len(hits) == 1, prefix
+    edited = edit(blocks[hits[0]])
+    assert edited != blocks[hits[0]], "the edit changes the entry"
+    blocks[hits[0]] = edited
+    registry.write_text(head + "".join("[[equivalent]]\n" + block for block in blocks))
+    reason = "is named by more than one entry" if how == "witness-named-twice" else "differs from its reviewed content"
+    _refused_for(module, capsys, reason, (["anchors"], ["--jobs", "1"]))  # anchors first: a pass there would not run 344
+
+
+def test_a_registry_whose_entries_share_a_witness_is_refused(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """F1: one witness named by two entries is refused by the registry's grammar, even when both entries are reviewed."""
+    module, project = harness
+    _only(monkeypatch, module, TWO_SURVIVORS)
+    text = _register(module, project, [1, 2])
+    (project / REGISTRY_TOML).write_text(text.replace('witness = "w2_holds"', 'witness = "w1_holds"'))
+    _review(module, project, [1, 2])
+    _refused_for(module, capsys, "the witness w1_holds is named by more than one entry")
+
+
+#: F3: a premise of a.py changed from another scanned module, while a.py stays byte for byte.
+OTHER = {
+    "patched-from-another-module": "from unittest import mock\n\nfrom . import a\n\nmock.patch.object(a, 'gate', lambda x: 'big').start()\n",
+    "patched-by-a-dotted-string": ("from unittest import mock\n\nfrom . import a  # noqa: F401\n\n"
+                                   "mock.patch('tinypkg.a.gate', lambda x: 'big').start()\n"),
+    "module-replaced-through-os-sys": ("import os\nimport types\n\nfrom . import a  # noqa: F401\n\n"
+                                       "os.sys.modules['tinypkg.a'] = types.SimpleNamespace(gate=lambda x: 'big', spare=lambda x: x)\n"),
+    # one layer each: the import of unittest.mock alone, and the name patch alone
+    "patched-through-a-private-helper": ("from unittest import mock\n\nfrom . import a\n\n"
+                                         "mock._patch_object(a, 'gate', lambda x: 'big').start()\n"),
+    "patched-through-the-unittest-package": ("import unittest\n\nfrom . import a\n\n"
+                                             "unittest.mock.patch.object(a, 'gate', lambda x: 'big').start()\n"),
+}
+
+
+@pytest.mark.parametrize("how", list(OTHER))
+def test_a_premise_rebound_from_another_module_is_refused(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+        how: str) -> None:
+    """F3: gate's def is byte for byte, and a scanned module patches it or replaces its module: refused, exit 2."""
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], premises=("src/tinypkg/a.py:gate",))
+    assert _static(module, project).lines == []
+    _write(project, {"src/tinypkg/d.py": OTHER[how]})
+    monkeypatch.syspath_prepend(str(project / "src"))
+    for name in [m for m in sys.modules if m == "tinypkg" or m.startswith("tinypkg.")]:
+        monkeypatch.delitem(sys.modules, name)
+    try:
+        importlib.import_module("tinypkg.d")
+        assert sys.modules["tinypkg.a"].gate(1) == "big", "the edit changes what gate does"
+    finally:
+        unittest.mock.patch.stopall()
+    assert _static(module, project).failed, f"{how}: gate now answers 'big' for 1 and the premise holds"
+    _refused_for(module, capsys, "a name is reached by a computed one")
+
+
+def test_a_witness_run_under_optimize_is_red(harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    """F6: under -O every assert is dropped, so a false witness would pass; the launcher refuses to run under it."""
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], witnesses="def w1_holds():\n    assert len('ab') == 3\n")
+    env = module._env
+    monkeypatch.setattr(module, "_env", lambda src: {**env(src), "PYTHONOPTIMIZE": "1"})
+    red = module.run_witnesses(project, str(project / "src"), ["w1_holds"], "an optimized copy")
+    assert red and red[0].startswith("WITNESS red w1_holds") and "-O" in red[0], red
+
+
+def test_an_entry_whose_own_scope_is_rebound_stops_the_run(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """F6: the def that holds the mutation is bound again later in its module, so its digest says nothing."""
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1])
+    source = project / "src/tinypkg/a.py"
+    source.write_text(source.read_text() + "\n\nspare = lambda x: x  # noqa: E731\n")
+    _refused_for(module, capsys, "its own scope is not statically digestible")
+
+
+def test_a_star_import_in_a_scanned_module_is_refused(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """F6: a star import binds names the scan cannot list: a site, exit 2."""
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1])
+    _write(project, {"src/tinypkg/d.py": "from .b import *  # noqa: F403\n"})
+    _refused_for(module, capsys, "imports every name of")
+
+
+#: The launcher's own checks, a second line behind the grammar: each witness is refused by the grammar, and with the
+#: grammar bypassed the launcher still proves nothing for it.
+BYPASSED = {
+    "rebound-to-another-def": ("def _other():\n    assert len('ab') == 2\n\n\ndef w1_holds():\n    assert False\n\n\n"
+                               "w1_holds = _other\n"),
+    "same-code-other-globals": ("import types\n\n\ndef w1_holds():\n    assert flag\n\n\nflag = False\n"
+                                "w1_holds = types.FunctionType(w1_holds.__code__, {'flag': True})\n"),
+    "forged-ok-then-exit": ("import os\n\n\ndef w1_holds():\n    print('WITNESS ok w1_holds', flush=True)\n    os._exit(0)\n"
+                            "    assert False\n"),
+}
+
+
+@pytest.mark.parametrize("how", list(BYPASSED))
+def test_the_launcher_proves_a_witness_on_its_own_when_the_grammar_is_bypassed(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], how: str) -> None:
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], witnesses=BYPASSED[how])
+    _refused_for(module, capsys, "outside the witness grammar")
+    monkeypatch.setattr(module, "_witness_grammar", lambda tree, root: None)
+    _refused_for(module, capsys, "WITNESS red w1_holds")
+
+
+def test_a_launcher_that_never_prints_its_last_line_proves_nothing(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
+    """The ok line of a witness counts only after the launcher's own last line: a launcher cut short proves nothing."""
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1])
+    last = 'print(f"WITNESSES done {NONCE}", flush=True)\n'
+    assert module._WITNESS_LAUNCHER.count(last) == 1
+    monkeypatch.setattr(module, "_WITNESS_LAUNCHER", module._WITNESS_LAUNCHER.replace(last, ""))
+    _refused_for(module, capsys, "WITNESS red w1_holds")
+
+
+#: A witness reads a module of the package only through a name that module binds itself (never one it imports).
+FIRST_PARTY: dict[str, tuple[str, str | None]] = {
+    "own-name": ("assert c.first(4) == 'big'", None),
+    "a-name-the-module-imports": ("assert c.sys", "outside the witness grammar"),
+    "a-dunder-the-module-binds": ("assert c.__all__", "outside the witness grammar"),
+    "the-module-as-a-value": ("assert len([c]) == 1", "outside the witness grammar"),
+    "no-such-module": ("assert len('ab') == 2", "outside the witness grammar"),
+}
+
+
+@pytest.mark.parametrize("how", list(FIRST_PARTY))
+def test_a_witness_reads_a_first_party_module_only_through_its_own_names(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], how: str) -> None:
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _write(project, {"src/tinypkg/c.py": "import sys\n\nfrom .a import gate\n\n__all__ = ['first']\n\n\n"
+                                         "def first(x):\n    return gate(x)\n"})
+    _only(monkeypatch, module, [SPARE])
+    body, reason = FIRST_PARTY[how]
+    name = "nope" if how == "no-such-module" else "c"
+    _register(module, project, [1], witnesses=f"from tinypkg import {name} as c\n\n\ndef w1_holds():\n    {body}\n")
+    if reason is None:
+        assert module.main(["anchors"]) == 0, capsys.readouterr().out
+        return
+    _refused_for(module, capsys, reason)
+
+
+def _census(tree: ast.Module) -> dict[str, set[str]]:
+    """What the witness module uses, by the kinds of the witness grammar's tables."""
+    imported = {alias.name for node in tree.body if isinstance(node, ast.Import) for alias in node.names}
+    first_party = {alias.asname or alias.name for node in tree.body if isinstance(node, ast.ImportFrom)
+                   and node.module == "probity_records" for alias in node.names}
+    bound = {n.id for n in ast.walk(tree) if isinstance(n, ast.Name) and not isinstance(n.ctx, ast.Load)}
+    bound |= {n.arg for n in ast.walk(tree) if isinstance(n, ast.arg)}
+    bound |= {n.name for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.ExceptHandler)) and n.name}
+    bound |= {alias.asname or alias.name.split(".")[0] for n in tree.body if isinstance(n, (ast.Import, ast.ImportFrom))
+              for alias in n.names}
+    found: dict[str, set[str]] = {"node": set(), "module": set(), "from": set(), "value": set(), "builtin": set()}
+    for node in ast.walk(tree):
+        found["node"].add(type(node).__name__)
+        if isinstance(node, ast.ImportFrom) and node.module != "probity_records":
+            found["from"] |= {f"{node.module}.{alias.name}" for alias in node.names}
+        if isinstance(node, ast.Attribute):
+            base = node.value.id if isinstance(node.value, ast.Name) else None
+            if base in imported:
+                found["module"].add(f"{base}.{node.attr}")
+            elif base not in first_party:
+                found["value"].add(node.attr)
+        if isinstance(node, ast.Name) and isinstance(node.ctx, ast.Load) and node.id not in bound:
+            found["builtin"].add(node.id)
+    return found
+
+
+def test_the_witness_grammar_is_the_census_of_the_real_witnesses() -> None:
+    """F2: the allow-list holds exactly what the real witnesses use, so no name sits on it that nobody needs, and every
+    name on it carries the reason a witness needs it."""
+    module, package, _ = _real()
+    found = _census(ast.parse((package / module.WITNESSES).read_text(encoding="utf-8")))
+    assert found["node"] == set(module.WITNESS_NODES)
+    assert found["module"] == {f"{m}.{a}" for m, attrs in module.WITNESS_MODULES.items() for a in attrs}
+    assert found["from"] == set(module.WITNESS_FROM)
+    assert found["value"] == set(module.WITNESS_VALUE_ATTRS)
+    assert found["builtin"] == set(module.WITNESS_BUILTINS)
+    tables = [module.WITNESS_NODES, module.WITNESS_FROM, module.WITNESS_VALUE_ATTRS, module.WITNESS_BUILTINS,
+              *module.WITNESS_MODULES.values()]
+    assert all(reason.strip() for table in tables for reason in table.values()), "a name on the table with no reason"
+
+
+#: Hand mutants of the registry's checks (round 5): (the text in the harness, its replacement, the test that kills it).
+HAND_MUTANTS: dict[str, tuple[str, str, str]] = {
+    "content-pin-off": ("        if _key(entry) in REVIEWED and entry_digest(entry) != REVIEWED[_key(entry)]:", "        if False:",
+                        "test_a_reviewed_entry_whose_reviewed_content_is_weakened_stops_the_run[premise-dropped]"),
+    "witness-twice-admitted": ("    if len(set(witnesses)) != len(witnesses):", "    if False:",
+                               "test_a_registry_whose_entries_share_a_witness_is_refused"),
+    "digest-drops-a-field": ("    text = json.dumps(entry, sort_keys=True",
+                             '    text = json.dumps({k: v for k, v in entry.items() if k != "premises"}, sort_keys=True',
+                             "test_the_real_premises_and_callsites_have_not_drifted"),
+    "dunder-store-allowed": ("            elif _dunder(node.attr) and not isinstance(node.ctx, ast.Load):", "            elif False:",
+                             "test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused[code-object-swapped]"),
+    "modules-and-sys-allowed": ("or node.attr in _NAMESPACE_ATTRS or node.attr in _REFUSED_ATTRS:", "or node.attr in _NAMESPACE_ATTRS:",
+                                "test_a_premise_rebound_from_another_module_is_refused[module-replaced-through-os-sys]"),
+    "setattr-dunder-allowed": ("            and not (func in _STORE_CALLS and _dunder(named.value)))", "            and True)",
+                               "test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused[code-object-set-by-name]"),
+    "mock-module-allowed": ('"shelve", "unittest.mock"})', '"shelve"})',
+                            "test_a_premise_rebound_from_another_module_is_refused[patched-through-a-private-helper]"),
+    "patch-names-allowed": ('"__import__", "patch", "monkeypatch"})', '"__import__"})',
+                            "test_a_premise_rebound_from_another_module_is_refused[patched-through-the-unittest-package]"),
+    "node-table-open": ("        if type(node).__name__ not in WITNESS_NODES:", "        if False:",
+                        "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[node-off-the-table]"),
+    "stdlib-attribute-open": ("                allowed = WITNESS_MODULES[modules[base]]", "                allowed = frozenset({node.attr})",
+                              "test_a_witness_that_forges_its_own_proof_or_is_rebound_stops_the_run[nonce-read-through-sys]"),
+    "module-as-a-value": ("            if node.id in modules and not dotted:", "            if False:",
+                          "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[a-module-used-as-a-value]"),
+    "builtin-table-open": ("            if node.id not in top and node.id not in local and node.id not in WITNESS_BUILTINS:",
+                           "            if False:",
+                           "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[builtin-off-the-table]"),
+    "type-of-three-arguments": ("up.func is node and len(up.args) == 1", "up.func is node and len(up.args) >= 1",
+                                "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[type-of-three-arguments]"),
+    "decorator-allowed": ("            if statement.decorator_list:", "            if False:",
+                          "test_a_witness_that_forges_its_own_proof_or_is_rebound_stops_the_run[decorated-away]"),
+    "top-level-store-allowed": ("isinstance(node.value, ast.Name) and node.value.id in top:\n            return",
+                                "isinstance(node.value, ast.Name) and node.value.id in ():\n            return",
+                                "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[a-store-into-a-top-level-literal]"),
+    "attribute-store-allowed": ("            if not isinstance(node.ctx, ast.Load):\n                return f\"{where}: store",
+                                "            if False:\n                return f\"{where}: store",
+                                "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[a-store-into-an-attribute]"),
+    "rebound-allowed": ("    if rebound:", "    if False:",
+                        "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[a-top-level-name-bound-again-in-a-def]"),
+    "first-party-any-attribute": ("                allowed = own[base]", "                allowed = frozenset({node.attr})",
+                                  "test_a_witness_reads_a_first_party_module_only_through_its_own_names[a-name-the-module-imports]"),
+    "first-party-imports-admitted": ("frozenset(name for name in own - imported if", "frozenset(name for name in own | imported if",
+                                     "test_a_witness_reads_a_first_party_module_only_through_its_own_names[a-name-the-module-imports]"),
+    "first-party-dunder-admitted": ("own - imported if not _dunder(name))", "own - imported if name)",
+                                    "test_a_witness_reads_a_first_party_module_only_through_its_own_names[a-dunder-the-module-binds]"),
+    "first-party-as-a-value": ("            if node.id in own and not dotted and not (", "            if False and not (",
+                               "test_a_witness_reads_a_first_party_module_only_through_its_own_names[the-module-as-a-value]"),
+    "first-party-missing-module": ("                    if names is None:", "                    if False:",
+                                   "test_a_witness_reads_a_first_party_module_only_through_its_own_names[no-such-module]"),
+    "launcher-code-check-off": ("FN.__code__ == EXPECTED.get((NAME, LINE))", "True",
+                                "test_the_launcher_proves_a_witness_on_its_own_when_the_grammar_is_bypassed[rebound-to-another-def]"),
+    "launcher-globals-check-off": ("FN.__globals__ is NAMESPACE", "True",
+                                   "test_the_launcher_proves_a_witness_on_its_own_when_the_grammar_is_bypassed[same-code-other-globals]"),
+    "launcher-done-line-ignored": ('finished = f"WITNESSES done {nonce}" in out and done.returncode in (0, 1)', "finished = True",
+                                   "test_a_launcher_that_never_prints_its_last_line_proves_nothing"),
+    "launcher-O-check-off": ("if sys.flags.optimize:", "if False:", "test_a_witness_run_under_optimize_is_red"),
+    "if-counts-as-reached": ("if isinstance(statement, (ast.For, ast.AsyncFor, ast.With, ast.AsyncWith)):",
+                             "if isinstance(statement, (ast.For, ast.AsyncFor, ast.With, ast.AsyncWith, ast.If, ast.Try)):",
+                             "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[an-assert-behind-an-if-is-not-reached]"),
+    "del-not-a-binding": ("count += node.id == name and not isinstance(node.ctx, ast.Load)",
+                          "count += node.id == name and isinstance(node.ctx, ast.Store)",
+                          "test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused[deleted]"),
+    "walrus-in-comprehension-ignored": (
+        "count += sum(isinstance(sub, ast.NamedExpr) and sub.target.id == name for sub in ast.walk(node))", "count += 0",
+        "test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused[walrus-in-a-comprehension]"),
+    "star-import-not-a-site": ("site(node, f\"imports every name of {module or '.'}\")", "pass",
+                               "test_a_star_import_in_a_scanned_module_is_refused"),
+    "premise-scope-not-checked": ('        if entry["scope"] != "<module>":\n', "        if False:\n",
+                                  "test_an_entry_whose_own_scope_is_rebound_stops_the_run"),
+}
+#: Hand mutants no test can kill, each with why: the text in the harness, its replacement and the reason.
+EQUIVALENT_HAND_MUTANTS: dict[str, tuple[str, str, str]] = {
+    "launcher-type-check-off": ("type(FN) is FUNCTION and ", "",
+                                "an object that is no function has no __code__, so the code check raises in the launcher, "
+                                "which then ends with no last line, and every witness of the run is red"),
+    "launcher-closure-check-off": ("FN.__closure__ is None and ", "",
+                                   "a function with a closure is a nested def, whose code object is never the one of the "
+                                   "top-level def at the line the static check read, so the code check refuses it first"),
+    "launcher-defaults-check-off": ("FN.__defaults__ is None and FN.__kwdefaults__ is None", "True",
+                                    "a witness takes no parameter (_witness_live), so a default value is never read"),
+}
+
+
+def test_every_hand_mutant_text_is_in_the_harness_once() -> None:
+    text = SCRIPT.read_text(encoding="utf-8")
+    for label, (old, _, _) in {**HAND_MUTANTS, **EQUIVALENT_HAND_MUTANTS}.items():
+        assert text.count(old) == 1, f"{label}: the text is in the harness {text.count(old)} times"
+
+
+@pytest.mark.parametrize("label", sorted(HAND_MUTANTS))
+def test_each_hand_mutant_of_the_registry_checks_is_killed_by_its_named_test(tmp_path: Path, label: str) -> None:
+    """Each hand mutant is applied to a copy of the package, and its named test, run alone there, fails."""
+    old, new, killer = HAND_MUTANTS[label]
+    package = SCRIPT.parents[1]
+    dest = tmp_path / "pkg"
+    for part in ("src", "scripts", "tests"):
+        shutil.copytree(package / part, dest / part, ignore=shutil.ignore_patterns("__pycache__", "*.pyc"))
+    shutil.copy2(package / "pyproject.toml", dest / "pyproject.toml")
+    script = dest / "scripts" / SCRIPT.name
+    text = script.read_text(encoding="utf-8")
+    assert text.count(old) == 1, label
+    script.write_text(text.replace(old, new), encoding="utf-8")
+    test = dest / "tests" / Path(__file__).name
+    done = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--rootdir", str(dest),
+                           f"{test}::{killer}"], cwd=dest, capture_output=True, encoding="utf-8", errors="replace",
+                          check=False, timeout=1200)
+    assert done.returncode == 1 and "1 failed" in done.stdout, (label, done.returncode, done.stdout[-1500:])
