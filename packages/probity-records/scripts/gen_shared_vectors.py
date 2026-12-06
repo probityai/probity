@@ -2,7 +2,10 @@
 
 Each journal case is ``{"id", "description", "journal": [line, ...], "checkpoint", "keys": [pem],
 "trust": {...}, "expected": {"verdict", "records", "verified", "failures", "checkpoint"}}``; the
-expected block is this package's own ``verify_journal`` result. ``identity.json`` holds the
+expected block is this package's own ``verify_journal`` result. A ``grants.json`` case also carries
+``possessionLabels``: the printed label of each authorize line's possession record (``possession_labels``). The
+possession record rows live in ``grants.json`` (GV31 to GV52), where a record is read in the journal that carries
+it, rather than in ``identity.json``, whose rows are principal blocks with no journal. ``identity.json`` holds the
 principal-level vectors of ``identity_vectors`` (autonomous blocks included), ``standing_grants.json`` its standing
 grant chains, ``identities.json`` journals whose records name the parties to a call (the strict profile, the parties
 a permit's later records name, the approver an allow counts), ``approvers.json`` journals whose approval two
@@ -87,7 +90,11 @@ from probity_records.identity_vectors import base as identity_base
 from probity_records.identity_vectors import second_approver as identity_second_approver
 from probity_records.identity_vectors import vectors as identity_vectors
 from probity_records.journal import GAP_TYPE, JOURNAL_SUBJECT, TORN_TAIL_TYPE
-from probity_records.possession import cnf_for_certificate, cnf_for_signer
+from probity_records.possession import (
+    cnf_for_certificate,
+    cnf_for_signer,
+    possession_label,
+)
 from probity_records.quorum import (
     DEPUTY_DOMAIN,
     VOTE_DOMAIN,
@@ -448,6 +455,24 @@ def httpsig_use(jti: str, holder: Signer = SUB, *, ago: int = 0, drop: str | Non
     if drop is not None:
         del record[drop]
     return record
+
+
+def possession_labels(lines: list[str]) -> dict[str, str | None]:
+    """The printed label (``possession.possession_label``) of the possession record each authorize line carries, by
+    line number from 1; None for a record no reader admits. A second reader derives each word for word from the record
+    alone. A label names the profile the presenter used, never by itself that the arguments were bound: that is proved
+    only where the request body exists (the proof-level rows of ``verified_identities.json``)."""
+    labels: dict[str, str | None] = {}
+    for n, line in enumerate(lines, 1):
+        pred = json.loads(base64.b64decode(json.loads(line)["payload"]))["predicate"]
+        authority = pred.get("authority")
+        if pred.get("phase") != "authorize" or not isinstance(authority, dict) or "possession" not in authority:
+            continue
+        try:
+            labels[str(n)] = possession_label(authority["possession"])
+        except ValueError:
+            labels[str(n)] = None
+    return labels
 
 
 def mtls_chain() -> list[dict]:
@@ -3496,6 +3521,27 @@ def main(out: Path) -> None:
                 "outside the window its own online check admits: refused"),
                 lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0002", ago=60)]),
             ),
+            (
+                "GV50",
+                "an mTLS possession record naming the dpop binding, which a certificate proof cannot carry",
+                lambda d: grant_case(d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "dpop"}]),
+            ),
+            (
+                "GV51",
+                ("a pop signature possession record naming the dpop-content-digest binding, which a message "
+                "signature cannot carry"),
+                lambda d: grant_case(
+                    d, chain(), [usd],
+                    possession=[{**httpsig_use("pop-client-0001"), "binding": "dpop-content-digest"}],
+                ),
+            ),
+            (
+                "GV52",
+                "an mTLS possession record naming a freshness, which a certificate proof does not have",
+                lambda d: grant_case(
+                    d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "mtls", "freshness": "clock"}]
+                ),
+            ),
         ],
         "quorum": [
             (
@@ -3621,6 +3667,8 @@ def main(out: Path) -> None:
                     },
                 }
             )
+            if family == "grants":
+                out_rows[-1]["possessionLabels"] = possession_labels(lines)
         (out / f"{family}.json").write_text(
             json.dumps(out_rows, indent=2, sort_keys=True) + "\n"
         )

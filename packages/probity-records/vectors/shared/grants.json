@@ -31,6 +31,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded",
+      "3": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -111,6 +115,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -198,6 +205,11 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded",
+      "3": "holder-bound, binding not recorded",
+      "5": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -278,6 +290,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -358,6 +373,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -438,6 +456,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -518,6 +539,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -601,6 +625,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded",
+      "3": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -681,6 +709,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -763,6 +794,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded",
+      "3": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -843,6 +878,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -923,6 +961,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1003,6 +1044,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1083,6 +1127,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1163,6 +1210,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1243,6 +1293,7 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {},
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1323,6 +1374,7 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {},
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1402,6 +1454,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1481,6 +1536,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1562,6 +1620,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1643,6 +1704,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1724,6 +1788,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1805,6 +1872,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1886,6 +1956,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -1967,6 +2040,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2048,6 +2124,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2129,6 +2208,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2210,6 +2292,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2291,6 +2376,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2372,6 +2460,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2451,6 +2542,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2534,6 +2628,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge",
+      "3": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2614,6 +2712,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": null
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2694,6 +2795,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2774,6 +2878,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2857,6 +2964,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, binding not recorded",
+      "3": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -2936,6 +3047,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (DPoP and the content digest claim); fresh by server nonce, at most 15 s"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3016,6 +3130,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": null
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3096,6 +3213,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": null
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3176,6 +3296,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": null
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3255,6 +3378,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound to the TLS channel (mutual TLS, RFC 8705); not bound past the TLS terminator"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3335,6 +3461,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": null
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3418,6 +3547,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge",
+      "3": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3501,6 +3634,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge",
+      "3": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3584,6 +3721,10 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge",
+      "3": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3664,6 +3805,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3743,6 +3887,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3823,6 +3970,9 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
@@ -3903,6 +4053,258 @@
     "keys": [
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
+    "possessionLabels": {
+      "1": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530); no freshness challenge"
+    },
+    "trust": {
+      "grantRootKeyIds": [
+        "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
+      ],
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "HeA01uFu2gmfIJMtWzxv2jLaltEGyB9JM3zJ42Bdnj0=",
+            "bob": "5j0oGbgQ0bhzDu0Kz6FoPyua+PtZme1yqySdaLR2ZmU=",
+            "carol": "WTHhqra5vbvmiqa3kLMkz3eTIHDBKJJAZcvtUYk80BI="
+          },
+          "policyId": "pay",
+          "proposerBound": true,
+          "roles": {
+            "finance": {
+              "members": [
+                "bob",
+                "carol"
+              ],
+              "min": 1
+            },
+            "security": {
+              "members": [
+                "alice",
+                "bob"
+              ],
+              "min": 1
+            }
+          },
+          "threshold": 2
+        },
+        "refunds1": {
+          "approvers": {
+            "human:ops": "H9xTjdqWQexVIKJP1HIgyDgtmo2ICH4vmj9M7cgWlJU="
+          },
+          "policyId": "refunds1",
+          "threshold": 1
+        },
+        "refunds2": {
+          "approvers": {
+            "human:lead": "QvWkFvRx/rN/+udiRMkKjA0ELlIJG/HfWC/EPTYaPtI=",
+            "human:ops": "H9xTjdqWQexVIKJP1HIgyDgtmo2ICH4vmj9M7cgWlJU="
+          },
+          "policyId": "refunds2",
+          "threshold": 2
+        }
+      },
+      "waiveRevocation": true
+    }
+  },
+  {
+    "checkpoint": {
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJjb3VudCI6MiwiaGVhZCI6ImViZDE1OWM2YTA4OWNiZWNjMzAyZDYxNTE0NzQ0Y2QzYzcyNTlkZDA5NWMyY2M0ZWI0OTFjNDFiMzNmOTM1MDAiLCJrZXlQcm92ZW5hbmNlIjp7ImJhY2tlbmQiOiJsb2NhbCJ9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS90b29sLWNhbGwtam91cm5hbC1jaGVja3BvaW50Iiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImViZDE1OWM2YTA4OWNiZWNjMzAyZDYxNTE0NzQ0Y2QzYzcyNTlkZDA5NWMyY2M0ZWI0OTFjNDFiMzNmOTM1MDAifSwibmFtZSI6InRvb2wtY2FsbC1qb3VybmFsIn1dfQ==",
+      "payloadType": "application/vnd.in-toto+json",
+      "signatures": [
+        {
+          "keyid": "a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a",
+          "sig": "TNNhwXnVRQ7W/+/fF2VPSftQu7wGO1NZF2tVzu0xZrZI1/1XG41+wIBOkb1uCmlp9gH+Y6qefcjZcEtYrSVVDg=="
+        }
+      ]
+    },
+    "description": "an mTLS possession record naming the dpop binding, which a certificate proof cannot carry",
+    "expected": {
+      "checkpoint": "matches",
+      "failures": [
+        "line_1:possession_binding_invalid",
+        "line_2:open_intent_no_effect_record:304d93b8771e"
+      ],
+      "records": 2,
+      "verdict": "FAIL",
+      "verified": 1
+    },
+    "id": "GV50",
+    "journal": [
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIiwiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJhdXRob3JpdHkiOnsiYXJnc0I2NCI6ImV5SmhiVzkxYm5SZlkyVnVkSE1pT2pNMU1EQXNJbU4xY25KbGJtTjVJam9pVlZORUlpd2libTkwWlNJNkluUnBZMnRsZEMwNUluMD0iLCJjaGFpbiI6W3siYm9keSI6eyJjbmYiOnsieDV0I1MyNTYiOiJMV1ppNnVpcm95bFNYQjBMaU95OHg5LTNoQTZvOUR1TktkbzRBN1FReUk0In0sImNvbnRleHQiOnsid29ya2Zsb3dJZCI6eyJwYXR0ZXJuIjoicmVmdW5kcy0qIiwidHlwZSI6InBhdHRlcm4ifX0sImV4cGlyZXNBdCI6IjIwOTktMTItMzFUMDA6MDA6MDBaIiwiZ3JhbnRJZCI6ImctbXRscyIsImhvbGRlcktleSI6IkY2U2NLeUVheURBLy9nblUzeWM2cXVmd3NubWZCYW5GbE8rbEt1Smlsdzg9IiwiaXNzdWVyS2V5IjoiMk8zbkZQaHpsdXJOY2kvWXhXUHBSd1lyeWt0S0pzY011azZPYVZrWW1rQT0iLCJtYXhEZXB0aCI6MCwibm90QmVmb3JlIjoiMjAyNi0wMS0wMVQwMDowMDowMFoiLCJwYXJlbnQiOm51bGwsInRvb2xzIjp7InJlZnVuZCI6eyJhcHByb3ZhbCI6Im5vbmUiLCJhcmdzIjp7ImFtb3VudF9jZW50cyI6eyJtYXgiOjQwMDAsIm1pbiI6MSwidHlwZSI6InJhbmdlIn0sImN1cnJlbmN5Ijp7ImV4cHIiOiJ2YWx1ZSBpbiBbJ1VTRCcsICdFVVInXSIsInR5cGUiOiJjZWwifSwibm90ZSI6eyJvZiI6W3sicGF0dGVybiI6InRpY2tldC0qIiwidHlwZSI6InBhdHRlcm4ifSx7InR5cGUiOiJleGFjdCIsInZhbHVlIjpudWxsfV0sInR5cGUiOiJhbnkifX0sIndoZW4iOlsiYXJncy5hbW91bnRfY2VudHMgPCAzMDAwIHx8IGFyZ3MuY3VycmVuY3kgPT0gJ1VTRCciXX19fSwic2lnIjoiZ1VFVTRPakI4Q0VOaHdvdUZYWjR5Qmp1VTRhaUNXWmlaNWtLUmQ5RTJvaWJpb0JVSk04ejAvRnNvVXZtSTRRVWk2b0dkdDVVb0UrVE83cHltVmhnQlE9PSJ9XSwiY3R4Ijp7InJ1bklkIjoicjEiLCJ3b3JrZmxvd0lkIjoicmVmdW5kcy00MiJ9LCJncmFudERpZ2VzdCI6IjliNjdkMDNlYjk0OWQ4MGUxODE0YzA2Y2NjNzBjY2FlNWU4NDFjMDVlMDU0YjViNGFlMTExOTVmMmViZWNiZjMiLCJraW5kIjoiZ3JhbnQiLCJwb3NzZXNzaW9uIjp7ImJpbmRpbmciOiJkcG9wIiwibWV0aG9kIjoibXRscyIsIng1dCNTMjU2IjoiTFdaaTZ1aXJveWxTWEIwTGlPeTh4OS0zaEE2bzlEdU5LZG80QTdRUXlJNCJ9fSwiY29udGV4dCI6e30sImRlY2lzaW9uIjoiYWxsb3ciLCJleGNlcHRpb25EaWdlc3QiOm51bGwsImdyYW50RGlnZXN0IjoiOWI2N2QwM2ViOTQ5ZDgwZTE4MTRjMDZjY2M3MGNjYWU1ZTg0MWMwNWUwNTRiNWI0YWUxMTE5NWYyZWJlY2JmMyIsIm91dGNvbWUiOm51bGwsInBlcm1pdElkIjoiMzA0ZDkzYjg3NzFlNWUwNTkxM2QzMjhjNmQ5OTJhM2QxY2QxNjc4MzhlNTFlNzJjMzlmZjdjNmQzY2NkNDUwOSIsInBoYXNlIjoiYXV0aG9yaXplIiwicHJldiI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAiLCJwcmluY2lwYWxzIjpudWxsLCJyZWFzb24iOiJncmFudCIsInJlc3VsdFNoYTI1NiI6bnVsbCwicnVuSWQiOiJyMSIsInNlcSI6MSwidGhyZXNob2xkIjpudWxsLCJ0b29sIjoicmVmdW5kIiwidG9vbENhbGxJZCI6ImMwIiwidW5jZXJ0YWluRWZmZWN0IjpudWxsfSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS90b29sLWNhbGwtcmVjb3JkIiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6ImE4YzlmNjU1ODNhNTFlNmI4ZjMyNDdiYzFiOTk1YWIzNDU4MjQxZDUzYTNkMGMzNTA1NmU5YTUxYjdhYzhiMmYifSwibmFtZSI6InRvb2wtY2FsbDpjMCJ9XX0=\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"L+rs4SL3s/iNMobEN+AH5thMl9a0+TwbREiGUnXl0jXf790mwsVbY2xD1IY/UnYYcc5mjVqEZVyC1ry1sTHbDQ==\"}]}",
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIiwiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJhdXRob3JpdHkiOm51bGwsImNvbnRleHQiOnt9LCJkZWNpc2lvbiI6bnVsbCwiZXhjZXB0aW9uRGlnZXN0IjpudWxsLCJncmFudERpZ2VzdCI6IjliNjdkMDNlYjk0OWQ4MGUxODE0YzA2Y2NjNzBjY2FlNWU4NDFjMDVlMDU0YjViNGFlMTExOTVmMmViZWNiZjMiLCJvdXRjb21lIjpudWxsLCJwZXJtaXRJZCI6IjMwNGQ5M2I4NzcxZTVlMDU5MTNkMzI4YzZkOTkyYTNkMWNkMTY3ODM4ZTUxZTcyYzM5ZmY3YzZkM2NjZDQ1MDkiLCJwaGFzZSI6ImludGVudCIsInByZXYiOiI2OGU4NWM0NGNiOWY2Mzc3MjAxMzRmYTkyYmMyZDU4YmU1MGU0NDQ4M2YzYmQ3ZDhiMWE4NjIyYjI3Y2M2MWI0IiwicHJpbmNpcGFscyI6bnVsbCwicmVhc29uIjpudWxsLCJyZXN1bHRTaGEyNTYiOm51bGwsInJ1bklkIjoicjEiLCJzZXEiOjIsInRocmVzaG9sZCI6bnVsbCwidG9vbCI6InJlZnVuZCIsInRvb2xDYWxsSWQiOiJjMCIsInVuY2VydGFpbkVmZmVjdCI6bnVsbH0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvdG9vbC1jYWxsLXJlY29yZCIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIn0sIm5hbWUiOiJ0b29sLWNhbGw6YzAifV19\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"EvjJV7VNND2lodM8DZTyGUnIwiY19UyRZSsQexDQutf+n+lBxOgUwd8mHMimbh8RjsDjtl5RRUBIhyB89Yw+Bw==\"}]}"
+    ],
+    "keys": [
+      "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
+    ],
+    "possessionLabels": {
+      "1": null
+    },
+    "trust": {
+      "grantRootKeyIds": [
+        "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
+      ],
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "HeA01uFu2gmfIJMtWzxv2jLaltEGyB9JM3zJ42Bdnj0=",
+            "bob": "5j0oGbgQ0bhzDu0Kz6FoPyua+PtZme1yqySdaLR2ZmU=",
+            "carol": "WTHhqra5vbvmiqa3kLMkz3eTIHDBKJJAZcvtUYk80BI="
+          },
+          "policyId": "pay",
+          "proposerBound": true,
+          "roles": {
+            "finance": {
+              "members": [
+                "bob",
+                "carol"
+              ],
+              "min": 1
+            },
+            "security": {
+              "members": [
+                "alice",
+                "bob"
+              ],
+              "min": 1
+            }
+          },
+          "threshold": 2
+        },
+        "refunds1": {
+          "approvers": {
+            "human:ops": "H9xTjdqWQexVIKJP1HIgyDgtmo2ICH4vmj9M7cgWlJU="
+          },
+          "policyId": "refunds1",
+          "threshold": 1
+        },
+        "refunds2": {
+          "approvers": {
+            "human:lead": "QvWkFvRx/rN/+udiRMkKjA0ELlIJG/HfWC/EPTYaPtI=",
+            "human:ops": "H9xTjdqWQexVIKJP1HIgyDgtmo2ICH4vmj9M7cgWlJU="
+          },
+          "policyId": "refunds2",
+          "threshold": 2
+        }
+      },
+      "waiveRevocation": true
+    }
+  },
+  {
+    "checkpoint": {
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJjb3VudCI6MiwiaGVhZCI6IjQ5ZDgyNzY1YWM5YWI2OTc2ZDI0NzgwNDExOTA5ZmNmNjE5ZGNkMDMwNmM2NzhmNWRiNDQ5YzA1M2I2OTY3ZWIiLCJrZXlQcm92ZW5hbmNlIjp7ImJhY2tlbmQiOiJsb2NhbCJ9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS90b29sLWNhbGwtam91cm5hbC1jaGVja3BvaW50Iiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6IjQ5ZDgyNzY1YWM5YWI2OTc2ZDI0NzgwNDExOTA5ZmNmNjE5ZGNkMDMwNmM2NzhmNWRiNDQ5YzA1M2I2OTY3ZWIifSwibmFtZSI6InRvb2wtY2FsbC1qb3VybmFsIn1dfQ==",
+      "payloadType": "application/vnd.in-toto+json",
+      "signatures": [
+        {
+          "keyid": "a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a",
+          "sig": "Q4j1ENsY0ZvfcfkzvknmlRAMdDIY5XGLQz1qUUIbu8PM5jL/8pmzeqVkpj7OJ3NzGGIuM+5oB2e9JimT7qIkBg=="
+        }
+      ]
+    },
+    "description": "a pop signature possession record naming the dpop-content-digest binding, which a message signature cannot carry",
+    "expected": {
+      "checkpoint": "matches",
+      "failures": [
+        "line_1:possession_binding_invalid",
+        "line_2:open_intent_no_effect_record:304d93b8771e"
+      ],
+      "records": 2,
+      "verdict": "FAIL",
+      "verified": 1
+    },
+    "id": "GV51",
+    "journal": [
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIiwiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJhdXRob3JpdHkiOnsiYXJnc0I2NCI6ImV5SmhiVzkxYm5SZlkyVnVkSE1pT2pNMU1EQXNJbU4xY25KbGJtTjVJam9pVlZORUlpd2libTkwWlNJNkluUnBZMnRsZEMwNUluMD0iLCJjaGFpbiI6W3siYm9keSI6eyJjbmYiOnsiamt0IjoiVEFFZU1MbFZRX3pvdlY0RzhzZTJsNUd5YmVEb1VGcm5yODZka0VzZlhDZyJ9LCJjb250ZXh0Ijp7IndvcmtmbG93SWQiOnsicGF0dGVybiI6InJlZnVuZHMtKiIsInR5cGUiOiJwYXR0ZXJuIn19LCJleHBpcmVzQXQiOiIyMDk5LTEyLTMxVDAwOjAwOjAwWiIsImdyYW50SWQiOiJnLXJvb3QiLCJob2xkZXJLZXkiOiJGNlNjS3lFYXlEQS8vZ25VM3ljNnF1Zndzbm1mQmFuRmxPK2xLdUppbHc4PSIsImlzc3VlcktleSI6IjJPM25GUGh6bHVyTmNpL1l4V1BwUndZcnlrdEtKc2NNdWs2T2FWa1lta0E9IiwibWF4RGVwdGgiOjEsIm5vdEJlZm9yZSI6IjIwMjYtMDEtMDFUMDA6MDA6MDBaIiwicGFyZW50IjpudWxsLCJ0b29scyI6eyJyZWZ1bmQiOnsiYXBwcm92YWwiOiJub25lIiwiYXJncyI6eyJhbW91bnRfY2VudHMiOnsibWF4Ijo0MDAwLCJtaW4iOjEsInR5cGUiOiJyYW5nZSJ9LCJjdXJyZW5jeSI6eyJleHByIjoidmFsdWUgaW4gWydVU0QnLCAnRVVSJ10iLCJ0eXBlIjoiY2VsIn0sIm5vdGUiOnsib2YiOlt7InBhdHRlcm4iOiJ0aWNrZXQtKiIsInR5cGUiOiJwYXR0ZXJuIn0seyJ0eXBlIjoiZXhhY3QiLCJ2YWx1ZSI6bnVsbH1dLCJ0eXBlIjoiYW55In19LCJ3aGVuIjpbImFyZ3MuYW1vdW50X2NlbnRzIDwgMzAwMCB8fCBhcmdzLmN1cnJlbmN5ID09ICdVU0QnIl19fX0sInNpZyI6ImR0ZTQxcTJCeERsNUtRK09PMU4wb3NCYTJuOEJsVjZJZ0J2NXlWOUNVWWtRSlM1TjFOKzJNZjFaK0JaT211YmI0enptTWs3dFl3UnZhTzE4blJzRUF3PT0ifSx7ImJvZHkiOnsiY25mIjp7ImprdCI6IkowdTczSDdFLUdhN1dmdXQzWFYwc1JfWnVWZkRFU0h6YmJIZE15N3pnekEifSwiY29udGV4dCI6eyJ3b3JrZmxvd0lkIjp7InBhdHRlcm4iOiJyZWZ1bmRzLSoiLCJ0eXBlIjoicGF0dGVybiJ9fSwiZXhwaXJlc0F0IjoiMjA5OS0xMi0zMVQwMDowMDowMFoiLCJncmFudElkIjoiZy1jaGlsZCIsImhvbGRlcktleSI6Ik1uNXlQVGJ5NE5wdkRhenoxQ29GOENXRXJFQ0RJWm90UVZiNUlXYmRYN3c9IiwiaXNzdWVyS2V5IjoiRjZTY0t5RWF5REEvL2duVTN5YzZxdWZ3c25tZkJhbkZsTytsS3VKaWx3OD0iLCJtYXhEZXB0aCI6MCwibm90QmVmb3JlIjoiMjAyNi0wMS0wMVQwMDowMDowMFoiLCJwYXJlbnQiOiJlZDc4OWFjMzY0NzA2MGQ4NTE3ZWE1MTI0MjEzY2IzNzVhMDg1OWJhZGIxMTQyYjI5M2IzZDlkMWI5MjFjMTQyIiwidG9vbHMiOnsicmVmdW5kIjp7ImFwcHJvdmFsIjoibm9uZSIsImFyZ3MiOnsiYW1vdW50X2NlbnRzIjp7Im1heCI6NDAwMCwibWluIjoxLCJ0eXBlIjoicmFuZ2UifSwiY3VycmVuY3kiOnsiZXhwciI6InZhbHVlIGluIFsnVVNEJywgJ0VVUiddIiwidHlwZSI6ImNlbCJ9LCJub3RlIjp7Im9mIjpbeyJwYXR0ZXJuIjoidGlja2V0LSoiLCJ0eXBlIjoicGF0dGVybiJ9LHsidHlwZSI6ImV4YWN0IiwidmFsdWUiOm51bGx9XSwidHlwZSI6ImFueSJ9fSwid2hlbiI6WyJhcmdzLmFtb3VudF9jZW50cyA8IDMwMDAgfHwgYXJncy5jdXJyZW5jeSA9PSAnVVNEJyJdfX19LCJzaWciOiJwb09VQjVQSFQxaFV4T1lFRHZ2ZDZ1MGN4L3JrWmhJektiRVNkWm5DSzBIeHRRWDBvT1lMZ25ZK25lTnQyem04VGhvMC9nOGd2alA5ZUZQczlvOE9CUT09In1dLCJjdHgiOnsicnVuSWQiOiJyMSIsIndvcmtmbG93SWQiOiJyZWZ1bmRzLTQyIn0sImdyYW50RGlnZXN0IjoiNDEyMTdmOTY0MTIyMGU3ZDc5ZGQ3ZmU1YmRhYmQ5ZGIwZDFhNzNmYzZkN2NiZWUwOGExYWQ2MzU4ZTg3ZTI1MSIsImtpbmQiOiJncmFudCIsInBvc3Nlc3Npb24iOnsiYmluZGluZyI6ImRwb3AtY29udGVudC1kaWdlc3QiLCJmcmVzaG5lc3MiOiJjbG9jayIsImlhdCI6MTc4ODIyMDgwMCwiamt0IjoiSjB1NzNIN0UtR2E3V2Z1dDNYVjBzUl9adVZmREVTSHpiYkhkTXk3emd6QSIsImp0aSI6InBvcC1jbGllbnQtMDAwMSIsIm1ldGhvZCI6Imh0dHBzaWcifX0sImNvbnRleHQiOnt9LCJkZWNpc2lvbiI6ImFsbG93IiwiZXhjZXB0aW9uRGlnZXN0IjpudWxsLCJncmFudERpZ2VzdCI6IjQxMjE3Zjk2NDEyMjBlN2Q3OWRkN2ZlNWJkYWJkOWRiMGQxYTczZmM2ZDdjYmVlMDhhMWFkNjM1OGU4N2UyNTEiLCJvdXRjb21lIjpudWxsLCJwZXJtaXRJZCI6IjMwNGQ5M2I4NzcxZTVlMDU5MTNkMzI4YzZkOTkyYTNkMWNkMTY3ODM4ZTUxZTcyYzM5ZmY3YzZkM2NjZDQ1MDkiLCJwaGFzZSI6ImF1dGhvcml6ZSIsInByZXYiOiIwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwIiwicHJpbmNpcGFscyI6bnVsbCwicmVhc29uIjoiZ3JhbnQiLCJyZXN1bHRTaGEyNTYiOm51bGwsInJ1bklkIjoicjEiLCJzZXEiOjEsInRocmVzaG9sZCI6bnVsbCwidG9vbCI6InJlZnVuZCIsInRvb2xDYWxsSWQiOiJjMCIsInVuY2VydGFpbkVmZmVjdCI6bnVsbH0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvdG9vbC1jYWxsLXJlY29yZCIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIn0sIm5hbWUiOiJ0b29sLWNhbGw6YzAifV19\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"j2oz8ZyCwOpWhnGPLZIo1YjHUJLLEaCwQcjTNjd5TRNaKX6yUkL1qyvrJwe85m/5Os1U1xyl/xcgCdOLprcQBw==\"}]}",
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIiwiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJhdXRob3JpdHkiOm51bGwsImNvbnRleHQiOnt9LCJkZWNpc2lvbiI6bnVsbCwiZXhjZXB0aW9uRGlnZXN0IjpudWxsLCJncmFudERpZ2VzdCI6IjQxMjE3Zjk2NDEyMjBlN2Q3OWRkN2ZlNWJkYWJkOWRiMGQxYTczZmM2ZDdjYmVlMDhhMWFkNjM1OGU4N2UyNTEiLCJvdXRjb21lIjpudWxsLCJwZXJtaXRJZCI6IjMwNGQ5M2I4NzcxZTVlMDU5MTNkMzI4YzZkOTkyYTNkMWNkMTY3ODM4ZTUxZTcyYzM5ZmY3YzZkM2NjZDQ1MDkiLCJwaGFzZSI6ImludGVudCIsInByZXYiOiJkZmU5NzVjZDMwYTBhZjZkNjA2OTEzZjhmY2E5MGZjYmMwNzRkMWM3N2Y4MzVlNDZhODMxMDZmMDYyN2RlNGRiIiwicHJpbmNpcGFscyI6bnVsbCwicmVhc29uIjpudWxsLCJyZXN1bHRTaGEyNTYiOm51bGwsInJ1bklkIjoicjEiLCJzZXEiOjIsInRocmVzaG9sZCI6bnVsbCwidG9vbCI6InJlZnVuZCIsInRvb2xDYWxsSWQiOiJjMCIsInVuY2VydGFpbkVmZmVjdCI6bnVsbH0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvdG9vbC1jYWxsLXJlY29yZCIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIn0sIm5hbWUiOiJ0b29sLWNhbGw6YzAifV19\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"wUpa+Aa0fVYHP1N1aa/vKM8gvcODA/ZNEiUaQT9mSB/H0qdXMOeYXCt9ERtqc3BBdkmnjrYJw9XX/9ilRYK/DQ==\"}]}"
+    ],
+    "keys": [
+      "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
+    ],
+    "possessionLabels": {
+      "1": null
+    },
+    "trust": {
+      "grantRootKeyIds": [
+        "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"
+      ],
+      "quorumPolicies": {
+        "pay": {
+          "approvers": {
+            "alice": "HeA01uFu2gmfIJMtWzxv2jLaltEGyB9JM3zJ42Bdnj0=",
+            "bob": "5j0oGbgQ0bhzDu0Kz6FoPyua+PtZme1yqySdaLR2ZmU=",
+            "carol": "WTHhqra5vbvmiqa3kLMkz3eTIHDBKJJAZcvtUYk80BI="
+          },
+          "policyId": "pay",
+          "proposerBound": true,
+          "roles": {
+            "finance": {
+              "members": [
+                "bob",
+                "carol"
+              ],
+              "min": 1
+            },
+            "security": {
+              "members": [
+                "alice",
+                "bob"
+              ],
+              "min": 1
+            }
+          },
+          "threshold": 2
+        },
+        "refunds1": {
+          "approvers": {
+            "human:ops": "H9xTjdqWQexVIKJP1HIgyDgtmo2ICH4vmj9M7cgWlJU="
+          },
+          "policyId": "refunds1",
+          "threshold": 1
+        },
+        "refunds2": {
+          "approvers": {
+            "human:lead": "QvWkFvRx/rN/+udiRMkKjA0ELlIJG/HfWC/EPTYaPtI=",
+            "human:ops": "H9xTjdqWQexVIKJP1HIgyDgtmo2ICH4vmj9M7cgWlJU="
+          },
+          "policyId": "refunds2",
+          "threshold": 2
+        }
+      },
+      "waiveRevocation": true
+    }
+  },
+  {
+    "checkpoint": {
+      "payload": "eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJjb3VudCI6MiwiaGVhZCI6IjlmMGZjYzhjNGRkZDZlZTA0OTE3Zjg5ZGI5ODg1MTMxNjg2ZTg2Y2I1NTFmMzczMmJiMjQ3MDY3ZmZmYjY3N2IiLCJrZXlQcm92ZW5hbmNlIjp7ImJhY2tlbmQiOiJsb2NhbCJ9fSwicHJlZGljYXRlVHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92MS90b29sLWNhbGwtam91cm5hbC1jaGVja3BvaW50Iiwic3ViamVjdCI6W3siZGlnZXN0Ijp7InNoYTI1NiI6IjlmMGZjYzhjNGRkZDZlZTA0OTE3Zjg5ZGI5ODg1MTMxNjg2ZTg2Y2I1NTFmMzczMmJiMjQ3MDY3ZmZmYjY3N2IifSwibmFtZSI6InRvb2wtY2FsbC1qb3VybmFsIn1dfQ==",
+      "payloadType": "application/vnd.in-toto+json",
+      "signatures": [
+        {
+          "keyid": "a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a",
+          "sig": "80b6576b1A7Rs7gsP9pWEjOSckl0VXb1oV+j1dmvimYnxPAZjJlN1rMiRqFhBt77LNUKdVEfAPpjiNbOhrnsCw=="
+        }
+      ]
+    },
+    "description": "an mTLS possession record naming a freshness, which a certificate proof does not have",
+    "expected": {
+      "checkpoint": "matches",
+      "failures": [
+        "line_1:possession_record_malformed",
+        "line_2:open_intent_no_effect_record:304d93b8771e"
+      ],
+      "records": 2,
+      "verdict": "FAIL",
+      "verified": 1
+    },
+    "id": "GV52",
+    "journal": [
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIiwiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJhdXRob3JpdHkiOnsiYXJnc0I2NCI6ImV5SmhiVzkxYm5SZlkyVnVkSE1pT2pNMU1EQXNJbU4xY25KbGJtTjVJam9pVlZORUlpd2libTkwWlNJNkluUnBZMnRsZEMwNUluMD0iLCJjaGFpbiI6W3siYm9keSI6eyJjbmYiOnsieDV0I1MyNTYiOiJMV1ppNnVpcm95bFNYQjBMaU95OHg5LTNoQTZvOUR1TktkbzRBN1FReUk0In0sImNvbnRleHQiOnsid29ya2Zsb3dJZCI6eyJwYXR0ZXJuIjoicmVmdW5kcy0qIiwidHlwZSI6InBhdHRlcm4ifX0sImV4cGlyZXNBdCI6IjIwOTktMTItMzFUMDA6MDA6MDBaIiwiZ3JhbnRJZCI6ImctbXRscyIsImhvbGRlcktleSI6IkY2U2NLeUVheURBLy9nblUzeWM2cXVmd3NubWZCYW5GbE8rbEt1Smlsdzg9IiwiaXNzdWVyS2V5IjoiMk8zbkZQaHpsdXJOY2kvWXhXUHBSd1lyeWt0S0pzY011azZPYVZrWW1rQT0iLCJtYXhEZXB0aCI6MCwibm90QmVmb3JlIjoiMjAyNi0wMS0wMVQwMDowMDowMFoiLCJwYXJlbnQiOm51bGwsInRvb2xzIjp7InJlZnVuZCI6eyJhcHByb3ZhbCI6Im5vbmUiLCJhcmdzIjp7ImFtb3VudF9jZW50cyI6eyJtYXgiOjQwMDAsIm1pbiI6MSwidHlwZSI6InJhbmdlIn0sImN1cnJlbmN5Ijp7ImV4cHIiOiJ2YWx1ZSBpbiBbJ1VTRCcsICdFVVInXSIsInR5cGUiOiJjZWwifSwibm90ZSI6eyJvZiI6W3sicGF0dGVybiI6InRpY2tldC0qIiwidHlwZSI6InBhdHRlcm4ifSx7InR5cGUiOiJleGFjdCIsInZhbHVlIjpudWxsfV0sInR5cGUiOiJhbnkifX0sIndoZW4iOlsiYXJncy5hbW91bnRfY2VudHMgPCAzMDAwIHx8IGFyZ3MuY3VycmVuY3kgPT0gJ1VTRCciXX19fSwic2lnIjoiZ1VFVTRPakI4Q0VOaHdvdUZYWjR5Qmp1VTRhaUNXWmlaNWtLUmQ5RTJvaWJpb0JVSk04ejAvRnNvVXZtSTRRVWk2b0dkdDVVb0UrVE83cHltVmhnQlE9PSJ9XSwiY3R4Ijp7InJ1bklkIjoicjEiLCJ3b3JrZmxvd0lkIjoicmVmdW5kcy00MiJ9LCJncmFudERpZ2VzdCI6IjliNjdkMDNlYjk0OWQ4MGUxODE0YzA2Y2NjNzBjY2FlNWU4NDFjMDVlMDU0YjViNGFlMTExOTVmMmViZWNiZjMiLCJraW5kIjoiZ3JhbnQiLCJwb3NzZXNzaW9uIjp7ImJpbmRpbmciOiJtdGxzIiwiZnJlc2huZXNzIjoiY2xvY2siLCJtZXRob2QiOiJtdGxzIiwieDV0I1MyNTYiOiJMV1ppNnVpcm95bFNYQjBMaU95OHg5LTNoQTZvOUR1TktkbzRBN1FReUk0In19LCJjb250ZXh0Ijp7fSwiZGVjaXNpb24iOiJhbGxvdyIsImV4Y2VwdGlvbkRpZ2VzdCI6bnVsbCwiZ3JhbnREaWdlc3QiOiI5YjY3ZDAzZWI5NDlkODBlMTgxNGMwNmNjYzcwY2NhZTVlODQxYzA1ZTA1NGI1YjRhZTExMTk1ZjJlYmVjYmYzIiwib3V0Y29tZSI6bnVsbCwicGVybWl0SWQiOiIzMDRkOTNiODc3MWU1ZTA1OTEzZDMyOGM2ZDk5MmEzZDFjZDE2NzgzOGU1MWU3MmMzOWZmN2M2ZDNjY2Q0NTA5IiwicGhhc2UiOiJhdXRob3JpemUiLCJwcmV2IjoiMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMCIsInByaW5jaXBhbHMiOm51bGwsInJlYXNvbiI6ImdyYW50IiwicmVzdWx0U2hhMjU2IjpudWxsLCJydW5JZCI6InIxIiwic2VxIjoxLCJ0aHJlc2hvbGQiOm51bGwsInRvb2wiOiJyZWZ1bmQiLCJ0b29sQ2FsbElkIjoiYzAiLCJ1bmNlcnRhaW5FZmZlY3QiOm51bGx9LCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Rvb2wtY2FsbC1yZWNvcmQiLCJzdWJqZWN0IjpbeyJkaWdlc3QiOnsic2hhMjU2IjoiYThjOWY2NTU4M2E1MWU2YjhmMzI0N2JjMWI5OTVhYjM0NTgyNDFkNTNhM2QwYzM1MDU2ZTlhNTFiN2FjOGIyZiJ9LCJuYW1lIjoidG9vbC1jYWxsOmMwIn1dfQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"n8FbWY2A+qfhvr8qYfsCefeItl5N8FW0DEAjy6QW+zgvDRWT5Ca9unsl5z6cQimhUwufRypUfPq0P7xC03FHBg==\"}]}",
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGUiOnsiYXBwcm92YWxCaW5kaW5ncyI6W10sImFwcHJvdmFsUG9saWN5SWQiOm51bGwsImFyZ3NTaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIiwiYXQiOiIyMDI2LTA5LTAxVDAwOjAwOjAwLjAwMDAwMFoiLCJhdXRob3JpdHkiOm51bGwsImNvbnRleHQiOnt9LCJkZWNpc2lvbiI6bnVsbCwiZXhjZXB0aW9uRGlnZXN0IjpudWxsLCJncmFudERpZ2VzdCI6IjliNjdkMDNlYjk0OWQ4MGUxODE0YzA2Y2NjNzBjY2FlNWU4NDFjMDVlMDU0YjViNGFlMTExOTVmMmViZWNiZjMiLCJvdXRjb21lIjpudWxsLCJwZXJtaXRJZCI6IjMwNGQ5M2I4NzcxZTVlMDU5MTNkMzI4YzZkOTkyYTNkMWNkMTY3ODM4ZTUxZTcyYzM5ZmY3YzZkM2NjZDQ1MDkiLCJwaGFzZSI6ImludGVudCIsInByZXYiOiI4YWI0YThjNzkwOTA1OWVlNmUwYjc4MTU4M2Q0ZmVmYzhmOWEyY2YwYjk0ZTM5MGI1ZTZlYWQ2MjlmYTAyNTFhIiwicHJpbmNpcGFscyI6bnVsbCwicmVhc29uIjpudWxsLCJyZXN1bHRTaGEyNTYiOm51bGwsInJ1bklkIjoicjEiLCJzZXEiOjIsInRocmVzaG9sZCI6bnVsbCwidG9vbCI6InJlZnVuZCIsInRvb2xDYWxsSWQiOiJjMCIsInVuY2VydGFpbkVmZmVjdCI6bnVsbH0sInByZWRpY2F0ZVR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjEvdG9vbC1jYWxsLXJlY29yZCIsInN1YmplY3QiOlt7ImRpZ2VzdCI6eyJzaGEyNTYiOiJhOGM5ZjY1NTgzYTUxZTZiOGYzMjQ3YmMxYjk5NWFiMzQ1ODI0MWQ1M2EzZDBjMzUwNTZlOWE1MWI3YWM4YjJmIn0sIm5hbWUiOiJ0b29sLWNhbGw6YzAifV19\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"SJzFj3US5w3ziw+yVBa8eSarhuH3QpAKDpoK96YSJONOmuJghsB5ADZWAQxSAGTX51EvRDuL8VF8xYmbi+bqCg==\"}]}"
+    ],
+    "keys": [
+      "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
+    ],
+    "possessionLabels": {
+      "1": null
+    },
     "trust": {
       "grantRootKeyIds": [
         "df081d991f00236444082b9107eeb2c133f230210a6c25b83311e011f5334365"

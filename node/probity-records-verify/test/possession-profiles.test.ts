@@ -43,3 +43,17 @@ test("every label is the table word for word", () => {
   assert.equal(possessionLabel({ binding: "mtls", method: "mtls", "x5t#S256": "A".repeat(43) }), BINDING_LABELS.mtls);
   assert.equal(BINDING_LABELS.mtls, "holder-bound, arguments bound to the TLS channel (mutual TLS, RFC 8705); not bound past the TLS terminator");
 });
+
+test("every record row of grants.json prints the Python label word for word, read from the record alone", () => {
+  const grants: any[] = JSON.parse(readFileSync(new URL("grants.json", dir), "utf8"));
+  for (let n = 31; n <= 52; n++) assert.ok(grants.some((r) => r.id === "GV" + String(n)), String(n));
+  for (const row of grants) {
+    const derived: Record<string, string | null> = {};
+    row.journal.forEach((line: string, i: number) => {
+      const pred = JSON.parse(Buffer.from(JSON.parse(line).payload, "base64").toString("utf8")).predicate;
+      if (pred.phase !== "authorize" || pred.authority === null || typeof pred.authority !== "object" || !Object.hasOwn(pred.authority, "possession")) return;
+      try { derived[String(i + 1)] = possessionLabel(pred.authority.possession); } catch { derived[String(i + 1)] = null; }
+    });
+    assert.deepEqual(derived, row.possessionLabels, row.id);
+  }
+});

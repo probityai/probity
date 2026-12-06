@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 from pathlib import Path
 from typing import Any
@@ -85,3 +86,37 @@ def test_what_each_profile_refuses_when_an_intermediary_swaps_the_body(vid: str,
     if vid == "VP7":  # a swap past a TLS terminator the deployment trusts is not visible to this library: say so
         assert "outside what any reader of the request can see" in row["description"]
         assert "not bound past the TLS terminator" in BINDING_LABELS["mtls"]
+
+
+GRANTS = Path(__file__).resolve().parents[1] / "vectors" / "shared" / "grants.json"
+
+
+def _possession_records(journal: list[str]) -> dict[str, Any]:
+    """Each authorize line's possession record, by line number from 1, read from the signed lines alone."""
+    found: dict[str, Any] = {}
+    for n, line in enumerate(journal, 1):
+        pred = json.loads(base64.b64decode(json.loads(line)["payload"]))["predicate"]
+        authority = pred.get("authority")
+        if pred.get("phase") == "authorize" and isinstance(authority, dict) and "possession" in authority:
+            found[str(n)] = authority["possession"]
+    return found
+
+
+def test_every_record_row_prints_its_label_word_for_word() -> None:
+    """A second reader derives the printed label of each record-level row from the record alone (design section 4);
+    a record no reader admits has no label. The record rows are GV31 to GV52 of grants.json."""
+    rows = json.loads(GRANTS.read_text())
+    assert {f"GV{n}" for n in range(31, 53)} <= {r["id"] for r in rows}
+    for row in rows:
+        records = _possession_records(row["journal"])
+        assert sorted(row["possessionLabels"]) == sorted(records), row["id"]
+        for n, record in records.items():
+            try:
+                label: str | None = possession_label(record)
+            except ValueError:
+                label = None
+            assert row["possessionLabels"][n] == label, (row["id"], n)
+    by_id = {r["id"]: r for r in rows}
+    for vid in ("GV50", "GV51"):
+        assert by_id[vid]["expected"]["failures"][0] == "line_1:possession_binding_invalid"
+    assert by_id["GV52"]["expected"]["failures"][0] == "line_1:possession_record_malformed"
