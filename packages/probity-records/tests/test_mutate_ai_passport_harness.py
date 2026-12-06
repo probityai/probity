@@ -71,7 +71,7 @@ def _load(*, real: bool = False) -> ModuleType:
     sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     if not real:
-        module.REVIEWED = frozenset()
+        vars(module)["REVIEWED"] = frozenset()
     return module
 
 
@@ -631,7 +631,7 @@ def _register(module: ModuleType, project: Path, numbers: list[int], *, klass: s
 
 def _review(module: ModuleType, ids: list[tuple[str, str, str, str, str]], numbers: list[int]) -> None:
     """Declare the entries of mutants ``numbers`` reviewed: the harness admits a registry of exactly its reviewed set."""
-    module.REVIEWED = frozenset(":".join(ids[n - 1][:4]) for n in numbers)
+    vars(module)["REVIEWED"] = frozenset(":".join(ids[n - 1][:4]) for n in numbers)
 
 
 def _static(module: ModuleType, project: Path) -> Any:
@@ -1275,39 +1275,41 @@ def _grammar_cases(entry: dict[str, Any]) -> dict[str, dict[str, Any]]:
     callsites): a set generated from the entry, never a list of examples."""
     cases: dict[str, dict[str, Any]] = {}
 
-    def put(label: str, edit: Callable[[dict[str, Any]], None]) -> None:
+    def put(label: str, edit: Callable[..., None], *loop_values: Any) -> None:
+        """Apply ``edit(copy, *loop_values)`` to a copy of the entry: a lambda takes the loop values it reads as
+        arguments, so none of them is a name that the loop rebinds."""
         changed = json.loads(json.dumps(entry))
-        edit(changed)
+        edit(changed, *loop_values)
         cases[label] = changed
 
     for key, value in entry.items():
-        put(f"drop-{key}", lambda e, k=key: e.pop(k))
+        put(f"drop-{key}", lambda e, k: e.pop(k), key)
         for kind, other in (("int", 5), ("list", ["x"]), ("table", {"x": "y"}), ("empty", "")):
-            put(f"type-{key}-{kind}", lambda e, k=key, o=other: e.__setitem__(k, o))
+            put(f"type-{key}-{kind}", lambda e, k, o: e.__setitem__(k, o), key, other)
         if isinstance(value, str):
             for pad in (" ", "\t", "\n", " "):
-                put(f"pad-{key}-{pad!r}-left", lambda e, k=key, p=pad: e.__setitem__(k, p + e[k]))
-                put(f"pad-{key}-{pad!r}-right", lambda e, k=key, p=pad: e.__setitem__(k, e[k] + p))
-            put(f"only-space-{key}", lambda e, k=key: e.__setitem__(k, " "))
-            put(f"non-ascii-{key}", lambda e, k=key: e.__setitem__(k, e[k] + "é"))
+                put(f"pad-{key}-{pad!r}-left", lambda e, k, p: e.__setitem__(k, p + e[k]), key, pad)
+                put(f"pad-{key}-{pad!r}-right", lambda e, k, p: e.__setitem__(k, e[k] + p), key, pad)
+            put(f"only-space-{key}", lambda e, k: e.__setitem__(k, " "), key)
+            put(f"non-ascii-{key}", lambda e, k: e.__setitem__(k, e[k] + "é"), key)
     put("extra-key", lambda e: e.__setitem__("extra", "x"))
     for key in ("before", "after", "holder"):
-        put(f"hex-upper-{key}", lambda e, k=key: e.__setitem__(k, e[k].upper()))
-        put(f"hex-short-{key}", lambda e, k=key: e.__setitem__(k, e[k][:-1]))
-        put(f"hex-not-hex-{key}", lambda e, k=key: e.__setitem__(k, "g" + e[k][1:]))
+        put(f"hex-upper-{key}", lambda e, k: e.__setitem__(k, e[k].upper()), key)
+        put(f"hex-short-{key}", lambda e, k: e.__setitem__(k, e[k][:-1]), key)
+        put(f"hex-not-hex-{key}", lambda e, k: e.__setitem__(k, "g" + e[k][1:]), key)
     for index, premise in enumerate(entry["premises"]):
         for key in premise:
-            put(f"premise{index}-drop-{key}", lambda e, i=index, k=key: e["premises"][i].pop(k))
-            put(f"premise{index}-pad-{key}", lambda e, i=index, k=key: e["premises"][i].__setitem__(k, e["premises"][i][k] + " "))
-            put(f"premise{index}-int-{key}", lambda e, i=index, k=key: e["premises"][i].__setitem__(k, 5))
-        put(f"premise{index}-twice", lambda e, i=index: e["premises"].append(dict(e["premises"][i])))
-        put(f"premise{index}-extra-key", lambda e, i=index: e["premises"][i].__setitem__("extra", "x"))
+            put(f"premise{index}-drop-{key}", lambda e, i, k: e["premises"][i].pop(k), index, key)
+            put(f"premise{index}-pad-{key}", lambda e, i, k: e["premises"][i].__setitem__(k, e["premises"][i][k] + " "), index, key)
+            put(f"premise{index}-int-{key}", lambda e, i, k: e["premises"][i].__setitem__(k, 5), index, key)
+        put(f"premise{index}-twice", lambda e, i: e["premises"].append(dict(e["premises"][i])), index)
+        put(f"premise{index}-extra-key", lambda e, i: e["premises"][i].__setitem__("extra", "x"), index)
     for helper in entry.get("callsites", {}):
-        put(f"callsites-{helper}-twice", lambda e, h=helper: e["callsites"][h].append(e["callsites"][h][0]))
-        put(f"callsites-{helper}-padded", lambda e, h=helper: e["callsites"][h].__setitem__(0, e["callsites"][h][0] + " "))
+        put(f"callsites-{helper}-twice", lambda e, h: e["callsites"][h].append(e["callsites"][h][0]), helper)
+        put(f"callsites-{helper}-padded", lambda e, h: e["callsites"][h].__setitem__(0, e["callsites"][h][0] + " "), helper)
         put(f"callsites-{helper}-space-after-colon",
-            lambda e, h=helper: e["callsites"][h].__setitem__(0, e["callsites"][h][0].replace(":", ": ")))
-        put(f"callsites-{helper}-empty", lambda e, h=helper: e["callsites"].__setitem__(h, []))
+            lambda e, h: e["callsites"][h].__setitem__(0, e["callsites"][h][0].replace(":", ": ")), helper)
+        put(f"callsites-{helper}-empty", lambda e, h: e["callsites"].__setitem__(h, []), helper)
     return cases
 
 
