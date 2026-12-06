@@ -15,7 +15,7 @@ from probity_records.possession import (
     possession_label,
     possession_record_problem,
 )
-from probity_records.verified_identities_vectors import judge
+from probity_records.verified_identities_vectors import judge, replica_nonce
 
 VECTORS = Path(__file__).resolve().parents[1] / "vectors" / "shared" / "verified_identities.json"
 ROWS = {r["id"]: r for r in json.loads(VECTORS.read_text())}
@@ -86,6 +86,17 @@ def test_what_each_profile_refuses_when_an_intermediary_swaps_the_body(vid: str,
     if vid == "VP7":  # a swap past a TLS terminator the deployment trusts is not visible to this library: say so
         assert "outside what any reader of the request can see" in row["description"]
         assert "not bound past the TLS terminator" in BINDING_LABELS["mtls"]
+
+
+@pytest.mark.parametrize("life", ["15.0", "1.0", "15.5"])
+def test_a_nonce_life_written_as_a_float_is_refused(life: str) -> None:
+    """A vector's ``verifier.nonce.lifeS`` is an int; 15.0 is refused here and by the TypeScript ``vectorNonce``."""
+    key = base64.b64encode(bytes([7]) * 32).decode()
+    text = '{"nonce": {"keysB64": ["%s"], "server": "gw", "replica": "gw-a", "lifeS": %s}}'
+    nonce = replica_nonce(json.loads(text % (key, "15")))
+    assert nonce is not None and nonce.life_s == 15
+    with pytest.raises(ValueError, match="a nonce lives 1 to 15 s"):
+        replica_nonce(json.loads(text % (key, life)))
 
 
 GRANTS = Path(__file__).resolve().parents[1] / "vectors" / "shared" / "grants.json"

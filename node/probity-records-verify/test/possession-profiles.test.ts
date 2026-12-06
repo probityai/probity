@@ -3,8 +3,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { judgeVerified } from "../src/verified.ts";
-import { BINDING_LABELS, possessionLabel, possessionRecordProblem } from "../src/verify.ts";
+import { judgeVerified, vectorNonce } from "../src/verified.ts";
+import { BINDING_LABELS, parsePy, possessionLabel, possessionRecordProblem } from "../src/verify.ts";
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
 const rows: any[] = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
@@ -42,6 +42,12 @@ test("every label is the table word for word", () => {
   assert.equal(possessionLabel({ ...DPOP, freshness: "server-nonce" }), "holder-bound, arguments bound (DPoP and the content digest claim); fresh by server nonce, at most 15 s");
   assert.equal(possessionLabel({ binding: "mtls", method: "mtls", "x5t#S256": "A".repeat(43) }), BINDING_LABELS.mtls);
   assert.equal(BINDING_LABELS.mtls, "holder-bound, arguments bound to the TLS channel (mutual TLS, RFC 8705); not bound past the TLS terminator");
+});
+
+test("a nonce life written as a float is refused, as Python's ReplicaNonce refuses it", () => {
+  const nonce = (life: string): any => parsePy(`{"nonce": {"keysB64": ["${Buffer.alloc(32, 7).toString("base64")}"], "server": "gw", "replica": "gw-a", "lifeS": ${life}}}`);
+  assert.equal(vectorNonce(nonce("15"))?.lifeS, 15);
+  for (const life of ["15.0", "1.0", "15.5"]) assert.throws(() => vectorNonce(nonce(life)), TypeError, life);
 });
 
 test("every record row of grants.json prints the Python label word for word, read from the record alone", () => {

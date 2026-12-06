@@ -6,7 +6,7 @@
 import { createHash, createHmac, createPublicKey, timingSafeEqual, verify as cryptoVerify, type KeyObject } from "node:crypto";
 import { CanonicalIdentity, IdentityStringError, Ref } from "./identity.ts";
 import { type InnerList, type Item, type Member, SFError, parseDictionary, serializeInnerList } from "./sf.ts";
-import { MICROS, IdentityDigestError, actChainDigest, asciiLower, cnfProblem, decimal, exactInt, floorDiv, hasPrivateMember, jwkThumbprint, publicJwk, strictB64url, tokenSegmentJson, ts, unb64, valueKey } from "./verify.ts";
+import { MICROS, IdentityDigestError, actChainDigest, asciiLower, cnfProblem, decimal, exactInt, floorDiv, hasPrivateMember, isFloat, jwkThumbprint, publicJwk, strictB64url, tokenSegmentJson, ts, unb64, valueKey } from "./verify.ts";
 import { CertificateRefused, certificateFacts, spkiKey } from "./x509.ts";
 
 type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -335,6 +335,8 @@ export function replicaNonceProblem(n: ReplicaNonce, nonce: J, now: bigint): str
 export function vectorNonce(verifier: J): ReplicaNonce | null {
   if (!isObj(verifier) || !isObj(verifier.nonce)) return null;
   const v = verifier.nonce;
+  // ReplicaNonce refuses a life that is not an int (15.0 included); read through parsePy, the JSON float is visible.
+  if (isFloat(v, "lifeS", v.lifeS)) throw new TypeError(`a nonce lives 1 to ${MAX_NONCE_LIFE_S} s`);
   return replicaNonce(v.keysB64.map((k: string) => unb64(k)), v.server, v.replica, v.lifeS);
 }
 /** possession.CertificateProof: the client certificate the TLS endpoint authenticated, with the confirmed thumbprint. */
