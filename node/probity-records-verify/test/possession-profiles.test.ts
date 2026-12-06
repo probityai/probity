@@ -7,7 +7,7 @@ import { judgeVerified, vectorNonce } from "../src/verified.ts";
 import { admitWindow, BINDING_LABELS, duplicateProofs, iatProblem, parsePy, parseReceived, possessionLabel, possessionRecordProblem } from "../src/verify.ts";
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
-const rows: any[] = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
+const rows: any[] = parsePy(readFileSync(new URL("verified_identities.json", dir), "utf8"));
 const JKT = "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY";
 const DPOP = { binding: "dpop-content-digest", checked: 1, freshness: "clock", iat: 1, jkt: JKT, jti: "j-1", method: "dpop" };
 
@@ -57,6 +57,12 @@ test("a nonce life written as a float is refused, as Python's ReplicaNonce refus
   const nonce = (life: string): any => parsePy(`{"nonce": {"keysB64": ["${Buffer.alloc(32, 7).toString("base64")}"], "server": "gw", "replica": "gw-a", "lifeS": ${life}}}`);
   assert.equal(vectorNonce(nonce("15"))?.lifeS, 15);
   for (const life of ["15.0", "1.0", "15.5"]) assert.throws(() => vectorNonce(nonce(life)), TypeError, life);
+  // VN1 rewritten to a float life, read through the loader shared.test.ts uses: refused, as Python's judge refuses it.
+  const vn1 = readFileSync(new URL("verified_identities.json", dir), "utf8");
+  const row = parsePy(vn1).find((r: any) => r.id === "VN1");
+  const text = JSON.stringify(row).replace(`"lifeS":${row.verifier.nonce.lifeS}`, '"lifeS":15.0');
+  assert.ok(text.includes('"lifeS":15.0'));
+  assert.throws(() => judgeVerified(parsePy(text)), TypeError);
 });
 
 test("every record row of grants.json prints the Python label word for word, read from the record alone", () => {

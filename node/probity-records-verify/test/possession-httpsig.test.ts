@@ -5,10 +5,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { carriesMessageSignature, checkMessageSignature, judgeVerified } from "../src/verified.ts";
-import { duplicateProofs, possessionRecordProblem, verifyJournal } from "../src/verify.ts";
+import { duplicateProofs, parsePy, possessionRecordProblem, verifyJournal } from "../src/verify.ts";
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
-const rows: any[] = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
+const rows: any[] = parsePy(readFileSync(new URL("verified_identities.json", dir), "utf8"));
 const NOW = Math.floor(Date.parse("2026-11-23T12:00:00Z") / 1000);
 const AT = "2026-11-23T12:00:00+00:00";
 const iso = (s: number): string => new Date(s * 1000).toISOString();

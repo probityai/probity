@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkDpop, judgeVerified } from "../src/verified.ts";
 
+import { parsePy } from "../src/verify.ts";
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
-const rows = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
+const rows = parsePy(readFileSync(new URL("verified_identities.json", dir), "utf8"));
 
 for (const [name, edit] of [["a space inside", (s: string) => s.slice(0, 4) + " " + s.slice(4)], ["one character too many", (s: string) => s + "A"]] as const) {
   test(`a token segment with ${name} is token_malformed, as in Python`, () => {

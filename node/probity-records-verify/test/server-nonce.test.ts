@@ -5,8 +5,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { issueNonce, judgeVerified, replicaNonce, replicaNonceProblem } from "../src/verified.ts";
 
+import { parsePy } from "../src/verify.ts";
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
-const rows: any[] = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
+const rows: any[] = parsePy(readFileSync(new URL("verified_identities.json", dir), "utf8"));
 
 const KEY = Buffer.alloc(32, 0x4e), OLD = Buffer.alloc(32, 0x4f), ROGUE = Buffer.alloc(32, 0x52);
 const NOW = 1795000000;

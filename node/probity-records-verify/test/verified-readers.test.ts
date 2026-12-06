@@ -7,8 +7,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { checkDpop, judgeVerified } from "../src/verified.ts";
 
+import { parsePy } from "../src/verify.ts";
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
-const rows = JSON.parse(readFileSync(new URL("verified_identities.json", dir), "utf8"));
+const rows = parsePy(readFileSync(new URL("verified_identities.json", dir), "utf8"));
 const b64u = (raw: Buffer | string): string => Buffer.from(raw).toString("base64url");
 
 const HOSTILE: Record<string, Buffer> = {
