@@ -791,7 +791,7 @@ def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
 
 @pytest.mark.parametrize(("witnesses", "name", "expect"), [
     ("def w1_holds():\n    assert False, 'it does not'\n", "w1_holds", "WITNESS red w1_holds"),
-    ("def w1_holds():\n    raise RuntimeError('it does not')\n", "w1_holds", "WITNESS red w1_holds"),
+    ("def w1_holds():\n    raise AssertionError('it does not')\n", "w1_holds", "WITNESS red w1_holds"),
     # an import off the witness grammar's table is refused before it runs (a first-party one that fails to import is the
     # dependency-failure test's case)
     ("import no_such_module_here\n\n\ndef w1_holds():\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad"),
