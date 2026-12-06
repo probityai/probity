@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (2026-12-06)
 
 - **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
   under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
@@ -106,10 +106,31 @@
   can verify.** `decide` takes one observation (the revocation responder's answer, the answer already applied, the
   held Passport, the action and the organisation's limit for an irreversible one) and returns proceed, refetch or
   deny with a registered reason, applying sections 5.1 to 5.4 of the specification: the answer's body and status,
-  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time held),
+  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time from
+  sending the request, per RFC 9111 section 4.2.3),
   the reuse of an earlier answer, and the minimum revision. `sign_receipt` and `verify_receipt` record the observation
   with the decision, and the reader recomputes the decision from the record and refuses one that does not follow.
-  Pinned by 51 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+  Pinned by 68 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+- **The receipt is `passport-check/v2`, which replaces v1; a v1 receipt is refused as another type**
+  (`passport_receipt_type_unexpected`). v1 never shipped in a release, and a wire form is never changed in place: the
+  same recorded inputs get another verdict under v2, so a v1 receipt re-judged in place would blame a signer who
+  followed the rule of its day. What v2 changes:
+  - The retained answer records the issuer whose responder gave it (`applied.issuer`), and a retained answer from
+    another issuer than the one that answered is ignored, as one for another subject is: section 5.1 makes a subject
+    the issuer's opaque identifier, and section 5.4 orders `state_version` per subject at one responder. Before, a
+    higher not-revoked answer from another issuer replaced a lower revoked one and the caller proceeded.
+  - A retained answer is admitted only if the rule could have applied it when it arrived: judged as a first use at its
+    own receipt. One that was stale, unreadable, single-use with an `Age`, or more than 300 s ahead of the caller's
+    clock on arrival is an impossible observation (`passport_check_observation_invalid`; a receipt recording it is
+    malformed). Before, an equal-version revoked retained answer dated 301 s ahead of its receipt was ignored and the
+    caller proceeded.
+  - `evaluated_at` is held to the 300 s skew against the instant the answer arrived, not the decision, so holding an
+    answer that was beyond the skew on arrival no longer brings it within.
+  - `received` and `applied` record `requestedAt`, and the current age is RFC 9111's `corrected_age_value` (`Age` plus
+    the response delay) plus the time since receipt. An answer with `Age: 50` under `max-age=60` whose request left
+    10 s before it arrived is now stale. The first-use limit of an irreversible action still reads `Age` alone, so a
+    limit of 0 stays reachable through a slow responder. A request recorded after its response is impossible.
+  - `Response` and `Applied` take keywords only: each holds two instants of one type.
 - **An irreversible action denies a first use of an answer whose `Age` exceeds the organisation's limit**
   (`passport_check_irreversible_reuse`): section 5.3 computes freshness "including `Age`", so an answer a cache
   served with `Age: 599` does not pass a limit of 0, while one with `Age: 0` or no `Age` does.
@@ -123,6 +144,9 @@
   - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
     `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
     `passport_receipt_type_unexpected`.
+- **Changed: dependency ranges.** `agent-evidence-verify` is admitted below 0.15 (0.16.0 required below 0.13, so it
+  refused verify 0.13.0) and `agent-evidence-vectors` below 0.41 (0.16.0 required below 0.40, so it refused vectors
+  0.40.0). The suite runs against vectors 0.40.0, which the package lock now holds.
 
 ## 0.16.0 (2026-12-01)
 

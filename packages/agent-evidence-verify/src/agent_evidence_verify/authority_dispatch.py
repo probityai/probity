@@ -39,7 +39,9 @@ delegation the decision names, the principal, the agent wallet and, when the dec
 grant, its identifier, controller, agent, actions (less the denied ones) and expiry. The result
 lists which record members are bound to signed values and which are not. :func:`compare` runs many
 records against one envelope set, refuses a signed message published twice (under one qHash or
-several) or named by two records, and reports every record on its own row; :func:`read_suite` adds
+several) or named by two records, and reports every record on its own row. :func:`read_envelopes`
+judges every envelope of the set, so an envelope that fails its checks fails the run whether or not
+a record names it, and the summary counts the envelopes checked and failed. :func:`read_suite` adds
 the checks of a published suite directory (``SHA256SUMS``, ``manifest.json``, ``trace.jsonl``).
 """
 
@@ -305,7 +307,7 @@ def decide(data: Any, payload: bytes, selected_limit: float | None = None) -> di
         raise RecordError("the record is not a JSON object")
     order = checks(selected_limit)
     contract = data.get("contractId")
-    state: dict[str, Any] = {}
+    state: dict[str, dict[str, Any]] = {}
 
     def shape() -> dict[str, Any]:
         if "shape" not in state:
@@ -368,7 +370,11 @@ def judge(record_path: Path, selected_limit: float | None = None) -> tuple[str, 
 
 @dataclass
 class Envelopes:
-    """A published set of portable proof envelopes, each checked once."""
+    """A published set of portable proof envelopes, each checked once.
+
+    ``failed`` counts the envelopes of the set that fail their own checks, and ``problems`` names
+    each of them, whether or not a record names it: a run over the set fails on any of them.
+    """
 
     by_qhash: dict[str, dict[str, Any]]
     verdicts: dict[str, dict[str, Any]]
@@ -377,6 +383,7 @@ class Envelopes:
     count: int
     problems: list[str]
     signed: dict[str, str] = field(default_factory=dict)
+    failed: int = 0
 
     @property
     def decisions(self) -> int:
@@ -402,11 +409,24 @@ def _signed_message(envelope: dict[str, Any], stated: str) -> str:
         return f"qHash:{stated}"
 
 
+def _statement(envelope: dict[str, Any], verdict: dict[str, Any]) -> Any:
+    """The JSON statement an envelope signs; a content that is not one fails ``verdict``."""
+    try:
+        return _json(envelope["data"]["content"].encode("utf-8"), "content")
+    except (KeyError, TypeError, AttributeError, RecordError) as exc:
+        verdict["errors"].append(f"data.content is not a JSON statement ({type(exc).__name__})")
+        verdict["valid"] = False
+        return None
+
+
 def read_envelopes(raw: bytes, signers: frozenset[str], name: str = "envelopes") -> Envelopes:
     """Parse and check every envelope; :class:`SuiteError` when the set itself cannot be read.
 
-    An envelope whose qHash, or whose signed message, another envelope of the set also carries is
-    marked repeated, and so is that other envelope.
+    Every envelope of the set is judged, whether or not a record names it: one without a qHash, or
+    one that fails a check of :func:`portable_proof.verify` or carries no JSON statement, is counted
+    in ``failed`` and named in ``problems``, so it fails any run over the set. An envelope whose
+    qHash, or whose signed message, another envelope of the set also carries is marked repeated,
+    and so is that other envelope.
     """
     try:
         value = parse_json(raw, max_bytes=MAX_SUITE_FILE_BYTES, max_depth=32, max_nodes=1 << 20)
@@ -419,23 +439,22 @@ def read_envelopes(raw: bytes, signers: frozenset[str], name: str = "envelopes")
     for index, envelope in enumerate(value):
         stated = envelope.get("qHash") if isinstance(envelope, dict) else None
         if not isinstance(stated, str):
+            out.failed += 1
             out.problems.append(f"{name}: envelope {index} has no qHash")
             continue
+        verdict = portable_proof.verify(envelope, signers)
+        content = _statement(envelope, verdict)
+        if not verdict["valid"]:
+            out.failed += 1
+            out.problems.append(f"{name}: envelope {index} ({stated}) fails its checks: "
+                                + "; ".join(verdict["errors"]))
         if stated in out.by_qhash:
             out.repeated.add(stated)
             continue
         out.by_qhash[stated] = envelope
         out.signed[stated] = signed = _signed_message(envelope, stated)
         holders.setdefault(signed, []).append(stated)
-        out.verdicts[stated] = portable_proof.verify(envelope, signers)
-        try:
-            data = envelope["data"]
-            out.contents[stated] = _json(data["content"].encode("utf-8"), "content")
-        except (KeyError, TypeError, AttributeError, RecordError) as exc:
-            out.contents[stated] = None
-            out.verdicts[stated]["errors"].append(
-                f"data.content is not a JSON statement ({type(exc).__name__})")
-            out.verdicts[stated]["valid"] = False
+        out.verdicts[stated], out.contents[stated] = verdict, content
     out.problems += [f"{name}: envelope {q} is published more than once" for q in sorted(out.repeated)]
     for qhashes in holders.values():
         if len(qhashes) > 1:
@@ -558,7 +577,8 @@ def _granted(grant: dict[str, Any]) -> object:
     A member that is not a list of strings is returned as it is, so it equals no scope.
     """
     allowed, denied = grant.get("allowedActions"), grant.get("deniedActions", [])
-    if not all(isinstance(v, list) and all(isinstance(a, str) for a in v) for v in (allowed, denied)):
+    if not (isinstance(allowed, list) and isinstance(denied, list)
+            and all(isinstance(a, str) for a in [*allowed, *denied])):
         return {"allowedActions": allowed, "deniedActions": denied}
     return sorted(set(allowed) - set(denied))
 
@@ -831,10 +851,15 @@ def read_suite(suite: Path, signers: frozenset[str], expect: int | None = None,
             continue
         if hashlib.sha256(raw).hexdigest() != listed[name]:
             problems.append(f"{name}: does not match its SHA256SUMS digest")
-    counts = {"records": len(rows), "agreeing": sum(r["agrees"] for r in rows),
-              "envelopes": envelopes.count if envelopes else 0,
-              "decisionEnvelopes": envelopes.decisions if envelopes else 0}
-    return {"suite": SUITE, "rows": rows, "problems": problems, "counts": counts}
+    return {"suite": SUITE, "rows": rows, "problems": problems, "counts": _counts(rows, envelopes)}
+
+
+def _counts(rows: list[dict[str, Any]], envelopes: Envelopes | None) -> dict[str, int]:
+    """The records read and agreeing, and the envelopes checked, failed and deciding authority."""
+    return {"records": len(rows), "agreeing": sum(r["agrees"] for r in rows),
+            "envelopes": envelopes.count if envelopes else 0,
+            "failedEnvelopes": envelopes.failed if envelopes else 0,
+            "decisionEnvelopes": envelopes.decisions if envelopes else 0}
 
 
 # --- command line --------------------------------------------------------------------------------
@@ -940,18 +965,17 @@ def main(argv: list[str] | None = None) -> int:
         if args.expect is not None and len(rows) != args.expect:
             problems.append(f"run: {len(rows)} records, expected {args.expect}")
         report = {"suite": SUITE, "rows": rows, "problems": problems,
-                  "counts": {"records": len(rows), "agreeing": sum(r["agrees"] for r in rows),
-                             "envelopes": envelopes.count if envelopes else 0,
-                             "decisionEnvelopes": envelopes.decisions if envelopes else 0}}
+                  "counts": _counts(rows, envelopes)}
     report["ok"] = (bool(report["rows"]) and not report["problems"]
+                    and report["counts"]["failedEnvelopes"] == 0
                     and all(row["agrees"] for row in report["rows"]))
     counts = report["counts"]
     verdict = "agrees" if comparing else "allowed"
     headline = (f"{counts['agreeing']} of {counts['records']} records "
                 f"{'agree' if comparing else 'allowed'}"
-                + (f"; {counts['envelopes']} envelopes, {counts['decisionEnvelopes']} of them "
-                   "authority decisions, signatures checked against the pinned signers"
-                   if comparing else ""))
+                + (f"; {counts['envelopes']} envelopes checked, {counts['failedEnvelopes']} failed, "
+                   f"against the pinned signers; {counts['decisionEnvelopes']} of the "
+                   f"{counts['envelopes']} are authority decisions" if comparing else ""))
     if args.json:
         print(json.dumps(report, sort_keys=True, indent=1))
     else:

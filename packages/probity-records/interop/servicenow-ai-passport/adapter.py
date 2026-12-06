@@ -13,17 +13,19 @@ the verifier parses (``passport_text`` as given, ``passport`` serialized), and i
 by the same caller rule. A responder case's ``state`` becomes the issuer's records; the suite marks it a test hook, and
 so is this translation.
 
-``translate`` turns a caller case's ``input`` into the ``Observation`` a passport-check/v1 receipt records, so every
+``translate`` turns a caller case's ``input`` into the ``Observation`` a passport-check/v2 receipt records, so every
 case the suite runs is a receipt the rule would have to accept or refuse:
 
 - ``received`` becomes the response as received: the status, the body bytes (``body`` serialized, ``body_text`` as
   given, nothing for a bare status), every ``Cache-Control`` and ``Age`` value. ``{"error": ...}`` is no response.
 - the clock is ``input.now``, or the answer's own ``evaluated_at`` where the case sets no clock (the suite then tests
   something other than time). A reused answer was received when it was evaluated; a fresh one when the caller decided.
+  The suite models no round trip, so each request is sent at the instant its answer is received.
 - ``cache_expired`` is an answer whose lifetime has passed: it is applied one second after its ``max-age`` (60 where
   the case names none) ends, as a reuse.
 - the held Passport's issuer, and the issuer whose responder answered, are the case's ``issuer`` members where it has
-  them, and the suite's issuer otherwise.
+  them, and the suite's issuer otherwise. The suite's ``previously_applied`` answer came from the same responder, so it
+  is recorded as the answering issuer's.
 - ``input.asked`` is what was asked; a case that names neither it nor a held Passport asked by identity.
 
 Every value the suite sends is a test input written by its authors, so this file reads it plainly.
@@ -108,7 +110,9 @@ def translate(inp: dict[str, Any]) -> Observation:
             body = json.dumps(received["body"]).encode("utf-8")
         else:
             body = b""
-        got = Response(received["status"], body, cache_control, age, min(evaluated, now) if reused else now)
+        at = min(evaluated, now) if reused else now
+        got = Response(status=received["status"], body=body, cache_control=cache_control, age=age, requested_at_us=at,
+                       received_at_us=at)
 
     applied = None
     previous = inp.get("previously_applied")
@@ -118,9 +122,11 @@ def translate(inp: dict[str, Any]) -> Observation:
         # same answer: received one second past a max-age of 60 (expired), or just now with an hour's lifetime.
         earlier = json.dumps(previous).encode("utf-8")
         if inp.get("previously_applied_expired"):
-            applied = Applied(earlier, (f"max-age={DEFAULT_MAX_AGE}",), (), now - (DEFAULT_MAX_AGE + 1) * 1_000_000)
+            cache, at = (f"max-age={DEFAULT_MAX_AGE}",), now - (DEFAULT_MAX_AGE + 1) * 1_000_000
         else:
-            applied = Applied(earlier, ("max-age=3600",), (), now)
+            cache, at = ("max-age=3600",), now
+        applied = Applied(issuer=answered_by, body=earlier, cache_control=cache, age=(), requested_at_us=at,
+                          received_at_us=at)
     return Observation(asked=asked, held=held, answered_by=answered_by, received=got, applied=applied,
                        decided_at_us=now, reused=reused, irreversible=bool(received.get("irreversible")))
 
@@ -137,7 +143,8 @@ def received_of(value: dict[str, Any], now: int) -> Response | Unanswered:
     else:
         body = b""
     headers = value.get("headers") or {}
-    return Response(value["status"], body, _values(headers, "cache-control"), _values(headers, "age"), now)
+    return Response(status=value["status"], body=body, cache_control=_values(headers, "cache-control"),
+                    age=_values(headers, "age"), requested_at_us=now, received_at_us=now)
 
 
 def anchors_of(msg: dict[str, Any]) -> ai_passport.Anchors:

@@ -122,6 +122,23 @@ SECOND_SUCCESS = [
                                       "basis": "target_response"}}]
 
 
+@pytest.mark.parametrize(("record", "why"), [
+    (b"[", "the supplied decision record is not read: "),
+    (b"[]", "the supplied decision record is not read: the decision record is a JSON list, not an object"),
+    (b'"R0"', "the supplied decision record is not read: the decision record is a JSON str, not an object"),
+], ids=["not-json", "a-list", "a-string"])
+def test_a_supplied_record_that_cannot_be_read_fails_the_baseline(record, why):
+    data = dr.compact(VECTORS["attachments"]["A0"])
+    without = dr.read(data, trust_policy=POLICY)
+    assert without["record_statements"]["status"] == dr.NOT_CHECKED
+    assert dr.verdict(without, "baseline") == ("accept", None)
+    report = dr.read(data, record=record, trust_policy=POLICY)
+    assert report["record"]["status"] == dr.FAILED
+    assert report["record_statements"]["status"] == dr.FAILED
+    assert report["record_statements"]["findings"][0].startswith(why), report["record_statements"]
+    assert dr.verdict(report, "baseline") == ("reject", "record_statements:failed")
+
+
 def test_an_approval_by_the_drafting_role_passes_the_baseline_and_fails_the_strict_profile():
     report = dr.read(_unsigned("A0", SELF_APPROVAL))
     assert dr.verdict(report, "baseline") == ("accept", None)

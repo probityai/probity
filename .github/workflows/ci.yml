@@ -101,9 +101,23 @@ jobs:
       # live in agent-evidence-vectors, so its gate runs here over this tree: a new type URI is
       # registered there first. probity-records 0.10.0 shipped predicate/v2/revocation-list unregistered
       # and the URI answered 404 until the vectors gate caught it.
+      # The checkout reads the vectors commit sibling-pins.toml pins, never its default-branch head:
+      # the gate also refuses a listed identifier no tree names, so a change to the vectors listings
+      # alone would turn every merge group here red on a change none of its pull requests made. The
+      # scheduled sibling-canary workflow tests vectors main with this gate and opens the pull request
+      # that moves the pin; a pull request that needs a newer listing moves the pin itself.
+      - name: every sibling checkout reads a pinned commit
+        run: uv run --frozen --only-group dev python scripts/sibling-pins.py lint
+      - name: the vectors pin is on vectors main or one of its own pull requests, never a fork's
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/sibling-pins.py reach vectors
+      - id: sibling-pins
+        run: python3 scripts/sibling-pins.py outputs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: probityai/agent-evidence-vectors
+          ref: ${{ steps.sibling-pins.outputs.vectors }}
           path: .vectors-site
           persist-credentials: false
       - name: every identifier this tree names has a page on the site that serves it
@@ -3746,6 +3760,45 @@ jobs:
         uses: probityai/.github/actions/version-pins@254c480fa2f8fe086de36fcee1b8d17df731b6b9 # main
         with:
           command: check
+
+  # Fail fast in the merge queue: the first job that fails in a batch run cancels the rest of the
+  # run, so a red group stops taking runners at once (a group that is going to be dropped
+  # otherwise runs every remaining job to the end). It is not a need of ci-ok, which would make
+  # the aggregator wait on it; it ends when ci-ok completes. A cancelled run is a failed group.
+  merge-group-fail-fast:
+    needs: [changes]
+    if: ${{ github.event_name == 'merge_group' }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 150
+    permissions:
+      actions: write
+      contents: read
+    steps:
+      - name: cancel this run when a job fails
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.run_id }}
+        run: |
+          set -u
+          for _ in $(seq 1 600); do
+            if jobs=$(gh api --paginate "repos/$REPO/actions/runs/$RUN_ID/jobs?filter=latest&per_page=100" \
+                --jq '.jobs[] | [.name, .status, (.conclusion // "")] | @tsv'); then
+              failed=$(printf '%s\n' "$jobs" | awk -F'\t' '$3 == "failure" || $3 == "timed_out" {print $1}')
+              if [ -n "$failed" ]; then
+                echo "failed: $failed"
+                gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/cancel"
+                exit 0
+              fi
+              if printf '%s\n' "$jobs" | awk -F'\t' '$1 == "ci-ok" && $2 == "completed" {found = 1} END {exit !found}'; then
+                echo "ci-ok completed with no failed job"
+                exit 0
+              fi
+            else
+              echo "could not read the run's jobs; trying again"
+            fi
+            sleep 15
+          done
 
   ci-ok:
     if: ${{ (github.event_name != 'pull_request' || startsWith(github.head_ref, 'merge-train/')) && (always()) }}

@@ -6,7 +6,7 @@ in this order, whether the Passport itself holds (``signature``, ``members``, ``
 the party in front of it (``bindings``), and whether its subject still stands (``parent``, ``status``, ``revocation``).
 ``verify`` returns the outcome the specification names (``accept``, ``reject``, ``deny`` or ``refetch``) and the step
 that decided it. The revocation step is ``passport_check.decide``, the caller rule of Revocation Check v1, so a
-verifier and a gateway that records a passport-check/v1 receipt apply one rule.
+verifier and a gateway that records a passport-check/v2 receipt apply one rule.
 
 One owner per fact:
 
