@@ -1984,11 +1984,11 @@ HAND_MUTANTS: dict[str, tuple[str, str, str]] = {
 #: Hand mutants no test can kill, each with why: the text in the harness, its replacement and the reason.
 EQUIVALENT_HAND_MUTANTS: dict[str, tuple[str, str, str]] = {
     "launcher-type-check-off": ("type(FN) is FUNCTION and ", "",
-                                "an object that is no function has no __code__, so the code check raises in the launcher, "
-                                "which then ends with no last line, and every witness of the run is red"),
+                                ("an object that is no function has no __code__, so the code check raises in the launcher, "
+                                 "which then ends with no last line, and every witness of the run is red")),
     "launcher-closure-check-off": ("FN.__closure__ is None and ", "",
-                                   "a function with a closure is a nested def, whose code object is never the one of the "
-                                   "top-level def at the line the static check read, so the code check refuses it first"),
+                                   ("a function with a closure is a nested def, whose code object is never the one of the "
+                                    "top-level def at the line the static check read, so the code check refuses it first")),
     "launcher-defaults-check-off": ("FN.__defaults__ is None and FN.__kwdefaults__ is None", "True",
                                     "a witness takes no parameter (_witness_live), so a default value is never read"),
 }

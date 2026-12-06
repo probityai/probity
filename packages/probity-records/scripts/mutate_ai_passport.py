@@ -1209,7 +1209,7 @@ def load_registry(root: Path) -> tuple[list[dict[str, Any]], str | None]:
         return [], "two entries share one identity"
     witnesses = [e["witness"] for e in entries]
     if len(set(witnesses)) != len(witnesses):
-        twice = sorted(name for name in set(witnesses) if witnesses.count(name) > 1)[0]
+        twice = min(name for name in set(witnesses) if witnesses.count(name) > 1)
         return [], f"the witness {twice} is named by more than one entry: each entry has its own"
     return entries, None
 
