@@ -22,9 +22,17 @@
     nothing about a proof, so a held write, a second writer whose clock runs ahead or a wall-clock step back never
     refuses an honest record. `duplicate_proofs` reads no clock: each spend occupies its own window plus
     `REPLAY_GRACE`, read from the signed `iat`, and a record is a replay when the earliest earlier spend of the same
-    key whose window meets its own names another permit, on any reason or decision path. The memory finds every
+    proof (key, method and `iat`) names another permit, or, for a proof never spent before, when the earliest earlier
+    spend of the same key whose window meets its own does, on any reason or decision path. The memory finds every
     second spend of one proof by itself; the window audits each record. `*_proof_use_time_invalid` is no longer
-    emitted. The one residual: a record in the earlier DPoP form `{iat, jkt, jti, method}` carries no `checked` and
+    emitted. Two bounds are named: a short-lived signature checked after its own `expires` is not refused offline (the
+    record carries no `expires`), and a nonce or `jti` reused with a new `iat` whose window meets the first is reported
+    as a replay. A spend whose `permitId` is neither text nor null is `dpop_proof_permit_invalid` or
+    `httpsig_proof_permit_invalid` (new codes): the two readers compare no other JSON type alike. The auditor's skew
+    (`Trust.possession_skew_seconds`, TypeScript `possessionSkewSeconds`) is a whole number of seconds from 0 to
+    2**53 - 1 at every entry (`possession.skew_problem`, TypeScript `skewProblem`); a negative skew, which would invert
+    every window and blind the memory, a boolean, a fraction or a larger number is `TypeError`, and the TypeScript
+    `verifyJournal` now refuses such a trust document before it reads a line. The one residual: a record in the earlier DPoP form `{iat, jkt, jti, method}` carries no `checked` and
     keeps the rule `|iat - at| <= skew`, so an honest record of that form held more than the skew is still refused;
     a later release retires the form.
   - Every possession record names its `binding` (`BINDING_PROFILES`) and a DPoP or signature record its `freshness`;
