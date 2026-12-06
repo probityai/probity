@@ -6,7 +6,7 @@
 import { createHash, createHmac, createPublicKey, timingSafeEqual, verify as cryptoVerify, type KeyObject } from "node:crypto";
 import { CanonicalIdentity, IdentityStringError, Ref } from "./identity.ts";
 import { type InnerList, type Item, type Member, SFError, parseDictionary, serializeInnerList } from "./sf.ts";
-import { MICROS, IdentityDigestError, actChainDigest, asciiLower, cnfProblem, decimal, exactInt, floorDiv, hasPrivateMember, isFloat, jwkThumbprint, publicJwk, strictB64url, tokenSegmentJson, ts, unb64, valueKey } from "./verify.ts";
+import { MICROS, IdentityDigestError, actChainDigest, asciiLower, cnfProblem, decimal, exactInt, exactNumber, floorDiv, hasPrivateMember, isFloat, jwkThumbprint, publicJwk, strictB64url, tokenSegmentJson, ts, unb64, valueKey } from "./verify.ts";
 import { CertificateRefused, certificateFacts, spkiKey } from "./x509.ts";
 
 type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
@@ -305,7 +305,7 @@ function nonceTag(key: Buffer, server: string, replica: string, issued: string):
 /** ReplicaNonce.issue: a fresh nonce issued at `now` (whole seconds) under keys[0]. */
 export function issueNonce(n: ReplicaNonce, now: number): string {
   if (!Number.isInteger(now) || now < 0 || now > 999999999999) throw new TypeError("now is a whole number of seconds");
-  const issued = String(now);
+  const issued = now.toString(10);  // the issuer's own whole second, an integer checked above
   return `${n.server}.${n.replica}.${issued}.${b64u(nonceTag(n.keys[0], n.server, n.replica, issued))}`;
 }
 
@@ -481,12 +481,12 @@ export function checkDpop(proof: J, method: string, url: string, at: string, exp
   try {
     claims = segmentJson(parts[1]);
   } catch (e) { return [null, e instanceof Duplicate ? "dpop_duplicate_member" : "dpop_malformed"]; }
-  const now = floorDiv(ts(at), MICROS), checked = Number(now);  // whole seconds, by floor: the time an offline reader judges
+  const now = floorDiv(ts(at), MICROS), checked = exactNumber(now);  // whole seconds, by floor: the time an offline reader judges
   const refused = dpopClaims(claims, method, url, now, DEFAULT_SKEW, accessToken, content, nonce, admit);
   if (refused) return [null, refused];
   const binding = claims.ans_content_digest === undefined || claims.ans_content_digest === null ? "dpop" : "dpop-content-digest";
   if (nonce === null) return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: claims.iat + DEFAULT_SKEW + REPLAY_GRACE, checked, nonceIssued: null, binding, freshness: "clock" }, "ok"];
-  const issued = Number(claims.nonce.split(".")[2]);  // at most twelve ASCII digits, checked by replicaNonceProblem
+  const issued = decimal(claims.nonce.split(".")[2]);  // at most twelve ASCII digits, checked by replicaNonceProblem
   return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: Math.min(claims.iat + DEFAULT_SKEW, issued + nonce.lifeS) + REPLAY_GRACE, checked, nonceIssued: issued, binding, freshness: "server-nonce" }, "ok"];
 }
 
@@ -727,7 +727,7 @@ function popNonceProblem(value: string, nonce: ReplicaNonce | null, now: bigint)
   if (!CLIENT_PART.test(client)) return [null, "possession_nonce_malformed"];
   const problem = replicaNonceProblem(nonce, server, now);
   if (problem) return [null, problem];
-  return [Number(server.split(".")[2]), null];
+  return [decimal(server.split(".")[2]), null];  // ReplicaNonce.issued_at: at most twelve digits, checked above
 }
 
 /** possession.check_message_signature: the verified pop signature and "ok", or null and the refusal code, the checks
@@ -783,7 +783,7 @@ export function checkMessageSignature(headers: [string, string][], method: strin
   if (nonceProblem) return [null, nonceProblem];
   if (!admit.has("httpsig-content-digest")) return [null, "possession_binding_not_admitted"];
   const last = issued === null || nonce === null ? p.expires : Math.min(p.expires, issued + nonce.lifeS);
-  return [{ method: "httpsig", jkt: cnf.jkt, jti: p.nonce, iat: p.created, replayExp: last + REPLAY_GRACE, checked: Number(now), nonceIssued: issued, binding: "httpsig-content-digest", freshness: nonce === null ? "clock" : "server-nonce" }, "ok"];
+  return [{ method: "httpsig", jkt: cnf.jkt, jti: p.nonce, iat: p.created, replayExp: last + REPLAY_GRACE, checked: exactNumber(now), nonceIssued: issued, binding: "httpsig-content-digest", freshness: nonce === null ? "clock" : "server-nonce" }, "ok"];
 }
 
 // --- the request --------------------------------------------------------------------------------------------------

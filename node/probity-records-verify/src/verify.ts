@@ -265,6 +265,12 @@ export function ts(text: J): bigint {
 export function asciiLower(text: string): string { return text.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32)); }
 /** Floor of a / b for b > 0 (bigint division truncates toward zero). */
 export function floorDiv(a: bigint, b: bigint): bigint { const q = a / b; return a % b < 0n ? q - 1n : q; }
+/** A bigint these readers computed (a whole second of the verifier's own clock, never received text) as a number;
+ *  RangeError beyond 2**53 - 1 either side of zero, where a number would no longer hold it exactly. */
+export function exactNumber(n: bigint): number {
+  if (n > BigInt(MAX_EXACT_INT) || n < -BigInt(MAX_EXACT_INT)) throw new RangeError("not an exact number");
+  return Number(n);
+}
 /** An instant as a double, for the older record readers that subtract and sort instants; exact within about 285 years
  *  of 1970. The request readers compare the bigint. */
 export function microsNumber(text: J): number { const us = ts(text); return Number(us); }
