@@ -64,7 +64,7 @@ from .core import (
 from .grants import micros
 from .identity import b64url, has_private_member, jwk_thumbprint, unb64url
 from .identity import public_jwk as jwk_bytes
-from .server_nonce import ReplicaNonce
+from .server_nonce import MAX_NONCE_LIFE_S, ReplicaNonce
 
 CNF_METHODS = ("jkt", "x5t#S256")
 DPOP_TYP = "dpop+jwt"
@@ -77,6 +77,29 @@ REPLAY_GRACE = 5
 _HEADER_MEMBERS = {"typ", "alg", "jwk", "x5c"}
 _JWK_MEMBERS = {"ES256": ("crv", "kty", "x", "y"), "EdDSA": ("crv", "kty", "x")}
 _JWK_CURVE = {"ES256": ("EC", "P-256"), "EdDSA": ("OKP", "Ed25519")}
+
+
+# ---------- binding profiles ----------
+
+#: Each binding profile a possession record can name, and the proof method that carries it (None: no record).
+BINDING_PROFILES: Final = {"dpop-content-digest": "dpop", "httpsig-content-digest": "httpsig", "mtls": "mtls",
+                           "dpop": "dpop", "bearer": None}
+#: The profiles that bind the request's arguments: a content digest the holder signed, or the TLS channel.
+ARGUMENTS_BOUND: Final = frozenset({"dpop-content-digest", "httpsig-content-digest", "mtls"})
+#: How a proof was made fresh: a server nonce this replica issued, or only the verifier's clock.
+FRESHNESS: Final = ("server-nonce", "clock")
+#: The printed label of each binding profile, word for word.
+BINDING_LABELS: Final = {
+    "dpop-content-digest": "holder-bound, arguments bound (DPoP and the content digest claim)",
+    "httpsig-content-digest": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530)",
+    "mtls": "holder-bound, arguments bound to the TLS channel (mutual TLS, RFC 8705); not bound past the TLS terminator",
+    "dpop": "holder-bound, arguments not bound",
+    "bearer": "not holder-bound",
+}
+FRESHNESS_LABELS: Final = {"server-nonce": f"fresh by server nonce, at most {MAX_NONCE_LIFE_S} s",
+                           "clock": "no freshness challenge"}
+#: The label of a record written before records named their profile: read, never counted as arguments bound.
+UNRECORDED_LABEL: Final = "holder-bound, binding not recorded"
 
 
 # ---------- confirmation (cnf) ----------
@@ -143,6 +166,8 @@ class DpopProof:
     iat: int
     replay_exp: int
     nonce_issued: int | None = None
+    binding: str = "dpop-content-digest"
+    freshness: str = "clock"
 
 
 def _segment_json(segment: str) -> Any:
@@ -309,7 +334,7 @@ def _int_claim(value: Any) -> bool:
 
 
 def _claims_problem(p: Any, method: str, url: str, now: int, skew: int, access_token: str | None,
-                    content: bytes, require_content_binding: bool, nonce: ReplicaNonce | None = None) -> str | None:
+                    content: bytes, admit: frozenset[str], nonce: ReplicaNonce | None = None) -> str | None:
     if not isinstance(p, dict):
         return "dpop_malformed"
     if p.get("htm") != method:
@@ -340,15 +365,15 @@ def _claims_problem(p: Any, method: str, url: str, now: int, skew: int, access_t
         if problem:
             return problem
     digest = p.get(CONTENT_DIGEST_CLAIM)
-    if digest is None:
-        return "dpop_content_unbound" if require_content_binding else None
+    if digest is None:  # plain DPoP: holder-bound, arguments not bound
+        return None if "dpop" in admit else "dpop_content_unbound"
     if not same_text(digest, b64url(hashlib.sha256(content).digest())):
         return "dpop_content_mismatch"
-    return None
+    return None if "dpop-content-digest" in admit else "possession_binding_not_admitted"
 
 
 def check_dpop(proof: str, method: str, url: str, at: str, *, expected_jkt: str, access_token: str | None,
-               content: bytes = b"", skew: int = DEFAULT_SKEW, require_content_binding: bool = True,
+               content: bytes = b"", skew: int = DEFAULT_SKEW, admit: frozenset[str] = ARGUMENTS_BOUND,
                nonce: ReplicaNonce | None = None) -> tuple[DpopProof | None, str]:
     """Every RFC 9449 section 4.3 check of one proof that needs no memory of earlier proofs.
 
@@ -357,7 +382,10 @@ def check_dpop(proof: str, method: str, url: str, at: str, *, expected_jkt: str,
     never from the proof. With a ``nonce`` checker the proof's ``nonce`` claim must be a server nonce this replica
     issued within its life (section 4.3 item 10, ``ReplicaNonce.problem``), and the proof is remembered only until
     that life ends; without one a ``nonce`` claim is not read, because the server provided none. The configuration
-    decides which, never the request. Returns the proof or the refusal code."""
+    decides which, never the request. ``admit`` is the binding profiles the caller accepts: a proof with no content
+    digest claim is plain ``dpop`` (``dpop_content_unbound`` unless admitted), one with the claim is
+    ``dpop-content-digest`` (``possession_binding_not_admitted`` unless admitted). Returns the proof or the refusal
+    code; the proof names its ``binding`` and its ``freshness``."""
     if not isinstance(proof, str) or not proof.isascii():  # a request header is ASCII; the signing input is built from it
         return None, "dpop_malformed"
     if len(proof) > MAX_PROOF_BYTES:
@@ -380,16 +408,17 @@ def check_dpop(proof: str, method: str, url: str, at: str, *, expected_jkt: str,
     except ValueError as exc:
         return None, _segment_refusal(exc)
     now = micros(at) // 1_000_000  # whole seconds, by floor
-    problem = _claims_problem(claims, method, url, now, skew, access_token, content, require_content_binding, nonce)
+    problem = _claims_problem(claims, method, url, now, skew, access_token, content, admit, nonce)
     if problem:
         return None, problem
+    binding = "dpop" if claims.get(CONTENT_DIGEST_CLAIM) is None else "dpop-content-digest"
     if nonce is None:
         return DpopProof(jkt=expected_jkt, jti=claims["jti"], iat=claims["iat"],
-                         replay_exp=claims["iat"] + skew + REPLAY_GRACE), "ok"
+                         replay_exp=claims["iat"] + skew + REPLAY_GRACE, binding=binding), "ok"
     issued = nonce.issued_at(claims["nonce"])
     return DpopProof(jkt=expected_jkt, jti=claims["jti"], iat=claims["iat"],
                      replay_exp=min(claims["iat"] + skew, issued + nonce.life_s) + REPLAY_GRACE,
-                     nonce_issued=issued), "ok"
+                     nonce_issued=issued, binding=binding, freshness="server-nonce"), "ok"
 
 
 def sign_dpop(key: Any, method: str, url: str, *, iat: int, jti: str, access_token: str | None = None,
@@ -475,6 +504,8 @@ class MessageSignatureProof:
     iat: int
     replay_exp: int
     nonce_issued: int | None = None
+    binding: str = "httpsig-content-digest"
+    freshness: str = "clock"
 
 
 def carries_message_signature(headers: httpsig.Headers | None) -> bool:
@@ -548,7 +579,8 @@ def _pop_nonce_problem(value: str, nonce: ReplicaNonce | None, now: int) -> tupl
 
 def check_message_signature(headers: httpsig.Headers, *, method: str, target_uri: str, body: bytes | None,
                             cnf: Mapping[str, str], jwk: Any, at: str, nonce: ReplicaNonce | None = None,
-                            access_token: str | None = None) -> tuple[MessageSignatureProof | None, str]:
+                            access_token: str | None = None,
+                            admit: frozenset[str] = ARGUMENTS_BOUND) -> tuple[MessageSignatureProof | None, str]:
     """Every check of one ``pop`` RFC 9421 message signature that needs no memory of earlier signatures.
 
     ``method``, ``target_uri`` and ``body`` are the request the verifier received (its own external URL, never one built
@@ -565,7 +597,8 @@ def check_message_signature(headers: httpsig.Headers, *, method: str, target_uri
     ``httpsig_header_invalid``, ``httpsig_alg_key_mismatch``, ``httpsig_key_not_confirmed``,
     ``httpsig_content_digest_invalid``, ``httpsig_content_mismatch``, ``httpsig_signature_unverified``,
     ``httpsig_token_mismatch``, ``httpsig_lifetime_too_long``, ``httpsig_not_yet_valid``, ``httpsig_expired``, then
-    the ``possession_nonce_*`` codes. Returns the proof or the refusal code."""
+    the ``possession_nonce_*`` codes, then ``possession_binding_not_admitted`` when ``admit`` leaves out
+    ``httpsig-content-digest``. Returns the proof or the refusal code."""
     if not isinstance(cnf, Mapping) or not isinstance(cnf.get("jkt"), str):
         return None, "cnf_invalid"
     fields, problem = _pop_fields(headers)
@@ -622,9 +655,11 @@ def check_message_signature(headers: httpsig.Headers, *, method: str, target_uri
     issued, problem = _pop_nonce_problem(params["nonce"], nonce, now)
     if problem:
         return None, problem
+    if "httpsig-content-digest" not in admit:
+        return None, "possession_binding_not_admitted"
     last = expires if issued is None or nonce is None else min(expires, issued + nonce.life_s)
     return MessageSignatureProof(jkt=cnf["jkt"], jti=params["nonce"], iat=created, replay_exp=last + REPLAY_GRACE,
-                                 nonce_issued=issued), "ok"
+                                 nonce_issued=issued, freshness="clock" if nonce is None else "server-nonce"), "ok"
 
 
 def sign_message_signature(key: Any, *, method: str, target_uri: str, body: bytes | None, authorization: str,
@@ -661,11 +696,12 @@ class CertificateProof:
     """A client certificate the TLS endpoint authenticated that has the confirmed thumbprint and is valid."""
 
     x5t: str
+    binding: str = "mtls"
 
 
 def check_possession(cnf: Mapping[str, str], *, method: str, url: str, at: str, access_token: str | None,
                      dpop: str | None = None, client_certificate: bytes | None = None, content: bytes = b"",
-                     skew: int = DEFAULT_SKEW, require_content_binding: bool = True,
+                     skew: int = DEFAULT_SKEW, admit: frozenset[str] = ARGUMENTS_BOUND,
                      nonce: ReplicaNonce | None = None, signature_headers: httpsig.Headers | None = None,
                      signature_jwk: Mapping[str, Any] | None = None,
                      ) -> tuple[DpopProof | MessageSignatureProof | CertificateProof | None, str]:
@@ -676,7 +712,9 @@ def check_possession(cnf: Mapping[str, str], *, method: str, url: str, at: str, 
     request's header lines, checked with the holder's public ``signature_jwk``), exactly one of them: a request that
     carries both is ``possession_proof_ambiguous``. It ignores any client certificate; an ``x5t#S256`` needs the
     certificate and ignores any DPoP header or signature, so a proof by the other method never stands in. ``nonce`` is
-    the server nonce checker either proof is held to. Returns the proof or the refusal code."""
+    the server nonce checker either proof is held to, and ``admit`` the binding profiles the caller accepts (a
+    proof of a profile left out is ``possession_binding_not_admitted``, plain DPoP ``dpop_content_unbound``). Returns
+    the proof or the refusal code."""
     problem = cnf_problem(cnf)
     if problem:
         return None, problem
@@ -687,12 +725,15 @@ def check_possession(cnf: Mapping[str, str], *, method: str, url: str, at: str, 
         if signed:
             assert signature_headers is not None  # carries_message_signature is False for None
             return check_message_signature(signature_headers, method=method, target_uri=url, body=content, cnf=cnf,
-                                           jwk=signature_jwk, at=at, nonce=nonce, access_token=access_token)
+                                           jwk=signature_jwk, at=at, nonce=nonce, access_token=access_token,
+                                           admit=admit)
         if dpop is None:
             return None, "dpop_proof_missing"
         return check_dpop(dpop, method, url, at, expected_jkt=cnf["jkt"], access_token=access_token,
-                          content=content, skew=skew, require_content_binding=require_content_binding, nonce=nonce)
+                          content=content, skew=skew, admit=admit, nonce=nonce)
     reason = check_client_certificate(client_certificate, cnf["x5t#S256"], at)
+    if reason == "ok" and "mtls" not in admit:
+        reason = "possession_binding_not_admitted"
     return (CertificateProof(cnf["x5t#S256"]), "ok") if reason == "ok" else (None, reason)
 
 
@@ -707,16 +748,20 @@ def proof_key(jkt: str, jti: str) -> str:
 
 def possession_record(proof: DpopProof | MessageSignatureProof | CertificateProof) -> dict[str, Any]:
     """What a tool-call record's grant evidence carries as ``possession`` for a verified proof. A ``pop`` signature's
-    record names its ``nonce`` as ``jti`` and its ``created`` as ``iat``."""
-    if isinstance(proof, DpopProof):
-        return {"iat": proof.iat, "jkt": proof.jkt, "jti": proof.jti, "method": "dpop"}
-    if isinstance(proof, MessageSignatureProof):
-        return {"iat": proof.iat, "jkt": proof.jkt, "jti": proof.jti, "method": "httpsig"}
-    return {"method": "mtls", "x5t#S256": proof.x5t}
+    record names its ``nonce`` as ``jti`` and its ``created`` as ``iat``. Every record names its ``binding`` profile,
+    and a DPoP or signature record its ``freshness``."""
+    if isinstance(proof, DpopProof | MessageSignatureProof):
+        return {"binding": proof.binding, "freshness": proof.freshness, "iat": proof.iat, "jkt": proof.jkt,
+                "jti": proof.jti, "method": "dpop" if isinstance(proof, DpopProof) else "httpsig"}
+    return {"binding": proof.binding, "method": "mtls", "x5t#S256": proof.x5t}
 
 
-_RECORD_MEMBERS = {"dpop": {"iat", "jkt", "jti", "method"}, "httpsig": {"iat", "jkt", "jti", "method"},
-                   "mtls": {"method", "x5t#S256"}}
+#: The members of each method's record, then those a record written before records named their profile carries
+#: (read, labelled "binding not recorded"); an httpsig record has no earlier form.
+_RECORD_MEMBERS = {"dpop": {"binding", "freshness", "iat", "jkt", "jti", "method"},
+                   "httpsig": {"binding", "freshness", "iat", "jkt", "jti", "method"},
+                   "mtls": {"binding", "method", "x5t#S256"}}
+_UNRECORDED_MEMBERS = {"dpop": {"iat", "jkt", "jti", "method"}, "mtls": {"method", "x5t#S256"}}
 #: The methods whose record names a single-use proof by a ``jkt`` key, and how long after its ``iat`` each is live
 #: offline: a DPoP proof within the auditor's skew, a ``pop`` signature within its longest lifetime.
 SPENT_METHODS: Final = ("dpop", "httpsig")
@@ -728,15 +773,37 @@ def possession_record_problem(record: Any, cnf: Any) -> str | None:
             or record["method"] not in _RECORD_MEMBERS:  # a list or object method is unhashable: refuse, never raise
         return "possession_record_malformed"
     method = record["method"]
-    if set(record) != _RECORD_MEMBERS[method]:
+    if set(record) != _RECORD_MEMBERS[method] and set(record) != _UNRECORDED_MEMBERS.get(method):
         return "possession_record_malformed"
     if method in SPENT_METHODS and (not _int_claim(record["iat"]) or not _jti_ok(record["jti"])):
+        return "possession_record_malformed"
+    if "binding" in record and (not isinstance(record["binding"], str)
+                                or BINDING_PROFILES.get(record["binding"]) != method):
+        return "possession_binding_invalid"
+    if "freshness" in record and record["freshness"] not in FRESHNESS:
         return "possession_record_malformed"
     member, value = ("jkt", record["jkt"]) if method in SPENT_METHODS else ("x5t#S256", record["x5t#S256"])
     if not isinstance(cnf, dict) or member not in cnf or not isinstance(value, str) \
             or not same_text(value, cnf[member]):
         return "possession_not_the_grant_key"
     return None
+
+
+def possession_label(record: Any) -> str:
+    """The printed label of a possession record: its binding profile's label, then its freshness label. None (no
+    record) is ``not holder-bound``; a record written before records named their profile is ``holder-bound, binding not
+    recorded`` and never counts as arguments bound. A record no reader admits (``possession_record_problem`` short of
+    the key comparison) is ValueError. A record proves which profile the presenter used, never by itself that the
+    arguments were bound: that is proved where the body exists."""
+    if record is None:
+        return BINDING_LABELS["bearer"]
+    if possession_record_problem(record, {"jkt": record.get("jkt"), "x5t#S256": record.get("x5t#S256")}
+                                 if isinstance(record, dict) else None) is not None:
+        raise ValueError("possession_record_malformed")
+    if "binding" not in record:
+        return UNRECORDED_LABEL
+    label = BINDING_LABELS[record["binding"]]
+    return f"{label}; {FRESHNESS_LABELS[record['freshness']]}" if "freshness" in record else label
 
 
 def _spent_proof(body: Mapping[str, Any]) -> tuple[str, str, int, Any] | None:

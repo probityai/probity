@@ -71,7 +71,8 @@ def test_a_signed_request_is_accepted_and_names_its_single_use_key() -> None:
                                           access_token=TOKEN)
     assert code == "ok" and proof == MessageSignatureProof(CNF["jkt"], "pop-client-0001", NOW - 2, NOW + 8 + 5)
     record = possession_record(proof)
-    assert record == {"iat": NOW - 2, "jkt": CNF["jkt"], "jti": "pop-client-0001", "method": "httpsig"}
+    assert record == {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW - 2, "jkt": CNF["jkt"],
+                      "jti": "pop-client-0001", "method": "httpsig"}
     assert possession_record_problem(record, CNF) is None
     assert check(signed(key=EC_HOLDER), jwk=public_jwk(EC_HOLDER), cnf=cnf_for_jwk(public_jwk(EC_HOLDER))) == "ok"
 
@@ -225,7 +226,8 @@ def test_a_replayed_signature_is_found_offline_by_duplicate_proofs() -> None:
 
 
 def test_a_signature_record_is_exactly_its_members() -> None:
-    record = {"iat": NOW, "jkt": CNF["jkt"], "jti": "pop-client-0001", "method": "httpsig"}
+    record = {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW, "jkt": CNF["jkt"],
+              "jti": "pop-client-0001", "method": "httpsig"}
     assert possession_record_problem({**record, "x5t#S256": "x"}, CNF) == "possession_record_malformed"
     assert possession_record_problem({**record, "jti": "j" * 129}, CNF) == "possession_record_malformed"
     assert possession_record_problem({**record, "jkt": "A" * 43}, CNF) == "possession_not_the_grant_key"

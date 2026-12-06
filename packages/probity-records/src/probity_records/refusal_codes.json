@@ -3441,6 +3441,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/policy_quorum_undefined"
   },
   {
+   "code": "possession_binding_invalid",
+   "check": "possession.proof",
+   "meaning": "the possession record names a binding profile its method cannot carry",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_binding_invalid"
+  },
+  {
+   "code": "possession_binding_not_admitted",
+   "check": "possession.proof",
+   "meaning": "the proof's binding profile is not one the verifier admits",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_binding_not_admitted"
+  },
+  {
    "code": "possession_iat_outside_skew",
    "check": "authority.record",
    "meaning": "the DPoP proof's iat, or the pop message signature's created, is further from the record's own time than the possession skew the auditor pinned",

@@ -437,6 +437,8 @@ def httpsig_use(jti: str, holder: Signer = SUB, *, ago: int = 0, drop: str | Non
         "jkt": cnf_for_signer(holder)["jkt"],
         "jti": jti,
         "method": "httpsig",
+        "binding": "httpsig-content-digest",
+        "freshness": "clock",
     }
     if drop is not None:
         del record[drop]
@@ -3396,6 +3398,43 @@ def main(out: Path) -> None:
                 "a DPoP proof's jti used again as a pop signature's nonce by the same key: one single-use key, a replay",
                 lambda d: grant_case(
                     d, chain(), [usd, eur], possession=[dpop_use("proof-1"), httpsig_use("proof-1")]
+                ),
+            ),
+            (
+                "GV37",
+                "an allow whose DPoP possession record names its binding profile and freshness: held",
+                lambda d: grant_case(
+                    d, chain(), [usd],
+                    possession=[{**dpop_use("proof-1"), "binding": "dpop-content-digest", "freshness": "server-nonce"}],
+                ),
+            ),
+            (
+                "GV38",
+                "a DPoP possession record naming its binding but not its freshness",
+                lambda d: grant_case(d, chain(), [usd], possession=[{**dpop_use("proof-1"), "binding": "dpop"}]),
+            ),
+            (
+                "GV39",
+                "a DPoP possession record naming the mtls binding, which a DPoP proof cannot carry",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "binding": "mtls", "freshness": "clock"}]
+                ),
+            ),
+            (
+                "GV40",
+                "a pop signature possession record with no binding: an httpsig record has no earlier form, so it is refused",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001", drop="binding")]),
+            ),
+            (
+                "GV41",
+                "an mTLS possession record naming the mtls binding: held",
+                lambda d: grant_case(d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "mtls"}]),
+            ),
+            (
+                "GV42",
+                "a DPoP possession record naming a freshness no reader knows",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "binding": "dpop", "freshness": "soon"}]
                 ),
             ),
         ],

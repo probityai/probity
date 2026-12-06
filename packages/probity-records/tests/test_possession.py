@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from cryptography.x509.oid import NameOID
+
 from probity_records import Signer, issue_grant, raw_public
 from probity_records.core import canonical
 from probity_records.grants import GRANT_DOMAIN, verify_chain
@@ -212,7 +213,7 @@ def test_the_rfc_9449_resource_request_example_verifies() -> None:
     kw = {
         "expected_jkt": "0ZcOCORZNYy-DWpqq30jZyJGHTN0d2HglBV3uiguA4I",
         "access_token": "Kz~8mXK1EalYznwH-LC-1fBAo.4Ljp~zsPE_NeO.gxU",
-        "require_content_binding": False,
+        "admit": frozenset({"dpop"}),
     }
     result, reason = check_dpop(
         RFC9449_FIGURE_13,
@@ -243,6 +244,8 @@ def test_a_dpop_proof_by_the_confirmed_key_verifies() -> None:
     result, reason = present(dpop=proof())
     assert reason == "ok" and isinstance(result, DpopProof), reason
     assert possession_record(result) == {
+        "binding": "dpop-content-digest",
+        "freshness": "clock",
         "iat": NOW,
         "jkt": DPOP_CNF["jkt"],
         "jti": "j-1",
@@ -284,6 +287,7 @@ def test_a_client_certificate_with_the_confirmed_thumbprint_verifies_over_mtls()
     result, reason = present(MTLS_CNF, cert=CERT, token=MTLS_TOKEN)
     assert reason == "ok" and result == CertificateProof(MTLS_CNF["x5t#S256"])
     assert possession_record(result) == {
+        "binding": "mtls",
         "method": "mtls",
         "x5t#S256": MTLS_CNF["x5t#S256"],
     }

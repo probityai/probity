@@ -1135,21 +1135,46 @@ export interface RevocationsDoc { rootKeyIds: string[]; lists: J[] }
 export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
 
 // The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms.
-const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], httpsig: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
+const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["binding", "freshness", "iat", "jkt", "jti", "method"], httpsig: ["binding", "freshness", "iat", "jkt", "jti", "method"], mtls: ["binding", "method", "x5t#S256"] };
+// A record written before records named their profile: read, labelled "binding not recorded"; httpsig has no such form.
+const UNRECORDED_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
+/** possession.BINDING_PROFILES, FRESHNESS and the printed labels, word for word. */
+export const BINDING_PROFILES: Record<string, string | null> = { "dpop-content-digest": "dpop", "httpsig-content-digest": "httpsig", mtls: "mtls", dpop: "dpop", bearer: null };
+const FRESHNESS = ["server-nonce", "clock"];
+export const BINDING_LABELS: Record<string, string> = {
+  "dpop-content-digest": "holder-bound, arguments bound (DPoP and the content digest claim)",
+  "httpsig-content-digest": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530)",
+  mtls: "holder-bound, arguments bound to the TLS channel (mutual TLS, RFC 8705); not bound past the TLS terminator",
+  dpop: "holder-bound, arguments not bound",
+  bearer: "not holder-bound",
+};
+const FRESHNESS_LABELS: Record<string, string> = { "server-nonce": "fresh by server nonce, at most 15 s", clock: "no freshness challenge" };
 // possession.SPENT_METHODS: a record of a single-use proof by a jkt key; possession.POP_MAX_LIFETIME.
 const SPENT_METHODS = ["dpop", "httpsig"], POP_MAX_LIFETIME = 15;
 const MAX_JTI_BYTES = 128, DEFAULT_SKEW = 120, REPLAY_GRACE = 5;
 /** possession.possession_record_problem. */
 export function possessionRecordProblem(record: J, cnf: J): string | null {
   if (!isObj(record) || typeof record.method !== "string" || !Object.hasOwn(POSSESSION_MEMBERS, record.method)) return "possession_record_malformed";
-  const want = POSSESSION_MEMBERS[record.method], keys = Object.keys(record).sort();
-  if (keys.length !== want.length || keys.some((k, i) => k !== want[i])) return "possession_record_malformed";
+  const keys = Object.keys(record).sort().join("\0");
+  if (keys !== POSSESSION_MEMBERS[record.method].join("\0") && keys !== (UNRECORDED_MEMBERS[record.method] ?? []).join("\0")) return "possession_record_malformed";
   const spent = SPENT_METHODS.includes(record.method);
   if (spent && (!exactInt(record, "iat") || typeof record.jti !== "string"
       || !record.jti || Buffer.byteLength(record.jti, "utf8") > MAX_JTI_BYTES)) return "possession_record_malformed";
+  if ("binding" in record && (typeof record.binding !== "string" || !Object.hasOwn(BINDING_PROFILES, record.binding) || BINDING_PROFILES[record.binding] !== record.method)) return "possession_binding_invalid";
+  if ("freshness" in record && !FRESHNESS.includes(record.freshness)) return "possession_record_malformed";
   const member = spent ? "jkt" : "x5t#S256";
   if (!isObj(cnf) || !Object.hasOwn(cnf, member) || typeof record[member] !== "string" || typeof cnf[member] !== "string" || record[member] !== cnf[member]) return "possession_not_the_grant_key";
   return null;
+}
+
+/** possession.possession_label: the printed label of a possession record (null: no record). Throws for a record no
+ * reader admits. */
+export function possessionLabel(record: J): string {
+  if (record === null || record === undefined) return BINDING_LABELS.bearer;
+  if (possessionRecordProblem(record, isObj(record) ? { jkt: record.jkt, "x5t#S256": record["x5t#S256"] } : null) !== null) throw new Error("possession_record_malformed");
+  if (!("binding" in record)) return "holder-bound, binding not recorded";
+  const label = BINDING_LABELS[record.binding];
+  return "freshness" in record ? `${label}; ${FRESHNESS_LABELS[record.freshness]}` : label;
 }
 
 // A DPoP proof or pop signature spent by two permits inside its lifetime (possession.duplicate_proofs): a replay.

@@ -51,6 +51,7 @@ from .identity import (
     unb64url,
 )
 from .possession import (
+    ARGUMENTS_BOUND,
     CertificateProof,
     DpopProof,
     MessageSignatureProof,
@@ -352,7 +353,8 @@ def _actors(act: Any) -> list[Mapping[str, Any]]:
 
 
 def _possession(tokens: list[_Token], request: RequestFacts | None, at: str, nonce: ReplicaNonce | None,
-                holder_jwk: Mapping[str, Any] | None) -> DpopProof | MessageSignatureProof | CertificateProof | None:
+                holder_jwk: Mapping[str, Any] | None,
+                admit: frozenset[str] = ARGUMENTS_BOUND) -> DpopProof | MessageSignatureProof | CertificateProof | None:
     """The proof that the presenter holds the key every key-bound token names; None when no token is key-bound."""
     bound = [t for t in tokens if "cnf" in t.claims]
     if not bound:
@@ -368,7 +370,7 @@ def _possession(tokens: list[_Token], request: RequestFacts | None, at: str, non
     proof, reason = check_possession(cnf, method=facts.method, url=facts.url, at=at, access_token=presented.raw,
                                      dpop=facts.dpop, client_certificate=facts.client_certificate,
                                      content=facts.content or b"", nonce=nonce, signature_headers=facts.headers,
-                                     signature_jwk=holder_jwk)  # fmt: skip
+                                     signature_jwk=holder_jwk, admit=admit)  # fmt: skip
     if proof is None:
         raise _refuse(reason, "the key-bound credential is not proven held for this request")
     return proof
@@ -425,7 +427,8 @@ def _environment(identity: CanonicalIdentity, bundle: TrustBundle) -> None:
 def verify_request(tokens: Mapping[str, str], bundle: TrustBundle | Mapping[str, Any], at: str,
                    transport: CanonicalIdentity | None = None, *, request: RequestFacts | None = None,
                    nonce: ReplicaNonce | None = None,
-                   holder_jwk: Mapping[str, Any] | None = None) -> VerifiedRequest:  # fmt: skip
+                   holder_jwk: Mapping[str, Any] | None = None,
+                   admit: frozenset[str] = ARGUMENTS_BOUND) -> VerifiedRequest:  # fmt: skip
     """The identities of one request and the single-use values it presented; VerifiedIdentitiesRefused otherwise.
 
     ``tokens`` maps a role (``user``, ``agent``, ``sponsor``) to the compact JWS presented for it; an agent stamp is
@@ -466,7 +469,7 @@ def verify_request(tokens: Mapping[str, str], bundle: TrustBundle | Mapping[str,
             identity = _identity_from_tokens(found, trust)
         except IdentityStringError as exc:
             raise _refuse(exc.code, str(exc).removeprefix(exc.code + ": ")) from exc
-        proof = _possession([found[r] for r in TOKEN_ROLES if r in found], request, at, nonce, holder_jwk)
+        proof = _possession([found[r] for r in TOKEN_ROLES if r in found], request, at, nonce, holder_jwk, admit)
     _environment(identity, trust)
     try:
         identity.check(trust.profile)

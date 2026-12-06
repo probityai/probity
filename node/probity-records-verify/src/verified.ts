@@ -271,7 +271,9 @@ export const REPLAY_GRACE = 5;
 /** possession.DpopProof: a DPoP proof that passed every RFC 9449 section 4.3 check. It stays single-use:
  * proofKey(jkt, jti) names it, and replayExp is the last second at which it could still pass the freshness check.
  * nonceIssued is the second the server nonce it carried was issued, null when the verifier required none. */
-export interface DpopProof { readonly method: "dpop"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly nonceIssued: number | null }
+export interface DpopProof { readonly method: "dpop"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly nonceIssued: number | null; readonly binding: string; readonly freshness: string }
+/** possession.ARGUMENTS_BOUND: the binding profiles a verifier admits by default. */
+export const ARGUMENTS_BOUND: ReadonlySet<string> = new Set(["dpop-content-digest", "httpsig-content-digest", "mtls"]);
 
 // --- the server nonce: probity_records.server_nonce -----------------------------------------------------------------
 
@@ -336,7 +338,7 @@ export function vectorNonce(verifier: J): ReplicaNonce | null {
   return replicaNonce(v.keysB64.map((k: string) => unb64(k)), v.server, v.replica, v.lifeS);
 }
 /** possession.CertificateProof: the client certificate the TLS endpoint authenticated, with the confirmed thumbprint. */
-export interface CertificateProof { readonly method: "mtls"; readonly x5t: string }
+export interface CertificateProof { readonly method: "mtls"; readonly x5t: string; readonly binding: "mtls" }
 export type PossessionProof = DpopProof | MessageSignatureProof | CertificateProof;
 
 /** possession.proof_key: the single-use key of a DPoP proof, SHA-256 over the confirmed key's thumbprint and the
@@ -436,7 +438,7 @@ function dpopHeader(segment: string, expectedJkt: string): [string, KeyObject | 
   return [alg, key, null];
 }
 
-function dpopClaims(p: J, method: string, url: string, now: bigint, skew: number, accessToken: string | null, content: Buffer, nonce: ReplicaNonce | null): string | null {
+function dpopClaims(p: J, method: string, url: string, now: bigint, skew: number, accessToken: string | null, content: Buffer, nonce: ReplicaNonce | null, admit: ReadonlySet<string>): string | null {
   if (!isObj(p)) return "dpop_malformed";
   if (p.htm !== method) return "dpop_htm_mismatch";
   try { if (typeof p.htu !== "string" || normalizeHtu(p.htu) !== normalizeHtu(url)) return "dpop_htu_mismatch"; }
@@ -453,13 +455,13 @@ function dpopClaims(p: J, method: string, url: string, now: bigint, skew: number
     if (problem) return problem;
   }
   const digest = p.ans_content_digest;
-  if (digest === undefined || digest === null) return "dpop_content_unbound";
+  if (digest === undefined || digest === null) return admit.has("dpop") ? null : "dpop_content_unbound";  // plain DPoP
   if (typeof digest !== "string" || !eq(digest, b64u(createHash("sha256").update(content).digest()))) return "dpop_content_mismatch";
-  return null;
+  return admit.has("dpop-content-digest") ? null : "possession_binding_not_admitted";
 }
 
 /** possession.check_dpop: the verified proof and "ok", or null and the refusal code. */
-export function checkDpop(proof: J, method: string, url: string, at: string, expectedJkt: string, accessToken: string | null, content: Buffer, nonce: ReplicaNonce | null = null): [DpopProof | null, string] {
+export function checkDpop(proof: J, method: string, url: string, at: string, expectedJkt: string, accessToken: string | null, content: Buffer, nonce: ReplicaNonce | null = null, admit: ReadonlySet<string> = ARGUMENTS_BOUND): [DpopProof | null, string] {
   if (typeof proof !== "string" || !/^[\x00-\x7f]*$/.test(proof)) return [null, "dpop_malformed"];  // a header is ASCII
   if (proof.length > MAX_PROOF_BYTES) return [null, "dpop_too_large"];
   const parts = proof.split(".");
@@ -476,11 +478,12 @@ export function checkDpop(proof: J, method: string, url: string, at: string, exp
   try {
     claims = segmentJson(parts[1]);
   } catch (e) { return [null, e instanceof Duplicate ? "dpop_duplicate_member" : "dpop_malformed"]; }
-  const refused = dpopClaims(claims, method, url, floorDiv(ts(at), MICROS), DEFAULT_SKEW, accessToken, content, nonce);
+  const refused = dpopClaims(claims, method, url, floorDiv(ts(at), MICROS), DEFAULT_SKEW, accessToken, content, nonce, admit);
   if (refused) return [null, refused];
-  if (nonce === null) return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: claims.iat + DEFAULT_SKEW + REPLAY_GRACE, nonceIssued: null }, "ok"];
+  const binding = claims.ans_content_digest === undefined || claims.ans_content_digest === null ? "dpop" : "dpop-content-digest";
+  if (nonce === null) return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: claims.iat + DEFAULT_SKEW + REPLAY_GRACE, nonceIssued: null, binding, freshness: "clock" }, "ok"];
   const issued = Number(claims.nonce.split(".")[2]);  // at most twelve ASCII digits, checked by replicaNonceProblem
-  return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: Math.min(claims.iat + DEFAULT_SKEW, issued + nonce.lifeS) + REPLAY_GRACE, nonceIssued: issued }, "ok"];
+  return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: Math.min(claims.iat + DEFAULT_SKEW, issued + nonce.lifeS) + REPLAY_GRACE, nonceIssued: issued, binding, freshness: "server-nonce" }, "ok"];
 }
 
 /** possession.check_client_certificate. */
@@ -495,7 +498,7 @@ export function checkClientCertificate(der: Buffer | null, expected: string, at:
   return "ok";
 }
 
-function possession(tokens: Token[], request: RequestFacts | null, at: string, nonce: ReplicaNonce | null, holderJwk: J): PossessionProof | null {
+function possession(tokens: Token[], request: RequestFacts | null, at: string, nonce: ReplicaNonce | null, holderJwk: J, admit: ReadonlySet<string>): PossessionProof | null {
   const bound = tokens.filter((t) => "cnf" in t.claims);
   if (!bound.length) return null;
   const cnf = bound[0].claims.cnf;
@@ -506,25 +509,26 @@ function possession(tokens: Token[], request: RequestFacts | null, at: string, n
   }
   const facts = request ?? { method: "", url: "", content: null, dpop: null, clientCertificate: null, headers: [] };
   const presented = [...bound].sort((a, b) => ["agent", "user", "sponsor"].indexOf(a.role) - ["agent", "user", "sponsor"].indexOf(b.role))[0];
-  const [proof, reason] = checkPossession(cnf, facts, at, presented.raw, nonce, holderJwk);
+  const [proof, reason] = checkPossession(cnf, facts, at, presented.raw, nonce, holderJwk, admit);
   return proof ?? refuse(reason);
 }
 
 /** possession.check_possession: the proof of the key cnf names, by the method cnf names, or null and the refusal. A
  * jkt needs a DPoP proof or a pop message signature (checked with the holder's public JWK), exactly one of them, and
  * ignores any client certificate; an x5t#S256 needs the certificate and ignores any DPoP or signature. */
-export function checkPossession(cnf: J, facts: RequestFacts, at: string, accessToken: string | null, nonce: ReplicaNonce | null = null, holderJwk: J = null): [PossessionProof | null, string] {
+export function checkPossession(cnf: J, facts: RequestFacts, at: string, accessToken: string | null, nonce: ReplicaNonce | null = null, holderJwk: J = null, admit: ReadonlySet<string> = ARGUMENTS_BOUND): [PossessionProof | null, string] {
   const problem = cnfProblem(cnf);
   if (problem) return [null, problem];
   if ("jkt" in cnf) {
     const signed = carriesMessageSignature(facts.headers);
     if (facts.dpop !== null && signed) return [null, "possession_proof_ambiguous"];
-    if (signed) return checkMessageSignature(facts.headers, facts.method, facts.url, facts.content, cnf, holderJwk, at, nonce, accessToken);
+    if (signed) return checkMessageSignature(facts.headers, facts.method, facts.url, facts.content, cnf, holderJwk, at, nonce, accessToken, admit);
     if (facts.dpop === null) return [null, "dpop_proof_missing"];
-    return checkDpop(facts.dpop, facts.method, facts.url, at, cnf.jkt, accessToken, facts.content ?? Buffer.alloc(0), nonce);
+    return checkDpop(facts.dpop, facts.method, facts.url, at, cnf.jkt, accessToken, facts.content ?? Buffer.alloc(0), nonce, admit);
   }
-  const reason = checkClientCertificate(facts.clientCertificate, cnf["x5t#S256"], at);
-  return reason === "ok" ? [{ method: "mtls", x5t: cnf["x5t#S256"] }, "ok"] : [null, reason];
+  let reason = checkClientCertificate(facts.clientCertificate, cnf["x5t#S256"], at);
+  if (reason === "ok" && !admit.has("mtls")) reason = "possession_binding_not_admitted";
+  return reason === "ok" ? [{ method: "mtls", x5t: cnf["x5t#S256"], binding: "mtls" }, "ok"] : [null, reason];
 }
 
 // --- the stamp: probity_records.stamp -------------------------------------------------------------------------------
@@ -660,7 +664,7 @@ const FIELD_TEXT = /^[\t\x20-\x7e]*$/;
 const AUTHORIZATION = /^([!#$%&'*+\-.^_`|~0-9A-Za-z]+) ([^]+)$/;
 
 /** possession.MessageSignatureProof: a pop signature that passed every check; jti is its nonce, iat its created. */
-export interface MessageSignatureProof { readonly method: "httpsig"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly nonceIssued: number | null }
+export interface MessageSignatureProof { readonly method: "httpsig"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly nonceIssued: number | null; readonly binding: string; readonly freshness: string }
 
 function lines(headers: [string, string][], names: string[]): Map<string, string[]> {
   const found = new Map<string, string[]>();
@@ -724,7 +728,7 @@ function popNonceProblem(value: string, nonce: ReplicaNonce | null, now: bigint)
 
 /** possession.check_message_signature: the verified pop signature and "ok", or null and the refusal code, the checks
  * in the Python order. */
-export function checkMessageSignature(headers: [string, string][], method: string, target: string, body: Buffer | null, cnf: J, jwk: J, at: string, nonce: ReplicaNonce | null = null, accessToken: string | null = null): [MessageSignatureProof | null, string] {
+export function checkMessageSignature(headers: [string, string][], method: string, target: string, body: Buffer | null, cnf: J, jwk: J, at: string, nonce: ReplicaNonce | null = null, accessToken: string | null = null, admit: ReadonlySet<string> = ARGUMENTS_BOUND): [MessageSignatureProof | null, string] {
   if (!isObj(cnf) || typeof cnf.jkt !== "string") return [null, "cnf_invalid"];
   const found = lines(headers, POP_FIELDS);
   if (!found.has("signature-input") && !found.has("signature")) return [null, "httpsig_missing"];
@@ -773,8 +777,9 @@ export function checkMessageSignature(headers: [string, string][], method: strin
   if (now >= BigInt(p.expires)) return [null, "httpsig_expired"];
   const [issued, nonceProblem] = popNonceProblem(p.nonce, nonce, now);
   if (nonceProblem) return [null, nonceProblem];
+  if (!admit.has("httpsig-content-digest")) return [null, "possession_binding_not_admitted"];
   const last = issued === null || nonce === null ? p.expires : Math.min(p.expires, issued + nonce.lifeS);
-  return [{ method: "httpsig", jkt: cnf.jkt, jti: p.nonce, iat: p.created, replayExp: last + REPLAY_GRACE, nonceIssued: issued }, "ok"];
+  return [{ method: "httpsig", jkt: cnf.jkt, jti: p.nonce, iat: p.created, replayExp: last + REPLAY_GRACE, nonceIssued: issued, binding: "httpsig-content-digest", freshness: nonce === null ? "clock" : "server-nonce" }, "ok"];
 }
 
 // --- the request --------------------------------------------------------------------------------------------------
@@ -792,7 +797,7 @@ function checkEnvironment(identity: CanonicalIdentity, bundle: TrustBundle): voi
 /** verified_identities.verify_request: the identities of one request and what it presented to spend once. `nonce` is
  * the verifier's server nonce checker: with one, a proof must carry a nonce it issued. `holderJwk` is the holder's
  * public JWK the verifier holds, with which a pop message signature is checked. */
-export function verifyRequest(tokens: Record<string, J>, bundleDoc: J, at: string, transport: CanonicalIdentity | null, request: RequestFacts | null, nonce: ReplicaNonce | null = null, holderJwk: J = null): VerifiedRequest {
+export function verifyRequest(tokens: Record<string, J>, bundleDoc: J, at: string, transport: CanonicalIdentity | null, request: RequestFacts | null, nonce: ReplicaNonce | null = null, holderJwk: J = null, admit: ReadonlySet<string> = ARGUMENTS_BOUND): VerifiedRequest {
   const bundle = parseBundle(bundleDoc);
   if (transport !== null && (!(transport instanceof CanonicalIdentity) || transport.kind !== "transport")) throw new TypeError("transport is a CanonicalIdentity of kind transport");
   if (!isObj(tokens)) throw new TypeError("tokens maps a role to a compact JWS");
@@ -811,7 +816,7 @@ export function verifyRequest(tokens: Record<string, J>, bundleDoc: J, at: strin
     try { identity = identityFromTokens(found, bundle); } catch (e) {
       if (e instanceof IdentityStringError) return refuse(e.code); throw e;
     }
-    proof = possession(TOKEN_ROLES.filter((r) => r in found).map((r) => found[r]), request, at, nonce, holderJwk);
+    proof = possession(TOKEN_ROLES.filter((r) => r in found).map((r) => found[r]), request, at, nonce, holderJwk, admit);
   }
   checkEnvironment(identity, bundle);
   try { identity.check(bundle.profile); } catch (e) { if (e instanceof IdentityStringError) refuse(e.code); throw e; }
@@ -829,8 +834,8 @@ export function verifiedIdentities(tokens: Record<string, J>, bundle: J, at: str
  * single-use key and the last second it must be remembered. */
 export function proofDocument(proof: PossessionProof | null): J {
   if (proof === null) return null;
-  if (proof.method === "mtls") return { method: "mtls", "x5t#S256": proof.x5t };
-  return { method: proof.method, iat: proof.iat, jkt: proof.jkt, jti: proof.jti, key: proofKey(proof.jkt, proof.jti), expires: proof.replayExp };
+  if (proof.method === "mtls") return { binding: proof.binding, method: "mtls", "x5t#S256": proof.x5t };
+  return { binding: proof.binding, freshness: proof.freshness, method: proof.method, iat: proof.iat, jkt: proof.jkt, jti: proof.jti, key: proofKey(proof.jkt, proof.jti), expires: proof.replayExp };
 }
 
 /** One shared vector, judged: the identities and spend values, or the refusal code. */
@@ -843,7 +848,7 @@ export function judgeVerified(v: J): J {
   };
   const transport = v.transport === null ? null : CanonicalIdentity.parse(v.transport);
   try {
-    const found = verifyRequest(v.tokens, v.bundle, v.at, transport, facts, vectorNonce(v.verifier), isObj(v.verifier) ? v.verifier.holderJwk ?? null : null);
+    const found = verifyRequest(v.tokens, v.bundle, v.at, transport, facts, vectorNonce(v.verifier), isObj(v.verifier) ? v.verifier.holderJwk ?? null : null, isObj(v.verifier) && Array.isArray(v.verifier.admit) ? new Set<string>(v.verifier.admit) : ARGUMENTS_BOUND);
     return { identities: found.identities.map((i) => i.document()), proof: proofDocument(found.proof), stamp: found.stamp };
   } catch (e) {
     if (e instanceof VerifiedIdentitiesRefused) return { refused: e.code };

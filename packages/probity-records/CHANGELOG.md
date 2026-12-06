@@ -2,6 +2,25 @@
 
 ## Unreleased
 
+- **Possession proofs name their binding profile; RFC 9421 signatures and a replica-bound server nonce join DPoP.**
+  This is a minor release: readers older than it refuse the new possession records (`possession_record_malformed`),
+  so readers ship before any producer writes them.
+  - `server_nonce.ReplicaNonce`: a server nonce bound to the issuing server and replica (RFC 9449 sections 8 and 9),
+    checked with no shared state; `check_dpop`, `check_possession` and `verify_request` take `nonce=`. Seven
+    `possession_nonce_*` codes.
+  - `possession.check_message_signature`: an RFC 9421 message signature labelled `pop` over the method, target URI,
+    authority, RFC 9530 content digest and Authorization field, Ed25519 or ECDSA P-256, at most 15 seconds, checked
+    with the holder key the verifier holds. `check_possession` takes `signature_headers=` and `signature_jwk=`,
+    `verify_request` takes `holder_jwk=`, and a request with both proof forms is `possession_proof_ambiguous`.
+    Sixteen codes. `duplicate_proofs` and the call-site freshness check read the new `httpsig` record.
+  - Every possession record names its `binding` (`BINDING_PROFILES`) and a DPoP or signature record its `freshness`;
+    `possession_label` prints them. `admit=` (default `ARGUMENTS_BOUND`) replaces `require_content_binding` on
+    `check_dpop`, `check_possession` and `verify_request`; `possession_binding_invalid` and
+    `possession_binding_not_admitted` are new. Records written before this release are read as "holder-bound,
+    binding not recorded".
+  - The TypeScript verifier gives the same answers, and now applies the call-site freshness check to a possession
+    record. The shared vectors gain VN1 to VN15, VH1 to VH22, VP1 to VP7 and GV31 to GV42.
+
 - **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
   under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
   the standing grant, the strict profile's act chain, the one-token and two-token presentations), its window permits

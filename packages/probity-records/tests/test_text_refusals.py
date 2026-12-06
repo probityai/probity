@@ -13,6 +13,7 @@ import hashlib
 from typing import Any
 
 import pytest
+
 from probity_records import witness as w
 from probity_records.core import is_utf8_text, open_envelope, same_text
 from probity_records.identity import b64url, unb64url, verify_token
@@ -52,8 +53,8 @@ def test_an_access_token_that_is_not_ascii_is_a_mismatch_not_a_raise(text: str) 
     from probity_records.possession import _claims_problem
 
     claims = {"htm": "POST", "htu": URL, "iat": 1, "jti": "j", "ath": "x"}
-    assert _claims_problem(claims, "POST", URL, 1, 60, text, b"", False) == "dpop_ath_mismatch"
-    assert _claims_problem(claims, "POST", URL, 1, 60, 5, b"", False) == "dpop_ath_mismatch"
+    assert _claims_problem(claims, "POST", URL, 1, 60, text, b"", frozenset({"dpop", "dpop-content-digest"})) == "dpop_ath_mismatch"
+    assert _claims_problem(claims, "POST", URL, 1, 60, 5, b"", frozenset({"dpop", "dpop-content-digest"})) == "dpop_ath_mismatch"
 
 
 @pytest.mark.parametrize("value", ["é", "\ud800", 5, None, ["a"]])
@@ -61,9 +62,9 @@ def test_a_claim_compared_with_a_digest_is_a_mismatch_not_a_raise(value: Any) ->
     from probity_records.possession import _claims_problem
 
     base_claims = {"htm": "POST", "htu": URL, "iat": 1, "jti": "j"}
-    assert _claims_problem({**base_claims, "ath": value}, "POST", URL, 1, 60, "tok", b"", False) == "dpop_ath_mismatch"
+    assert _claims_problem({**base_claims, "ath": value}, "POST", URL, 1, 60, "tok", b"", frozenset({"dpop", "dpop-content-digest"})) == "dpop_ath_mismatch"
     if value is not None:  # an absent digest is "unbound", not a mismatch
-        got = _claims_problem({**base_claims, CONTENT_DIGEST_CLAIM: value}, "POST", URL, 1, 60, None, b"", False)
+        got = _claims_problem({**base_claims, CONTENT_DIGEST_CLAIM: value}, "POST", URL, 1, 60, None, b"", frozenset({"dpop", "dpop-content-digest"}))
         assert got == "dpop_content_mismatch"
 
 
@@ -72,7 +73,7 @@ def test_a_jti_that_is_not_a_bounded_string_is_refused_not_raised(jti: Any) -> N
     from probity_records.possession import _claims_problem
 
     claims = {"htm": "POST", "htu": URL, "iat": 1, "jti": jti}
-    assert _claims_problem(claims, "POST", URL, 1, 60, None, b"", False) == "dpop_jti_invalid"
+    assert _claims_problem(claims, "POST", URL, 1, 60, None, b"", frozenset({"dpop", "dpop-content-digest"})) == "dpop_jti_invalid"
     record = {"method": "dpop", "iat": 1, "jkt": "k", "jti": jti}
     assert isinstance(possession_record_problem(record, {"jkt": "é"}), str)
 

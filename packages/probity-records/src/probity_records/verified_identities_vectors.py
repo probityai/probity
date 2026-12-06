@@ -6,8 +6,11 @@ role to a compact JWS; ``transport`` is a canonical identity string or null; ``r
 list of ``[name, value]`` header lines, where an agent stamp and a ``pop`` message signature travel). A vector that
 configures the verifier carries ``verifier``: its ``nonce`` member ``{"keysB64", "server", "replica", "lifeS"}`` is the
 server nonce checker the verifier holds (``server_nonce.ReplicaNonce``, its keys in base64), and its ``holderJwk``
-member is the public JWK of the holder key the verifier holds for a ``pop`` signature; a vector without ``verifier`` is
-judged with neither. ``expected`` is ``{"refused": code}`` or
+member is the public JWK of the holder key the verifier holds for a ``pop`` signature, and its ``admit`` member lists
+the binding profiles it accepts (``possession.ARGUMENTS_BOUND`` when absent); a vector without ``verifier`` is judged
+with none of them. A ``proof`` names its ``binding`` profile and, for a DPoP proof or a ``pop`` signature, its
+``freshness``; it says which profile bound the request, and a reader holding only the record never derives from it that
+the arguments were bound. ``expected`` is ``{"refused": code}`` or
 ``{"identities": [documents], "proof": proof | null, "stamp": {"nonce", "expires"} | null}``, where ``proof`` is
 ``possession_record`` of the proof and, for a DPoP proof or a ``pop`` signature, its single-use ``key``
 (``proof_key(jkt, jti)``) and the last second ``expires`` (the proof's ``replay_exp``) a store must remember it:
@@ -41,6 +44,7 @@ from .core import unb64
 from .digests import act_chain_digest
 from .identity import b64url, jwk_thumbprint, unb64url
 from .possession import (
+    ARGUMENTS_BOUND,
     POP_LABEL,
     CertificateProof,
     DpopProof,
@@ -243,8 +247,9 @@ def replace(lines: list[list[str]], name: str, value: str) -> list[list[str]]:
 
 
 @cache
-def certificate() -> bytes:
-    key = _ed(7)
+def certificate(seed: int = 7) -> bytes:
+    """A client certificate: the holder's (seed 7), or another party's, such as an intermediary terminating TLS."""
+    key = _ed(seed)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "agent-refunds")])
     start = datetime(2026, 11, 1, tzinfo=UTC)
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
@@ -261,9 +266,9 @@ def request(*, dpop: str | None = None, cert: bytes | None = None, content: byte
 
 
 def _proof(access: str, *, key: Ed25519PrivateKey = HOLDER_KEY, url: str = URL, jti: str = "dpop-0001",
-           iat: int = NOW, nonce: Any = None) -> str:
+           iat: int = NOW, nonce: Any = None, content: bytes | None = BODY) -> str:
     """A DPoP proof, re-signed with the claims segment shaped as in ``_segment``."""
-    head, body, _ = sign_dpop(key, "POST", url, iat=iat, jti=jti, access_token=access, content=BODY,
+    head, body, _ = sign_dpop(key, "POST", url, iat=iat, jti=jti, access_token=access, content=content,
                               nonce=nonce).split(".")
     claims = json.loads(unb64url(body))
     shaped = _segment(claims, sort_keys=False)
@@ -508,6 +513,25 @@ def _cases() -> list[tuple[str, str, dict[str, Any]]]:
          popped(pop(bound), dpop=_proof(bound))),
         ("VH22", "a verifier that holds no holder key cannot confirm a pop signature",
          popped(pop(bound), verifier={})),
+        # --- the binding profile: admitted, and refused ---
+        ("VP1", "plain DPoP (no content digest claim) admitted by a verifier whose admit names dpop: arguments not bound",
+         c({"user": user, "agent": bound}, request=request(dpop=_proof(bound, content=None)),
+           verifier={"admit": ["dpop"]})),
+        ("VP2", "plain DPoP under the default admit is refused", c({"user": user, "agent": bound},
+                                                                   request=request(dpop=_proof(bound, content=None)))),
+        ("VP3", "mutual TLS presented to a verifier that does not admit it",
+         c({"user": user, "agent": cert_bound}, request=request(cert=certificate()),
+           verifier={"admit": ["dpop-content-digest", "httpsig-content-digest"]})),
+        ("VP4", "a pop signature presented to a verifier that admits DPoP with the content digest only",
+         popped(pop(bound), verifier={**holder_verifier(), "admit": ["dpop-content-digest"]})),
+        ("VP5", "the gate, profile (a): a body swapped after the pop signature was made is refused",
+         popped(pop(bound), content=b'{"jsonrpc":"2.0","method":"tools/call","id":2}')),
+        ("VP6", "the gate, profile (c): a body swapped after the DPoP proof was made is refused",
+         c({"user": user, "agent": bound}, request=request(dpop=_proof(bound),
+                                                           content=b'{"jsonrpc":"2.0","method":"tools/call","id":2}'))),
+        ("VP7", ("the gate, profile (b): an intermediary that terminates TLS presents its own certificate, not the "
+                "client's; a swap past a TLS terminator the deployment trusts is outside what any reader of the request "
+                "can see"), c({"user": user, "agent": cert_bound}, request=request(cert=certificate(8)))),
         # --- refused: the stamp ---
         ("VS1", "a stamp beside the tokens it replaces", c({"agent": agent}, request=request(headers=stamp()))),
         ("VS2", "a forged stamp: the signature bytes changed", c({}, request=request(headers=replace(
@@ -603,9 +627,11 @@ def judge(case: dict[str, Any]) -> dict[str, Any]:
         headers=tuple((name, value) for name, value in raw["headers"]))
     transport = None if case["transport"] is None else CanonicalIdentity.parse(case["transport"])
     verifier = case.get("verifier") or {}
+    admit = frozenset(verifier["admit"]) if "admit" in verifier else ARGUMENTS_BOUND
     try:
         found = verify_request(case["tokens"], case["bundle"], case["at"], transport, request=facts,
-                               nonce=replica_nonce(verifier), holder_jwk=verifier.get("holderJwk"))  # fmt: skip
+                               nonce=replica_nonce(verifier), holder_jwk=verifier.get("holderJwk"),
+                               admit=admit)  # fmt: skip
     except VerifiedIdentitiesRefused as exc:
         return {"refused": exc.code}
     return {"identities": [i.document() for i in found.identities], "proof": proof_document(found.proof),
@@ -661,6 +687,8 @@ EXPECTED_REFUSALS = {
     "VH15": "httpsig_not_yet_valid", "VH16": "httpsig_expired", "VH17": "httpsig_token_mismatch",
     "VH19": "possession_nonce_missing", "VH20": "possession_nonce_other_replica",
     "VH21": "possession_proof_ambiguous", "VH22": "httpsig_key_not_confirmed",
+    "VP2": "dpop_content_unbound", "VP3": "possession_binding_not_admitted", "VP4": "possession_binding_not_admitted",
+    "VP5": "httpsig_content_mismatch", "VP6": "dpop_content_mismatch", "VP7": "mtls_certificate_not_confirmed",
 }
 
 
