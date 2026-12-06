@@ -576,11 +576,11 @@ def test_a_target_that_is_in_its_module_twice_is_a_bad_anchor(
 
 
 def test_every_mutant_of_the_real_corpus_compiles() -> None:
-    """The census of the real 338: none of them may be invalid, or the closing run would carry a mutant that can never be
+    """The census of the real 344: none of them may be invalid, or the closing run would carry a mutant that can never be
     killed by a test."""
     module = _load()
     package = SCRIPT.parents[1]
-    assert len(module.MUTANTS) == 338, "the closing run's lander pins 338; a mutant deleted here must fail a test as well"
+    assert len(module.MUTANTS) == 344, "the closing run's lander pins 344; a mutant deleted here must fail a test as well"
     bad = []
     for number, (path, old, new) in enumerate(module.MUTANTS, 1):
         text = (package / path).read_text(encoding="utf-8")
