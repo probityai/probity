@@ -233,11 +233,6 @@ def test_a_revoked_top_of_a_long_chain_revokes_its_deepest_deployment() -> None:
     assert body_of("subject=s0", records)[1]["reason"] == "parent_revoked"
 
 
-def test_a_parent_cycle_ends_revoked() -> None:
-    records = {"a": ar.Subject((ar.Issued(1),), 1, parent="b"), "b": ar.Subject((ar.Issued(1),), 1, parent="a")}
-    assert body_of("subject=a", records)[1]["revoked"] is True
-
-
 class _CountingRecords(dict[str, ar.Subject]):
     """Records that count each read, so a parent walk that never ends fails as an assertion, not by running out of memory."""
 
@@ -247,6 +242,11 @@ class _CountingRecords(dict[str, ar.Subject]):
         self.reads += 1
         assert self.reads <= 100, "the parent walk did not end"
         return super().__getitem__(key)
+
+
+def test_a_parent_cycle_ends_revoked() -> None:
+    records = _CountingRecords({"a": ar.Subject((ar.Issued(1),), 1, parent="b"), "b": ar.Subject((ar.Issued(1),), 1, parent="a")})
+    assert body_of("subject=a", records)[1]["revoked"] is True
 
 
 @pytest.mark.parametrize("parents", [{"a": "b", "b": "a"}, {"self": "self"}], ids=["two-cycle", "self-cycle"])
