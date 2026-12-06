@@ -816,8 +816,8 @@ def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
                  id="a-module-used-as-a-value"),
     pytest.param("X = {'a': 1}\n\n\ndef w1_holds():\n    X['a'] = 2\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
                  id="a-store-into-a-top-level-literal"),
-    pytest.param("def w1_holds():\n    x = []\n    x.y = 1\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
-                 id="a-store-into-an-attribute"),
+    pytest.param("import ast\n\n\ndef w1_holds():\n    node = ast.Constant(1)\n    node.value = 2\n    assert node.value == 2\n",
+                 "w1_holds", "REGISTRY bad", id="a-store-into-an-attribute"),
     pytest.param("X = 1\n\n\ndef w1_holds():\n    X = 2\n    assert X == 2\n", "w1_holds", "REGISTRY bad",
                  id="a-top-level-name-bound-again-in-a-def"),
     pytest.param("def w1_holds():\n    assert len.__self__\n", "w1_holds", "REGISTRY bad", id="a-dunder-of-a-value"),
@@ -1245,7 +1245,7 @@ FORGED = {
     "nonce-through-a-tuple-of-sys": "import os\nimport sys\n\n\ndef w1_holds():\n    nonce = (sys,)[0].modules['__main__'].NONCE\n" + _FORGE,
     "nonce-through-importlib-sys": ("import importlib\nimport os\n\n\ndef w1_holds():\n"
                                     "    nonce = importlib.sys.modules['__main__'].NONCE\n" + _FORGE),
-    "nonce-read-through-sys": "import sys\n\n\ndef w1_holds():\n    assert sys.modules['__main__'].NONCE\n",
+    "sys-modules-read": "import sys\n\n\ndef w1_holds():\n    assert len(sys.modules) > 0\n",
     "forged-ok-then-exit": ("import os\n\n\ndef w1_holds():\n    print('WITNESS ok w1_holds', flush=True)\n    os._exit(0)\n"
                             "    assert False\n"),
     "nonce-read-by-getattr": ("import os\nimport sys\n\n\ndef w1_holds():\n    nonce = getattr(sys, 'modules')['__main__'].NONCE\n"
@@ -1932,7 +1932,7 @@ HAND_MUTANTS: dict[str, tuple[str, str, str]] = {
     "node-table-open": ("        if type(node).__name__ not in WITNESS_NODES:", "        if False:",
                         "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[node-off-the-table]"),
     "stdlib-attribute-open": ("                allowed = WITNESS_MODULES[modules[base]]", "                allowed = frozenset({node.attr})",
-                              "test_a_witness_that_forges_its_own_proof_or_is_rebound_stops_the_run[nonce-read-through-sys]"),
+                              "test_a_witness_that_forges_its_own_proof_or_is_rebound_stops_the_run[sys-modules-read]"),
     "module-as-a-value": ("            if node.id in modules and not dotted:", "            if False:",
                           "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[a-module-used-as-a-value]"),
     "builtin-table-open": ("            if node.id not in top and node.id not in local and node.id not in WITNESS_BUILTINS:",
