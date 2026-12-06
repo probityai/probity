@@ -1301,7 +1301,10 @@
         }
       ],
       "proof": {
+        "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435325,
+        "freshness": "clock",
         "iat": 1795435200,
         "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
         "jti": "dpop-0001",
@@ -1407,7 +1410,10 @@
         }
       ],
       "proof": {
+        "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435205,
+        "freshness": "clock",
         "iat": 1795435080,
         "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
         "jti": "dpop-0001",
@@ -1513,7 +1519,10 @@
         }
       ],
       "proof": {
+        "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435325,
+        "freshness": "clock",
         "iat": 1795435200,
         "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
         "jti": "dpop-\u00e9-0002",
@@ -1619,6 +1628,7 @@
         }
       ],
       "proof": {
+        "binding": "mtls",
         "method": "mtls",
         "x5t#S256": "NDgESJ1q4VXr4FxWPBKMbwU53tS-czT4K9Dark1EfxM"
       },
@@ -3582,6 +3592,4261 @@
     "id": "VR25",
     "request": {
       "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsieDV0I1MyNTYiOiJORGdFU0oxcTRWWHI0RnhXUEJLTWJ3VTUzdFMtY3pUNEs5RGFyazFFZnhNIn0sImV4cCI6MTc5NTQzNTUwMCwiaWF0IjoxNzk1NDM1MTQwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbS9yZWFsbXMvYWdlbnRzIiwic3ViIjoiYWdlbnQtcmVmdW5kcyJ9.Ps14sYIoueNy0LqfmH8fbvtAHETpdlrG9xgpNIhOIzLqOZ-AwUNgHtfNABdUrCq9ditWC1l9pi_8dD-5h2xOAw",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a DPoP proof carrying a nonce this replica issued 3 s ago: remembered only until the nonce life ends",
+    "expected": {
+      "identities": [
+        {
+          "act": "sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "chain": [
+            {
+              "domain": "https://idp.example.com/realms/agents",
+              "environment": "prod",
+              "id": "agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds",
+              "subject": "agent-refunds",
+              "type": "agent"
+            }
+          ],
+          "id": "aid1!agent;user=user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com;chain=agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds;act=sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "kind": "agent",
+          "user": {
+            "domain": "https://idp.example.com/realms/agents",
+            "environment": "prod",
+            "id": "user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com",
+            "subject": "alice@example.com",
+            "type": "user"
+          },
+          "version": 2
+        }
+      ],
+      "proof": {
+        "binding": "dpop-content-digest",
+        "checked": 1795435200,
+        "expires": 1795435217,
+        "freshness": "server-nonce",
+        "iat": 1795435200,
+        "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
+        "jti": "dpop-0001",
+        "key": "M7il5GtyoSd6kvXSIe7PCjjR_SMPNKucruVAbLB_UhU",
+        "method": "dpop"
+      },
+      "stamp": null
+    },
+    "id": "VN1",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjE3OTU0MzUxOTcuc2ExQXk5X1BIdnlOaDJHMk05RUNsQSJ9.8gpRmRtSah983kiCDlPZu7HaaM1LlFEp4HO2DmqPKXxm_9ssA3yaQMvwOYSa9Of0SAggom1pj5rELMIwPXRWCQ",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a verifier that provides no nonce does not read a proof's nonce claim (RFC 9449 section 4.3)",
+    "expected": {
+      "identities": [
+        {
+          "act": "sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "chain": [
+            {
+              "domain": "https://idp.example.com/realms/agents",
+              "environment": "prod",
+              "id": "agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds",
+              "subject": "agent-refunds",
+              "type": "agent"
+            }
+          ],
+          "id": "aid1!agent;user=user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com;chain=agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds;act=sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "kind": "agent",
+          "user": {
+            "domain": "https://idp.example.com/realms/agents",
+            "environment": "prod",
+            "id": "user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com",
+            "subject": "alice@example.com",
+            "type": "user"
+          },
+          "version": 2
+        }
+      ],
+      "proof": {
+        "binding": "dpop-content-digest",
+        "checked": 1795435200,
+        "expires": 1795435325,
+        "freshness": "clock",
+        "iat": 1795435200,
+        "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
+        "jti": "dpop-0001",
+        "key": "M7il5GtyoSd6kvXSIe7PCjjR_SMPNKucruVAbLB_UhU",
+        "method": "dpop"
+      },
+      "stamp": null
+    },
+    "id": "VN2",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiYW55dGhpbmcgYXQgYWxsIn0.2rd6EYyZTUcGr4aFWL2uem5I8ygS0_0YMzHPEE5y32adXBwfXx7nA6oUKQnMJJIza7EBl31nHp6TneMpkldsBw",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a verifier that provides a nonce refuses a proof without one",
+    "expected": {
+      "refused": "possession_nonce_missing"
+    },
+    "id": "VN3",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSJ9.Pzcx_A9kIY8mvBhIwuStopRX-6m17A2EjQQSAU6Gts-SazcxQaxVAHQfWIPh_XXkL1oiog72ZVaGUeH37b3gBA",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce of three parts (no server name) is malformed",
+    "expected": {
+      "refused": "possession_nonce_malformed"
+    },
+    "id": "VN4",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3ctYS0yLjE3OTU0MzUxOTcuc2ExQXk5X1BIdnlOaDJHMk05RUNsQSJ9.HLuyN-Q7coDiYSI6IcwAeMefuiaPVpzT227goeCau1Q0xaOJFRNFu8iMv9Bl6AUlype0LIEkISLdaHtSdUe9Dw",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "the issued second spelled with a leading zero is a second spelling of one nonce, refused",
+    "expected": {
+      "refused": "possession_nonce_malformed"
+    },
+    "id": "VN5",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjAxNzk1NDM1MTk3LnNhMUF5OV9QSHZ5TmgyRzJNOUVDbEEifQ.kOCi1BOoEYWAIIVSum_uhKVU1Heu2pZiW0SmTPyN8rClqLFZEIKMMdHCUhDDdvTEfKuXeGcc-P5a773B0cXuAw",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a tag in padded base64url is not the one spelling of the tag",
+    "expected": {
+      "refused": "possession_nonce_malformed"
+    },
+    "id": "VN6",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjE3OTU0MzUxOTcuc2ExQXk5X1BIdnlOaDJHMk05RUNsQT09In0.mZqWeKfntYo40ZQ73ayESNC45pr7_sZhc_Uo1LnoEMusURZ7AY5uAnNDvQAuPhGbTA0Zd6uVmn1zDK-GC5v-Dw",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce whose tag verifies under no key the deployment holds is forged",
+    "expected": {
+      "refused": "possession_nonce_forged"
+    },
+    "id": "VN7",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjE3OTU0MzUxOTcuM2hoRXUzbFNGZTBYMi1xRlVWNnc4USJ9.uKkj7GbiglUvzYI-amMxbBh7CPf5t4QyYwBkzrwe-UeLDF4t48VS2F20d_qNP43MO4dr5j2Hb6hlt_hyeTYbDg",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce the token endpoint issued under the shared key is refused at the resource server",
+    "expected": {
+      "refused": "possession_nonce_other_server"
+    },
+    "id": "VN8",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoic3RzLmd3LWEtMi4xNzk1NDM1MTk3LkNGazBRMGRoSjZoSk1jdW0zQ095dEEifQ.JJZ7129xWM8wH7TuJAAaOZurbPkgP_3HMP0CV9cYF8_RIcjfDE6BqkbdGovWSYkfEACHgFB8LJXdMr7SmVgyAg",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce issued by another replica of this server: replay across replicas needs no shared store",
+    "expected": {
+      "refused": "possession_nonce_other_replica"
+    },
+    "id": "VN9",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYi0xLjE3OTU0MzUxOTcuQUUwMy14Wk96VEZqQURPZ1dEajZLQSJ9.G0zxtvUJKgC_y0m_RMAuFto85_QeFKthvbkxq8whdenIrkdypfsoq1vkFYVKeFXTpXI3SkW_3njGSbjowUMpAg",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce this replica issued before it restarted names its previous incarnation",
+    "expected": {
+      "refused": "possession_nonce_other_replica"
+    },
+    "id": "VN10",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0xLjE3OTU0MzUxOTcuS0s4MkRYYlVxS21iM19LTldLeExuQSJ9.bZTmyiQra8pgoihrf9cm124F6rMh47W6ROKSqc2KDO_NAIGUgUugpojSSRoCe9iOYjPZMJZGuWzfeqDk1xigDA",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce dated after the verifier's time",
+    "expected": {
+      "refused": "possession_nonce_future"
+    },
+    "id": "VN11",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjE3OTU0MzUyMDEudHdnQzV4QkU0aklPZ25EUWdSM3hCZyJ9.OGeoQtrYMkgSoB2zGB9gaLsspggelLtvK48A0G0ebpbp-JCwCvhPbI6hOmc1T4pk5sShgdB5RHUlgq8CDbrJAg",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce exactly its life old is stale",
+    "expected": {
+      "refused": "possession_nonce_stale"
+    },
+    "id": "VN12",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjE3OTU0MzUxODUuWVhnSWpsQVNsalZQb25aQTZwNTR6USJ9._clcgSumxZrdJrHXvhv9XCeG8M2UxqdR4SKwejWIjDaYqha2PfBuCFrQ7L_cuk7vRbDOzHU4Cqj9HVxIaWAaBw",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "during key rotation a nonce issued under the previous key is still accepted",
+    "expected": {
+      "identities": [
+        {
+          "act": "sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "chain": [
+            {
+              "domain": "https://idp.example.com/realms/agents",
+              "environment": "prod",
+              "id": "agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds",
+              "subject": "agent-refunds",
+              "type": "agent"
+            }
+          ],
+          "id": "aid1!agent;user=user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com;chain=agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds;act=sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "kind": "agent",
+          "user": {
+            "domain": "https://idp.example.com/realms/agents",
+            "environment": "prod",
+            "id": "user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com",
+            "subject": "alice@example.com",
+            "type": "user"
+          },
+          "version": 2
+        }
+      ],
+      "proof": {
+        "binding": "dpop-content-digest",
+        "checked": 1795435200,
+        "expires": 1795435217,
+        "freshness": "server-nonce",
+        "iat": 1795435200,
+        "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
+        "jti": "dpop-0001",
+        "key": "M7il5GtyoSd6kvXSIe7PCjjR_SMPNKucruVAbLB_UhU",
+        "method": "dpop"
+      },
+      "stamp": null
+    },
+    "id": "VN13",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjE3OTU0MzUxOTcuRTc1VllkNmV1Wm1WOXhpeHI4X1B2dyJ9.sbQQtnX1IOP0XEKWNcFut8bQ0xCAWVaEuV_nLxq3yCHahwQDK8EOkN31yl3k55i-TgZdQeVjziZFpEd4xAn5CA",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4=",
+          "T09PT09PT09PT09PT09PT09PT09PT09PT09PT09PT08="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "once rotation ends a nonce issued under the previous key is forged",
+    "expected": {
+      "refused": "possession_nonce_forged"
+    },
+    "id": "VN14",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjoiZ3cuZ3ctYS0yLjE3OTU0MzUxOTcuRTc1VllkNmV1Wm1WOXhpeHI4X1B2dyJ9.sbQQtnX1IOP0XEKWNcFut8bQ0xCAWVaEuV_nLxq3yCHahwQDK8EOkN31yl3k55i-TgZdQeVjziZFpEd4xAn5CA",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a nonce claim that is a number, not a string, is malformed",
+    "expected": {
+      "refused": "possession_nonce_malformed"
+    },
+    "id": "VN15",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSIsIm5vbmNlIjo3fQ.ov3g82z3VovXkUAP4GzD5qJvrDOX2P4aCvISNl3RZex1MH5rgihn_-NlyXQSKP_h6jUnBe_tH8T04xJB6xegBA",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a key-bound agent token with an Ed25519 pop signature over this request",
+    "expected": {
+      "identities": [
+        {
+          "act": "sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "chain": [
+            {
+              "domain": "https://idp.example.com/realms/agents",
+              "environment": "prod",
+              "id": "agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds",
+              "subject": "agent-refunds",
+              "type": "agent"
+            }
+          ],
+          "id": "aid1!agent;user=user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com;chain=agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds;act=sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "kind": "agent",
+          "user": {
+            "domain": "https://idp.example.com/realms/agents",
+            "environment": "prod",
+            "id": "user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com",
+            "subject": "alice@example.com",
+            "type": "user"
+          },
+          "version": 2
+        }
+      ],
+      "proof": {
+        "binding": "httpsig-content-digest",
+        "checked": 1795435200,
+        "expires": 1795435213,
+        "freshness": "clock",
+        "iat": 1795435198,
+        "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
+        "jti": "pop-client-0001",
+        "key": "pKL6eQ0RmfNrUiN7gVK6joJEuSco-YmZk7PCx4dKzCc",
+        "method": "httpsig"
+      },
+      "stamp": null
+    },
+    "id": "VH1",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "an ecdsa-p256-sha256 pop signature by an EC P-256 holder key",
+    "expected": {
+      "identities": [
+        {
+          "act": "sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "chain": [
+            {
+              "domain": "https://idp.example.com/realms/agents",
+              "environment": "prod",
+              "id": "agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds",
+              "subject": "agent-refunds",
+              "type": "agent"
+            }
+          ],
+          "id": "aid1!agent;user=user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com;chain=agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds;act=sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "kind": "agent",
+          "user": {
+            "domain": "https://idp.example.com/realms/agents",
+            "environment": "prod",
+            "id": "user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com",
+            "subject": "alice@example.com",
+            "type": "user"
+          },
+          "version": 2
+        }
+      ],
+      "proof": {
+        "binding": "httpsig-content-digest",
+        "checked": 1795435200,
+        "expires": 1795435213,
+        "freshness": "clock",
+        "iat": 1795435198,
+        "jkt": "du542s3fo8fk60QUzpU8FYPoCkZ4bQFag4PKW8jKAZo",
+        "jti": "pop-client-0001",
+        "key": "_9mNj0KkL73OQpgigdkyv9JUZypn08xALfYDwMwbvy0",
+        "method": "httpsig"
+      },
+      "stamp": null
+    },
+    "id": "VH2",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZHU1NDJzM2ZvOGZrNjBRVXpwVThGWVBvQ2taNGJRRmFnNFBLVzhqS0FabyJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.0NT-S4rUkR8RHd1faXMVtpLG_mbN6LL0oPTIzEvDQmprB8n8JRGvmiS1MvYD0Vh93UqNkUC26LHoy96S6A-pAw"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"du542s3fo8fk60QUzpU8FYPoCkZ4bQFag4PKW8jKAZo\";alg=\"ecdsa-p256-sha256\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:ByKC5G5UzJbMshwSidpX/n/qgre2Wbe6yJJskyhZrHRHi11caBrtyvsrqJskw9cTZaSkFKa2SQIcZi/mIxAmWg==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZHU1NDJzM2ZvOGZrNjBRVXpwVThGWVBvQ2taNGJRRmFnNFBLVzhqS0FabyJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.0NT-S4rUkR8RHd1faXMVtpLG_mbN6LL0oPTIzEvDQmprB8n8JRGvmiS1MvYD0Vh93UqNkUC26LHoy96S6A-pAw",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "P-256",
+        "kty": "EC",
+        "x": "X95rk2yroZfTAsQ97MAjftnw-7HnCjTfKioqFv8TyE4",
+        "y": "TVj8S4RAaRM8OD8zcieu2kz0OAnIn08e7fVCRw6F4Yk"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a body swapped by an intermediary after signing: the content digest is not the body received",
+    "expected": {
+      "refused": "httpsig_content_mismatch"
+    },
+    "id": "VH3",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoyfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a body and its content digest both swapped: the signature does not cover the new digest",
+    "expected": {
+      "refused": "httpsig_signature_unverified"
+    },
+    "id": "VH4",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "e30=",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:RBNvo1WzZ4oRRq0W9+hknpT7T8If536DEMBg9hyq/4o=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature made for another target, replayed on this one",
+    "expected": {
+      "refused": "httpsig_signature_unverified"
+    },
+    "id": "VH5",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:O5Qg+QvKKs7VciU+ktqzT9Pu60D09Ne6LYKtV8uzTuSIInw4XQJlewHpb2Lcag5wiEL1ogSGeMm0bYWcuhKhDA==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature made for another method",
+    "expected": {
+      "refused": "httpsig_signature_unverified"
+    },
+    "id": "VH6",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:fzKKfFweCYfNa2QfTQ27dk53Ld0rL+8w325ZSRMNSnXh1Gg0LYmttquwCwit4FT3TOclDPtqbZxZkYX8sFIbAg==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a signature under the pop label carrying the stamp's tag is not a possession signature",
+    "expected": {
+      "refused": "httpsig_header_invalid"
+    },
+    "id": "VH7",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-principals/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:j3dE5N53kMctmvYpYRVr6jtccRKBHEyV70sWRm/x3HIayymy/eS/Bk8sQ1dmQ9mJRz1flmx6ryOM8lDzAVHwBA==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "the Signature field given on two lines: refused by the stamp reader, which reads the signature fields first",
+    "expected": {
+      "refused": "stamp_repeated"
+    },
+    "id": "VH8",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ],
+        [
+          "Signature",
+          "other=:AAAA:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a Signature-Input that is not a structured dictionary: refused by the stamp reader first",
+    "expected": {
+      "refused": "stamp_malformed"
+    },
+    "id": "VH9",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature that leaves the Authorization field out of what it covers",
+    "expected": {
+      "refused": "httpsig_header_invalid"
+    },
+    "id": "VH10",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:bLm40X+fVuB73Ve2pJTyOm9BOMLepu7moiJ4n2ayYqG5rBH+XqlfhE5BsaXnBbFWa67BYxK6zxU9VXXCcgb8DQ==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature naming ecdsa-p256-sha256 for an Ed25519 holder key (algorithm downgrade)",
+    "expected": {
+      "refused": "httpsig_alg_key_mismatch"
+    },
+    "id": "VH11",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ecdsa-p256-sha256\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:jaCC8u2D1o9uT9VOSCbCbzotkB74tHlUbG4Rt2j84qAeej53PvI5TiqGXMhIQwb4nHfVCTIBTqkIBFxKhdPOBA==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature by another key, naming that key",
+    "expected": {
+      "refused": "httpsig_key_not_confirmed"
+    },
+    "id": "VH12",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"0YuCW4N9LKPsO0jPKKgDYo3H7HH2LkiT8YLuFGslZXI\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:zAz0YXxwTdH+kDqvrkNA+T5pHCH6qixAjUHQyJNRDxZPKILXont5aMcI/A905F4tCRldxYYIAqL6F+Wjpg+JBg==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a content digest that is not one sha-256 Byte Sequence",
+    "expected": {
+      "refused": "httpsig_content_digest_invalid"
+    },
+    "id": "VH13",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:, sha-512=:AAAA:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature living 16 seconds",
+    "expected": {
+      "refused": "httpsig_lifetime_too_long"
+    },
+    "id": "VH14",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435214;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:pRS463aaeh7Wy6HtBRs5RDJ+DwULugs+Dg8ydRpY//bLs+m1k+ei8Tb10J7bj1BJa60PrfjuExkbcJU0+d3XDQ==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature created 6 seconds after the verifier's time",
+    "expected": {
+      "refused": "httpsig_not_yet_valid"
+    },
+    "id": "VH15",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435206;expires=1795435216;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:pKX+/nYxb6TfaBTREtQykl6RWS5FXfJWUtl4qmJw5cvxRNH33b/SMCdYkvsYDWmk+KybTTkUWn8yiVoLr9RGAA==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "an expired pop signature",
+    "expected": {
+      "refused": "httpsig_expired"
+    },
+    "id": "VH16",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435180;expires=1795435190;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:BbErYeZyVRAYei/bv/6lLczwTRFqyuXpfQAPnCsRnrUOfNAKCrFpxq0dgkDTExbjh8GVZadG4Bjpb2OtQ68oDA==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature whose Authorization field presents another token than the one checked",
+    "expected": {
+      "refused": "httpsig_token_mismatch"
+    },
+    "id": "VH17",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.rlZmUVI_Kq52-UjSQnEfBOJe9DPqOvBhvtZyYNKbpjXCueHxJ7udtluwrbHKfazWkQjLlBLBbGhjq6erapejDg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:1q334icTyUB061MrziJJY2lGNDBCIOJIYUgS/Da9WpEzSdjN5IZcebFnAeBcB7k3Um2UKl6XkM10/iV7EjuWBw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature whose nonce carries a server nonce this replica issued: remembered until the nonce life ends",
+    "expected": {
+      "identities": [
+        {
+          "act": "sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "chain": [
+            {
+              "domain": "https://idp.example.com/realms/agents",
+              "environment": "prod",
+              "id": "agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds",
+              "subject": "agent-refunds",
+              "type": "agent"
+            }
+          ],
+          "id": "aid1!agent;user=user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com;chain=agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds;act=sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "kind": "agent",
+          "user": {
+            "domain": "https://idp.example.com/realms/agents",
+            "environment": "prod",
+            "id": "user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com",
+            "subject": "alice@example.com",
+            "type": "user"
+          },
+          "version": 2
+        }
+      ],
+      "proof": {
+        "binding": "httpsig-content-digest",
+        "checked": 1795435200,
+        "expires": 1795435213,
+        "freshness": "server-nonce",
+        "iat": 1795435198,
+        "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
+        "jti": "gw.gw-a-2.1795435197.sa1Ay9_PHvyNh2G2M9EClA.pop-client-0000000001",
+        "key": "xAFdZafV0OMdCKoiksbitKTReBh5GL-FeORF9clRjx0",
+        "method": "httpsig"
+      },
+      "stamp": null
+    },
+    "id": "VH18",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"gw.gw-a-2.1795435197.sa1Ay9_PHvyNh2G2M9EClA.pop-client-0000000001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:g8iWymikLujtbmKzwwWE0D+MhePBreqQcNGS7hfqzcwtYPoTr1hGqBn1Tg5vnEDoKaZrC/Fm1rikE21tEqGyBQ==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      },
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a client nonce alone, sent to a verifier that requires a server nonce in it (downgrade)",
+    "expected": {
+      "refused": "possession_nonce_missing"
+    },
+    "id": "VH19",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      },
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature whose server nonce another replica issued",
+    "expected": {
+      "refused": "possession_nonce_other_replica"
+    },
+    "id": "VH20",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"gw.gw-b-1.1795435197.AE03-xZOzTFjADOgWDj6KA.pop-client-0000000001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:8etDLnWX1fJlML407fqsw7cQi7fx24RDT92nggtZL9fmXyEl5oEVe0AxmyUZaMfymf3U85Jy8fOHYv3Ggb4XAg==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      },
+      "nonce": {
+        "keysB64": [
+          "Tk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk5OTk4="
+        ],
+        "lifeS": 15,
+        "replica": "gw-a-2",
+        "server": "gw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a request carrying both a DPoP proof and a pop signature: exactly one proof form",
+    "expected": {
+      "refused": "possession_proof_ambiguous"
+    },
+    "id": "VH21",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSJ9.Pzcx_A9kIY8mvBhIwuStopRX-6m17A2EjQQSAU6Gts-SazcxQaxVAHQfWIPh_XXkL1oiog72ZVaGUeH37b3gBA",
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a verifier that holds no holder key cannot confirm a pop signature",
+    "expected": {
+      "refused": "httpsig_key_not_confirmed"
+    },
+    "id": "VH22",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {}
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "plain DPoP (no content digest claim) admitted by a verifier whose admit names dpop: arguments not bound",
+    "expected": {
+      "identities": [
+        {
+          "act": "sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "chain": [
+            {
+              "domain": "https://idp.example.com/realms/agents",
+              "environment": "prod",
+              "id": "agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds",
+              "subject": "agent-refunds",
+              "type": "agent"
+            }
+          ],
+          "id": "aid1!agent;user=user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com;chain=agent:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/agent-refunds;act=sha256:f18679ade5aeaaa6e5b0e7ba99f817823419e39f3c05726d02bdc06bbac45748",
+          "kind": "agent",
+          "user": {
+            "domain": "https://idp.example.com/realms/agents",
+            "environment": "prod",
+            "id": "user:prod/https%3A%2F%2Fidp.example.com%2Frealms%2Fagents/alice%40example.com",
+            "subject": "alice@example.com",
+            "type": "user"
+          },
+          "version": 2
+        }
+      ],
+      "proof": {
+        "binding": "dpop",
+        "checked": 1795435200,
+        "expires": 1795435325,
+        "freshness": "clock",
+        "iat": 1795435200,
+        "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
+        "jti": "dpop-0001",
+        "key": "M7il5GtyoSd6kvXSIe7PCjjR_SMPNKucruVAbLB_UhU",
+        "method": "dpop"
+      },
+      "stamp": null
+    },
+    "id": "VP1",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIn0.FNVtBlZNzBMM0ZPHuSKebptR-y_Vu5jEWdbuM3LqNaMNQ21nhCFfiH2pMFsL1f4s20-SEBHPHYGpiNwykI2zBw",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "admit": [
+        "dpop"
+      ]
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "plain DPoP under the default admit is refused",
+    "expected": {
+      "refused": "dpop_content_unbound"
+    },
+    "id": "VP2",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIn0.FNVtBlZNzBMM0ZPHuSKebptR-y_Vu5jEWdbuM3LqNaMNQ21nhCFfiH2pMFsL1f4s20-SEBHPHYGpiNwykI2zBw",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "mutual TLS presented to a verifier that does not admit it",
+    "expected": {
+      "refused": "possession_binding_not_admitted"
+    },
+    "id": "VP3",
+    "request": {
+      "clientCertificateB64": "MIHfMIGSoAMCAQICBAE1KQMwBQYDK2VwMBgxFjAUBgNVBAMMDWFnZW50LXJlZnVuZHMwHhcNMjYxMTAxMDAwMDAwWhcNMjYxMjMxMDAwMDAwWjAYMRYwFAYDVQQDDA1hZ2VudC1yZWZ1bmRzMCowBQYDK2VwAyEA6kpsY+KcUgq+9VB7Ey7F+ZVHdq6+vnuSQh7qaRRG0iwwBQYDK2VwA0EAKS0qFe2+ys7v49SRoH8jrEcsloTCRhshOYZGb6IdI4oXtPeWoHSrjiLB/IaB73NrryBz6ZfdNCCCLYjodS7LDA==",
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsieDV0I1MyNTYiOiJORGdFU0oxcTRWWHI0RnhXUEJLTWJ3VTUzdFMtY3pUNEs5RGFyazFFZnhNIn0sImV4cCI6MTc5NTQzNTUwMCwiaWF0IjoxNzk1NDM1MTQwLCJpc3MiOiJodHRwczovL2lkcC5leGFtcGxlLmNvbS9yZWFsbXMvYWdlbnRzIiwic3ViIjoiYWdlbnQtcmVmdW5kcyJ9.Ps14sYIoueNy0LqfmH8fbvtAHETpdlrG9xgpNIhOIzLqOZ-AwUNgHtfNABdUrCq9ditWC1l9pi_8dD-5h2xOAw",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "admit": [
+        "dpop-content-digest",
+        "httpsig-content-digest"
+      ]
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "a pop signature presented to a verifier that admits DPoP with the content digest only",
+    "expected": {
+      "refused": "possession_binding_not_admitted"
+    },
+    "id": "VP4",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "admit": [
+        "dpop-content-digest"
+      ],
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "the gate, profile (a): a body swapped after the pop signature was made is refused",
+    "expected": {
+      "refused": "httpsig_content_mismatch"
+    },
+    "id": "VP5",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoyfQ==",
+      "dpop": null,
+      "headers": [
+        [
+          "Content-Digest",
+          "sha-256=:Pz3KVVKZg2IdqHd1RzW7d/urephiyfGg/C8rxIVAibE=:"
+        ],
+        [
+          "Authorization",
+          "Bearer eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg"
+        ],
+        [
+          "Signature-Input",
+          "pop=(\"@method\" \"@target-uri\" \"@authority\" \"content-digest\" \"authorization\");created=1795435198;expires=1795435208;nonce=\"pop-client-0001\";keyid=\"d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY\";alg=\"ed25519\";tag=\"probity-possession/v1\""
+        ],
+        [
+          "Signature",
+          "pop=:K6MN2tlfILvGariHuQnb6jeNJ5hwletsAhtrvZ80LEP6TJwsQKgWIVHNABB9aHb9JHYF5vrQojh3jcl0nzQ7Bw==:"
+        ]
+      ],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null,
+    "verifier": {
+      "holderJwk": {
+        "crv": "Ed25519",
+        "kty": "OKP",
+        "x": "ypOsFwUYcHHWe4PH_w7-gQjo7EUwV113JoeTM9vavnw"
+      }
+    }
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "the gate, profile (c): a body swapped after the DPoP proof was made is refused",
+    "expected": {
+      "refused": "dpop_content_mismatch"
+    },
+    "id": "VP6",
+    "request": {
+      "clientCertificateB64": null,
+      "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoyfQ==",
+      "dpop": "eyJhbGciOiJFZERTQSIsImp3ayI6eyJjcnYiOiJFZDI1NTE5Iiwia3R5IjoiT0tQIiwieCI6InlwT3NGd1VZY0hIV2U0UEhfdzctZ1FqbzdFVXdWMTEzSm9lVE05dmF2bncifSwidHlwIjoiZHBvcCtqd3QifQ.ewoiaHRtIjoiUE9TVCIsImh0dSI6Imh0dHBzOi8vYmlsbGluZy5leGFtcGxlLmNvbS9tY3AvcmVmdW5kIiwiaWF0IjoxNzk1NDM1MjAwLCJqdGkiOiJkcG9wLTAwMDEiLCJhdGgiOiJfdklXUG82X0N4WHc2OXhRbEpDVEpfUU96Q2daUEcxU2JTN2Fkdmo3Z1JFIiwiYW5zX2NvbnRlbnRfZGlnZXN0IjoiUHozS1ZWS1pnMklkcUhkMVJ6VzdkX3VyZXBoaXlmR2dfQzhyeElWQWliRSJ9.Pzcx_A9kIY8mvBhIwuStopRX-6m17A2EjQQSAU6Gts-SazcxQaxVAHQfWIPh_XXkL1oiog72ZVaGUeH37b3gBA",
+      "headers": [],
+      "method": "POST",
+      "url": "https://billing.example.com/mcp/refund"
+    },
+    "tokens": {
+      "agent": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJjbmYiOnsiamt0IjoiZDhNZTN1Sjgyamhkc0NzdFd5Vk1yM19JMnVlZVRZRzVhZ00xLTJyMV9iWSJ9LCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFnZW50LXJlZnVuZHMifQ.ly1KzgPW5gkbvouQ0JBd8NIFMukKzTu124vemnnJ_58Pf-IMNDTbQXtZwBsQ3fBVOygVLHljXYv0lZtWfFLgCg",
+      "user": "eyJhbGciOiJFZERTQSIsImtpZCI6ImlkcC0xIiwidHlwIjoiYXQrand0In0.ewoiYWN0Ijp7InN1YiI6ImFnZW50LXJlZnVuZHMifSwiYXVkIjoiaHR0cHM6Ly9iaWxsaW5nLmV4YW1wbGUuY29tL21jcCIsImNsaWVudF9pZCI6ImFnZW50LXJlZnVuZHMiLCJleHAiOjE3OTU0MzU1MDAsImlhdCI6MTc5NTQzNTE0MCwiaXNzIjoiaHR0cHM6Ly9pZHAuZXhhbXBsZS5jb20vcmVhbG1zL2FnZW50cyIsInN1YiI6ImFsaWNlQGV4YW1wbGUuY29tIn0.RyZ3FQCCYhH9smHeIgD-_roWkgr6_0IDs2dCDiBKjRuwcgXOitQ2_m8I0YnZ7USbttxdsPmwfUjyLPTO0d7YAQ"
+    },
+    "transport": null
+  },
+  {
+    "at": "2026-11-23T12:00:00+00:00",
+    "bundle": {
+      "anchors": [],
+      "audience": "https://billing.example.com/mcp",
+      "environment": "prod",
+      "issuers": {
+        "gateway.example.com/t/acme": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kty": "OKP",
+              "x": "7UkoxijRwsbq6QM4kFmVYSlZJzpcY_k2NsFGFKyHN9E"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "stamp"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "nRIE2VmKdMjL1JD7tbV7fXVgXxmv0GKnMFWRUJMTf9Q"
+            }
+          ]
+        },
+        "https://idp.example.com/realms/agents": {
+          "keys": [
+            {
+              "crv": "Ed25519",
+              "kid": "idp-1",
+              "kty": "OKP",
+              "x": "iojj3XQJ8ZX9UtstPLpdcspnCb8dlBIb83SIAbQPb1w"
+            }
+          ],
+          "pins": [
+            {
+              "roles": [
+                "user",
+                "agent",
+                "sponsor"
+              ],
+              "tenants": [
+                "acme"
+              ],
+              "thumbprint": "UDDReOZl1ipXAfp9wYsm13sDBMK5og--QWdBjzuf6o4"
+            }
+          ]
+        }
+      },
+      "profile": "basic",
+      "tenant": "acme",
+      "version": 2
+    },
+    "description": "the gate, profile (b): an intermediary that terminates TLS presents its own certificate, not the client's; a swap past a TLS terminator the deployment trusts is outside what any reader of the request can see",
+    "expected": {
+      "refused": "mtls_certificate_not_confirmed"
+    },
+    "id": "VP7",
+    "request": {
+      "clientCertificateB64": "MIHfMIGSoAMCAQICBAE1KQMwBQYDK2VwMBgxFjAUBgNVBAMMDWFnZW50LXJlZnVuZHMwHhcNMjYxMTAxMDAwMDAwWhcNMjYxMjMxMDAwMDAwWjAYMRYwFAYDVQQDDA1hZ2VudC1yZWZ1bmRzMCowBQYDK2VwAyEAE5j2LG0aRXxRumpLXz29L2n8qTIWIY3ImX5Ba9F9k8owBQYDK2VwA0EAHD5YkR3eieuqtc2C6/R6eYED8Vge+5YuiNYPIJcBxLX2rV6btCCUkQWU+hDeONDQO+97nlztEqRzA93V1TQoAQ==",
       "contentB64": "eyJqc29ucnBjIjoiMi4wIiwibWV0aG9kIjoidG9vbHMvY2FsbCIsImlkIjoxfQ==",
       "dpop": null,
       "headers": [],

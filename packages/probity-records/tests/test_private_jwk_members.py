@@ -158,6 +158,9 @@ NOT_A_JWK = {
 #: Functions that read only keys this package made from its own key objects, never received ones.
 OWN_KEYS = {
     "possession.cnf_for_jwk": "the cnf of a key the caller holds",
+    "possession.sign_message_signature": "the thumbprint of the public JWK possession.public_jwk derives from the "
+                                         "signing key object the caller holds (a Mapping is key_unsupported); it "
+                                         "reads no received JWK",
 }
 
 
@@ -290,6 +293,16 @@ def _raw(member: str) -> None:
     _raises(identity.PrivateKeyMaterial, verified_identities._raw)(member)
 
 
+def _pop_key(member: str) -> None:
+    """The pop signature's holder key reader takes the caller's JWK. Its refusal code is the one a thumbprint
+    mismatch also gives, so the control (no private member, keyid and jkt its thumbprint) must read the key."""
+    _, jwk = _ed()
+    jkt = identity.jwk_thumbprint(jwk)
+    key, code = possession._pop_key("ed25519", jwk, jkt, jkt)
+    assert key is not None and code == "ok", "the control must read, or the refusal proves nothing"
+    assert possession._pop_key("ed25519", {**jwk, member: "AQAB"}, jkt, jkt) == (None, "httpsig_key_not_confirmed")
+
+
 def _passport_key(member: str) -> None:
     """The AI Passport key reader takes an ES256 JWK; the control (no private member) must read, or the refusal proves
     nothing."""
@@ -315,6 +328,7 @@ READERS: dict[str, Any] = {
                                       "domain_key_private_material"),
     "registry.verify_presentation": _presentation,
     "possession._header": _header,
+    "possession._pop_key": _pop_key,
     "trust_bundle._public": _raises(AnchorRefused, trust_bundle._public),
     "trust_bundle.parse_anchor": _anchor,
     "verified_identities._issuer": _bundle,

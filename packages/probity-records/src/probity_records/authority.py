@@ -28,7 +28,13 @@ from . import governance, grants, quorum
 from .core import admitted_loads, call_args_of, load_public, open_envelope
 from .grants import micros, ts
 from .identifiers import same_identifier
-from .possession import DEFAULT_SKEW, possession_record_problem
+from .possession import (
+    DEFAULT_SKEW,
+    SPENT_METHODS,
+    admit_window,
+    possession_record_problem,
+    skew_problem,
+)
 from .records import TOOL_CALL_RECORD
 from .revocation import RevocationState
 from .signing import Delegation, verify_session_key
@@ -62,8 +68,9 @@ class Trust:
     #: A c2sp.org/tlog-policy (text): when set, a journal verifies only with a checkpoint its quorum
     #: of witnesses (keys the customer holds) cosigned.
     witness_policy: str | None = None
-    #: The DPoP freshness skew (seconds) the verifier at the call site applied: a proof stays single-use for
-    #: ``iat`` plus this plus ``possession.REPLAY_GRACE`` seconds, and the journal is checked for reuse inside it.
+    #: The DPoP freshness skew (seconds) the verifier at the call site applied: a DPoP record's ``checked`` must lie
+    #: within it of the proof's ``iat``, and the replay memory spans it plus ``possession.REPLAY_GRACE`` on each spend. A
+    #: ``pop`` signature's window is fixed by its profile (``possession.admit_window``) and ignores this skew.
     possession_skew_seconds: int = DEFAULT_SKEW
     #: The auditor's explicit statement that no revocation chain is checked. Without a chain and without it, every
     #: revocation check is unestablished (``revocation_not_pinned``), never skipped in silence.
@@ -74,8 +81,7 @@ class Trust:
         # skew, so a pin that is not what it says is refused at construction, never read as its truthiness.
         if type(self.waive_revocation) is not bool:
             raise TypeError("waive_revocation is a bool: the auditor's explicit statement, never a truthy value")
-        if type(self.possession_skew_seconds) is not int or self.possession_skew_seconds < 0:
-            raise TypeError("possession_skew_seconds is a whole number of seconds, 0 or more")
+        skew_problem(self.possession_skew_seconds)  # 0 to 2**53 - 1, as both readers hold it exactly
         if self.identity_profile not in IDENTITY_PROFILES:
             raise ValueError(f"identity_profile_unknown: {IDENTITY_PROFILES}")
         if self.waive_revocation and self.revocations is not None:
@@ -128,14 +134,30 @@ def _args(evidence: Mapping[str, Any], pred: Mapping[str, Any], problems: list[s
 
 
 def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
-    """A DPoP proof is fresh at the call site only within ``skew`` seconds of the use: ``|iat - at| <= skew``, with the
-    record's own ``at`` as the use time (``check_dpop`` applied the same bound when the call was made).
+    """Whether a DPoP or ``pop`` signature record shows a proof its online check could have admitted.
+
+    A record that names its profile carries ``checked``, the whole second of the verifier's clock its online check
+    compared the proof with. It is admitted iff ``lo <= checked <= hi`` for ``(lo, hi) = possession.admit_window(method,
+    iat, skew)``, exactly the online bounds: ``created - 5`` to ``created + 14`` for a ``pop`` signature (fixed by the
+    profile, whatever the auditor's skew), ``iat - skew`` to ``iat + skew`` for DPoP. The journal's ``at`` is not read:
+    it orders the chain and dates nothing about a proof, so a write held by the lock, a second writer whose clock runs
+    ahead or a wall-clock step back never refuses an honest record. An honest record is inside by construction; a
+    record no online check could have written is refused, whatever the journal did. The replay memory
+    (``duplicate_proofs``) finds every second spend of one proof by itself; this window audits each record.
+
+    The one named residual is the earlier DPoP form ``{iat, jkt, jti, method}``, which carries no ``checked``: it keeps
+    the base rule ``|iat - at| <= skew`` against the record's own ``at``, so an honest record of that form whose write
+    was held more than ``skew`` seconds past its check is still refused. A later release retires the form.
 
     Called only once ``verify_grant_allow`` returned a ``grantDigest``, which it never does for an ``at`` outside the
     timestamp grammar (``grant_use_time_invalid``), and once ``possession_record_problem`` accepted the record, so
-    ``at`` parses and ``iat`` is an integer: nothing here is read that could refuse."""
-    if record.get("method") != "dpop":
+    ``at`` parses and ``iat`` and ``checked`` are integers: nothing here is read that could refuse."""
+    method = record.get("method")
+    if method not in SPENT_METHODS:
         return None
+    if "checked" in record:
+        lo, hi = admit_window(method, record["iat"], skew)
+        return None if lo <= record["checked"] <= hi else "possession_iat_outside_skew"
     apart = abs(record["iat"] * 1_000_000 - micros(at))
     return "possession_iat_outside_skew" if apart > skew * 1_000_000 else None
 

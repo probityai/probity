@@ -1,6 +1,49 @@
 # Changelog
 
-## Unreleased
+## 0.17.0 (2026-12-06)
+
+- **Possession proofs name their binding profile; RFC 9421 signatures and a replica-bound server nonce join DPoP.**
+  This is a minor release: readers older than it refuse the new possession records (`possession_record_malformed`),
+  so readers ship before any producer writes them.
+  - `server_nonce.ReplicaNonce`: a server nonce bound to the issuing server and replica (RFC 9449 sections 8 and 9),
+    checked with no shared state; `check_dpop`, `check_possession` and `verify_request` take `nonce=`. Seven
+    `possession_nonce_*` codes.
+  - `possession.check_message_signature`: an RFC 9421 message signature labelled `pop` over the method, target URI,
+    authority, RFC 9530 content digest and Authorization field, Ed25519 or ECDSA P-256, at most 15 seconds, checked
+    with the holder key the verifier holds. `check_possession` takes `signature_headers=` and `signature_jwk=`,
+    `verify_request` takes `holder_jwk=`, and a request with both proof forms is `possession_proof_ambiguous`.
+    Sixteen codes.
+  - One clock per verdict. A DPoP or signature possession record now carries `checked`, the whole second of the
+    verifier's clock its online check compared the proof with (a record contract change: a profile-named record
+    without an exact integer `checked` is `possession_record_malformed`). `possession.admit_window` (TypeScript
+    `admitWindow`) gives the exact online bounds: `created - 5` to `created + 14` for a `pop` signature, whatever
+    skew the auditor pins, and `iat - skew` to `iat + skew` for DPoP. The call-site check admits a record iff its
+    `checked` lies inside that window; it no longer reads the journal's `at`, which orders the chain and dates
+    nothing about a proof, so a held write, a second writer whose clock runs ahead or a wall-clock step back never
+    refuses an honest record. `duplicate_proofs` reads no clock: each spend occupies its own window plus
+    `REPLAY_GRACE`, read from the signed `iat`, and a record is a replay when the earliest earlier spend of the same
+    proof (key, method and `iat`) names another permit, or, for a proof never spent before, when the earliest earlier
+    spend of the same key whose window meets its own does, on any reason or decision path. The memory finds every
+    second spend of one proof by itself; the window audits each record. `*_proof_use_time_invalid` is no longer
+    emitted. Two bounds are named: a short-lived signature checked after its own `expires` is not refused offline (the
+    record carries no `expires`), and a nonce or `jti` reused with a new `iat` whose window meets the first is reported
+    as a replay. A spend whose `permitId` is neither text nor null is `dpop_proof_permit_invalid` or
+    `httpsig_proof_permit_invalid` (new codes): the two readers compare no other JSON type alike. The auditor's skew
+    (`Trust.possession_skew_seconds`, TypeScript `possessionSkewSeconds`) is a whole number of seconds from 0 to
+    2**53 - 1 at every entry (`possession.skew_problem`, TypeScript `skewProblem`); a negative skew, which would invert
+    every window and blind the memory, a boolean, a fraction or a larger number is `TypeError`, and the TypeScript
+    `verifyJournal` now refuses such a trust document before it reads a line. The one residual: a record in the earlier DPoP form `{iat, jkt, jti, method}` carries no `checked` and
+    keeps the rule `|iat - at| <= skew`, so an honest record of that form held more than the skew is still refused;
+    a later release retires the form.
+  - Every possession record names its `binding` (`BINDING_PROFILES`) and a DPoP or signature record its `freshness`;
+    `possession_label` prints them. `admit=` (default `ARGUMENTS_BOUND`) replaces `require_content_binding` on
+    `check_dpop`, `check_possession` and `verify_request`; `possession_binding_invalid` and
+    `possession_binding_not_admitted` are new. Records written before this release are read as "holder-bound,
+    binding not recorded".
+  - The TypeScript verifier gives the same answers, and now applies the call-site freshness check to a possession
+    record. The shared vectors gain VN1 to VN15, VH1 to VH22, VP1 to VP7 and GV31 to GV52 (GV43 removed: its case
+    is GV46). Every grants.json row gains `possessionLabels`, the printed label of each authorize line's record by
+    line number (null for a record no reader admits), derived and compared by both readers.
 
 - **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
   under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
@@ -144,6 +187,9 @@
   - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
     `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
     `passport_receipt_type_unexpected`.
+- **Changed: dependency ranges.** `agent-evidence-verify` is admitted below 0.15 (0.16.0 required below 0.13, so it
+  refused verify 0.13.0) and `agent-evidence-vectors` below 0.41 (0.16.0 required below 0.40, so it refused vectors
+  0.40.0). The suite runs against vectors 0.40.0, which the package lock now holds.
 
 ## 0.16.0 (2026-12-01)
 

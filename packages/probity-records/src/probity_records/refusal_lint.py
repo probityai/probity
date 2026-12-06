@@ -381,9 +381,10 @@ PACKAGE_CONFIG = Config(
     located_lists=frozenset({"problems", "found", "ignored", "failures"}),
     assigned=frozenset({"result", "problem", "verdict", "outcome"}))
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.
-PACKAGE_MODULES = ("authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints",
+PACKAGE_MODULES = ("authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints", "httpsig",
                    "digests", "governance", "grants", "identity", "journal", "oidc_approval", "passport_check", "possession",
-                   "quorum", "registry", "renewal", "revocation", "stamp", "trust_bundle", "verified_identities", "walk",
+                   "quorum", "registry", "renewal", "revocation", "server_nonce", "stamp", "trust_bundle", "verified_identities",
+                   "walk",
                    "witness")
 #: Every other module of the package, with the reason it holds no identity or authority refusal. A module named in
 #: neither tuple fails ``test_every_module_is_linted_or_excluded_with_a_reason``, so a new check cannot escape the lint
