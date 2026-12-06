@@ -1,0 +1,260 @@
+# Mutants of the AI Passport roles that no test can tell from the original, each with the facts its reason leans on.
+# Every entry is read from the code by `python scripts/mutate_ai_passport.py equivalents --print N ...`, never typed; the
+# harness recomputes every digest and call-site set, and runs every witness, before any mutant (see its docstring).
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_signature"
+before = "2b20463a99f804bd94fbf15cb082b98895d4d6c647fbd035eea15961fafa65ad"
+after = "3109432ef6caa05debd27ca518cc3844e3ef82831885d51bfee216f725635543"
+holder = "3fe517c38790e4f41996954ce325e55222a67317b70df859308ec8c18c25130c"
+class = "dataflow"
+reason = "typ is header.get('typ') of a header that _admitted parsed and _ijson bounded, so a value that is not a string is an int, a float, a bool, a list or a dict (None is excluded by the guard). str() of each starts with a digit, a minus sign, T, F, [ or {, and ascii_lower maps only A to Z, while every member of TYPS starts with a or j. So ascii_lower(str(typ)) in TYPS is False exactly where isinstance(typ, str) is False, and for a string the two expressions are one. _ijson caps integers at 2**53-1, so str never meets the digit limit."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "_admitted", digest = "81848cf8d0df8e2668e86dc60caec6ad328a79b60418d44a81987032873b74cf" },
+  { path = "src/probity_records/ai_passport.py", scope = "_ijson", digest = "3a8acc28e157832f0462c8514e56458708718e15522eec1f6f2602fc2f768a07" },
+  { path = "src/probity_records/ai_passport.py", scope = "TYPS", digest = "8639557205a0afe6c8025cb6ff78433dff8ea13315472dfb8827cb99505532b9" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
+  { path = "src/probity_records/core.py", scope = "ascii_lower", digest = "cef76f8b67a4164a9a34044cb2fdfb9774566399eed671233599bcc005e0e99c" },
+  { dist = "jcs-admit", version = "0.1.1" },
+]
+witness = "w013_a_non_string_typ_never_spells_a_typ"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_admitted"
+before = "4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9"
+after = "619b1ba17bdb9b17ec7fbf0c19088476101aeaa0b6edeb72c91fd8cbdad55549"
+holder = "81848cf8d0df8e2668e86dc60caec6ad328a79b60418d44a81987032873b74cf"
+class = "caller-precondition"
+reason = "At one byte over the limit the explicit check no longer fires, and admitted_loads(max_bytes=limit) refuses the same buffer, because jcs-admit's bound is len > max_bytes. The exception differs (JsonRefused against ValueError), but the one caller, _signature, catches ValueError and returns one fixed text, so the verdict, the reason and the signed bytes are the same. A direct call of _admitted tells the two apart, which is why the set of callers is pinned."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "_signature", digest = "3fe517c38790e4f41996954ce325e55222a67317b70df859308ec8c18c25130c" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
+  { path = "src/probity_records/core.py", scope = "_jcs", digest = "c065ab468e327005df28894479ea6c5882f91ab313b586e5f95dd1e1fd379d6f" },
+  { dist = "jcs-admit", version = "0.1.1" },
+]
+callsites = { "_admitted" = ["ai_passport:_signature"] }
+witness = "w030_the_parser_refuses_one_byte_over_its_bound_on_its_own"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_admitted"
+before = "4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9"
+after = "d721c43df3dde7c01589b0f0598e4249d186c2702bb0c6803f458d6076286226"
+holder = "81848cf8d0df8e2668e86dc60caec6ad328a79b60418d44a81987032873b74cf"
+class = "caller-precondition"
+reason = "The same as the mutant that moves the bound by one, for every length above the limit: jcs-admit receives the whole buffer and refuses it with a ValueError that _signature maps to the same fixed text. The only difference is the cost of one copy of an oversized buffer, which is no verdict; the guard stays for that reason."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "_signature", digest = "3fe517c38790e4f41996954ce325e55222a67317b70df859308ec8c18c25130c" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
+  { path = "src/probity_records/core.py", scope = "_jcs", digest = "c065ab468e327005df28894479ea6c5882f91ab313b586e5f95dd1e1fd379d6f" },
+  { dist = "jcs-admit", version = "0.1.1" },
+]
+callsites = { "_admitted" = ["ai_passport:_signature"] }
+witness = "w031_the_parser_refuses_every_length_over_its_bound_on_its_own"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "members_of"
+before = "0af2c638374d8d803326ea6130910089eb532a97bc9191fe2685c3cc92327c30"
+after = "52731601aba0dd266779f66753e61b95be67399b328be3a70f49e79aa55b0e0a"
+holder = "203416bb5e6404bad3b2677bb39d826d70496788fd066c72ff6c82911440b3aa"
+class = "algebraic"
+reason = "exact_int(v) is isinstance(v, int) and not isinstance(v, bool) and a range test, so exact_int(v) implies isinstance(v, int) and the leading conjunct of the guard is absorbed. This holds for every value."
+premises = [
+  { path = "src/probity_records/core.py", scope = "exact_int", digest = "31279aeeb84e54058b23933ba270c496a3be81357fe5f5b0ef38bb1e88aa4121" },
+]
+witness = "w063_an_exact_int_is_an_int"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "members_of"
+before = "7a7b50c6ade254a0a2e931144545859242857ed41504788e81fc506abbf99fde"
+after = "42de3db6b971f293edd7cc24b2385321f77a52f618da20aca88219f9977ba650"
+holder = "203416bb5e6404bad3b2677bb39d826d70496788fd066c72ff6c82911440b3aa"
+class = "dataflow"
+reason = "micros is micros_of(ts(text)). ts admits only the TIMESTAMP grammar: a four-digit year, two-digit fields and a fraction of one to six digits, so datetime receives integers that fit a C int and raises only ValueError, which ts re-raises as ValueError. The offset is at most 23:59 either side, and micros_of subtracts two aware datetimes (timedelta arithmetic, no out-of-range datetime is built) and floor-divides by one microsecond, so the extreme instants return integers. No OverflowError can be raised."
+premises = [
+  { path = "src/probity_records/grants.py", scope = "micros", digest = "fa75cd0fe4361d29b3d97ac03b7e97d90387491abff01bd0bcc4035b8929d332" },
+  { path = "src/probity_records/grants.py", scope = "micros_of", digest = "4e566d664f95d6b2a24a75c15cb9f4755abeb223f382d9c69917651851586d5b" },
+  { path = "src/probity_records/grants.py", scope = "ts", digest = "95721f5b2f2b5be7b96f70083b94b95ad468eb17ae6191e4e0c555c6f0b6da7a" },
+  { path = "src/probity_records/grants.py", scope = "TIMESTAMP", digest = "a838a2ee91dc03be50d29c2fb33e5083fabb356201838d3b10f1b06c9bb3b024" },
+  { path = "src/probity_records/grants.py", scope = "_EPOCH", digest = "1d92034736023bfd52b733802e46133ce8ebf77980072ff28393f567f328913d" },
+  { path = "src/probity_records/core.py", scope = "decimal", digest = "b2d87915b271bcd6e4ef376f926fab2bd93806e70a73beba4dbc8207b7ddc64a" },
+]
+witness = "w064_no_instant_the_grammar_admits_overflows"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_bindings"
+before = "a7f419ea6e16bc38629ac079a24687fb3b80cdba6f8c3642379e60fdd86581b9"
+after = "2cf57cd003e6833705ce8c3223748efd202043c2d4fea5742841d5fdc7e9a8c8"
+holder = "275c875291a38e274abb142ea58b5a92b2204198378a6871ee670e46ddf03fd0"
+class = "dataflow"
+reason = "An absent higher-ranked answer becomes None instead of Unanswered. Observation is a frozen dataclass with no __post_init__, so building it does not raise. decide reaches _admit, where _received_ok(None) is False (it is neither Unanswered nor Response), so the code is passport_check_observation_invalid; with Unanswered it is passport_check_unanswered. Neither is passport_check_identity_unresolved, so _unresolved is False and the deny is the same. This holds for any mapping whose get returns None for an absent key."
+premises = [
+  { path = "src/probity_records/passport_check.py", scope = "decide", digest = "ace4b0018ba7211398206d114d5bc96832bdcdcd996d273bc23328b40e82f0e7" },
+  { path = "src/probity_records/passport_check.py", scope = "_admit", digest = "a28dea6e0548a2233830e7fd233280784dccbe1483a87c7d6f94352a0f2302cb" },
+  { path = "src/probity_records/passport_check.py", scope = "_received_ok", digest = "73e819e7b500db631865239333b459931ae9a543e41a7f9b3b70ceccbdbe8cf5" },
+  { path = "src/probity_records/passport_check.py", scope = "UNANSWERED", digest = "e7d17dd103792e7a71fa97a4628fc0d0b581f5d5f66c8d26daaf3288679a326a" },
+  { path = "src/probity_records/passport_check.py", scope = "Observation", digest = "a7d784d2f6e00851817dcaeeeaf9df62963d99cc4e027916c5ed61610904e2c0" },
+  { path = "src/probity_records/ai_passport.py", scope = "_unresolved", digest = "55b64ab6e723fb779c76faf7d150cf2417542cc2cb86f00e9df5b4eee5db1756" },
+]
+witness = "w117_an_absent_answer_is_never_an_unresolved_identity"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_unresolved"
+before = "700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93"
+after = "8e8c66470f3d1d013d32c97aa70ef37e43887e6f4171432e8ac3df6667d5457c"
+holder = "55b64ab6e723fb779c76faf7d150cf2417542cc2cb86f00e9df5b4eee5db1756"
+class = "dataflow"
+reason = "passport_check_identity_unresolved is spelled once in passport_check, inside decide, and returned only after answer_of parsed the body to an object. _unresolved parses the same bytes with the same parser, so body is a dict on the line where isinstance(body, dict) is tested."
+premises = [
+  { path = "src/probity_records/passport_check.py", scope = "decide", digest = "ace4b0018ba7211398206d114d5bc96832bdcdcd996d273bc23328b40e82f0e7" },
+  { path = "src/probity_records/passport_check.py", scope = "answer_of", digest = "c53c79481246a42e9ffed63b9789babe8bafdca0252b7d0081beaebe861490d6" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
+]
+witness = "w145_an_unresolved_identity_is_read_from_an_object"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_unresolved"
+before = "700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93"
+after = "21831d6e374ebef7960c4952f5d21283a8b216b9e21d7ddd5f5020b5dfb98ac9"
+holder = "55b64ab6e723fb779c76faf7d150cf2417542cc2cb86f00e9df5b4eee5db1756"
+class = "dataflow"
+reason = "answer_of requires revoked to be a JSON boolean, and _unresolved reads the same member of the same bytes. For a boolean, 'x is True' and bool(x) agree."
+premises = [
+  { path = "src/probity_records/passport_check.py", scope = "decide", digest = "ace4b0018ba7211398206d114d5bc96832bdcdcd996d273bc23328b40e82f0e7" },
+  { path = "src/probity_records/passport_check.py", scope = "answer_of", digest = "c53c79481246a42e9ffed63b9789babe8bafdca0252b7d0081beaebe861490d6" },
+]
+witness = "w148_an_answer_holds_a_boolean_revoked"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_status_form"
+before = "ad443caa573b9be43fe13e68cc4ab5b9dcab94b0c3ff91e3e2c55e8e28bdf2ba"
+after = "3b71b380726bb522ac94103fda3706feeb038dd027d5fe2728986bf41daf2d48"
+holder = "68e10ca3285d470eda35ed84871ee64664aac94fe83f6157961e399afa7ebbbd"
+class = "algebraic"
+reason = "With no question mark, partition gives an empty query, and _subject_query('', subject) is False because ''.partition('=') finds no equals sign. This holds for every uri and every subject."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "_subject_query", digest = "dfb9f699673dc871ee8997c64f600ce0cb0fcd17e54066e1a381d8bf3a746c6b" },
+]
+witness = "w157_a_query_of_nothing_is_no_subject_query"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_subject_query"
+before = "93ab80c869506ce5279b22f33cdd8f29c799fc1032f5f79206f095a583cb6278"
+after = "30a74443c838db7bf4d5eaf63a3bd0d444a86c663aa6ce998f2ec17dc66ed069"
+holder = "dfb9f699673dc871ee8997c64f600ce0cb0fcd17e54066e1a381d8bf3a746c6b"
+class = "caller-precondition"
+reason = "Without the test for an equals sign, the query 'subject' reaches percent_decoded('') == subject, and percent_decoded('') is the empty string, so the mutant accepts only an empty subject. The one caller, _status_form, is reached from _status_allowed (whose one caller is verify) and from sign, each with the subject of a Passport that members_of has accepted, a non-empty string. A direct call of _subject_query with an empty subject tells the two apart, which is why the set of callers is pinned."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "_status_form", digest = "68e10ca3285d470eda35ed84871ee64664aac94fe83f6157961e399afa7ebbbd" },
+  { path = "src/probity_records/ai_passport.py", scope = "_status_allowed", digest = "5a0d173e35ca61070f2ef9c0e05001ab26d8aabfb8548edc8aded69b777167ae" },
+  { path = "src/probity_records/ai_passport.py", scope = "verify", digest = "1bdb967766cd56b75ca21ec80fc02f2622d3305b08738734df77bc0ad688e845" },
+  { path = "src/probity_records/ai_passport.py", scope = "sign", digest = "8b55df0e12b8e70d292c9fb9fbb11b61a9ff37b3f72a1858e40605cff54fe63e" },
+  { path = "src/probity_records/ai_passport.py", scope = "members_of", digest = "203416bb5e6404bad3b2677bb39d826d70496788fd066c72ff6c82911440b3aa" },
+  { path = "src/probity_records/ai_passport.py", scope = "_bounded", digest = "8e01e67cbaec24ff02b8c97bfa01f9cad5bc1fc256b830e17037489611d1c335" },
+  { path = "src/probity_records/ai_passport.py", scope = "_text", digest = "ec6e7b8fb515d958ab6528ac3abb34bed52ce731ea3360806a3be07739410138" },
+  { path = "src/probity_records/ai_passport.py", scope = "percent_decoded", digest = "e550c7a5bfb32e115f7c6d8b5ddfb0cccf8e6cc756d74b5751b9720b909f2425" },
+]
+callsites = { "_subject_query" = ["ai_passport:_status_form"], "_status_form" = ["ai_passport:_status_allowed", "ai_passport:sign"], "_status_allowed" = ["ai_passport:verify"] }
+witness = "w171_a_passport_subject_is_never_empty"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_plain_path"
+before = "70867bf1aadd082ebf311d31ce65b992bb10fdf3e9411bad19174cf5d96f80cf"
+after = "139e859936a7240d6646a3633e9e99005fac3b2f2ba17c531dccd995a3e1eaeb"
+holder = "47a3277c88e1652e8464403444d13f2196a7ac7a478eb8680b47633773ccb0a6"
+class = "caller-precondition"
+reason = "Both callers pass urlsplit(x).path only after _origin(x) found a hostname. A hostname needs a netloc, so the text after the scheme starts with two slashes; urlsplit ends the netloc at the first slash, question mark or number sign, and the path at the next question mark or number sign, so the path is empty or starts with a slash and the test for a leading slash never fires. A direct call of _plain_path with another string tells the two apart, which is why the set of callers is pinned."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "_responder_prefix", digest = "6e3593775f7ddad3d753f4580a7ca39434d4d56011ad5e54dcb2840ee7bf7b3b" },
+  { path = "src/probity_records/ai_passport.py", scope = "_status_form", digest = "68e10ca3285d470eda35ed84871ee64664aac94fe83f6157961e399afa7ebbbd" },
+  { path = "src/probity_records/ai_passport.py", scope = "_origin", digest = "f6915faf28632d2df8314cf6115ee6b4eabc19af3bafa20f09cd84fcbedd96f8" },
+  { path = "src/probity_records/ai_passport.py", scope = "_URI_CHARS", digest = "e0489b113fb84771bf02f750cee949175ec2497c3ce696890048b131f800c862" },
+]
+callsites = { "_plain_path" = ["ai_passport:_responder_prefix", "ai_passport:_status_form"] }
+witness = "w182_a_path_after_an_authority_is_empty_or_rooted"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_SEGMENT"
+before = "07fcfbe10b6f2501e8e115de2e059b28d75d31209feb8ebd3caaaa6e325dde0f"
+after = "6ebb92038b5765735de407f8f53fcbd4e9e3e6bbf70e7bf56d73b1d3c9c0b7fd"
+holder = "07fcfbe10b6f2501e8e115de2e059b28d75d31209feb8ebd3caaaa6e325dde0f"
+class = "algebraic"
+reason = "The pattern is one character class with a star, matched with fullmatch, so a string matches exactly when each character is in the class. With re.ASCII, re.I folds only ASCII letters, and the class already lists A to Z and a to z, so no character changes membership: over every code point the two patterns agree. Without re.ASCII the Kelvin sign would fold to k, which the upstream character set never admits."
+premises = [
+]
+witness = "w187_the_ascii_flags_change_no_segment"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport.py"
+scope = "_responder_prefix"
+before = "51562be888e89d61be516c2820827e60a43f2520679c4467054007260f92fd83"
+after = "225d2136bce5c23c456da01ca9b07a3db1602f71275c421b28269935ed2733d0"
+holder = "6e3593775f7ddad3d753f4580a7ca39434d4d56011ad5e54dcb2840ee7bf7b3b"
+class = "algebraic"
+reason = "urlsplit sets a non-empty query only from text after a question mark, and the characters it strips first (tab, carriage return, line feed, leading control characters and space) cannot make one, so parts.query implies a question mark in the url, which the next clause refuses. This holds for every string."
+premises = [
+]
+witness = "w193_a_query_implies_a_question_mark"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport_responder.py"
+scope = "_QUERY"
+before = "2b9fe0154cf9c5801c7aa539e879b79e84c0c2566b9009e2744897209d4e82f1"
+after = "8b7674faf44348ca457004d96980679d91ecf4ec57e29c8bd876af307a7f8702"
+holder = "2b9fe0154cf9c5801c7aa539e879b79e84c0c2566b9009e2744897209d4e82f1"
+class = "algebraic"
+reason = "Plus to star changes the language by the empty string alone. parameters('') passes the pattern with the mutant, and ''.split('&') is the one member '', which has no equals sign, so it returns None, as the original does when the pattern refuses the empty string. percent_decoded('') is the empty string and raises nothing."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "percent_decoded", digest = "e550c7a5bfb32e115f7c6d8b5ddfb0cccf8e6cc756d74b5751b9720b909f2425" },
+  { path = "src/probity_records/ai_passport_responder.py", scope = "parameters", digest = "f255a8eee4a06752a1e3ae55857cdf0a032ac995f5f021b9b649bb97ad41ad45" },
+]
+witness = "w274_an_empty_query_has_no_parameter"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport_responder.py"
+scope = "parameters"
+before = "8551e3635451394df183cca370a070a17da71f3df3b70d405b0cb480e2e0311b"
+after = "5ba7267a21c59873947335a1a1ff995f360755e8b55d77b256679c38c6ecee05"
+holder = "f255a8eee4a06752a1e3ae55857cdf0a032ac995f5f021b9b649bb97ad41ad45"
+class = "algebraic"
+reason = "A member with no equals sign has the value '', so text is percent_decoded('') = '' and 'not text' refuses it. A member with an equals sign reads as before. This holds for every query."
+premises = [
+  { path = "src/probity_records/ai_passport.py", scope = "percent_decoded", digest = "e550c7a5bfb32e115f7c6d8b5ddfb0cccf8e6cc756d74b5751b9720b909f2425" },
+]
+witness = "w276_a_parameter_with_no_equals_sign_has_no_value"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport_responder.py"
+scope = "_own"
+before = "3210a259a952f7f4d331c12c221b0ed4027e1647299f6eab47023b9f9f922482"
+after = "506a16b7de846ca959311d8d1011b3eb920a6be9bccba0ff3a2370dc6568ee0c"
+holder = "9c57fdf1e8ac8a4f49fa76abcf67873ddafc8ced6d160f8774441e8e24654bf8"
+class = "algebraic"
+reason = "If current is empty, all of an empty sequence is True, so both conditions are True. Otherwise 'not current' is False and both reduce to the all(...) test."
+premises = [
+]
+witness = "w305_nothing_is_all_of_an_empty_list"
+
+[[equivalent]]
+path = "src/probity_records/ai_passport_responder.py"
+scope = "_state"
+before = "3551e750bc8f9bb15b0bb68a9121f36633e8406ea2374f2c2bdfe8c95ea0c573"
+after = "0174aa337f33bb3636d9f479abb332ff77e097b77d2dfd8204009e8af8e31751"
+holder = "ed551add19089888b771896ace1f3adb083a712e4b2c2c8676012843bd05d87d"
+class = "algebraic"
+reason = "UNRESOLVABLE is a bare object(), not a str, so 'not isinstance(parent, str)' already catches it."
+premises = [
+  { path = "src/probity_records/ai_passport_responder.py", scope = "UNRESOLVABLE", digest = "369a161cac6f4bb186d41c3f76e883c7aae3836a58c41fa2eb8bc97a99760965" },
+]
+witness = "w315_an_unresolvable_parent_is_not_a_string"

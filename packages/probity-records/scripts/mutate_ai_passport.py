@@ -22,11 +22,29 @@ that holds only in the checkout never turns every mutant into a kill.
 Every pytest process is held to ``MEMORY_CAP_BYTES`` of data, so a mutant that allocates without bound (the parent walk
 with its cycle guard removed) ends alone, in seconds, instead of taking the memory of the whole job; pytest then gets
 ``MEMORY_RESERVE_BYTES`` more to report it, so the kill reads the same on every host. A job needs jobs x (cap + reserve).
+
+Some guards are redundant by design (a second size check beside the parser's own, a leading ``isinstance`` before a
+check that implies it), so no test can tell a mutant of them from the original. ``REGISTRY`` lists those mutants, and a
+listing is never taken on trust. Each entry is keyed by the mutant's identity (the module, the scope and the digests of
+the statement that holds the mutation, before and after, over the syntax tree, so a reformat keeps it), carries the
+digests of the statement that holds it and of every piece of code its reason leans on, the exact set of callers where the
+reason needs one, and the name of a function in ``WITNESSES`` that asserts the reason's facts. Before any mutant runs,
+every digest and call-site set is recomputed and every witness is run on the unmutated copy of each worker; a failure of
+any of these stops the run with exit 2 and no ``MUTANTS`` line. After the run an entry counts as equivalent only when its
+mutant read exactly ``SURVIVED``; any other verdict makes it ``EQUIVALENT_STALE`` and is counted in ``not_killed``.
+``anchors`` runs the same static checks and the witnesses. ``equivalents --print N`` prints the entry of mutant N with the
+digests generated, so no digest is typed by hand.
 """
 
 from __future__ import annotations
 
 import argparse
+import ast
+import copy
+import functools
+import hashlib
+import importlib.metadata
+import json
 import os
 import re
 import shutil
@@ -34,12 +52,21 @@ import subprocess
 import sys
 import tempfile
 import threading
+import tomllib
 from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass, field
 from pathlib import Path
+from typing import Any
 
 V = Path("src/probity_records/ai_passport.py")
 R = Path("src/probity_records/ai_passport_responder.py")
 TESTS = ("tests/test_ai_passport.py", "tests/test_ai_passport_responder.py")
+#: The mutants no test can tell from the original, one entry each, and the functions that re-prove each entry's premise.
+REGISTRY = Path("scripts/mutate_ai_passport.equivalent.toml")
+WITNESSES = Path("scripts/mutate_ai_passport_witnesses.py")
+#: Every module a registry entry's call-site set is read from.
+SOURCES = Path("src/probity_records")
+CLASSES = ("algebraic", "dataflow", "caller-precondition")
 #: A mutant that makes a test loop forever is killed by the clock, and the line says so.
 TIMEOUT_S = 600
 #: The data one pytest process may hold (RLIMIT_DATA: the heap and private mappings). A mutant that allocates without
@@ -635,6 +662,409 @@ def green(root: Path, src: str | None = None, label: str | None = None) -> bool:
     return why is None
 
 
+# ---- the registry of equivalent mutants: identity, premises, callers, witnesses ----------------------------------------------
+
+_DEFS = (ast.FunctionDef, ast.AsyncFunctionDef, ast.ClassDef)
+_HEX = re.compile(r"[0-9a-f]{64}")
+_KEYS = frozenset({"path", "scope", "before", "after", "holder", "class", "reason", "premises", "callsites", "witness"})
+
+
+def _canon(node: ast.AST) -> str:
+    """``node`` as text that no layout, comment or interpreter version changes. ``ast.dump`` is not that: Python 3.13
+    leaves out the empty and ``None`` fields that 3.12 prints, so one tree has two dumps. Here a node is its class name and
+    its fields in order, with ``None`` and empty lists left out (a constant is the one node that keeps its ``None``)."""
+    def walk(value: object) -> object:
+        if isinstance(value, ast.Constant):
+            return ["Constant", type(value.value).__name__, repr(value.value)]
+        if isinstance(value, ast.AST):
+            return [type(value).__name__, *([name, walk(item)] for name, item in ast.iter_fields(value)
+                                            if name not in ("kind", "type_comment") and item is not None
+                                            and not (isinstance(item, list) and not item))]
+        if isinstance(value, list):
+            return [walk(item) for item in value]
+        return repr(value)
+    return json.dumps(walk(node), separators=(",", ":"))
+
+
+def _digest(node: ast.AST) -> str:
+    """The digest of ``node`` without the docstring of itself or of any def or class inside it: a docstring edit is no
+    change of what the code does."""
+    tree = copy.deepcopy(node)
+    for sub in ast.walk(tree):
+        if isinstance(sub, (ast.Module, *_DEFS)) and sub.body:
+            first = sub.body[0]
+            if isinstance(first, ast.Expr) and isinstance(first.value, ast.Constant) and isinstance(first.value.value, str):
+                sub.body = sub.body[1:]
+    return hashlib.sha256(_canon(tree).encode("utf-8")).hexdigest()
+
+
+def _cover(tree: ast.Module, text: str, lo: int, hi: int) -> tuple[ast.AST, list[str], ast.AST]:
+    """The innermost statement of ``tree`` whose source holds characters ``lo`` to ``hi`` of ``text`` (the module when no
+    statement does), the names of the defs and classes around it, and the top-level statement that holds it."""
+    raw = text.encode("utf-8")
+    first, last = len(text[:lo].encode("utf-8")), len(text[:hi].encode("utf-8"))
+    starts = [0]
+    for line in raw.split(b"\n"):  # the tree's columns are bytes of UTF-8
+        starts.append(starts[-1] + len(line) + 1)
+    best: tuple[ast.AST, list[str], ast.AST] = (tree, [], tree)
+    width = len(raw) + 1
+
+    def visit(node: ast.AST, names: list[str], top: ast.AST) -> None:
+        nonlocal best, width
+        for child in ast.iter_child_nodes(node):
+            inner, held = names, top
+            if isinstance(child, ast.stmt):
+                a, b = starts[child.lineno - 1] + child.col_offset, starts[(child.end_lineno or child.lineno) - 1] + (child.end_col_offset or 0)
+                if not (a <= first and last <= b):
+                    continue
+                held = child if node is tree else top
+                if b - a < width:
+                    best, width = (child, names, held), b - a
+                if isinstance(child, _DEFS):
+                    inner = [*names, child.name]
+            visit(child, inner, held)
+
+    visit(tree, [], tree)
+    return best
+
+
+def _scope(node: ast.AST, names: list[str]) -> str:
+    """The dotted names around a statement (its own too when it is a def or class), or the name a top-level assignment
+    binds, or ``<module>``."""
+    if isinstance(node, _DEFS):
+        names = [*names, node.name]
+    elif not names and isinstance(node, ast.AnnAssign) and isinstance(node.target, ast.Name):
+        names = [node.target.id]
+    elif not names and isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name):
+        names = [node.targets[0].id]
+    return ".".join(names) or "<module>"
+
+
+@functools.lru_cache(maxsize=16)
+def _parsed(text: str) -> ast.Module:
+    return ast.parse(text)
+
+
+def identity(text: str, old: str, new: str) -> tuple[str, str, str, str]:
+    """(scope, before, after, holder) of the mutant that replaces the one ``old`` in ``text`` by ``new``: where the
+    mutation is, the digest of the statement that holds it before and after, and the digest of the top-level statement
+    that holds it. A replacement that does not parse has the digest of its whole text, so two of them never meet."""
+    lo = text.index(old)
+    node, names, top = _cover(_parsed(text), text, lo, lo + len(old))
+    mutated = text[:lo] + new + text[lo + len(old):]
+    try:
+        tree = ast.parse(mutated)
+    except (SyntaxError, ValueError, RecursionError, MemoryError):
+        after = hashlib.sha256(("invalid " + mutated).encode("utf-8", "surrogatepass")).hexdigest()
+    else:
+        after = _digest(_cover(tree, mutated, lo, lo + len(new))[0])
+    return _scope(node, names), _digest(node), after, _digest(top)
+
+
+def identities(root: Path) -> list[tuple[str, str, str, str, str]]:
+    """(path, scope, before, after, holder) of every mutant, in order; each target is in its module exactly once."""
+    texts: dict[Path, str] = {}
+    found: list[tuple[str, str, str, str, str]] = []
+    for path, old, new in MUTANTS:
+        text = texts.setdefault(path, (root / path).read_text(encoding="utf-8"))
+        found.append((path.as_posix(), *identity(text, old, new)))
+    return found
+
+
+def identity_problems(ids: list[tuple[str, str, str, str, str]]) -> list[str]:
+    """``NOOP_MUTANT`` for a mutant whose statement reads the same after as before, and ``DUPLICATE_MUTANT`` for two
+    mutants of one identity (an entry could not tell them apart)."""
+    lines: list[str] = []
+    seen: dict[tuple[str, str, str, str], int] = {}
+    for number, (path, scope, before, after, _) in enumerate(ids, 1):
+        if before == after:
+            lines.append(f"NOOP_MUTANT {number:03d}")
+        key = (path, scope, before, after)
+        if key in seen:
+            lines.append(f"DUPLICATE_MUTANT {number:03d} {seen[key]:03d}")
+        seen.setdefault(key, number)
+    return lines
+
+
+def _modules(root: Path) -> dict[str, ast.Module]:
+    base = root / SOURCES
+    found: dict[str, ast.Module] = {}
+    for path in sorted(base.rglob("*.py")):
+        parts = path.relative_to(base).with_suffix("").parts
+        found[".".join(parts[:-1] if parts[-1] == "__init__" else parts) or "<package>"] = ast.parse(path.read_text(encoding="utf-8"))
+    return found
+
+
+def callers(root: Path, helper: str) -> list[str]:
+    """Every place under ``SOURCES`` that names ``helper``, as ``module:qualname`` (``<module>`` outside any def): a name
+    that is read, an attribute of that name, an import of it (and then each read of the name it is imported as), and a
+    string that is that name (``getattr``, ``__all__``). A new caller anywhere is a new element."""
+    found: set[str] = set()
+    for module, tree in _modules(root).items():
+        aliases = {helper}
+        for node in ast.walk(tree):
+            if isinstance(node, ast.ImportFrom):
+                aliases.update(a.asname or a.name for a in node.names if a.name == helper)
+        found.update(_references(tree, module, helper, aliases, []))
+    return sorted(found)
+
+
+def _references(node: ast.AST, module: str, helper: str, aliases: set[str], names: list[str]) -> set[str]:
+    found: set[str] = set()
+    for child in ast.iter_child_nodes(node):
+        if ((isinstance(child, ast.Name) and child.id in aliases) or (isinstance(child, ast.Attribute) and child.attr == helper)
+                or (isinstance(child, ast.Constant) and child.value == helper)
+                or (isinstance(child, ast.ImportFrom) and any(a.name == helper for a in child.names))):  # fmt: skip
+            found.add(f"{module}:{'.'.join(names) or '<module>'}")
+        found |= _references(child, module, helper, aliases, [*names, child.name] if isinstance(child, _DEFS) else names)
+    return found
+
+
+def _statement(tree: ast.Module, scope: str) -> ast.AST | None:
+    """The def, class or assignment ``scope`` names (dotted for a method), or None."""
+    body: list[ast.stmt] = tree.body
+    node: ast.AST | None = None
+    for part in scope.split("."):
+        node = next((s for s in body if (isinstance(s, _DEFS) and s.name == part)
+                     or (isinstance(s, ast.AnnAssign) and isinstance(s.target, ast.Name) and s.target.id == part)
+                     or (isinstance(s, ast.Assign) and len(s.targets) == 1 and isinstance(s.targets[0], ast.Name)
+                         and s.targets[0].id == part)), None)  # fmt: skip
+        if node is None:
+            return None
+        body = node.body if isinstance(node, _DEFS) else []
+    return node
+
+
+def premise_digest(root: Path, path: str, scope: str) -> str | None:
+    """The digest of the statement ``scope`` of module ``path``, or None when the file or the statement is not there."""
+    try:
+        node = _statement(ast.parse((root / path).read_text(encoding="utf-8")), scope)
+    except (OSError, SyntaxError, ValueError):
+        return None
+    return None if node is None else _digest(node)
+
+
+def _text(value: object) -> bool:
+    return isinstance(value, str) and value != ""
+
+
+def _entry_problem(entry: object) -> str | None:
+    """Why one entry of the registry is malformed, or None. Every field is required but ``callsites``, which the class
+    ``caller-precondition`` requires and no other class may carry."""
+    if not isinstance(entry, dict):
+        return "an entry is not a table"
+    unknown = sorted(set(entry) - _KEYS)
+    if unknown:
+        return f"unknown key {unknown[0]!r}"
+    missing = sorted(_KEYS - {"callsites"} - set(entry))
+    if missing:
+        return f"missing key {missing[0]!r}"
+    for key in ("path", "scope", "reason", "witness"):
+        if not _text(entry[key]):
+            return f"{key} is not a non-empty string"
+    if not entry["witness"].isidentifier():
+        return "witness is not the name of a function"
+    for key in ("before", "after", "holder"):
+        if not isinstance(entry[key], str) or not _HEX.fullmatch(entry[key]):
+            return f"{key} is not 64 lower-case hex digits"
+    if entry["class"] not in CLASSES:
+        return f"class is none of {', '.join(CLASSES)}"
+    if not isinstance(entry["premises"], list):
+        return "premises is not an array"
+    for premise in entry["premises"]:
+        if not isinstance(premise, dict):
+            return "a premise is not a table"
+        shape = set(premise)
+        if shape == {"path", "scope", "digest"}:
+            if not (_text(premise["path"]) and _text(premise["scope"]) and isinstance(premise["digest"], str)
+                    and _HEX.fullmatch(premise["digest"])):  # fmt: skip
+                return "a premise has a path, a scope or a digest that is malformed"
+        elif shape == {"dist", "version"}:
+            if not (_text(premise["dist"]) and _text(premise["version"])):
+                return "a premise names no distribution or no version"
+        else:
+            return "a premise is neither {path, scope, digest} nor {dist, version}"
+    sites = entry.get("callsites")
+    if (entry["class"] == "caller-precondition") != ("callsites" in entry):
+        return "callsites is required by the class caller-precondition and by no other"
+    if sites is not None:
+        if not isinstance(sites, dict) or not sites:
+            return "callsites is not a table of helpers"
+        for helper, where in sites.items():
+            if (not _text(helper) or not isinstance(where, list) or not where or not all(_text(w) for w in where)
+                    or len(set(where)) != len(where)):  # fmt: skip
+                return f"callsites of {helper!r} is not a list of distinct module:qualname"
+    return None
+
+
+def load_registry(root: Path) -> tuple[list[dict[str, Any]], str | None]:
+    """The entries of ``REGISTRY`` and None, or no entry and why the file is not a registry. A missing or malformed file
+    is never read as an empty one: an empty registry is ``equivalent = []``."""
+    try:
+        table = tomllib.loads((root / REGISTRY).read_text(encoding="utf-8"))
+    except (OSError, UnicodeDecodeError, tomllib.TOMLDecodeError) as err:
+        return [], f"{REGISTRY}: {type(err).__name__}: {err}"
+    entries = table.get("equivalent")
+    if set(table) != {"equivalent"} or not isinstance(entries, list):
+        return [], f"{REGISTRY} is not a table with one array 'equivalent'"
+    for entry in entries:
+        why = _entry_problem(entry)
+        if why is not None:
+            return [], why
+    keys = [(e["path"], e["scope"], e["before"], e["after"]) for e in entries]
+    if len(set(keys)) != len(keys):
+        return [], "two entries share one identity"
+    return entries, None
+
+
+def _witness_problem(root: Path, names: list[str]) -> str | None:
+    """Why the witness module cannot serve ``names`` (each a top-level function that asserts or raises), or None."""
+    try:
+        tree = ast.parse((root / WITNESSES).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError) as err:
+        return f"{WITNESSES}: {type(err).__name__}: {err}"
+    defs = {s.name: s for s in tree.body if isinstance(s, ast.FunctionDef)}
+    for name in names:
+        if name not in defs:
+            return f"witness {name!r} is no function of {WITNESSES}"
+        if not any(isinstance(n, (ast.Assert, ast.Raise)) for n in ast.walk(defs[name])):
+            return f"witness {name!r} asserts nothing"
+    return None
+
+
+@dataclass
+class Checked:
+    """What the static checks found: the entries that matched a mutant (by its number), and the lines to print."""
+
+    entries: dict[int, dict[str, Any]] = field(default_factory=dict)
+    total: int = 0
+    orphan: int = 0
+    drift: int = 0
+    bad: str | None = None
+    lines: list[str] = field(default_factory=list)
+
+    @property
+    def failed(self) -> bool:
+        return bool(self.bad or self.orphan or self.drift)
+
+
+def check_registry(root: Path, ids: list[tuple[str, str, str, str, str]]) -> Checked:
+    """The static checks of the registry (S1 to S5): its form, that each entry is exactly one current mutant, that every
+    digest and distribution it leans on is as recorded, that every call-site set is exact, and that every witness exists."""
+    checked = Checked()
+    entries, why = load_registry(root)
+    if why is not None:
+        checked.bad = why
+        checked.lines.append(f"REGISTRY bad: {why}")
+        return checked
+    checked.total = len(entries)
+    names = sorted({e["witness"] for e in entries})
+    why = _witness_problem(root, names) if entries else None
+    if why is not None:
+        checked.bad = why
+        checked.lines.append(f"REGISTRY bad: {why}")
+        return checked
+    index = {(p, s, b, a): n for n, (p, s, b, a, _) in enumerate(ids, 1)}
+    for entry in entries:
+        number = index.get((entry["path"], entry["scope"], entry["before"], entry["after"]))
+        if number is None:
+            checked.orphan += 1
+            checked.lines.append(f"EQUIVALENT_ORPHAN {entry['path']} {entry['scope']} {entry['before'][:16]} {entry['after'][:16]}")
+            continue
+        checked.entries[number] = entry
+        broken = [] if ids[number - 1][4] == entry["holder"] else ["holder"]
+        for premise in entry["premises"]:
+            if "dist" in premise:
+                try:
+                    current = importlib.metadata.version(premise["dist"])
+                except importlib.metadata.PackageNotFoundError:
+                    current = None
+                if current != premise["version"]:
+                    broken.append(f"{premise['dist']}=={premise['version']}")
+            elif premise_digest(root, premise["path"], premise["scope"]) != premise["digest"]:
+                broken.append(f"{premise['path']}:{premise['scope']}")
+        for helper, where in entry.get("callsites", {}).items():
+            if callers(root, helper) != sorted(where):
+                broken.append(f"callsites {helper}")
+        for what in broken:
+            checked.drift += 1
+            checked.lines.append(f"EQUIVALENT_DRIFT {number:03d} {what}")
+    return checked
+
+
+#: The child that runs witnesses: it loads the witness module by path, calls each named function and prints one line for each.
+_WITNESS_LAUNCHER = """\
+import importlib.util, sys
+path = sys.argv.pop(1)
+spec = importlib.util.spec_from_file_location("witnesses", path)
+module = importlib.util.module_from_spec(spec)
+sys.modules["witnesses"] = module
+spec.loader.exec_module(module)
+red = 0
+for name in sys.argv[1:]:
+    try:
+        getattr(module, name)()
+    except BaseException as err:
+        red += 1
+        print(f"WITNESS red {name}: {type(err).__name__}: {' '.join(str(err).split())[:300]}", flush=True)
+    else:
+        print(f"WITNESS ok {name}", flush=True)
+sys.exit(1 if red else 0)
+"""
+
+
+def run_witnesses(root: Path, src: str, names: list[str], label: str) -> list[str]:
+    """The witnesses ``names`` run in one process on the unmutated copy ``root`` with that copy's environment: a line
+    ``WITNESS red <name>: <why>`` for each that is not green, and none for green ones. A witness with no verdict is red."""
+    if not names:
+        return []
+    try:
+        done = subprocess.run([sys.executable, "-c", _WITNESS_LAUNCHER, str(root / WITNESSES), *names], cwd=root, env=_env(src), capture_output=True,
+                              encoding="utf-8", errors="replace", check=False, timeout=TIMEOUT_S)
+    except subprocess.TimeoutExpired:
+        return [f"WITNESS red {name}: ran past {TIMEOUT_S} s in {label}" for name in names]
+    said = {name: status for status, name in re.findall(r"^WITNESS (ok|red) (\w+)", done.stdout, re.MULTILINE)}
+    red = [line for line in done.stdout.splitlines() if line.startswith("WITNESS red ")]
+    tail = " | ".join((done.stdout + done.stderr).splitlines()[-3:])
+    red += [f"WITNESS red {name}: no verdict in {label} (status {done.returncode}) {tail}" for name in names if name not in said]
+    return red
+
+
+def _toml(text: str) -> str:
+    if not text.isascii():
+        raise ValueError("a registry text is ASCII")
+    return json.dumps(text)
+
+
+def entry_text(root: Path, ids: list[tuple[str, str, str, str, str]], number: int, *, klass: str, reason: str,
+               premises: list[str], dists: list[str], helpers: list[str], witness: str) -> str:
+    """The registry entry of mutant ``number``, every digest and every call-site set read from the code. ``premises`` are
+    ``path:scope`` of the statements the reason leans on, ``dists`` the distributions, ``helpers`` the names whose callers
+    the reason needs. Nothing generated is ever typed by hand."""
+    path, scope, before, after, holder = ids[number - 1]
+    lines = ["[[equivalent]]", f"path = {_toml(path)}", f"scope = {_toml(scope)}", f"before = {_toml(before)}",
+             f"after = {_toml(after)}", f"holder = {_toml(holder)}", f"class = {_toml(klass)}", f"reason = {_toml(reason)}",
+             "premises = ["]
+    for spec in premises:
+        where, _, name = spec.rpartition(":")
+        digest = premise_digest(root, where, name)
+        if digest is None:
+            raise ValueError(f"premise {spec!r} is not in the code")
+        lines.append(f"  {{ path = {_toml(where)}, scope = {_toml(name)}, digest = {_toml(digest)} }},")
+    for dist in dists:
+        try:
+            version = importlib.metadata.version(dist)
+        except importlib.metadata.PackageNotFoundError:
+            raise ValueError(f"distribution {dist!r} is not installed") from None
+        lines.append(f"  {{ dist = {_toml(dist)}, version = {_toml(version)} }},")
+    lines.append("]")
+    if helpers:
+        lines.append("callsites = { " + ", ".join(
+            f"{_toml(h)} = [{', '.join(_toml(c) for c in callers(root, h))}]" for h in helpers) + " }")
+    lines.append(f"witness = {_toml(witness)}")
+    return "\n".join(lines) + "\n"
+
+
 def _jobs(text: str) -> int:
     try:
         jobs = int(text)
@@ -648,10 +1078,22 @@ def _jobs(text: str) -> int:
 def _parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="mutate_ai_passport.py", allow_abbrev=False,
                                      description="Mutation check of the AI Passport roles.")
-    parser.add_argument("mode", nargs="?", choices=("anchors",), help="anchors: check the targets, run no test")
+    parser.add_argument("mode", nargs="?", choices=("anchors", "equivalents"),
+                        help="anchors: check the targets and the registry, run no test; "
+                             "equivalents --print N: print the registry entry of mutant N")
     parser.add_argument("--jobs", type=_jobs, default=1, metavar="N", help="workers, each on its own copy (default 1)")
     parser.add_argument("--report", action="store_true",
                         help="exit 0 when every mutant has a verdict, survivors included (the MUTANTS line has the count)")
+    entry = parser.add_argument_group("equivalents --print", "the facts of one entry; the digests are read from the code")
+    entry.add_argument("--print", dest="number", type=int, metavar="N", help="the number of the mutant")
+    entry.add_argument("--class", dest="klass", choices=CLASSES, help="how the mutant is equivalent")
+    entry.add_argument("--reason", help="why no input at the boundary tells the two apart (ASCII)")
+    entry.add_argument("--witness", help="the function of the witness module that asserts the reason's facts")
+    entry.add_argument("--premise", action="append", default=[], metavar="PATH:SCOPE",
+                       help="a statement the reason leans on (repeatable)")
+    entry.add_argument("--dist", action="append", default=[], metavar="NAME", help="a distribution the reason leans on")
+    entry.add_argument("--callsites", action="append", default=[], metavar="HELPER",
+                       help="a helper whose exact set of callers the reason needs")
     return parser
 
 
@@ -661,18 +1103,59 @@ def _label(number: int) -> str:
 
 
 def main(argv: list[str]) -> int:
-    args = _parser().parse_args(argv)
+    parser = _parser()
+    args = parser.parse_args(argv)
     jobs: int = args.jobs
+    facts = (args.number, args.klass, args.reason, args.witness, args.premise, args.dist, args.callsites)
+    if args.mode == "equivalents" and not all(fact is not None for fact in facts[:4]):
+        parser.error("equivalents needs --print, --class, --reason and --witness")
+    if args.mode != "equivalents" and any(facts):
+        parser.error("--print and the facts of an entry belong to the equivalents mode")
     here = Path.cwd()
     bad = [i for i, (path, old, _) in enumerate(MUTANTS, 1) if (here / path).read_text(encoding="utf-8").count(old) != 1]
     for i in bad:
         print(f"BAD_ANCHOR {i:03d} {MUTANTS[i - 1][1]!r}")
     if args.mode == "anchors":
         print(f"ANCHORS total={len(MUTANTS)} bad={len(bad)}")
-        return 1 if bad else 0
-    if bad:
+    elif bad:
         print(f"MUTANTS total={len(MUTANTS)} bad_anchor={len(bad)}")
+    if bad:
         return 1
+    ids = identities(here)
+    problems = identity_problems(ids)
+    for line in problems:
+        print(line)
+    if problems:
+        if args.mode != "anchors":
+            print(f"MUTANTS total={len(MUTANTS)} bad_mutant={len(problems)}")
+        return 1
+    if args.mode == "equivalents":
+        if not 1 <= args.number <= len(MUTANTS):
+            parser.error(f"there is no mutant {args.number}")
+        try:
+            print(entry_text(here, ids, args.number, klass=args.klass, reason=args.reason, premises=args.premise, dists=args.dist,
+                             helpers=args.callsites, witness=args.witness), end="")
+        except ValueError as err:
+            print(f"REGISTRY bad: {err}")
+            return 2
+        return 0
+    checked = check_registry(here, ids)
+    names = sorted({entry["witness"] for entry in checked.entries.values()})
+
+    def registry_summary(witness_red: int) -> str:
+        return (f"REGISTRY entries={checked.total} orphan={checked.orphan} drift={checked.drift} "
+                f"witness_red={witness_red}")
+
+    def registry_line(witness_red: int) -> None:
+        print("\n".join([*checked.lines, registry_summary(witness_red)]), flush=True)
+
+    if checked.failed:
+        registry_line(0)
+        return 2
+    if args.mode == "anchors":
+        red = run_witnesses(here, str(here / "src"), names, str(here))
+        print("\n".join([*red, registry_summary(len(red))]), flush=True)
+        return 2 if red else 0
     results: dict[int, str] = {}
     out = threading.Lock()
     with tempfile.TemporaryDirectory(prefix="mutate-ai-passport-") as tmp:
@@ -690,6 +1173,15 @@ def main(argv: list[str]) -> int:
         if red:
             print("\n".join(red), flush=True)
             return 2
+        # The witnesses run on the same unmutated copies, before any mutant: a premise that holds only in the checkout
+        # would let a registered mutant pass for a reason that is not true where the mutants run.
+        with ThreadPoolExecutor(max_workers=jobs) as pool:
+            reds = [line for lines in pool.map(lambda w: run_witnesses(roots[w], env_python[w], names, f"worker copy w{w}"),
+                                               range(jobs)) for line in lines]
+        registry_line(len(reds))
+        if reds:
+            print("\n".join(reds), flush=True)
+            return 2
 
         def run(worker: int) -> None:
             for number in range(worker + 1, len(MUTANTS) + 1, jobs):
@@ -704,14 +1196,24 @@ def main(argv: list[str]) -> int:
         with ThreadPoolExecutor(max_workers=jobs) as pool:
             list(pool.map(run, range(jobs)))
     assert sorted(results) == list(range(1, len(MUTANTS) + 1)), "a mutant has no verdict"
+    # An entry counts only when its mutant read exactly SURVIVED; any other verdict (a kill, a clock, an error) means the
+    # entry no longer explains a survivor, and it is counted as not killed so that the line a lander reads turns red.
+    stale = sorted(n for n in checked.entries if results[n] != "SURVIVED")
+    equivalent = sorted(n for n in checked.entries if results[n] == "SURVIVED")
+    for n in stale:
+        print(f"EQUIVALENT_STALE {n:03d} {results[n]}")
+    for n in equivalent:
+        print(f"EQUIVALENT {n:03d} {checked.entries[n]['class']} {checked.entries[n]['scope']}")
     survived = sum(found == "SURVIVED" for found in results.values())
     error = sum(found.startswith("ERROR") for found in results.values())
     timed_out = sum(found == "timeout" for found in results.values())
     memory = sum(found == "killed_memory" for found in results.values())
     invalid = sum(found == "invalid" for found in results.values())
-    not_killed = survived + error + invalid
-    print(f"MUTANTS total={len(MUTANTS)} not_killed={not_killed} survived={survived} error={error} "
-          f"timeout={timed_out} killed_memory={memory} invalid={invalid}", flush=True)
+    loose = sum(1 for n, found in results.items() if n not in checked.entries
+                and (found == "SURVIVED" or found.startswith("ERROR") or found == "invalid"))
+    not_killed = len(stale) + loose
+    print(f"MUTANTS total={len(MUTANTS)} not_killed={not_killed} survived={survived} equivalent={len(equivalent)} "
+          f"stale={len(stale)} error={error} timeout={timed_out} killed_memory={memory} invalid={invalid}", flush=True)
     return 1 if not_killed and not args.report else 0
 
 
