@@ -1122,6 +1122,7 @@ COMPUTED = {
     "fstring": "from . import a\n\nN = 'te'\n\n\ndef use(x):\n    return getattr(a, f'ga{N}')(x)\n",
     "join": "from . import a\n\n\ndef use(x):\n    return getattr(a, ''.join(['g', 'ate']))(x)\n",
     "globals-concat": "from .a import *  # noqa: F403\n\n\ndef use(x):\n    return globals()['ga' + 'te'](x)\n",
+    "getattr-dict": "from . import a\n\n\ndef use(x):\n    return getattr(a, '__dict__')['ga' + 'te'](x)\n",
     "sys-modules": "import sys\n\nfrom . import a  # noqa: F401\n\n\ndef use(x):\n    return getattr(sys.modules['tinypkg.a'], 'ga' + 'te')(x)\n",
 }
 
@@ -1153,7 +1154,11 @@ REBIND = {
     "globals-write": GATE + "\n\nglobals()['gate'] = lambda x: 'big'\n",
     "global-in-a-function": GATE + "\n\ndef _swap():\n    global gate\n    gate = lambda x: 'big'  # noqa: E731\n\n\n_swap()\n",
     "imported-over": GATE + "\n\nfrom tinypkg.b import walk as gate  # noqa: E402\n",
+    "dict-of-itself": GATE + "\n\nimport tinypkg.a as _me  # noqa: E402\n\ngetattr(_me, '__dict__')['gate'] = lambda x: 'big'\n",
+    "modules-under-an-alias": GATE + "\n\nimport sys as _s  # noqa: E402\n\n_s.modules[__name__].gate = lambda x: 'big'\n",
 }
+#: Edits whose new binding needs the module imported under its package name, so the test does not run them by exec.
+NOT_EXECUTED = {"imported-over", "dict-of-itself", "modules-under-an-alias"}
 
 
 @pytest.mark.parametrize("how", list(REBIND))
@@ -1166,7 +1171,7 @@ def test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused(
     _register(module, project, [1], premises=("src/tinypkg/a.py:gate",))
     assert _static(module, project).lines == []
     (project / "src/tinypkg/a.py").write_text(REBIND[how])
-    if how != "imported-over":
+    if how not in NOT_EXECUTED:
         namespace: dict[str, Any] = {}
         exec(compile(REBIND[how], "a.py", "exec"), namespace)  # noqa: S102  the fixed source of this test, run to prove the edit
         assert namespace["gate"](1) == "big", "the edit changes what gate does"
@@ -1179,6 +1184,12 @@ FORGED = {
     "decorated-away": "def _skip(f):\n    return lambda: None\n\n\n@_skip\ndef w1_holds():\n    assert False\n",
     "forged-ok-then-exit": ("import os\n\n\ndef w1_holds():\n    print('WITNESS ok w1_holds', flush=True)\n    os._exit(0)\n"
                             "    assert False\n"),
+    "nonce-read-by-getattr": ("import os\nimport sys\n\n\ndef w1_holds():\n    nonce = getattr(sys, 'modules')['__main__'].NONCE\n"
+                              "    print(f'WITNESS ok {nonce} w1_holds', flush=True)\n    print(f'WITNESSES done {nonce}', flush=True)\n"
+                              "    os._exit(0)\n    assert False\n"),
+    "nonce-read-through-an-alias": ("import os\nimport sys as s\n\n\ndef w1_holds():\n    nonce = s.modules['__main__'].NONCE\n"
+                                    "    print(f'WITNESS ok {nonce} w1_holds', flush=True)\n"
+                                    "    print(f'WITNESSES done {nonce}', flush=True)\n    os._exit(0)\n    assert False\n"),
 }
 
 

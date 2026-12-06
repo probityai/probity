@@ -839,8 +839,10 @@ _NAMESPACE_CALLS = frozenset({"globals", "vars", "locals"})
 _NAMESPACE_ATTRS = frozenset({"__dict__", "__globals__", "f_globals", "f_locals", "__builtins__"})
 _REFUSED_NAMES = frozenset({"eval", "exec", "compile", "__import__", "breakpoint", "__builtins__"})
 _REFUSED_ANYWHERE = frozenset({"import_module", "module_from_spec", "attrgetter", "methodcaller", "getmembers",
-                               "getmembers_static", "resolve_name", "get_objects", "get_referrers", "get_referents",
-                               "find_class"})
+                               "getmembers_static", "getattr_static", "resolve_name", "locate", "get_objects",
+                               "get_referrers", "get_referents", "find_class", "__import__"})
+#: A constant name a getattr-like call may not read: it would hand over a namespace or a refused form by another road.
+_UNREADABLE = _NAMESPACE_ATTRS | _NAMESPACE_CALLS | _ATTRIBUTE_CALLS | _REFUSED_NAMES | _REFUSED_ANYWHERE | {"modules"}
 _REFUSED_MODULES = frozenset({"__main__", "builtins", "code", "codeop", "copyreg", "ctypes", "gc", "importlib.util", "marshal",
                               "pickle", "pkgutil", "runpy", "shelve"})
 #: The defs that use a form of the list above, each read by a reviewer and pinned by its digest: none of them can reach a
@@ -863,12 +865,13 @@ def _refused_module(name: str) -> bool:
 
 
 def _constant_name(call: ast.Call) -> bool:
-    """Whether the name a getattr-like call reads is a constant string: the second argument of ``getattr(obj, name)`` and
-    of ``object.__setattr__(obj, name, value)``, the first of ``obj.__getattribute__(name)``."""
+    """Whether the name a getattr-like call reads is a constant string that names no namespace or refused form: the second
+    argument of ``getattr(obj, name)`` and of ``object.__setattr__(obj, name, value)``, the first of
+    ``obj.__getattribute__(name)``. ``getattr(m, "__dict__")`` and ``getattr(sys, "modules")`` are the refused forms."""
     if not call.args:
         return False
     named = call.args[1] if len(call.args) >= 2 else call.args[0]
-    return isinstance(named, ast.Constant) and isinstance(named.value, str)
+    return isinstance(named, ast.Constant) and isinstance(named.value, str) and named.value not in _UNREADABLE
 
 
 def _owner(node: ast.AST, parents: dict[ast.AST, ast.AST]) -> tuple[str, ast.AST | None]:
@@ -889,6 +892,8 @@ def _sites(rel: str, tree: ast.Module) -> list[str]:
     ``path:qualname form``, less those in a def that ``DYNAMIC_REVIEWED`` pins at its current digest."""
     parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
     found: list[str] = []
+    sys_names = {"sys", *(alias.asname or alias.name for node in ast.walk(tree) if isinstance(node, ast.Import)
+                          for alias in node.names if alias.name == "sys")}
 
     def site(node: ast.AST, form: str) -> None:
         qualname, inner = _owner(node, parents)
@@ -921,8 +926,8 @@ def _sites(rel: str, tree: ast.Module) -> list[str]:
             called = isinstance(up, ast.Call) and up.func is node
             if node.attr in _REFUSED_ANYWHERE or node.attr in _NAMESPACE_ATTRS:
                 site(node, f"uses .{node.attr}")
-            elif node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id == "sys":
-                site(node, "uses sys.modules")
+            elif node.attr == "modules" and isinstance(node.value, ast.Name) and node.value.id in sys_names:
+                site(node, f"uses {node.value.id}.modules")  # sys under any name it is imported as
             elif node.attr in _ATTRIBUTE_CALLS and not (called and isinstance(up, ast.Call) and _constant_name(up)):
                 site(node, f"uses .{node.attr} with a computed name" if called else f"passes .{node.attr} as a value")
     return found
