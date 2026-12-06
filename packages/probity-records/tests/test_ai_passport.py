@@ -384,7 +384,7 @@ def test_a_signed_number_at_or_beyond_2_53_in_the_protected_header_is_refused(nu
 @pytest.mark.parametrize("number", [2.0**53, -(2.0**53), 1e20], ids=["+2^53", "-2^53", "1e20"])
 def test_a_signed_float_at_or_beyond_2_53_in_the_body_is_refused(number: float) -> None:
     assert got(check(jws(body(extra=number), HDR))) == ("reject", "signature")
-    assert got(check(jws(body(), {**HDR, "n": 2.0**53 - 1}))) == ("accept", "revocation")  # control: just inside the bound
+    assert got(check(jws(body(extra=2.0**53 - 1), HDR))) == ("accept", "revocation")  # control: just inside the bound
 
 
 #: U+FDD0..U+FDEF and the last two code points of every plane (RFC 7493 section 2.1).
@@ -552,7 +552,7 @@ def test_an_authority_the_issuer_may_not_bind_denies() -> None:
     assert got(check(raw_of(body()), a, presenter=ap.Presenter(AUTH, "alice@idp"))) == ("deny", "bindings")
 
 
-@pytest.mark.parametrize("authority", [AUTH[:-1], "https://idp.example.net"])
+@pytest.mark.parametrize("authority", [AUTH[:-1], "https://idp.example.net", AUTH + "-evil", AUTH + "/x"])
 def test_a_grant_matches_the_presenters_authority_whole_not_as_a_prefix(authority: str) -> None:
     passport = body(bindings=[{"authority": {"id": authority}, "identifier": "alice@idp"}])
     verdict = check(raw_of(passport), anchors(grants=(ap.Grant(AUTH),)), presenter=ap.Presenter(authority, "alice@idp"))
