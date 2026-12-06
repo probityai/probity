@@ -152,6 +152,76 @@ for (const [label, text] of FORMS) {
   test(`the scan finds ${label}`, () => assert.ok(signingCode("m.ts", text).length > 0, label));
 }
 
+// Each route to process.binding and the other node internals on `process`, among them forms that never spell
+// `binding` (a key held in a variable, a template with a substitution), so the rule that closes them is the one on
+// `process` itself and not the word. Each must be refused.
+const PROCESS_FORMS: readonly (readonly [string, string])[] = [
+  ["process.binding", 'process.binding(x);\n'],
+  ["an alias of process", 'const p = process;\np.binding(x);\n'],
+  ["an alias of process with a variable key", "const p = process;\np[k](x);\n"],
+  ["process passed as an argument", "f(process);\n"],
+  ["process destructured", "const { binding: b } = process;\n"],
+  ["process destructured by a computed key", "const { [k]: b } = process;\n"],
+  ["process destructured with a rest", "const { argv, ...rest } = process;\n"],
+  ["an element access on process", 'process["binding"](x);\n'],
+  ["an element access on process with a variable key", 'process[k](x);\n'],
+  ["an optional element access on process", 'process?.[k](x);\n'],
+  ["a template key on process", "process[`binding`](x);\n"],
+  ["a template key with a substitution on process", 'process[`bind${"ing"}`](x);\n'],
+  ["a parenthesised process", "(process)[k]();\n"],
+  ["a comma-expression process", "(0, process)[k]();\n"],
+  ["an as-any process", "(process as any)[k]();\n"],
+  ["a non-null process", "process![k]();\n"],
+  ["an unlisted member of process", 'process.dlopen(m, "x.node");\n'],
+  ["process._linkedBinding", 'process._linkedBinding("x");\n'],
+  ["process.mainModule", 'process.mainModule.require("node:crypto");\n'],
+  ["process.getBuiltinModule", 'process.getBuiltinModule("node:crypto");\n'],
+  ["an escaped member of process", 'process.\\u0062inding(x);\n'],
+  ["Reflect.get of process", 'Reflect.get(process, "binding")(x);\n'],
+  ["Reflect.get of process with a variable key", "Reflect.get(process, k)();\n"],
+  ["a shorthand process", "const o = { process };\n"],
+  ["typeof process", "const t = typeof process;\n"],
+  ["a local binding named process", "function f(process) { return process[k](); }\n"],
+  ["process reached as a member of this", "this.process[k]();\n"],
+  ["process reached as a member of globalThis", "globalThis.process[k]();\n"],
+  ["process reached as a member of global", "global.process[k]();\n"],
+  ["process reached by a string key", 'g["process"][k]();\n'],
+  ["process reached by a template key", "g[`process`][k]();\n"],
+  ["a named binding import from node:process", 'import { binding } from "node:process";\n'],
+  ["a renamed binding import from node:process", 'import { binding as b } from "node:process";\nb(x);\n'],
+  ["a string binding import from node:process", 'import { "binding" as b } from "node:process";\nb(x);\n'],
+  ["a default import of node:process under another name", 'import p from "node:process";\np.binding(x);\n'],
+  ["a default import of node:process with a variable key", 'import p from "node:process";\np[k](x);\n'],
+  ["a default import of node:process as a named default", 'import { default as p } from "node:process";\np[k]();\n'],
+  ["a namespace import of node:process", 'import * as p from "node:process";\np[k]();\n'],
+  ["a re-export of node:process", 'export * from "node:process";\n'],
+  ["a named re-export of node:process", 'export { default as p } from "node:process";\n'],
+  ["an import of process without the node: prefix", 'import p from "process";\n'],
+  ["module.require", 'module.require("node:crypto");\n'],
+  ["module.constructor._load", 'module.constructor._load("node:crypto");\n'],
+  ["import.meta.require", 'import.meta.require("node:crypto");\n'],
+  ["a require through process.env", 'process.env.constructor.constructor("return process")();\n'],
+];
+for (const [label, text] of PROCESS_FORMS) {
+  test(`the scan finds ${label}`, () => assert.ok(signingCode("m.ts", text).length > 0, label));
+}
+
+// What a module may bind from node:crypto besides hashing and public keys: createHmac, for the server-nonce tag.
+// Every signing and private-key name stays refused next to it.
+for (const [label, text] of [
+  ["createSign beside createHmac", 'import { createHmac, createSign } from "node:crypto";\n'],
+  ["sign beside createHmac", 'import { createHmac, sign } from "node:crypto";\n'],
+  ["createPrivateKey beside createHmac", 'import { createHmac, createPrivateKey } from "node:crypto";\n'],
+  ["generateKeyPair beside createHmac", 'import { createHmac, generateKeyPair } from "node:crypto";\n'],
+  ["generateKeyPairSync beside createHmac", 'import { createHmac, generateKeyPairSync } from "node:crypto";\n'],
+  ["createECDH beside createHmac", 'import { createHmac, createECDH } from "node:crypto";\n'],
+  ["diffieHellman beside createHmac", 'import { createHmac, diffieHellman } from "node:crypto";\n'],
+  ["webcrypto beside createHmac", 'import { createHmac, webcrypto } from "node:crypto";\n'],
+  ["createHmac imported whole", 'import * as c from "node:crypto";\nc.createHmac("sha256", k);\n'],
+] as const) {
+  test(`the scan finds ${label}`, () => assert.ok(signingCode("m.ts", text).length > 0, label));
+}
+
 for (const [label, text] of [
   ["a verify", 'import { verify, createPublicKey } from "node:crypto";\nverify(null, m, createPublicKey(k), s);\n'],
   ["the words in a comment or a longer string", '// sign with privateKey\nconst x = "sign with a privateKey";\n'],
@@ -159,6 +229,18 @@ for (const [label, text] of [
   ["a class constructor and a signature member", "class A { constructor(x: number) {} }\nconst s = r.signature;\nconst t = r.signer;\n"],
   ["process.exit and argv", "process.exit(process.argv.length);\n"],
   ["a computed key from a variable", "const v = o[k];\n"],
+  ["the record member binding read", "const b = rec.binding;\n"],
+  ["the record member binding written", "const o = { binding: x, method: \"dpop\" };\n"],
+  ["the record member binding as a shorthand", "const binding = \"dpop\";\nconst o = { binding };\n"],
+  ["the record member binding as a type member", "interface P { readonly binding: string }\n"],
+  ["the record member binding compared as a string", 'if (k === "binding") f();\n'],
+  ["the record member binding as a string key", 'const b = rec["binding"];\n'],
+  ["the server-nonce tag", 'import { createHmac, timingSafeEqual } from "node:crypto";\ncreateHmac("sha256", k).update(m).digest();\n'],
+  ["the process members the package uses",
+    'process.exit(process.argv.length);\nprocess.exitCode = 1;\nprocess.stdout.write("x");\nprocess.stderr.write("x");\nconst h = process.env.HOME;\n'],
+  ["an escaped process receiver", "const a = \\u0070rocess.argv;\n"],
+  ["the default import of node:process as process", 'import process from "node:process";\nprocess.exit(0);\n'],
+  ["named imports of node:process from the closed set", 'import { argv, env, exit, exitCode, stdout, stderr } from "node:process";\n'],
 ] as const) {
   test(`the scan passes ${label}`, () => assert.deepEqual(signingCode("m.ts", text), []));
 }
