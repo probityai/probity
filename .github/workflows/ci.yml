@@ -101,14 +101,23 @@ jobs:
       # live in agent-evidence-vectors, so its gate runs here over this tree: a new type URI is
       # registered there first. probity-records 0.10.0 shipped predicate/v2/revocation-list unregistered
       # and the URI answered 404 until the vectors gate caught it.
-      # The checkout reads one pinned vectors commit, never its default-branch head: the gate also
-      # refuses a listed identifier no tree names, so a change to the vectors listings alone would turn
-      # every merge group here red on a change none of its pull requests made. Move the ref in the same
-      # pull request that needs a newer listing or registry entry.
+      # The checkout reads the vectors commit sibling-pins.toml pins, never its default-branch head:
+      # the gate also refuses a listed identifier no tree names, so a change to the vectors listings
+      # alone would turn every merge group here red on a change none of its pull requests made. The
+      # scheduled sibling-canary workflow tests vectors main with this gate and opens the pull request
+      # that moves the pin; a pull request that needs a newer listing moves the pin itself.
+      - name: every sibling checkout reads a pinned commit
+        run: uv run --frozen --only-group dev python scripts/sibling-pins.py lint
+      - name: the vectors pin is on vectors main or one of its own pull requests, never a fork's
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/sibling-pins.py reach vectors
+      - id: sibling-pins
+        run: python3 scripts/sibling-pins.py outputs
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           repository: probityai/agent-evidence-vectors
-          ref: aa73bdd8d7e94b30f38b4e746a8a73b0da3f0abc
+          ref: ${{ steps.sibling-pins.outputs.vectors }}
           path: .vectors-site
           persist-credentials: false
       - name: every identifier this tree names has a page on the site that serves it
