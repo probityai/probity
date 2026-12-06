@@ -123,6 +123,7 @@ def test_the_proof_and_the_stamp_nonce_are_returned_for_a_store_to_spend() -> No
         "jkt": holder,
         "jti": "dpop-0001",
         "binding": "dpop-content-digest",
+        "checked": NOW,
         "freshness": "clock",
         "key": proof_key(holder, "dpop-0001"),
         "expires": NOW + DEFAULT_SKEW + REPLAY_GRACE,

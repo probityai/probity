@@ -271,7 +271,7 @@ export const REPLAY_GRACE = 5;
 /** possession.DpopProof: a DPoP proof that passed every RFC 9449 section 4.3 check. It stays single-use:
  * proofKey(jkt, jti) names it, and replayExp is the last second at which it could still pass the freshness check.
  * nonceIssued is the second the server nonce it carried was issued, null when the verifier required none. */
-export interface DpopProof { readonly method: "dpop"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly nonceIssued: number | null; readonly binding: string; readonly freshness: string }
+export interface DpopProof { readonly method: "dpop"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly checked: number; readonly nonceIssued: number | null; readonly binding: string; readonly freshness: string }
 /** possession.ARGUMENTS_BOUND: the binding profiles a verifier admits by default. */
 export const ARGUMENTS_BOUND: ReadonlySet<string> = new Set(["dpop-content-digest", "httpsig-content-digest", "mtls"]);
 
@@ -480,12 +480,13 @@ export function checkDpop(proof: J, method: string, url: string, at: string, exp
   try {
     claims = segmentJson(parts[1]);
   } catch (e) { return [null, e instanceof Duplicate ? "dpop_duplicate_member" : "dpop_malformed"]; }
-  const refused = dpopClaims(claims, method, url, floorDiv(ts(at), MICROS), DEFAULT_SKEW, accessToken, content, nonce, admit);
+  const now = floorDiv(ts(at), MICROS), checked = Number(now);  // whole seconds, by floor: the time an offline reader judges
+  const refused = dpopClaims(claims, method, url, now, DEFAULT_SKEW, accessToken, content, nonce, admit);
   if (refused) return [null, refused];
   const binding = claims.ans_content_digest === undefined || claims.ans_content_digest === null ? "dpop" : "dpop-content-digest";
-  if (nonce === null) return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: claims.iat + DEFAULT_SKEW + REPLAY_GRACE, nonceIssued: null, binding, freshness: "clock" }, "ok"];
+  if (nonce === null) return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: claims.iat + DEFAULT_SKEW + REPLAY_GRACE, checked, nonceIssued: null, binding, freshness: "clock" }, "ok"];
   const issued = Number(claims.nonce.split(".")[2]);  // at most twelve ASCII digits, checked by replicaNonceProblem
-  return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: Math.min(claims.iat + DEFAULT_SKEW, issued + nonce.lifeS) + REPLAY_GRACE, nonceIssued: issued, binding, freshness: "server-nonce" }, "ok"];
+  return [{ method: "dpop", jkt: expectedJkt, jti: claims.jti, iat: claims.iat, replayExp: Math.min(claims.iat + DEFAULT_SKEW, issued + nonce.lifeS) + REPLAY_GRACE, checked, nonceIssued: issued, binding, freshness: "server-nonce" }, "ok"];
 }
 
 /** possession.check_client_certificate. */
@@ -666,7 +667,7 @@ const FIELD_TEXT = /^[\t\x20-\x7e]*$/;
 const AUTHORIZATION = /^([!#$%&'*+\-.^_`|~0-9A-Za-z]+) ([^]+)$/;
 
 /** possession.MessageSignatureProof: a pop signature that passed every check; jti is its nonce, iat its created. */
-export interface MessageSignatureProof { readonly method: "httpsig"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly nonceIssued: number | null; readonly binding: string; readonly freshness: string }
+export interface MessageSignatureProof { readonly method: "httpsig"; readonly jkt: string; readonly jti: string; readonly iat: number; readonly replayExp: number; readonly checked: number; readonly nonceIssued: number | null; readonly binding: string; readonly freshness: string }
 
 function lines(headers: [string, string][], names: string[]): Map<string, string[]> {
   const found = new Map<string, string[]>();
@@ -781,7 +782,7 @@ export function checkMessageSignature(headers: [string, string][], method: strin
   if (nonceProblem) return [null, nonceProblem];
   if (!admit.has("httpsig-content-digest")) return [null, "possession_binding_not_admitted"];
   const last = issued === null || nonce === null ? p.expires : Math.min(p.expires, issued + nonce.lifeS);
-  return [{ method: "httpsig", jkt: cnf.jkt, jti: p.nonce, iat: p.created, replayExp: last + REPLAY_GRACE, nonceIssued: issued, binding: "httpsig-content-digest", freshness: nonce === null ? "clock" : "server-nonce" }, "ok"];
+  return [{ method: "httpsig", jkt: cnf.jkt, jti: p.nonce, iat: p.created, replayExp: last + REPLAY_GRACE, checked: Number(now), nonceIssued: issued, binding: "httpsig-content-digest", freshness: nonce === null ? "clock" : "server-nonce" }, "ok"];
 }
 
 // --- the request --------------------------------------------------------------------------------------------------
@@ -837,7 +838,7 @@ export function verifiedIdentities(tokens: Record<string, J>, bundle: J, at: str
 export function proofDocument(proof: PossessionProof | null): J {
   if (proof === null) return null;
   if (proof.method === "mtls") return { binding: proof.binding, method: "mtls", "x5t#S256": proof.x5t };
-  return { binding: proof.binding, freshness: proof.freshness, method: proof.method, iat: proof.iat, jkt: proof.jkt, jti: proof.jti, key: proofKey(proof.jkt, proof.jti), expires: proof.replayExp };
+  return { binding: proof.binding, checked: proof.checked, freshness: proof.freshness, method: proof.method, iat: proof.iat, jkt: proof.jkt, jti: proof.jti, key: proofKey(proof.jkt, proof.jti), expires: proof.replayExp };
 }
 
 /** One shared vector, judged: the identities and spend values, or the refusal code. */

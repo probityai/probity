@@ -1302,6 +1302,7 @@
       ],
       "proof": {
         "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435325,
         "freshness": "clock",
         "iat": 1795435200,
@@ -1410,6 +1411,7 @@
       ],
       "proof": {
         "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435205,
         "freshness": "clock",
         "iat": 1795435080,
@@ -1518,6 +1520,7 @@
       ],
       "proof": {
         "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435325,
         "freshness": "clock",
         "iat": 1795435200,
@@ -3684,6 +3687,7 @@
       ],
       "proof": {
         "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435217,
         "freshness": "server-nonce",
         "iat": 1795435200,
@@ -3802,6 +3806,7 @@
       ],
       "proof": {
         "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435325,
         "freshness": "clock",
         "iat": 1795435200,
@@ -4750,6 +4755,7 @@
       ],
       "proof": {
         "binding": "dpop-content-digest",
+        "checked": 1795435200,
         "expires": 1795435217,
         "freshness": "server-nonce",
         "iat": 1795435200,
@@ -5037,6 +5043,7 @@
       ],
       "proof": {
         "binding": "httpsig-content-digest",
+        "checked": 1795435200,
         "expires": 1795435213,
         "freshness": "clock",
         "iat": 1795435198,
@@ -5169,6 +5176,7 @@
       ],
       "proof": {
         "binding": "httpsig-content-digest",
+        "checked": 1795435200,
         "expires": 1795435213,
         "freshness": "clock",
         "iat": 1795435198,
@@ -6776,6 +6784,7 @@
       ],
       "proof": {
         "binding": "httpsig-content-digest",
+        "checked": 1795435200,
         "expires": 1795435213,
         "freshness": "server-nonce",
         "iat": 1795435198,
@@ -7318,6 +7327,7 @@
       ],
       "proof": {
         "binding": "dpop",
+        "checked": 1795435200,
         "expires": 1795435325,
         "freshness": "clock",
         "iat": 1795435200,

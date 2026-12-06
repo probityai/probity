@@ -16,7 +16,9 @@ Everything here is a stateless check: ``check_dpop``, ``check_message_signature`
 verify one proof against an issuer-signed ``cnf``, and ``check_possession`` picks the check the ``cnf`` method names. None of them
 remembers a proof. A DPoP proof is single-use, and the record of each use is what lets anyone check that offline:
 ``possession_record`` is the form a tool-call record carries, ``possession_record_problem`` verifies it against
-the grant's ``cnf``, and ``duplicate_proofs`` finds a proof a journal shows spent twice inside its lifetime.
+the grant's ``cnf``, and ``duplicate_proofs`` finds a proof a journal shows spent by two permits. An offline reader
+judges a proof's time only against ``checked``, the clock its online check read (``admit_window``); the journal's ``at``
+orders the chain and dates nothing about a proof.
 ``proof_key`` is the single-use key, so a live store and the offline check count the same thing.
 
 The DPoP checks follow RFC 9449 section 4.3 and the ANS SDK ``pop`` verifier (ans-sdk-go ``pop/``, Apache-2.0,
@@ -158,13 +160,16 @@ def cnf_for_certificate(der: bytes) -> dict[str, str]:
 @dataclass(frozen=True)
 class DpopProof:
     """A DPoP proof that passed every RFC 9449 section 4.3 check. It stays single-use: ``proof_key`` names it,
-    and ``replay_exp`` is the last second at which it could still pass the freshness check. ``nonce_issued`` is the
-    second the server nonce it carried was issued, None when the verifier required no server nonce."""
+    and ``replay_exp`` is the last second at which it could still pass the freshness check. ``checked`` is the whole
+    second of the verifier's clock the check compared ``iat`` with: the one time an offline reader judges the proof
+    against. ``nonce_issued`` is the second the server nonce it carried was issued, None when the verifier required no
+    server nonce."""
 
     jkt: str
     jti: str
     iat: int
     replay_exp: int
+    checked: int
     nonce_issued: int | None = None
     binding: str = "dpop-content-digest"
     freshness: str = "clock"
@@ -414,10 +419,10 @@ def check_dpop(proof: str, method: str, url: str, at: str, *, expected_jkt: str,
     binding = "dpop" if claims.get(CONTENT_DIGEST_CLAIM) is None else "dpop-content-digest"
     if nonce is None:
         return DpopProof(jkt=expected_jkt, jti=claims["jti"], iat=claims["iat"],
-                         replay_exp=claims["iat"] + skew + REPLAY_GRACE, binding=binding), "ok"
+                         replay_exp=claims["iat"] + skew + REPLAY_GRACE, checked=now, binding=binding), "ok"
     issued = nonce.issued_at(claims["nonce"])
     return DpopProof(jkt=expected_jkt, jti=claims["jti"], iat=claims["iat"],
-                     replay_exp=min(claims["iat"] + skew, issued + nonce.life_s) + REPLAY_GRACE,
+                     replay_exp=min(claims["iat"] + skew, issued + nonce.life_s) + REPLAY_GRACE, checked=now,
                      nonce_issued=issued, binding=binding, freshness="server-nonce"), "ok"
 
 
@@ -496,13 +501,15 @@ _AUTHORIZATION = re.compile(r"([!#$%&'*+\-.^_`|~0-9A-Za-z]+) (.+)", re.DOTALL)
 class MessageSignatureProof:
     """A ``pop`` message signature that passed every check. It stays single-use: ``proof_key(jkt, jti)`` names it, where
     ``jti`` is the signature's ``nonce``; ``iat`` is its ``created`` and ``replay_exp`` the last second a store must
-    remember it. ``nonce_issued`` is the second the server nonce it carried was issued, None when the verifier required
-    no server nonce."""
+    remember it. ``checked`` is the whole second of the verifier's clock the check compared ``created`` and ``expires``
+    with. ``nonce_issued`` is the second the server nonce it carried was issued, None when the verifier required no
+    server nonce."""
 
     jkt: str
     jti: str
     iat: int
     replay_exp: int
+    checked: int
     nonce_issued: int | None = None
     binding: str = "httpsig-content-digest"
     freshness: str = "clock"
@@ -659,7 +666,7 @@ def check_message_signature(headers: httpsig.Headers, *, method: str, target_uri
         return None, "possession_binding_not_admitted"
     last = expires if issued is None or nonce is None else min(expires, issued + nonce.life_s)
     return MessageSignatureProof(jkt=cnf["jkt"], jti=params["nonce"], iat=created, replay_exp=last + REPLAY_GRACE,
-                                 nonce_issued=issued, freshness="clock" if nonce is None else "server-nonce"), "ok"
+                                 checked=now, nonce_issued=issued, freshness="clock" if nonce is None else "server-nonce"), "ok"
 
 
 def sign_message_signature(key: Any, *, method: str, target_uri: str, body: bytes | None, authorization: str,
@@ -749,35 +756,43 @@ def proof_key(jkt: str, jti: str) -> str:
 def possession_record(proof: DpopProof | MessageSignatureProof | CertificateProof) -> dict[str, Any]:
     """What a tool-call record's grant evidence carries as ``possession`` for a verified proof. A ``pop`` signature's
     record names its ``nonce`` as ``jti`` and its ``created`` as ``iat``. Every record names its ``binding`` profile,
-    and a DPoP or signature record its ``freshness``."""
+    and a DPoP or signature record its ``freshness`` and ``checked``, the whole second of the verifier's clock its online
+    check compared the proof's time with (the only time an offline reader judges the proof against; the journal's
+    ``at`` orders the chain and dates nothing about a proof)."""
     if isinstance(proof, DpopProof | MessageSignatureProof):
-        return {"binding": proof.binding, "freshness": proof.freshness, "iat": proof.iat, "jkt": proof.jkt,
-                "jti": proof.jti, "method": "dpop" if isinstance(proof, DpopProof) else "httpsig"}
+        return {"binding": proof.binding, "checked": proof.checked, "freshness": proof.freshness, "iat": proof.iat,
+                "jkt": proof.jkt, "jti": proof.jti, "method": "dpop" if isinstance(proof, DpopProof) else "httpsig"}
     return {"binding": proof.binding, "method": "mtls", "x5t#S256": proof.x5t}
 
 
 #: The members of each method's record, then those a record written before records named their profile carries
-#: (read, labelled "binding not recorded"); an httpsig record has no earlier form.
-_RECORD_MEMBERS = {"dpop": {"binding", "freshness", "iat", "jkt", "jti", "method"},
-                   "httpsig": {"binding", "freshness", "iat", "jkt", "jti", "method"},
+#: (read, labelled "binding not recorded"); an httpsig record has no earlier form. The earlier DPoP form carries no
+#: ``checked``: its call-site check alone still reads the journal's ``at`` (``authority._iat_problem``).
+_RECORD_MEMBERS = {"dpop": {"binding", "checked", "freshness", "iat", "jkt", "jti", "method"},
+                   "httpsig": {"binding", "checked", "freshness", "iat", "jkt", "jti", "method"},
                    "mtls": {"binding", "method", "x5t#S256"}}
 _UNRECORDED_MEMBERS = {"dpop": {"iat", "jkt", "jti", "method"}, "mtls": {"method", "x5t#S256"}}
-#: The methods whose record names a single-use proof by a ``jkt`` key, and how long after its ``iat`` each is live
-#: offline: a DPoP proof within the auditor's skew, a ``pop`` signature within ``pop_record_window``.
+#: The methods whose record names a single-use proof by a ``jkt`` key; ``admit_window`` gives each its window.
 SPENT_METHODS: Final = ("dpop", "httpsig")
 
 
-def pop_record_window(iat: int) -> tuple[int, int]:
-    """The first and the last microsecond at which a journal may record the use of a ``pop`` signature whose
-    ``created`` is ``iat``: the one window both the call-site check (``authority._iat_problem``) and the replay memory
-    (``duplicate_proofs``) read, so no record either admits lies outside what the other covers.
+def admit_window(method: str, iat: int, skew: int) -> tuple[int, int]:
+    """The first and the last whole second of the verifier's clock at which the online check of a ``method`` proof
+    whose own time is ``iat`` admits it: exactly the online comparison, on the same integers.
 
-    ``check_message_signature`` accepts only while ``created <= now + POP_CREATED_AHEAD`` and
-    ``now < expires <= created + POP_MAX_LIFETIME``, with ``now`` the verifier's whole second. A record's own ``at`` is
-    the journal's write time, never before that check, so its first second is ``iat - POP_CREATED_AHEAD``; its last is
-    ``iat + POP_MAX_LIFETIME + REPLAY_GRACE``, the end of the online single-use entry (``replay_exp``), the grace being
-    the time between the check and the write. The auditor's skew plays no part: the online window is fixed."""
-    return (iat - POP_CREATED_AHEAD) * 1_000_000, (iat + POP_MAX_LIFETIME + REPLAY_GRACE) * 1_000_000
+    - ``httpsig``: ``check_message_signature`` admits only while ``created <= now + POP_CREATED_AHEAD`` and
+      ``now < expires <= created + POP_MAX_LIFETIME``, so ``(iat - POP_CREATED_AHEAD, iat + POP_MAX_LIFETIME - 1)``.
+      The record carries no ``expires``, so this is the widest window any signature of that ``created`` has: a
+      short-lived signature checked after its own ``expires`` is not refused offline (a named bound). The auditor's
+      skew plays no part.
+    - ``dpop``: ``check_dpop`` admits ``now - skew <= iat <= now + skew``, so ``(iat - skew, iat + skew)`` with the skew
+      the auditor pins.
+
+    The call-site check (``authority._iat_problem``) holds a record's ``checked`` to this window, and the replay memory
+    (``duplicate_proofs``) remembers each spent proof over it plus ``REPLAY_GRACE``."""
+    if method == "httpsig":
+        return iat - POP_CREATED_AHEAD, iat + POP_MAX_LIFETIME - 1
+    return iat - skew, iat + skew
 
 
 def possession_record_problem(record: Any, cnf: Any) -> str | None:
@@ -788,7 +803,8 @@ def possession_record_problem(record: Any, cnf: Any) -> str | None:
     method = record["method"]
     if set(record) != _RECORD_MEMBERS[method] and set(record) != _UNRECORDED_MEMBERS.get(method):
         return "possession_record_malformed"
-    if method in SPENT_METHODS and (not _int_claim(record["iat"]) or not _jti_ok(record["jti"])):
+    if method in SPENT_METHODS and (not _int_claim(record["iat"]) or not _jti_ok(record["jti"])
+                                    or ("checked" in record and not _int_claim(record["checked"]))):
         return "possession_record_malformed"
     if "binding" in record and (not isinstance(record["binding"], str)
                                 or BINDING_PROFILES.get(record["binding"]) != method):
@@ -819,9 +835,9 @@ def possession_label(record: Any) -> str:
     return f"{label}; {FRESHNESS_LABELS[record['freshness']]}" if "freshness" in record else label
 
 
-def _spent_proof(body: Mapping[str, Any]) -> tuple[str, str, int, Any] | None:
-    """(method, proof key, iat, use time) for an ``authorize`` record whose grant evidence carries a DPoP or ``pop``
-    signature use."""
+def _spent_proof(body: Mapping[str, Any]) -> tuple[str, str, int] | None:
+    """(method, proof key, iat) for an ``authorize`` record whose grant evidence carries a DPoP or ``pop`` signature
+    use. No time of the record is read."""
     pred = body.get("predicate")
     if not isinstance(pred, Mapping) or pred.get("phase") != "authorize":
         return None
@@ -832,41 +848,43 @@ def _spent_proof(body: Mapping[str, Any]) -> tuple[str, str, int, Any] | None:
     jkt, jti, iat = record.get("jkt"), record.get("jti"), record.get("iat")
     if not isinstance(jkt, str) or not isinstance(jti, str) or not isinstance(iat, int) or not exact_int(iat):
         return None
-    return record["method"], proof_key(jkt, jti), iat, pred.get("at")
+    return record["method"], proof_key(jkt, jti), iat
 
 
 def duplicate_proofs(records: Iterable[tuple[int, Mapping[str, Any]]], *,
                      skew: int = DEFAULT_SKEW) -> list[tuple[int, str]]:
-    """Each record that spends a DPoP proof or a ``pop`` signature an earlier record already spent inside its lifetime.
+    """Each record that spends a DPoP proof or a ``pop`` signature an earlier record already spent: a replay. No clock
+    is read, neither the journal's ``at`` nor the record's ``checked``, so no hold, second writer or clock step of the
+    journal moves a finding.
 
-    ``records`` are numbered verified statement bodies in journal order (``verify_journal`` passes its lines).
-    An ``authorize`` record whose grant evidence carries a ``dpop`` or ``httpsig`` possession record spends that proof;
-    one permit's records spend it once, however often a retry re-records the permit. Both are spent under one key,
-    ``proof_key(jkt, jti)``, as a live store spends them. A DPoP proof stays live until ``iat + skew + REPLAY_GRACE``,
-    the last second it could pass the freshness check, with ``skew`` the one the auditor pins; a ``pop`` signature
-    to the end of ``pop_record_window``, the last instant ``authority._iat_problem`` admits a record of it. Returns
-    ``(n, "<method>_proof_replayed:<m>")`` for record ``n`` spending what record ``m`` spent, named by the method of
-    record ``n``, and ``(n, "<method>_proof_use_time_invalid")`` when the record's own time cannot be read."""
-    first: dict[str, tuple[int, int, Any]] = {}  # proof key -> (record, last live microsecond, permit)
+    ``records`` are numbered verified statement bodies in journal order (``verify_journal`` passes its lines). Every
+    ``authorize`` record whose grant evidence carries a ``dpop`` or ``httpsig`` possession record (of either form, on any
+    reason or decision) spends that proof under ``proof_key(jkt, jti)``, as a live store spends it. Each spent record
+    occupies the seconds ``[lo, hi + REPLAY_GRACE]`` of its own ``admit_window(method, iat, skew)``, read from the key
+    holder's signed ``iat`` alone, with ``skew`` the one the auditor pins. Record ``n`` is a replay when the earliest
+    earlier record of the same key whose seconds meet its own names another permit; one permit's records spend a proof
+    once, however often a retry re-records the permit. A replay of a captured proof carries the same ``iat``, so it
+    always meets the first spend and is always found; an honest gateway never admits one proof twice, its store keeping
+    the key past the proof's last admissible second.
+
+    A named bound: a key holder that reuses one nonce or ``jti`` with a new ``iat`` whose seconds meet the first's is
+    reported as a replay, even where the online store had already forgotten the first (RFC 9421 section 7.2.2 and RFC
+    9449 section 11.1 make the value single-use). Returns ``(n, "<method>_proof_replayed:<m>")`` for record ``n``
+    spending what record ``m`` spent, named by the method of record ``n``. The memory finds every second spend of one
+    proof by itself; the call-site window (``authority._iat_problem``) audits each record's ``checked``."""
+    spent_by: dict[str, list[tuple[int, int, int, Any]]] = {}  # proof key -> [(record, first second, last second, permit)]
     found: list[tuple[int, str]] = []
     for n, body in records:
         spent = _spent_proof(body)
         if spent is None:
             continue
-        method, key, iat, at = spent
+        method, key, iat = spent
+        lo, hi = admit_window(method, iat, skew)
+        hi += REPLAY_GRACE
         permit = body["predicate"].get("permitId")
-        try:
-            used = micros(at)  # a use time that is not a timestamp (any other JSON type included) is refused by ts
-        except (ValueError, TypeError):
-            found.append((n, "dpop_proof_use_time_invalid" if method == "dpop" else "httpsig_proof_use_time_invalid"))
-            continue
-        earlier = first.get(key)
-        live = earlier is not None and used <= earlier[1]
-        if live and earlier is not None and earlier[2] != permit:
-            found.append((n, f"dpop_proof_replayed:{earlier[0]}" if method == "dpop"
-                          else f"httpsig_proof_replayed:{earlier[0]}"))
-            continue
-        if not live:
-            last = (iat + skew + REPLAY_GRACE) * 1_000_000 if method == "dpop" else pop_record_window(iat)[1]
-            first[key] = (n, last, permit)
+        earlier = spent_by.setdefault(key, [])
+        match = next((e for e in earlier if e[1] <= hi and lo <= e[2]), None)
+        if match is not None and match[3] != permit:
+            found.append((n, f"{method}_proof_replayed:{match[0]}"))
+        earlier.append((n, lo, hi, permit))
     return found

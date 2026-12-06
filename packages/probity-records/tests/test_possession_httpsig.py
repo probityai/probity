@@ -16,7 +16,6 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from http_message_signatures import HTTPMessageVerifier, algorithms
 from http_message_signatures.resolvers import MappingKeyResolver
 from probity_records import httpsig
-from probity_records.authority import _iat_problem
 from probity_records.possession import (
     POP_TAG,
     MessageSignatureProof,
@@ -24,7 +23,6 @@ from probity_records.possession import (
     check_possession,
     cnf_for_jwk,
     duplicate_proofs,
-    pop_record_window,
     possession_record,
     possession_record_problem,
     proof_key,
@@ -70,10 +68,10 @@ def swap(headers: list[tuple[str, str]], name: str, value: str) -> list[tuple[st
 def test_a_signed_request_is_accepted_and_names_its_single_use_key() -> None:
     proof, code = check_message_signature(signed(), method="POST", target_uri=URL, body=BODY, cnf=CNF, jwk=JWK, at=AT,
                                           access_token=TOKEN)
-    assert code == "ok" and proof == MessageSignatureProof(CNF["jkt"], "pop-client-0001", NOW - 2, NOW + 8 + 5)
+    assert code == "ok" and proof == MessageSignatureProof(CNF["jkt"], "pop-client-0001", NOW - 2, NOW + 8 + 5, NOW)
     record = possession_record(proof)
-    assert record == {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW - 2, "jkt": CNF["jkt"],
-                      "jti": "pop-client-0001", "method": "httpsig"}
+    assert record == {"binding": "httpsig-content-digest", "checked": NOW, "freshness": "clock", "iat": NOW - 2,
+                      "jkt": CNF["jkt"], "jti": "pop-client-0001", "method": "httpsig"}
     assert possession_record_problem(record, CNF) is None
     assert check(signed(key=EC_HOLDER), jwk=public_jwk(EC_HOLDER), cnf=cnf_for_jwk(public_jwk(EC_HOLDER))) == "ok"
 
@@ -211,16 +209,16 @@ def _authorize(n: int, record: dict[str, Any], at: str, permit: str) -> tuple[in
 
 
 def test_a_replayed_signature_is_found_offline_by_duplicate_proofs() -> None:
-    record = {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW, "jkt": CNF["jkt"],
-              "jti": "pop-client-0001", "method": "httpsig"}
+    record = {"binding": "httpsig-content-digest", "checked": NOW, "freshness": "clock", "iat": NOW,
+              "jkt": CNF["jkt"], "jti": "pop-client-0001", "method": "httpsig"}
     assert possession_record_problem(record, CNF) is None
     inside = datetime.fromtimestamp(NOW + 20, UTC).isoformat()
     after = datetime.fromtimestamp(NOW + 21, UTC).isoformat()
     assert duplicate_proofs([_authorize(1, record, AT, "p1"), _authorize(2, record, inside, "p2")]) == [
         (2, "httpsig_proof_replayed:1")]
-    assert duplicate_proofs([_authorize(1, record, AT, "p1"), _authorize(2, record, after, "p2")]) == []
+    assert duplicate_proofs([_authorize(1, record, AT, "p1"), _authorize(2, record, after, "p2")]) == [
+        (2, "httpsig_proof_replayed:1")]
     assert duplicate_proofs([_authorize(1, record, AT, "p1"), _authorize(2, record, AT, "p1")]) == []
-    assert duplicate_proofs([_authorize(1, record, 7, "p1")]) == [(1, "httpsig_proof_use_time_invalid")]  # type: ignore[arg-type]
     dpop = {**record, "method": "dpop", "binding": "dpop-content-digest"}
     assert duplicate_proofs([_authorize(1, dpop, AT, "p1"), _authorize(2, record, inside, "p2")]) == [
         (2, "httpsig_proof_replayed:1")]
@@ -228,58 +226,9 @@ def test_a_replayed_signature_is_found_offline_by_duplicate_proofs() -> None:
         hashlib.sha256(f"{CNF['jkt']}.pop-client-0001".encode()).digest()).decode().rstrip("=")
 
 
-def _after(seconds: int, micro: int = 0) -> str:
-    return datetime.fromtimestamp(NOW + seconds, UTC).replace(microsecond=micro).isoformat()
-
-
-def test_a_signature_record_is_held_to_the_window_its_online_check_admits() -> None:
-    """A journal may record a pop signature from 5 s before its created to 20 s after (15 s of life, 5 s of grace for
-    the write after the check), whatever skew the auditor pins for DPoP: a record no online check could have left is
-    refused at the call site (the inputs of the verify read's C20 to C22, and both edges)."""
-    record = {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW, "jkt": CNF["jkt"],
-              "jti": "client-nonce-0001", "method": "httpsig"}
-    assert pop_record_window(NOW) == ((NOW - 5) * 1_000_000, (NOW + 20) * 1_000_000)
-    for skew in (0, 120, 3600):
-        for at, expect in [(_after(60), "possession_iat_outside_skew"), (_after(120), "possession_iat_outside_skew"),
-                           (_after(-60), "possession_iat_outside_skew"), (_after(-6, 999_999),
-                                                                          "possession_iat_outside_skew"),
-                           (_after(-5), None), (AT, None), (_after(14, 999_999), None), (_after(20), None),
-                           (_after(20, 1), "possession_iat_outside_skew")]:
-            assert _iat_problem(record, at, skew) == expect, (at, skew)
-    dpop = {**record, "method": "dpop", "binding": "dpop-content-digest"}
-    assert _iat_problem(dpop, _after(60), 120) is None  # DPoP keeps the auditor's skew (C23)
-    assert _iat_problem(dpop, _after(121), 120) == "possession_iat_outside_skew"
-
-
-def test_a_signature_two_permits_spend_is_refused_or_found_never_neither() -> None:
-    """The replay of the verify read (D1): one pop signature spent by two permits. Inside the window the replay memory
-    finds it (C10, C12); outside it the call-site check refuses the later record (C11: at created + 60 the memory has
-    ended, so the refusal is the window's, possession_iat_outside_skew). Swept over every half second from 10 s before
-    created to 30 s after, and both edges to the microsecond: no time is admitted by the call-site check and missed by
-    the memory."""
-    record = {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW, "jkt": CNF["jkt"],
-              "jti": "client-nonce-0001", "method": "httpsig"}
-    first = _authorize(1, record, _after(1), "p1")
-    assert duplicate_proofs([first, _authorize(2, record, _after(10), "p2")]) == [(2, "httpsig_proof_replayed:1")]
-    assert duplicate_proofs([first, _authorize(2, record, _after(20), "p2")]) == [(2, "httpsig_proof_replayed:1")]
-    assert duplicate_proofs([first, _authorize(2, record, _after(20, 1), "p2")]) == []  # C13: and refused below
-    assert _iat_problem(record, _after(20, 1), 120) == "possession_iat_outside_skew"
-    assert duplicate_proofs([first, _authorize(2, record, _after(60), "p2")]) == []  # C11: the memory has ended
-    assert _iat_problem(record, _after(60), 120) == "possession_iat_outside_skew"  # and the call site refuses it
-    times = [_after(s // 2, 500_000 * (s % 2)) for s in range(-20, 61)]
-    times += [_after(-6, 999_999), _after(-5), _after(20), _after(20, 1)]
-    for at in times:
-        for skew in (0, 120, 3600):
-            found = duplicate_proofs([first, _authorize(2, record, at, "p2")], skew=skew)
-            refused = _iat_problem(record, at, skew)
-            assert found == [(2, "httpsig_proof_replayed:1")] or refused == "possession_iat_outside_skew", (at, skew)
-            if refused is None:  # every time the call-site check admits, the memory covers
-                assert found == [(2, "httpsig_proof_replayed:1")], (at, skew)
-
-
 def test_a_signature_record_is_exactly_its_members() -> None:
-    record = {"binding": "httpsig-content-digest", "freshness": "clock", "iat": NOW, "jkt": CNF["jkt"],
-              "jti": "pop-client-0001", "method": "httpsig"}
+    record = {"binding": "httpsig-content-digest", "checked": NOW, "freshness": "clock", "iat": NOW,
+              "jkt": CNF["jkt"], "jti": "pop-client-0001", "method": "httpsig"}
     assert possession_record_problem({**record, "x5t#S256": "x"}, CNF) == "possession_record_malformed"
     assert possession_record_problem({**record, "jti": "j" * 129}, CNF) == "possession_record_malformed"
     assert possession_record_problem({**record, "jkt": "A" * 43}, CNF) == "possession_not_the_grant_key"

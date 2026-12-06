@@ -1134,9 +1134,11 @@ export function strictShortfall(block: J, approvers: Set<string> | null, counted
 export interface RevocationsDoc { rootKeyIds: string[]; lists: J[] }
 export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
 
-// The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms.
-const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["binding", "freshness", "iat", "jkt", "jti", "method"], httpsig: ["binding", "freshness", "iat", "jkt", "jti", "method"], mtls: ["binding", "method", "x5t#S256"] };
+// The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms. A
+// DPoP or pop record names `checked`, the whole second of the verifier's clock its online check read.
+const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["binding", "checked", "freshness", "iat", "jkt", "jti", "method"], httpsig: ["binding", "checked", "freshness", "iat", "jkt", "jti", "method"], mtls: ["binding", "method", "x5t#S256"] };
 // A record written before records named their profile: read, labelled "binding not recorded"; httpsig has no such form.
+// The earlier DPoP form carries no `checked`: its call-site check alone still reads the journal's at (iatProblem).
 const UNRECORDED_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
 /** possession.BINDING_PROFILES, FRESHNESS and the printed labels, word for word. */
 export const BINDING_PROFILES: Record<string, string | null> = { "dpop-content-digest": "dpop", "httpsig-content-digest": "httpsig", mtls: "mtls", dpop: "dpop", bearer: null };
@@ -1153,13 +1155,16 @@ const FRESHNESS_LABELS: Record<string, string> = { "server-nonce": "fresh by ser
 const SPENT_METHODS = ["dpop", "httpsig"], POP_MAX_LIFETIME = 15, POP_CREATED_AHEAD = 5;
 const MAX_JTI_BYTES = 128, DEFAULT_SKEW = 120, REPLAY_GRACE = 5;
 
-/** possession.pop_record_window: the first and last microsecond at which a journal may record the use of a pop
- * signature whose created is `iat`, read by both iatProblem and duplicateProofs: from iat - POP_CREATED_AHEAD (the
- * online check admits created <= now + 5) to iat + POP_MAX_LIFETIME + REPLAY_GRACE (the end of the online single-use
- * entry; the record is written after the check). The auditor's skew plays no part. */
-export function popRecordWindow(iat: number): [bigint, bigint] {
-  const created = BigInt(iat);
-  return [(created - BigInt(POP_CREATED_AHEAD)) * MICROS, (created + BigInt(POP_MAX_LIFETIME + REPLAY_GRACE)) * MICROS];
+/** possession.admit_window: the first and last whole second of the verifier's clock at which the online check of a
+ * `method` proof whose own time is `iat` admits it, exactly the online comparison. httpsig: created - POP_CREATED_AHEAD
+ * to created + POP_MAX_LIFETIME - 1 (created <= now + 5, now < expires <= created + 15; the record carries no expires,
+ * so this is the widest window, and a short-lived signature checked after its own expires is not refused offline),
+ * whatever the auditor's skew. dpop: iat - skew to iat + skew. BigInt, so a skew of 2**53 - 1 loses nothing. Read by
+ * iatProblem (against the record's checked) and by duplicateProofs (each spend plus REPLAY_GRACE). */
+export function admitWindow(method: string, iat: number, skew: number): [bigint, bigint] {
+  const t = BigInt(iat);
+  if (method === "httpsig") return [t - BigInt(POP_CREATED_AHEAD), t + BigInt(POP_MAX_LIFETIME - 1)];
+  return [t - BigInt(skew), t + BigInt(skew)];
 }
 /** possession.possession_record_problem. */
 export function possessionRecordProblem(record: J, cnf: J): string | null {
@@ -1168,7 +1173,8 @@ export function possessionRecordProblem(record: J, cnf: J): string | null {
   if (keys !== POSSESSION_MEMBERS[record.method].join("\0") && keys !== (UNRECORDED_MEMBERS[record.method] ?? []).join("\0")) return "possession_record_malformed";
   const spent = SPENT_METHODS.includes(record.method);
   if (spent && (!exactInt(record, "iat") || typeof record.jti !== "string"
-      || !record.jti || Buffer.byteLength(record.jti, "utf8") > MAX_JTI_BYTES)) return "possession_record_malformed";
+      || !record.jti || Buffer.byteLength(record.jti, "utf8") > MAX_JTI_BYTES
+      || ("checked" in record && !exactInt(record, "checked")))) return "possession_record_malformed";
   if ("binding" in record && (typeof record.binding !== "string" || !Object.hasOwn(BINDING_PROFILES, record.binding) || BINDING_PROFILES[record.binding] !== record.method)) return "possession_binding_invalid";
   if ("freshness" in record && !FRESHNESS.includes(record.freshness)) return "possession_record_malformed";
   const member = spent ? "jkt" : "x5t#S256";
@@ -1186,12 +1192,16 @@ export function possessionLabel(record: J): string {
   return "freshness" in record ? `${label}; ${FRESHNESS_LABELS[record.freshness]}` : label;
 }
 
-// A DPoP proof or pop signature spent by two permits inside its lifetime (possession.duplicate_proofs): a replay.
-/** possession.duplicate_proofs, each finding spelled line_<n>:<code>, named by the method of the later record. Both
- * methods spend one key, jkt.jti; a DPoP proof is live until iat + skew + REPLAY_GRACE, a pop signature until
- * the end of popRecordWindow, the last instant iatProblem admits a record of it. */
+// A DPoP proof or pop signature spent by two permits (possession.duplicate_proofs): a replay.
+/** possession.duplicate_proofs, each finding spelled line_<n>:<code>, named by the method of the later record. No clock
+ * is read, neither the journal's at nor the record's checked. Both methods spend one key, jkt.jti; each spent record
+ * occupies the seconds [lo, hi + REPLAY_GRACE] of its own admitWindow(method, iat, skew), read from the signed iat
+ * alone. Record n is a replay when the earliest earlier record of the same key whose seconds meet its own names another
+ * permit; a retry under one permit spends the proof once. A captured proof replayed carries the same iat, so it always
+ * meets the first spend. A named bound: one nonce or jti reused with a new iat whose seconds meet the first's is a
+ * replay. The memory finds every second spend of one proof by itself; iatProblem audits each record's checked. */
 export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SKEW): string[] {
-  const found: string[] = [], first = new Map<string, [number, bigint, J]>();  // key -> [record, last live microsecond, permit]
+  const found: string[] = [], spentBy = new Map<string, [number, bigint, bigint, J][]>();  // key -> [record, first second, last second, permit][]
   for (const [n, body] of bodies) {
     const pred = body.predicate;
     if (!isObj(pred) || pred.phase !== "authorize" || !isObj(pred.authority)) continue;
@@ -1199,27 +1209,29 @@ export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SK
     if (!isObj(rec) || !SPENT_METHODS.includes(rec.method) || typeof rec.jkt !== "string" || typeof rec.jti !== "string"
         || !exactInt(rec, "iat")) continue;
     const key = `${rec.jkt}.${rec.jti}`, permit = pred.permitId ?? null, method: string = rec.method;
-    let used: bigint;  // microseconds
-    try { used = ts(pred.at); } catch { found.push(`line_${n}:${method}_proof_use_time_invalid`); continue; }
-    const earlier = first.get(key);
-    const live = earlier !== undefined && used <= earlier[1];
-    if (live && earlier![2] !== permit) { found.push(`line_${n}:${method}_proof_replayed:${earlier![0]}`); continue; }
-    if (!live) first.set(key, [n, method === "dpop" ? BigInt(rec.iat + skew + REPLAY_GRACE) * MICROS : popRecordWindow(rec.iat)[1], permit]);
+    const [lo, top] = admitWindow(method, rec.iat, skew), hi = top + BigInt(REPLAY_GRACE);
+    let earlier = spentBy.get(key);
+    if (earlier === undefined) spentBy.set(key, (earlier = []));
+    const match = earlier.find((e) => e[1] <= hi && lo <= e[2]);
+    if (match !== undefined && match[3] !== permit) found.push(`line_${n}:${method}_proof_replayed:${match[0]}`);
+    earlier.push([n, lo, hi, permit]);
   }
   return found;
 }
 
-/** authority._iat_problem: a DPoP proof is fresh at the call site only within the pinned skew of the record's own
- * time, |iat - at| <= skew; a pop signature only inside popRecordWindow of its created (the window duplicateProofs
- * remembers it for). Read only once possessionRecordProblem accepted the record. */
+/** authority._iat_problem: a record that names its profile carries checked, the whole second its online check read,
+ * and is admitted iff lo <= checked <= hi for admitWindow(method, iat, skew), exactly the online bounds. The journal's
+ * at is not read, so a held write, a second writer whose clock runs ahead or a wall-clock step never refuses an honest
+ * record. The named residual: the earlier DPoP form {iat, jkt, jti, method} carries no checked and keeps the base rule
+ * |iat - at| <= skew against the record's own at, so an honest record of that form held more than skew seconds past
+ * its check is still refused. Read only once possessionRecordProblem accepted the record. */
 export function iatProblem(record: J, at: string, skew: number): string | null {
   if (!SPENT_METHODS.includes(record.method)) return null;
-  const used = ts(at);
-  if (record.method === "httpsig") {
-    const [firstUs, lastUs] = popRecordWindow(record.iat);
-    return firstUs <= used && used <= lastUs ? null : "possession_iat_outside_skew";
+  if (Object.hasOwn(record, "checked")) {
+    const [lo, hi] = admitWindow(record.method, record.iat, skew), checked = BigInt(record.checked);
+    return lo <= checked && checked <= hi ? null : "possession_iat_outside_skew";
   }
-  const apart = BigInt(record.iat) * MICROS - used;
+  const apart = BigInt(record.iat) * MICROS - ts(at);
   return (apart < 0n ? -apart : apart) > BigInt(skew) * MICROS ? "possession_iat_outside_skew" : null;
 }
 
