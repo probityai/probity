@@ -1,0 +1,807 @@
+{
+ "description": "Replay-memory attack cases (duplicate_proofs / duplicateProofs), judged by both readers. Each spend is one authorize line: method, iat, the permit (absent when the member is absent), and optional decision, reason, at, checked, jkt and jti. expected is the findings in line order, or {\"raises\": \"TypeError\"}.",
+ "jkt": "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY",
+ "jti": "n-1",
+ "cases": [
+  {
+   "id": "A1",
+   "family": "order-duplicates",
+   "description": "p1 at created T, p2 with the same nonce at T + 100, then p3 at T: line 3 is a replay of line 1",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "p1"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435300,
+     "permit": "p2"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "p3"
+    }
+   ],
+   "expected": [
+    "line_3:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "A2",
+   "family": "order-duplicates",
+   "description": "the same three DPoP spends at skew 120: line 2's window meets line 1's (the named nonce-reuse bound), line 3 is a replay of line 1",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "permit": "p1"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435300,
+     "permit": "p2"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "permit": "p3"
+    }
+   ],
+   "expected": [
+    "line_2:dpop_proof_replayed:1",
+    "line_3:dpop_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "A3",
+   "family": "order-duplicates",
+   "description": "p1, p2, p1 under one created: a replay on line 2, a retry on line 3",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "p1"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "p2"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "p1"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "A4",
+   "family": "order-duplicates",
+   "description": "fifty spends of the same nonce at other created values (no window meets) between two spends of one signature",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "p0"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435300,
+     "permit": "q1"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435400,
+     "permit": "q2"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435500,
+     "permit": "q3"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435600,
+     "permit": "q4"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435700,
+     "permit": "q5"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435800,
+     "permit": "q6"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435900,
+     "permit": "q7"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436000,
+     "permit": "q8"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436100,
+     "permit": "q9"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436200,
+     "permit": "q10"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436300,
+     "permit": "q11"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436400,
+     "permit": "q12"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436500,
+     "permit": "q13"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436600,
+     "permit": "q14"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436700,
+     "permit": "q15"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436800,
+     "permit": "q16"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795436900,
+     "permit": "q17"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437000,
+     "permit": "q18"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437100,
+     "permit": "q19"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437200,
+     "permit": "q20"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437300,
+     "permit": "q21"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437400,
+     "permit": "q22"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437500,
+     "permit": "q23"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437600,
+     "permit": "q24"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437700,
+     "permit": "q25"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437800,
+     "permit": "q26"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795437900,
+     "permit": "q27"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438000,
+     "permit": "q28"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438100,
+     "permit": "q29"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438200,
+     "permit": "q30"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438300,
+     "permit": "q31"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438400,
+     "permit": "q32"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438500,
+     "permit": "q33"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438600,
+     "permit": "q34"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438700,
+     "permit": "q35"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438800,
+     "permit": "q36"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795438900,
+     "permit": "q37"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439000,
+     "permit": "q38"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439100,
+     "permit": "q39"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439200,
+     "permit": "q40"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439300,
+     "permit": "q41"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439400,
+     "permit": "q42"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439500,
+     "permit": "q43"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439600,
+     "permit": "q44"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439700,
+     "permit": "q45"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439800,
+     "permit": "q46"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795439900,
+     "permit": "q47"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795440000,
+     "permit": "q48"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795440100,
+     "permit": "q49"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795440200,
+     "permit": "q50"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "p9"
+    }
+   ],
+   "expected": [
+    "line_52:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "A5",
+   "family": "order-duplicates",
+   "description": "the DPoP chain at skew 5: fifty other-iat spends between two spends of one proof",
+   "skew": 5,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "permit": "p0"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435300,
+     "permit": "q1"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435400,
+     "permit": "q2"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435500,
+     "permit": "q3"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435600,
+     "permit": "q4"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435700,
+     "permit": "q5"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435800,
+     "permit": "q6"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435900,
+     "permit": "q7"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436000,
+     "permit": "q8"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436100,
+     "permit": "q9"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436200,
+     "permit": "q10"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436300,
+     "permit": "q11"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436400,
+     "permit": "q12"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436500,
+     "permit": "q13"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436600,
+     "permit": "q14"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436700,
+     "permit": "q15"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436800,
+     "permit": "q16"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795436900,
+     "permit": "q17"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437000,
+     "permit": "q18"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437100,
+     "permit": "q19"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437200,
+     "permit": "q20"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437300,
+     "permit": "q21"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437400,
+     "permit": "q22"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437500,
+     "permit": "q23"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437600,
+     "permit": "q24"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437700,
+     "permit": "q25"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437800,
+     "permit": "q26"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795437900,
+     "permit": "q27"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438000,
+     "permit": "q28"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438100,
+     "permit": "q29"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438200,
+     "permit": "q30"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438300,
+     "permit": "q31"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438400,
+     "permit": "q32"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438500,
+     "permit": "q33"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438600,
+     "permit": "q34"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438700,
+     "permit": "q35"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438800,
+     "permit": "q36"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795438900,
+     "permit": "q37"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439000,
+     "permit": "q38"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439100,
+     "permit": "q39"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439200,
+     "permit": "q40"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439300,
+     "permit": "q41"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439400,
+     "permit": "q42"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439500,
+     "permit": "q43"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439600,
+     "permit": "q44"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439700,
+     "permit": "q45"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439800,
+     "permit": "q46"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795439900,
+     "permit": "q47"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795440000,
+     "permit": "q48"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795440100,
+     "permit": "q49"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795440200,
+     "permit": "q50"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "permit": "p9"
+    }
+   ],
+   "expected": [
+    "line_52:dpop_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "A6",
+   "family": "order-duplicates",
+   "description": "Y at T, X at T + 20, Y at T + 20: lines 2 and 3 are one signature under two permits, so line 3 is a replay of line 2 even though line 1 (another created, permit Y) meets it",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "Y"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "X"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "Y"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1",
+    "line_3:httpsig_proof_replayed:2"
+   ]
+  },
+  {
+   "id": "A7",
+   "family": "order-duplicates",
+   "description": "X at T + 10, Y at T, X at T: line 3 spends line 2's signature under another permit",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435210,
+     "permit": "X"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "Y"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "X"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1",
+    "line_3:httpsig_proof_replayed:2"
+   ]
+  },
+  {
+   "id": "A8",
+   "family": "order-duplicates",
+   "description": "A, B, A, B under one created: line 2 and line 4 are replays of line 1, line 3 a retry",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "A"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "A"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1",
+    "line_4:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "A9",
+   "family": "order-duplicates",
+   "description": "A at T, then ten retries of B's own signature at T + 20 (whose window meets A's), then C at T: B's first spend is the nonce-reuse bound, its retries are retries, C replays line 1",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "A"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435220,
+     "permit": "B"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "C"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1",
+    "line_12:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "A10",
+   "family": "order-duplicates",
+   "description": "a DPoP proof and a pop signature under one key and one value are one single-use key: named by the later line's method",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "permit": "A"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1"
+   ]
+  }
+ ]
+}
