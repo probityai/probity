@@ -7,7 +7,6 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-
 from probity_records.possession import (
     ARGUMENTS_BOUND,
     BINDING_LABELS,

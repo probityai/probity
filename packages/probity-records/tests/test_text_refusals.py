@@ -13,7 +13,6 @@ import hashlib
 from typing import Any
 
 import pytest
-
 from probity_records import witness as w
 from probity_records.core import is_utf8_text, open_envelope, same_text
 from probity_records.identity import b64url, unb64url, verify_token

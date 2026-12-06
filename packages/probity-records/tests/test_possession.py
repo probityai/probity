@@ -19,7 +19,6 @@ from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from cryptography.x509.oid import NameOID
-
 from probity_records import Signer, issue_grant, raw_public
 from probity_records.core import canonical
 from probity_records.grants import GRANT_DOMAIN, verify_chain

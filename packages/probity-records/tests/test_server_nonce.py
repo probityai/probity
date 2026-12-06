@@ -10,7 +10,6 @@ from datetime import UTC, datetime
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
-
 from probity_records import refusal_codes
 from probity_records.identity import b64url, unb64url
 from probity_records.possession import (
