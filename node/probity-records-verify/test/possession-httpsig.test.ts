@@ -57,13 +57,15 @@ test("only space and tab are trimmed from a covered field, and the token is the 
 });
 
 test("an httpsig record is read like a DPoP record, and replay is found offline across both methods", () => {
-  const rec = { iat: NOW, jkt, jti: "pop-client-0001", method: "httpsig" };
+  const rec = { binding: "httpsig-content-digest", freshness: "clock", iat: NOW, jkt, jti: "pop-client-0001", method: "httpsig" };
   assert.equal(possessionRecordProblem(rec, { jkt }), null);
+  const unprofiled = { iat: NOW, jkt, jti: "pop-client-0001", method: "httpsig" };
+  assert.equal(possessionRecordProblem(unprofiled, { jkt }), "possession_record_malformed");
   assert.equal(possessionRecordProblem({ ...rec, jti: "j".repeat(129) }, { jkt }), "possession_record_malformed");
   assert.equal(possessionRecordProblem({ ...rec, jkt: "A".repeat(43) }, { jkt }), "possession_not_the_grant_key");
   const use = (n: number, r: any, at: unknown, permit: string): [number, any] => [n, { predicate: { phase: "authorize", at, permitId: permit, authority: { possession: r } } }];
   assert.deepEqual(duplicateProofs([use(1, rec, AT, "p1"), use(2, rec, iso(NOW + 20), "p2")]), ["line_2:httpsig_proof_replayed:1"]);
   assert.deepEqual(duplicateProofs([use(1, rec, AT, "p1"), use(2, rec, iso(NOW + 21), "p2")]), []);
   assert.deepEqual(duplicateProofs([use(1, rec, 7, "p1")]), ["line_1:httpsig_proof_use_time_invalid"]);
-  assert.deepEqual(duplicateProofs([use(1, { ...rec, method: "dpop" }, AT, "p1"), use(2, rec, iso(NOW + 20), "p2")]), ["line_2:httpsig_proof_replayed:1"]);
+  assert.deepEqual(duplicateProofs([use(1, { ...rec, method: "dpop", binding: "dpop-content-digest" }, AT, "p1"), use(2, rec, iso(NOW + 20), "p2")]), ["line_2:httpsig_proof_replayed:1"]);
 });
