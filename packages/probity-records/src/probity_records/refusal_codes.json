@@ -1959,6 +1959,96 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/hop_record_missing"
   },
   {
+   "code": "httpsig_alg_key_mismatch",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's alg names a key type other than the holder key's (RFC 9421 section 7.3.6)",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_alg_key_mismatch"
+  },
+  {
+   "code": "httpsig_content_digest_invalid",
+   "check": "possession.httpsig",
+   "meaning": "the Content-Digest the pop signature covers is not exactly one sha-256 Byte Sequence",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_content_digest_invalid"
+  },
+  {
+   "code": "httpsig_content_mismatch",
+   "check": "possession.httpsig",
+   "meaning": "the Content-Digest the pop signature covers is not the digest of the content bytes received",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_content_mismatch"
+  },
+  {
+   "code": "httpsig_expired",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's expires has passed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_expired"
+  },
+  {
+   "code": "httpsig_header_invalid",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature input does not cover exactly @method, @target-uri, @authority, content-digest and authorization in that order, or its parameters are not exactly created, expires, nonce, keyid, alg and tag with an allowed alg and the probity-possession/v1 tag",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_header_invalid"
+  },
+  {
+   "code": "httpsig_key_not_confirmed",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's keyid, or the thumbprint of the holder key the verifier holds, is not the key the credential's cnf confirms",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_key_not_confirmed"
+  },
+  {
+   "code": "httpsig_lifetime_too_long",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature lives longer than 15 seconds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_lifetime_too_long"
+  },
+  {
+   "code": "httpsig_malformed",
+   "check": "possession.httpsig",
+   "meaning": "a field of the pop message signature is missing, is not its RFC 8941 structured type, carries a character outside visible ASCII, space and tab, or expires is not after created",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_malformed"
+  },
+  {
+   "code": "httpsig_missing",
+   "check": "possession.httpsig",
+   "meaning": "the key-bound credential is presented with a pop message signature check and the request carries no Signature-Input or Signature labelled pop",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_missing"
+  },
+  {
+   "code": "httpsig_not_yet_valid",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's created is more than 5 seconds after the verifier's time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_not_yet_valid"
+  },
+  {
+   "code": "httpsig_proof_replayed",
+   "check": "possession.proof",
+   "meaning": "a pop message signature is presented a second time inside its lifetime",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_proof_replayed"
+  },
+  {
+   "code": "httpsig_proof_use_time_invalid",
+   "check": "possession.proof",
+   "meaning": "a recorded pop message signature use carries an invalid time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_proof_use_time_invalid"
+  },
+  {
+   "code": "httpsig_repeated",
+   "check": "possession.httpsig",
+   "meaning": "a field of the pop message signature (Signature-Input, Signature, Content-Digest or Authorization) is given on more than one line",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_repeated"
+  },
+  {
+   "code": "httpsig_signature_unverified",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature does not verify under the confirmed key over the request the verifier received",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_signature_unverified"
+  },
+  {
+   "code": "httpsig_token_mismatch",
+   "check": "possession.httpsig",
+   "meaning": "the Authorization field the pop signature covers does not present the access token the verifier checked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_token_mismatch"
+  },
+  {
    "code": "identity_act_malformed",
    "check": "identity.digest",
    "meaning": "the act claim is not a chain of actors with a subject, at most 32 long",
@@ -3353,7 +3443,7 @@
   {
    "code": "possession_iat_outside_skew",
    "check": "authority.record",
-   "meaning": "the DPoP proof's iat is further from the record's own time than the possession skew the auditor pinned",
+   "meaning": "the DPoP proof's iat, or the pop message signature's created, is further from the record's own time than the possession skew the auditor pinned",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_iat_outside_skew"
   },
   {
@@ -3403,6 +3493,12 @@
    "check": "possession.proof",
    "meaning": "the recorded proof of possession is by a key other than the grant's",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_not_the_grant_key"
+  },
+  {
+   "code": "possession_proof_ambiguous",
+   "check": "possession.proof",
+   "meaning": "a request offers both a DPoP proof and a pop message signature; exactly one proof form is admitted",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_proof_ambiguous"
   },
   {
    "code": "possession_record_malformed",

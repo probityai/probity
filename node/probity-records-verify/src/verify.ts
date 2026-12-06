@@ -1135,39 +1135,52 @@ export interface RevocationsDoc { rootKeyIds: string[]; lists: J[] }
 export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
 
 // The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms.
-const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
+const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], httpsig: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
+// possession.SPENT_METHODS: a record of a single-use proof by a jkt key; possession.POP_MAX_LIFETIME.
+const SPENT_METHODS = ["dpop", "httpsig"], POP_MAX_LIFETIME = 15;
 const MAX_JTI_BYTES = 128, DEFAULT_SKEW = 120, REPLAY_GRACE = 5;
 /** possession.possession_record_problem. */
 export function possessionRecordProblem(record: J, cnf: J): string | null {
   if (!isObj(record) || typeof record.method !== "string" || !Object.hasOwn(POSSESSION_MEMBERS, record.method)) return "possession_record_malformed";
   const want = POSSESSION_MEMBERS[record.method], keys = Object.keys(record).sort();
   if (keys.length !== want.length || keys.some((k, i) => k !== want[i])) return "possession_record_malformed";
-  if (record.method === "dpop" && (!exactInt(record, "iat") || typeof record.jti !== "string"
+  const spent = SPENT_METHODS.includes(record.method);
+  if (spent && (!exactInt(record, "iat") || typeof record.jti !== "string"
       || !record.jti || Buffer.byteLength(record.jti, "utf8") > MAX_JTI_BYTES)) return "possession_record_malformed";
-  const member = record.method === "dpop" ? "jkt" : "x5t#S256";
+  const member = spent ? "jkt" : "x5t#S256";
   if (!isObj(cnf) || !Object.hasOwn(cnf, member) || typeof record[member] !== "string" || typeof cnf[member] !== "string" || record[member] !== cnf[member]) return "possession_not_the_grant_key";
   return null;
 }
 
-// A DPoP proof spent by two permits inside its lifetime (possession.duplicate_proofs): a replay.
-/** possession.duplicate_proofs, each finding spelled line_<n>:<code>. */
+// A DPoP proof or pop signature spent by two permits inside its lifetime (possession.duplicate_proofs): a replay.
+/** possession.duplicate_proofs, each finding spelled line_<n>:<code>, named by the method of the later record. Both
+ * methods spend one key, jkt.jti; a DPoP proof is live until iat + skew + REPLAY_GRACE, a pop signature until
+ * iat + POP_MAX_LIFETIME + REPLAY_GRACE. */
 export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SKEW): string[] {
-  const found: string[] = [], first = new Map<string, [number, number, J]>();
+  const found: string[] = [], first = new Map<string, [number, number, J]>();  // key -> [record, last live second, permit]
   for (const [n, body] of bodies) {
     const pred = body.predicate;
     if (!isObj(pred) || pred.phase !== "authorize" || !isObj(pred.authority)) continue;
     const rec = pred.authority.possession;
-    if (!isObj(rec) || rec.method !== "dpop" || typeof rec.jkt !== "string" || typeof rec.jti !== "string"
+    if (!isObj(rec) || !SPENT_METHODS.includes(rec.method) || typeof rec.jkt !== "string" || typeof rec.jti !== "string"
         || !exactInt(rec, "iat")) continue;
-    const key = `${rec.jkt}.${rec.jti}`, permit = pred.permitId ?? null;
+    const key = `${rec.jkt}.${rec.jti}`, permit = pred.permitId ?? null, method: string = rec.method;
     let used: bigint;  // microseconds
-    try { used = ts(pred.at); } catch { found.push(`line_${n}:dpop_proof_use_time_invalid`); continue; }
+    try { used = ts(pred.at); } catch { found.push(`line_${n}:${method}_proof_use_time_invalid`); continue; }
     const earlier = first.get(key);
-    const live = earlier !== undefined && used <= BigInt(earlier[1] + skew + REPLAY_GRACE) * MICROS;
-    if (live && earlier![2] !== permit) { found.push(`line_${n}:dpop_proof_replayed:${earlier![0]}`); continue; }
-    if (!live) first.set(key, [n, rec.iat, permit]);
+    const live = earlier !== undefined && used <= BigInt(earlier[1]) * MICROS;
+    if (live && earlier![2] !== permit) { found.push(`line_${n}:${method}_proof_replayed:${earlier![0]}`); continue; }
+    if (!live) first.set(key, [n, rec.iat + (method === "dpop" ? skew : POP_MAX_LIFETIME) + REPLAY_GRACE, permit]);
   }
   return found;
+}
+
+/** authority._iat_problem: a DPoP proof or a pop signature is fresh at the call site only within the pinned skew of
+ * the record's own time, |iat - at| <= skew; read only once possessionRecordProblem accepted the record. */
+function iatProblem(record: J, at: string, skew: number): string | null {
+  if (!SPENT_METHODS.includes(record.method)) return null;
+  const apart = BigInt(record.iat) * MICROS - ts(at);
+  return (apart < 0n ? -apart : apart) > BigInt(skew) * MICROS ? "possession_iat_outside_skew" : null;
 }
 
 function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], where: string): boolean {
@@ -1199,7 +1212,8 @@ function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], whe
     // out is a bearer presentation, never a clean one (authority._check_grant).
     if (!Object.hasOwn(ev, "possession")) problems.push(`${where}:possession_record_missing`);
     else {
-      const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf);
+      const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf)
+        ?? iatProblem(ev.possession, at, trust.possessionSkewSeconds ?? DEFAULT_SKEW);
       if (p) problems.push(`${where}:${p}`);
     }
   }

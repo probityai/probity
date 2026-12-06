@@ -30,6 +30,7 @@ from pathlib import Path
 from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+
 from probity_records import (
     GRANT_ALLOW,
     QUORUM_ALLOW,
@@ -426,6 +427,20 @@ CLIENT_CERT = b"probity-shared-vectors/client-certificate"
 def mtls_use() -> dict:
     """The possession record of mutual TLS with the certificate ``mtls_chain``'s grant confirms."""
     return {"method": "mtls", "x5t#S256": cnf_for_certificate(CLIENT_CERT)["x5t#S256"]}
+
+
+def httpsig_use(jti: str, holder: Signer = SUB, *, ago: int = 0, drop: str | None = None) -> dict:
+    """The possession record of a pop message signature by ``holder`` (the leaf grant's cnf key by default), created
+    ``ago`` seconds before ``RECORDED_AT``; ``drop`` leaves one member out."""
+    record = {
+        "iat": int(RECORDED_AT.timestamp()) - ago,
+        "jkt": cnf_for_signer(holder)["jkt"],
+        "jti": jti,
+        "method": "httpsig",
+    }
+    if drop is not None:
+        del record[drop]
+    return record
 
 
 def mtls_chain() -> list[dict]:
@@ -3343,6 +3358,45 @@ def main(out: Path) -> None:
                 "GV30",
                 "an allow whose argsB64 is a number",
                 lambda d: grant_case(d, chain(), [slashed], argsb64=lambda s: 7),
+            ),
+            (
+                "GV31",
+                "an allow whose possession record is a pop message signature by the leaf grant's key: held",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001")]),
+            ),
+            (
+                "GV32",
+                "one pop message signature spent by two permits inside its lifetime: a replay",
+                lambda d: grant_case(
+                    d,
+                    chain(),
+                    [usd, eur],
+                    possession=[httpsig_use("pop-client-0001"), httpsig_use("pop-client-0001")],
+                ),
+            ),
+            (
+                "GV33",
+                "a pop message signature record with no iat",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001", drop="iat")]),
+            ),
+            (
+                "GV34",
+                "a pop message signature created an hour before the record's own time, past the possession skew",
+                lambda d: grant_case(d, chain(), [usd], possession=[httpsig_use("pop-client-0001", ago=3600)]),
+            ),
+            (
+                "GV35",
+                "a DPoP proof made an hour before the record's own time, past the possession skew",
+                lambda d: grant_case(
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "iat": int(RECORDED_AT.timestamp()) - 3600}]
+                ),
+            ),
+            (
+                "GV36",
+                "a DPoP proof's jti used again as a pop signature's nonce by the same key: one single-use key, a replay",
+                lambda d: grant_case(
+                    d, chain(), [usd, eur], possession=[dpop_use("proof-1"), httpsig_use("proof-1")]
+                ),
             ),
         ],
         "quorum": [

@@ -7,8 +7,13 @@ Every grant names a confirmation key (RFC 7800 section 3.1) in ``cnf``, by exact
 - ``x5t#S256``: the SHA-256 thumbprint of the holder's client certificate (RFC 8705 section 3.1). The holder
   proves possession by completing mutual TLS with that certificate at the endpoint that checks the grant.
 
-Everything here is a stateless check: ``check_dpop`` and ``check_client_certificate`` verify one proof against
-an issuer-signed ``cnf``, and ``check_possession`` picks the check the ``cnf`` method names. None of them
+A ``jkt`` key can also prove possession with an RFC 9421 HTTP message signature labelled ``pop``
+(``check_message_signature``): it covers the method, the target URI, its authority, the RFC 9530 content digest of the
+body and the ``Authorization`` field, so the body and the access token are bound to the request the way the DPoP content
+digest claim and ``ath`` bind them. A request carries exactly one proof form.
+
+Everything here is a stateless check: ``check_dpop``, ``check_message_signature`` and ``check_client_certificate``
+verify one proof against an issuer-signed ``cnf``, and ``check_possession`` picks the check the ``cnf`` method names. None of them
 remembers a proof. A DPoP proof is single-use, and the record of each use is what lets anyone check that offline:
 ``possession_record`` is the form a tool-call record carries, ``possession_record_problem`` verifies it against
 the grant's ``cnf``, and ``duplicate_proofs`` finds a proof a journal shows spent twice inside its lifetime.
@@ -26,7 +31,7 @@ from __future__ import annotations
 import hashlib
 import json
 import re
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from typing import Any, Final
 
@@ -43,6 +48,7 @@ from cryptography.hazmat.primitives.asymmetric.utils import (
 )
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 
+from . import httpsig
 from .certificate import CertificateRefused, certificate_facts, spki_key
 from .core import (
     TOKEN_MAX_DEPTH,
@@ -434,6 +440,220 @@ def check_client_certificate(der: bytes | None, expected: str, at: str) -> str:
     return "ok"
 
 
+# ---------- RFC 9421 message signature (label pop) ----------
+
+#: The possession signature: its label, tag, covered components (exactly these, in this order) and algorithms. The
+#: label and tag differ from the agent stamp's, so neither stands in for the other (RFC 9421 sections 7.2.5, 7.2.7).
+POP_LABEL: Final = "pop"
+POP_TAG: Final = "probity-possession/v1"
+AUTHORIZATION_HEADER: Final = "authorization"
+POP_COVERED: Final = ("@method", "@target-uri", "@authority", httpsig.CONTENT_DIGEST_HEADER, AUTHORIZATION_HEADER)
+#: Each algorithm (RFC 9421 sections 3.3.6 and 3.3.4) and the JWK shape it takes (section 7.3.6: no downgrade).
+POP_ALGS: Final = {"ed25519": "EdDSA", "ecdsa-p256-sha256": "ES256"}
+#: The longest a possession signature lives, in seconds, and how far ahead of the verifier's clock ``created`` may be.
+POP_MAX_LIFETIME: Final = 15
+POP_CREATED_AHEAD: Final = 5
+#: The client part of a nonce that carries a server nonce: 16 to 43 base64url characters.
+_CLIENT_PART = re.compile(r"[A-Za-z0-9_-]{16,43}")
+#: A field value's characters (RFC 9110 section 5.5): visible ASCII, space and tab.
+_FIELD_TEXT = re.compile(r"[\t\x20-\x7e]*")
+_POP_FIELDS: Final = (httpsig.SIGNATURE_INPUT_HEADER, httpsig.SIGNATURE_HEADER, httpsig.CONTENT_DIGEST_HEADER,
+                      AUTHORIZATION_HEADER)
+#: An auth-scheme (RFC 9110 section 11.1, a token), then one space, then the credentials.
+_AUTHORIZATION = re.compile(r"([!#$%&'*+\-.^_`|~0-9A-Za-z]+) (.+)", re.DOTALL)
+
+
+@dataclass(frozen=True)
+class MessageSignatureProof:
+    """A ``pop`` message signature that passed every check. It stays single-use: ``proof_key(jkt, jti)`` names it, where
+    ``jti`` is the signature's ``nonce``; ``iat`` is its ``created`` and ``replay_exp`` the last second a store must
+    remember it. ``nonce_issued`` is the second the server nonce it carried was issued, None when the verifier required
+    no server nonce."""
+
+    jkt: str
+    jti: str
+    iat: int
+    replay_exp: int
+    nonce_issued: int | None = None
+
+
+def carries_message_signature(headers: httpsig.Headers | None) -> bool:
+    """Whether a request's header lines offer a ``pop`` signature: a ``Signature-Input`` or ``Signature`` line naming
+    the label, or one that is not a structured dictionary (it cannot be shown not to). Another signer's members are not
+    one."""
+    if headers is None:
+        return False
+    for values in httpsig.field_lines(headers, (httpsig.SIGNATURE_INPUT_HEADER, httpsig.SIGNATURE_HEADER)).values():
+        for value in values:
+            try:
+                if POP_LABEL in httpsig.sf.parse_dictionary(value):
+                    return True
+            except httpsig.sf.SFError:
+                return True
+    return False
+
+
+def _pop_fields(headers: httpsig.Headers) -> tuple[dict[str, str] | None, str]:
+    """The four fields of a ``pop`` signature, one line each, or None and the refusal."""
+    found = httpsig.field_lines(headers, _POP_FIELDS)
+    if httpsig.SIGNATURE_INPUT_HEADER not in found and httpsig.SIGNATURE_HEADER not in found:
+        return None, "httpsig_missing"
+    if any(len(values) > 1 for values in found.values()):
+        return None, "httpsig_repeated"
+    return {name: values[0] for name, values in found.items()}, "ok"
+
+
+def _pop_key(alg: str, jwk: Any, keyid: str, jkt: str) -> tuple[Any, str]:
+    """The public key a signature by ``alg`` is checked with: the caller's ``jwk`` once its thumbprint is the confirmed
+    ``jkt`` and the signature's ``keyid`` names that thumbprint (compared, never used to find a key)."""
+    shape = POP_ALGS[alg]
+    if isinstance(jwk, Mapping) and (jwk.get("kty"), jwk.get("crv")) != _JWK_CURVE[shape]:
+        return None, "httpsig_alg_key_mismatch"
+    if not same_text(keyid, jkt) or not isinstance(jwk, Mapping):
+        return None, "httpsig_key_not_confirmed"
+    try:
+        key = _load_jwk(shape, dict(jwk))
+        confirmed = same_text(jwk_thumbprint(jwk), jkt)
+    except ValueError:  # _JwkRefused is a ValueError
+        return None, "httpsig_key_not_confirmed"
+    return (key, "ok") if confirmed else (None, "httpsig_key_not_confirmed")
+
+
+def _authorization_problem(value: str, access_token: str | None) -> str | None:
+    """None when the signed ``Authorization`` value presents ``access_token`` (an auth-scheme, one space, then exactly
+    the token), or when no token is checked."""
+    if access_token is None:
+        return None
+    found = _AUTHORIZATION.fullmatch(value.strip(httpsig.OWS))
+    if found is None or not same_text(found[2], access_token):
+        return "httpsig_token_mismatch"
+    return None
+
+
+def _pop_nonce_problem(value: str, nonce: ReplicaNonce | None, now: int) -> tuple[int | None, str | None]:
+    """(the server nonce's issued second, None) for a nonce the configuration admits, or (None, refusal). With a
+    ``ReplicaNonce`` the value is ``<server nonce>.<client part>``; a value with no ``.`` is a client nonce alone."""
+    if nonce is None:
+        return None, None
+    if "." not in value:
+        return None, "possession_nonce_missing"
+    server, _, client = value.rpartition(".")
+    if not _CLIENT_PART.fullmatch(client):
+        return None, "possession_nonce_malformed"
+    problem = nonce.problem(server, now)
+    if problem:
+        return None, problem
+    return nonce.issued_at(server), None
+
+
+def check_message_signature(headers: httpsig.Headers, *, method: str, target_uri: str, body: bytes | None,
+                            cnf: Mapping[str, str], jwk: Any, at: str, nonce: ReplicaNonce | None = None,
+                            access_token: str | None = None) -> tuple[MessageSignatureProof | None, str]:
+    """Every check of one ``pop`` RFC 9421 message signature that needs no memory of earlier signatures.
+
+    ``method``, ``target_uri`` and ``body`` are the request the verifier received (its own external URL, never one built
+    from the client's Host header; the body bytes as received, before any content coding is removed: RFC 9421 section
+    7.2.8, RFC 9530 section 6.5). ``cnf`` is the issuer-signed ``{"jkt": ...}``; ``jwk`` is the holder's public JWK the
+    caller holds (the agent's registered key, the leaf grant's holder key), with exactly its RFC 7638 members, used only
+    once its thumbprint is ``cnf.jkt``. ``access_token``, when given, must be the credentials the signed
+    ``Authorization`` field presents (RFC 9421 section 7.2.1). With a ``nonce`` checker the signature's ``nonce`` is
+    ``<server nonce>.<16 to 43 base64url characters>`` and the server nonce must be one this replica issued
+    (``ReplicaNonce.problem``); a client nonce alone is ``possession_nonce_missing``. Without one, the ``nonce`` is the
+    client's value, unique per signature (RFC 9421 section 2.3), of 1 to 128 ASCII bytes.
+
+    Refusal codes, in the order the checks run: ``httpsig_missing``, ``httpsig_repeated``, ``httpsig_malformed``,
+    ``httpsig_header_invalid``, ``httpsig_alg_key_mismatch``, ``httpsig_key_not_confirmed``,
+    ``httpsig_content_digest_invalid``, ``httpsig_content_mismatch``, ``httpsig_signature_unverified``,
+    ``httpsig_token_mismatch``, ``httpsig_lifetime_too_long``, ``httpsig_not_yet_valid``, ``httpsig_expired``, then
+    the ``possession_nonce_*`` codes. Returns the proof or the refusal code."""
+    if not isinstance(cnf, Mapping) or not isinstance(cnf.get("jkt"), str):
+        return None, "cnf_invalid"
+    fields, problem = _pop_fields(headers)
+    if fields is None:
+        return None, problem
+    try:
+        inputs = httpsig.sf.parse_dictionary(fields[httpsig.SIGNATURE_INPUT_HEADER]) \
+            if httpsig.SIGNATURE_INPUT_HEADER in fields else {}
+        signatures = httpsig.sf.parse_dictionary(fields[httpsig.SIGNATURE_HEADER]) \
+            if httpsig.SIGNATURE_HEADER in fields else {}
+    except httpsig.sf.SFError:
+        return None, "httpsig_malformed"
+    if POP_LABEL not in inputs and POP_LABEL not in signatures:
+        return None, "httpsig_missing"
+    signature = signatures.get(POP_LABEL)
+    if (POP_LABEL not in inputs or not isinstance(signature, httpsig.sf.Item) or signature.params
+            or not isinstance(signature.value, bytes)
+            or httpsig.CONTENT_DIGEST_HEADER not in fields or AUTHORIZATION_HEADER not in fields
+            or not all(_FIELD_TEXT.fullmatch(fields[n]) for n in (httpsig.CONTENT_DIGEST_HEADER, AUTHORIZATION_HEADER))):
+        return None, "httpsig_malformed"
+    try:
+        params = httpsig.covered_params(inputs[POP_LABEL], covered=POP_COVERED, algs=tuple(POP_ALGS), tag=POP_TAG)
+    except httpsig.SignatureInputInvalid:
+        return None, "httpsig_header_invalid"
+    alg, created, expires = params["alg"], params["created"], params["expires"]
+    key, problem = _pop_key(alg, jwk, params["keyid"], cnf["jkt"])
+    if key is None:
+        return None, problem
+    digest = httpsig.sha256_member(fields[httpsig.CONTENT_DIGEST_HEADER])
+    if digest is None:
+        return None, "httpsig_content_digest_invalid"
+    if digest != hashlib.sha256(body or b"").digest():
+        return None, "httpsig_content_mismatch"
+    try:
+        base = httpsig.signature_base(method=method, target_uri=target_uri, params=inputs[POP_LABEL],
+                                      fields=((httpsig.CONTENT_DIGEST_HEADER, fields[httpsig.CONTENT_DIGEST_HEADER]),
+                                              (AUTHORIZATION_HEADER, fields[AUTHORIZATION_HEADER])))
+    except ValueError:  # the verifier's own target URI is none a signature can cover
+        return None, "httpsig_signature_unverified"
+    if not _verify_sig(POP_ALGS[alg], key, base, signature.value):
+        return None, "httpsig_signature_unverified"
+    problem = _authorization_problem(fields[AUTHORIZATION_HEADER], access_token)
+    if problem:
+        return None, problem
+    if expires <= created:
+        return None, "httpsig_malformed"
+    if expires - created > POP_MAX_LIFETIME:
+        return None, "httpsig_lifetime_too_long"
+    now = micros(at) // 1_000_000  # whole seconds, by floor
+    if created > now + POP_CREATED_AHEAD:
+        return None, "httpsig_not_yet_valid"
+    if now >= expires:
+        return None, "httpsig_expired"
+    issued, problem = _pop_nonce_problem(params["nonce"], nonce, now)
+    if problem:
+        return None, problem
+    last = expires if issued is None or nonce is None else min(expires, issued + nonce.life_s)
+    return MessageSignatureProof(jkt=cnf["jkt"], jti=params["nonce"], iat=created, replay_exp=last + REPLAY_GRACE,
+                                 nonce_issued=issued), "ok"
+
+
+def sign_message_signature(key: Any, *, method: str, target_uri: str, body: bytes | None, authorization: str,
+                           created: int, ttl_seconds: int, nonce: str, params: Mapping[str, Any] | None = None,
+                           covered: Sequence[str] = POP_COVERED) -> dict[str, str]:
+    """The four request fields of a ``pop`` signature by ``key`` (Ed25519 or EC P-256, or a ``Signer``) over one
+    request: ``content-digest``, ``authorization``, ``signature-input`` and ``signature``. ECDSA is RFC 6979
+    deterministic, so a signature regenerates byte for byte. ``params`` adds or replaces signature parameters (None
+    drops one) and ``covered`` replaces the covered list; only tests of refusals need either."""
+    if isinstance(key, Signer):
+        key = key.key
+    jwk = public_jwk(key)
+    alg = "ed25519" if jwk["kty"] == "OKP" else "ecdsa-p256-sha256"
+    members = {"created": created, "expires": created + ttl_seconds, "nonce": nonce, "keyid": jwk_thumbprint(jwk),
+               "alg": alg, "tag": POP_TAG, **(params or {})}
+    inner = httpsig.params_member(covered, {k: v for k, v in members.items() if v is not None})
+    digest = httpsig.content_digest(body)
+    base = httpsig.signature_base(method=method, target_uri=target_uri, params=inner,
+                                  fields=((httpsig.CONTENT_DIGEST_HEADER, digest), (AUTHORIZATION_HEADER, authorization)))
+    if alg == "ed25519":
+        sig = key.sign(base)
+    else:
+        r, s = decode_dss_signature(key.sign(base, ec.ECDSA(hashes.SHA256(), deterministic_signing=True)))
+        sig = r.to_bytes(32, "big") + s.to_bytes(32, "big")
+    return {httpsig.CONTENT_DIGEST_HEADER: digest, AUTHORIZATION_HEADER: authorization,
+            httpsig.SIGNATURE_INPUT_HEADER: httpsig.sf.serialize_dictionary({POP_LABEL: inner}),
+            httpsig.SIGNATURE_HEADER: httpsig.sf.serialize_dictionary({POP_LABEL: httpsig.sf.Item(sig)})}
+
+
 # ---------- one cnf, one presentation ----------
 
 @dataclass(frozen=True)
@@ -446,17 +666,28 @@ class CertificateProof:
 def check_possession(cnf: Mapping[str, str], *, method: str, url: str, at: str, access_token: str | None,
                      dpop: str | None = None, client_certificate: bytes | None = None, content: bytes = b"",
                      skew: int = DEFAULT_SKEW, require_content_binding: bool = True,
-                     nonce: ReplicaNonce | None = None) -> tuple[DpopProof | CertificateProof | None, str]:
+                     nonce: ReplicaNonce | None = None, signature_headers: httpsig.Headers | None = None,
+                     signature_jwk: Mapping[str, Any] | None = None,
+                     ) -> tuple[DpopProof | MessageSignatureProof | CertificateProof | None, str]:
     """Verify that one request proves possession of the key ``cnf`` names, by the method ``cnf`` names.
 
     ``cnf`` comes from issuer-signed content (the leaf grant, the agent token), never from the request. A ``jkt``
-    needs a DPoP proof and ignores any client certificate; an ``x5t#S256`` needs the certificate and ignores any
-    DPoP header, so a proof by the other method never stands in. ``nonce`` is the server nonce checker a DPoP proof
-    is held to (``check_dpop``). Returns the proof or the refusal code."""
+    needs a DPoP proof or a ``pop`` message signature (``check_message_signature``, over ``signature_headers``, the
+    request's header lines, checked with the holder's public ``signature_jwk``), exactly one of them: a request that
+    carries both is ``possession_proof_ambiguous``. It ignores any client certificate; an ``x5t#S256`` needs the
+    certificate and ignores any DPoP header or signature, so a proof by the other method never stands in. ``nonce`` is
+    the server nonce checker either proof is held to. Returns the proof or the refusal code."""
     problem = cnf_problem(cnf)
     if problem:
         return None, problem
     if "jkt" in cnf:
+        signed = carries_message_signature(signature_headers)
+        if dpop is not None and signed:
+            return None, "possession_proof_ambiguous"
+        if signed:
+            assert signature_headers is not None  # carries_message_signature is False for None
+            return check_message_signature(signature_headers, method=method, target_uri=url, body=content, cnf=cnf,
+                                           jwk=signature_jwk, at=at, nonce=nonce, access_token=access_token)
         if dpop is None:
             return None, "dpop_proof_missing"
         return check_dpop(dpop, method, url, at, expected_jkt=cnf["jkt"], access_token=access_token,
@@ -468,19 +699,27 @@ def check_possession(cnf: Mapping[str, str], *, method: str, url: str, at: str, 
 # ---------- the record of a use, and replay found offline ----------
 
 def proof_key(jkt: str, jti: str) -> str:
-    """The single-use key of a DPoP proof: SHA-256 over the confirmed key's thumbprint and the proof's ``jti``,
-    so a store's entries are bounded in bytes whatever the proof carried. A thumbprint never contains ``.``."""
+    """The single-use key of a DPoP proof (its ``jti``) or a ``pop`` signature (its ``nonce``): SHA-256 over the
+    confirmed key's thumbprint and that value, so a store's entries are bounded in bytes whatever the proof carried. A
+    thumbprint never contains ``.``."""
     return b64url(hashlib.sha256(f"{jkt}.{jti}".encode()).digest())
 
 
-def possession_record(proof: DpopProof | CertificateProof) -> dict[str, Any]:
-    """What a tool-call record's grant evidence carries as ``possession`` for a verified proof."""
+def possession_record(proof: DpopProof | MessageSignatureProof | CertificateProof) -> dict[str, Any]:
+    """What a tool-call record's grant evidence carries as ``possession`` for a verified proof. A ``pop`` signature's
+    record names its ``nonce`` as ``jti`` and its ``created`` as ``iat``."""
     if isinstance(proof, DpopProof):
         return {"iat": proof.iat, "jkt": proof.jkt, "jti": proof.jti, "method": "dpop"}
+    if isinstance(proof, MessageSignatureProof):
+        return {"iat": proof.iat, "jkt": proof.jkt, "jti": proof.jti, "method": "httpsig"}
     return {"method": "mtls", "x5t#S256": proof.x5t}
 
 
-_RECORD_MEMBERS = {"dpop": {"iat", "jkt", "jti", "method"}, "mtls": {"method", "x5t#S256"}}
+_RECORD_MEMBERS = {"dpop": {"iat", "jkt", "jti", "method"}, "httpsig": {"iat", "jkt", "jti", "method"},
+                   "mtls": {"method", "x5t#S256"}}
+#: The methods whose record names a single-use proof by a ``jkt`` key, and how long after its ``iat`` each is live
+#: offline: a DPoP proof within the auditor's skew, a ``pop`` signature within its longest lifetime.
+SPENT_METHODS: Final = ("dpop", "httpsig")
 
 
 def possession_record_problem(record: Any, cnf: Any) -> str | None:
@@ -491,57 +730,63 @@ def possession_record_problem(record: Any, cnf: Any) -> str | None:
     method = record["method"]
     if set(record) != _RECORD_MEMBERS[method]:
         return "possession_record_malformed"
-    if method == "dpop" and (not _int_claim(record["iat"]) or not _jti_ok(record["jti"])):
+    if method in SPENT_METHODS and (not _int_claim(record["iat"]) or not _jti_ok(record["jti"])):
         return "possession_record_malformed"
-    member, value = ("jkt", record["jkt"]) if method == "dpop" else ("x5t#S256", record["x5t#S256"])
+    member, value = ("jkt", record["jkt"]) if method in SPENT_METHODS else ("x5t#S256", record["x5t#S256"])
     if not isinstance(cnf, dict) or member not in cnf or not isinstance(value, str) \
             or not same_text(value, cnf[member]):
         return "possession_not_the_grant_key"
     return None
 
 
-def _spent_proof(body: Mapping[str, Any]) -> tuple[str, int, Any] | None:
-    """(proof key, iat, use time) for an ``authorize`` record whose grant evidence carries a DPoP use."""
+def _spent_proof(body: Mapping[str, Any]) -> tuple[str, str, int, Any] | None:
+    """(method, proof key, iat, use time) for an ``authorize`` record whose grant evidence carries a DPoP or ``pop``
+    signature use."""
     pred = body.get("predicate")
     if not isinstance(pred, Mapping) or pred.get("phase") != "authorize":
         return None
     evidence = pred.get("authority")
     record = evidence.get("possession") if isinstance(evidence, Mapping) else None
-    if not isinstance(record, Mapping) or record.get("method") != "dpop":
+    if not isinstance(record, Mapping) or record.get("method") not in SPENT_METHODS:
         return None
     jkt, jti, iat = record.get("jkt"), record.get("jti"), record.get("iat")
     if not isinstance(jkt, str) or not isinstance(jti, str) or not isinstance(iat, int) or not exact_int(iat):
         return None
-    return proof_key(jkt, jti), iat, pred.get("at")
+    return record["method"], proof_key(jkt, jti), iat, pred.get("at")
 
 
 def duplicate_proofs(records: Iterable[tuple[int, Mapping[str, Any]]], *,
                      skew: int = DEFAULT_SKEW) -> list[tuple[int, str]]:
-    """Each record that spends a DPoP proof an earlier record already spent inside the proof's lifetime.
+    """Each record that spends a DPoP proof or a ``pop`` signature an earlier record already spent inside its lifetime.
 
     ``records`` are numbered verified statement bodies in journal order (``verify_journal`` passes its lines).
-    An ``authorize`` record whose grant evidence carries a ``dpop`` possession record spends that proof; one
-    permit's records spend it once, however often a retry re-records the permit. The proof stays live until
-    ``iat + skew + REPLAY_GRACE``, the last second it could pass the freshness check, with ``skew`` the one the
-    auditor pins. Returns ``(n, "dpop_proof_replayed:<m>")`` for record ``n`` spending what record ``m`` spent,
-    and ``(n, "dpop_proof_use_time_invalid")`` when the record's own time cannot be read."""
-    first: dict[str, tuple[int, int, Any]] = {}  # proof key -> (record, iat, permit)
+    An ``authorize`` record whose grant evidence carries a ``dpop`` or ``httpsig`` possession record spends that proof;
+    one permit's records spend it once, however often a retry re-records the permit. Both are spent under one key,
+    ``proof_key(jkt, jti)``, as a live store spends them. A DPoP proof stays live until ``iat + skew + REPLAY_GRACE``,
+    the last second it could pass the freshness check, with ``skew`` the one the auditor pins; a ``pop`` signature
+    until ``iat + POP_MAX_LIFETIME + REPLAY_GRACE``, past the longest ``expires`` its ``created`` allows. Returns
+    ``(n, "<method>_proof_replayed:<m>")`` for record ``n`` spending what record ``m`` spent, named by the method of
+    record ``n``, and ``(n, "<method>_proof_use_time_invalid")`` when the record's own time cannot be read."""
+    first: dict[str, tuple[int, int, Any]] = {}  # proof key -> (record, last live second, permit)
     found: list[tuple[int, str]] = []
     for n, body in records:
         spent = _spent_proof(body)
         if spent is None:
             continue
-        key, iat, at = spent
+        method, key, iat, at = spent
         permit = body["predicate"].get("permitId")
         try:
             used = micros(at)  # a use time that is not a timestamp (any other JSON type included) is refused by ts
         except (ValueError, TypeError):
-            found.append((n, "dpop_proof_use_time_invalid"))
+            found.append((n, "dpop_proof_use_time_invalid" if method == "dpop" else "httpsig_proof_use_time_invalid"))
             continue
         earlier = first.get(key)
-        if earlier is not None and earlier[2] != permit and used <= (earlier[1] + skew + REPLAY_GRACE) * 1_000_000:
-            found.append((n, f"dpop_proof_replayed:{earlier[0]}"))
+        live = earlier is not None and used <= earlier[1] * 1_000_000
+        if live and earlier is not None and earlier[2] != permit:
+            found.append((n, f"dpop_proof_replayed:{earlier[0]}" if method == "dpop"
+                          else f"httpsig_proof_replayed:{earlier[0]}"))
             continue
-        if earlier is None or used > (earlier[1] + skew + REPLAY_GRACE) * 1_000_000:
-            first[key] = (n, iat, permit)
+        if not live:
+            life = skew if method == "dpop" else POP_MAX_LIFETIME
+            first[key] = (n, iat + life + REPLAY_GRACE, permit)
     return found

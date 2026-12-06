@@ -28,7 +28,7 @@ from . import governance, grants, quorum
 from .core import admitted_loads, call_args_of, load_public, open_envelope
 from .grants import micros, ts
 from .identifiers import same_identifier
-from .possession import DEFAULT_SKEW, possession_record_problem
+from .possession import DEFAULT_SKEW, SPENT_METHODS, possession_record_problem
 from .records import TOOL_CALL_RECORD
 from .revocation import RevocationState
 from .signing import Delegation, verify_session_key
@@ -128,13 +128,14 @@ def _args(evidence: Mapping[str, Any], pred: Mapping[str, Any], problems: list[s
 
 
 def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
-    """A DPoP proof is fresh at the call site only within ``skew`` seconds of the use: ``|iat - at| <= skew``, with the
-    record's own ``at`` as the use time (``check_dpop`` applied the same bound when the call was made).
+    """A DPoP proof or a ``pop`` message signature is fresh at the call site only within ``skew`` seconds of the use:
+    ``|iat - at| <= skew``, with the record's own ``at`` as the use time and a signature's ``created`` as its ``iat``
+    (``check_dpop`` applied the same bound when the call was made; ``check_message_signature`` a tighter one).
 
     Called only once ``verify_grant_allow`` returned a ``grantDigest``, which it never does for an ``at`` outside the
     timestamp grammar (``grant_use_time_invalid``), and once ``possession_record_problem`` accepted the record, so
     ``at`` parses and ``iat`` is an integer: nothing here is read that could refuse."""
-    if record.get("method") != "dpop":
+    if record.get("method") not in SPENT_METHODS:
         return None
     apart = abs(record["iat"] * 1_000_000 - micros(at))
     return "possession_iat_outside_skew" if apart > skew * 1_000_000 else None
