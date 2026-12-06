@@ -802,6 +802,203 @@
    "expected": [
     "line_2:httpsig_proof_replayed:1"
    ]
+  },
+  {
+   "id": "C1",
+   "family": "second-reader",
+   "description": "an allow then a deny of one proof under two permits",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "decision": "allow",
+     "reason": "grant",
+     "permit": "A"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "decision": "deny",
+     "reason": "grant",
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:dpop_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "C2",
+   "family": "second-reader",
+   "description": "a deny then an allow of one proof under two permits",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "decision": "deny",
+     "reason": "grant",
+     "permit": "A"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "decision": "allow",
+     "reason": "grant",
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:dpop_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "C3",
+   "family": "second-reader",
+   "description": "a grant allow then a quorum allow",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "reason": "grant",
+     "permit": "A"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "reason": "quorum",
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "C4",
+   "family": "second-reader",
+   "description": "a quorum allow then a grant allow",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "reason": "quorum",
+     "permit": "A"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "reason": "grant",
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "C5",
+   "family": "second-reader",
+   "description": "the second line's checked far outside its window: the memory still finds it (it reads no clock)",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "checked": 1795435200,
+     "permit": "A"
+    },
+    {
+     "method": "httpsig",
+     "iat": 1795435200,
+     "checked": 1795445199,
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:httpsig_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "C6",
+   "family": "concurrency-crash",
+   "description": "two writers whose clocks put the replay's at an hour before the first spend: journal order alone decides",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "at": "2026-11-23T12:00:00Z",
+     "permit": "A"
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "at": "2026-11-23T11:00:00Z",
+     "permit": "B"
+    }
+   ],
+   "expected": [
+    "line_2:dpop_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "C7",
+   "family": "second-reader",
+   "description": "two spends with no permit member: one permit, a retry",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200
+    }
+   ],
+   "expected": []
+  },
+  {
+   "id": "C8",
+   "family": "second-reader",
+   "description": "no permit member, then a string permit: two permits",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "permit": "A"
+    }
+   ],
+   "expected": [
+    "line_2:dpop_proof_replayed:1"
+   ]
+  },
+  {
+   "id": "C9",
+   "family": "second-reader",
+   "description": "a null permit and an absent one are one permit",
+   "skew": 120,
+   "spends": [
+    {
+     "method": "dpop",
+     "iat": 1795435200,
+     "permit": null
+    },
+    {
+     "method": "dpop",
+     "iat": 1795435200
+    }
+   ],
+   "expected": []
   }
  ]
 }
