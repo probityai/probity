@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.13.0 (unreleased)
+
+A minor release: `authority-at-dispatch` fails a run on any envelope that fails its checks, so a run that passed under
+0.12.0 can now fail.
+
+- `authority-at-dispatch` judges every envelope it reads, with `--suite` and with `--envelopes`. 0.12.0 checked the
+  signature, qHash, identifier and signer of every envelope in the set, but read the result only for the envelopes a
+  record names; an envelope no record names could carry a bad signature or altered data and the run still exited 0.
+  In the 23 November 2026 suite, 7 of the 15 envelopes (5 agent-job statements and 2 authority decisions) are named
+  by no record. Now an envelope without a qHash, one that fails a check, and one whose content is not a JSON statement
+  each fail the run, on a `FAIL` line that gives the envelope's position in the set, its qHash and the checks it
+  failed. A second copy of an envelope under a qHash already read is checked as well.
+- The first output line counts the envelopes checked and failed: `8 of 8 records agree; 15 envelopes checked, 0
+  failed, against the pinned signers; 10 of the 15 are authority decisions`. The JSON report's `counts` carries
+  `failedEnvelopes`.
+- `decision-record` fails `record_statements` when the consumer supplies a decision record that cannot be read or is
+  not a JSON object, so the baseline profile rejects with `record_statements:failed`. 0.12.0 marked such a record
+  `failed` under a `record` member no profile reads and judged `record_statements` as if no record had been
+  supplied, so the baseline profile accepted.
+
 ## 0.12.0 (unreleased)
 
 - `approval-binding/v1` runs the 22 checks of the published reference reader in its order, where it ran 16.

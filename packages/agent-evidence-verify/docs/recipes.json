@@ -25,7 +25,7 @@
         "build-backend": "setuptools.build_meta"
       },
       "project.name": "agent-evidence-verify",
-      "project.version": "0.12.0",
+      "project.version": "0.13.0",
       "project.requires-python": ">=3.11",
       "project.dependencies": [
         "cryptography>=50.0.0",
@@ -63,7 +63,7 @@
         }
       }
     },
-    "sha256": "0459139915a2d154cf2be1a3f876cee99376481c6af6f871e25c8562ec90454b"
+    "sha256": "45142659ac1d10e4d74df3ba5e5e66acd17e2089c6714674f85fe0533c5f4051"
   },
   "implementation": [
     {
@@ -333,8 +333,8 @@
     },
     {
       "path": "src/agent_evidence_verify/authority_dispatch.py",
-      "bytes": 48074,
-      "sha256": "b8ea46e4b4247d0ba0bfb744d2afc76f50d6f72d594963a79e6f8bcd4716763b"
+      "bytes": 49387,
+      "sha256": "c7328d93b2997f774b4f3a67d2e62e0e6e5805d207a9c26d5c7d45fcce9689b5"
     },
     {
       "path": "src/agent_evidence_verify/broker_records.py",
@@ -368,8 +368,8 @@
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
-      "bytes": 101191,
-      "sha256": "4b378074460cbbc744f1a31fa17cbd00c5192ddd86a9be4d304c5c3e32e9708a"
+      "bytes": 101784,
+      "sha256": "5b9534565f36a63a0e6b84ef2ded3459ad05d372b1a95973733114857797ac70"
     },
     {
       "path": "src/agent_evidence_verify/dnssec.py",

@@ -102,6 +102,11 @@ For each envelope the reader:
 4. requires a `did:pkh:eip155` identifier that names the envelope's chain and address;
 5. requires the recovered address to be a pinned signer.
 
+It checks every envelope in the set this way, and the statement each one signs must be JSON,
+whether or not a record names the envelope. An envelope that fails a check fails the run, on a
+`FAIL` line that gives its position in the set, its qHash and the checks it failed. The first line
+of the output counts the envelopes checked and the envelopes failed.
+
 It then binds the record to the signed `agent-job-authority-decision` statement:
 
 | Record member | Signed member |

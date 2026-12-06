@@ -212,7 +212,7 @@ wheels = [
 
 [[package]]
 name = "agent-evidence-verify"
-version = "0.12.0"
+version = "0.13.0"
 source = { editable = "packages/agent-evidence-verify" }
 dependencies = [
     { name = "agent-evidence-vocabulary" },
