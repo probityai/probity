@@ -25,7 +25,7 @@
         "build-backend": "setuptools.build_meta"
       },
       "project.name": "agent-evidence-verify",
-      "project.version": "0.13.0",
+      "project.version": "0.14.0",
       "project.requires-python": ">=3.11",
       "project.dependencies": [
         "cryptography>=50.0.0",
@@ -63,13 +63,13 @@
         }
       }
     },
-    "sha256": "45142659ac1d10e4d74df3ba5e5e66acd17e2089c6714674f85fe0533c5f4051"
+    "sha256": "d19456a44b2c412c1d1d8e7ac689b6a1bbc878952d01e91e01472133d14b9756"
   },
   "implementation": [
     {
       "path": "src/agent_evidence_verify/__init__.py",
-      "bytes": 163,
-      "sha256": "1894f94526dfd5a6701945c5deadcc68af6146cdcffdd59487fc21e602ac91b4"
+      "bytes": 213,
+      "sha256": "ed244de111fb87c5541a9e21226a00bb75f75e016a50001601e4b27580e93843"
     },
     {
       "path": "src/agent_evidence_verify/__main__.py",
@@ -83,8 +83,8 @@
     },
     {
       "path": "src/agent_evidence_verify/a2a_server.py",
-      "bytes": 14758,
-      "sha256": "46c7eba22232d50b7060aec6d92145b9cd105bf4333f69ae6a8a0caffe9d6b85"
+      "bytes": 16095,
+      "sha256": "99ee03acd6adc5424d378c624ca17bb0ab14a42463c30fc6c137e35ec9dd3f7b"
     },
     {
       "path": "src/agent_evidence_verify/actor_marker.py",
@@ -343,13 +343,13 @@
     },
     {
       "path": "src/agent_evidence_verify/bundle.py",
-      "bytes": 18551,
-      "sha256": "846dec3e04cec24032b18aa1b096cbc526856f9cc33ede347eb7f03d65fdfaf3"
+      "bytes": 19977,
+      "sha256": "a989d484e7b8d31a99001f790997481d46af194371c36884216bfef4d4498b14"
     },
     {
       "path": "src/agent_evidence_verify/cli.py",
-      "bytes": 5637,
-      "sha256": "8022febd202aa52cd9c1d7f43ff375419f5750c8393d2d2d34482064e89de101"
+      "bytes": 5743,
+      "sha256": "e8b8b62e12328ef19b4d8b3712068fe887b79f3cc38da882db3d2a90aa72f77c"
     },
     {
       "path": "src/agent_evidence_verify/common.py",
@@ -358,8 +358,8 @@
     },
     {
       "path": "src/agent_evidence_verify/core.py",
-      "bytes": 13063,
-      "sha256": "634144cd5fe9000e61037a312c75d712f646e37193718b63088199f141093f32"
+      "bytes": 15449,
+      "sha256": "0c24b6851fa38794f29d300395cf93aafecd5178d05491879f90a4a00842c10f"
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
@@ -378,8 +378,8 @@
     },
     {
       "path": "src/agent_evidence_verify/dsse.py",
-      "bytes": 8199,
-      "sha256": "21c377c84014b9155974c32ece782430096c7944f538313fe7038566da7f8f5d"
+      "bytes": 8662,
+      "sha256": "f6bda9083894a611ebc3a74e95655a2056403345b0414bfe898dc1d11077e4c4"
     },
     {
       "path": "src/agent_evidence_verify/evmsig.py",
@@ -435,6 +435,11 @@
       "path": "src/agent_evidence_verify/portable_proof.py",
       "bytes": 9301,
       "sha256": "d97645746ea54b1a8be77a6e8525f3f7982c32c8fbdbfeffe00f668be2532a91"
+    },
+    {
+      "path": "src/agent_evidence_verify/run_context.py",
+      "bytes": 4018,
+      "sha256": "3b90bdde4d0613b861525391d7d01149b32da092e782cdb83e92a81e94a4865e"
     },
     {
       "path": "src/agent_evidence_verify/strictb64.py",
