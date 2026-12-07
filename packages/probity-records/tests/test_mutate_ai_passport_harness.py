@@ -18,6 +18,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tomllib
@@ -1977,20 +1978,47 @@ print(json.dumps([h._size(ast.parse(e, mode='eval').body, facts) for e in json.l
 BOUNDS = ["range(0)", "range(False)", "range(-1)", "range(1, 1)", "range(0, 10, -1)", "range(5, 0, -1)", "range(1 << 20)",
           "range(10 ** 18)", "range(0x110000)", "range(6)", "range(0, 1, 0)", "range(10 ** 10 ** 10)", "range(1 << (1 << 40))",
           "range(-(2 ** 65))", "range(2 ** 64)", "range(2 ** 64 + 1)", "range(3, 1 << 3, 2)"]
+#: The interpreter's own answer for one bound, in a child held to 1 GiB and 2 CPU seconds: `10 ** 10 ** 10` is an
+#: integer of about 4 GB that CPython computes for hours, and `1 << (1 << 40)` asks for 128 GiB, so neither may run in
+#: the test process. A bound the interpreter cannot build in that budget has no truth, which the read must then match.
+_TRUTH_CHILD = """\
+import resource, sys
+resource.setrlimit(resource.RLIMIT_AS, (1 << 30, 1 << 30))
+resource.setrlimit(resource.RLIMIT_CPU, (2, 2))
+resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+try:
+    print(bool(eval(sys.argv[1], {'__builtins__': {'range': range}})))
+except (ValueError, MemoryError, OverflowError):
+    print(None)
+"""
+
+
+def _bound_truth(text: str) -> bool | None:
+    """bool(range) as the interpreter computes it, or None when it cannot within the child's budget."""
+    try:
+        done = subprocess.run([sys.executable, "-I", "-c", _TRUTH_CHILD, text], capture_output=True, encoding="utf-8",
+                              errors="replace", check=False, timeout=20)
+    except subprocess.TimeoutExpired:
+        return None
+    if done.returncode in (-signal.SIGXCPU, -signal.SIGKILL):
+        return None
+    assert done.returncode == 0, (text, done.returncode, done.stderr[-600:])
+    return {"True": True, "False": False, "None": None}[done.stdout.strip()]
 
 
 def test_a_loop_bound_is_read_without_running_it_and_never_hangs() -> None:
     """R5 (d): the read is one-way (never non-empty when bool(range) is False, never empty when it is True, not readable
-    always allowed), and it returns in a child process within 10 s for every bound, huge ones included."""
+    always allowed), and it returns in a child process within 10 s for every bound, huge ones included. The truth it is
+    held to is computed in a bounded child too, so no bound runs unbounded in the test process."""
     done = subprocess.run([sys.executable, "-I", "-c", _FOLD_CHILD, str(SCRIPT), json.dumps(BOUNDS)], capture_output=True,
                           encoding="utf-8", errors="replace", check=False, timeout=10)
     assert done.returncode == 0, done.stderr[-600:]
     sizes = dict(zip(BOUNDS, json.loads(done.stdout.splitlines()[-1]), strict=True))
+    truths = {text: _bound_truth(text) for text in BOUNDS}
+    assert truths["range(0x110000)"] is True and truths["range(0)"] is False and truths["range(-(2 ** 65))"] is False, truths
+    assert truths["range(10 ** 10 ** 10)"] is None and truths["range(1 << (1 << 40))"] is None, truths
     for text, size in sizes.items():
-        try:
-            truth: bool | None = bool(eval(text, {"__builtins__": {"range": range}}))
-        except (ValueError, MemoryError, OverflowError):
-            truth = None
+        truth = truths[text]
         assert size is None or truth is not None and (size == "nonempty") == truth, (text, size, truth)
     assert sizes["range(0x110000)"] == "nonempty" and sizes["range(6)"] == "nonempty" and sizes["range(0)"] == "empty"
     assert sizes["range(0, 1, 0)"] is None and sizes["range(-(2 ** 65))"] is None and sizes["range(10 ** 10 ** 10)"] is None
