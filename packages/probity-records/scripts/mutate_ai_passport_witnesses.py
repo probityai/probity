@@ -17,7 +17,6 @@ import inspect
 import itertools
 import json
 import re
-import sys
 from typing import Any
 from urllib.parse import urlsplit
 
@@ -142,7 +141,7 @@ def w182_a_path_after_an_authority_is_empty_or_rooted() -> None:
 def w187_the_ascii_flags_change_no_segment() -> None:
     plain = ap._SEGMENT
     flagged = re.compile(plain.pattern, re.ASCII | re.IGNORECASE)
-    for code in range(sys.maxunicode + 1):
+    for code in range(0x110000):
         char = chr(code)
         assert bool(plain.fullmatch(char)) == bool(flagged.fullmatch(char)), hex(code)
 

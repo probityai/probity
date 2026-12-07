@@ -642,6 +642,7 @@ def _review(module: ModuleType, project: Path, numbers: list[int]) -> None:
     found = {} if why else {module._key(entry): module.entry_digest(entry) for entry in entries}
     keys = [":".join(ids[n - 1][:4]) for n in numbers]
     vars(module)["REVIEWED"] = {key: found.get(key, "0" * 64) for key in keys}
+    vars(module)["REVIEWED_WITNESSES"] = module.witness_digest(project) or "0" * 64  # the witness module is reviewed as it stands
 
 
 def _refused_for(module: ModuleType, capsys: pytest.CaptureFixture[str], reason: str,
@@ -789,6 +790,30 @@ def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
     assert module.main(["--jobs", "1", "--report"]) == 0, "one copy only: the witness holds and the run goes on"
 
 
+_BODY = "def w1_holds():\n"
+VACUOUS = {
+    "assert-behind-an-empty-for": _BODY + "    for _ in ():\n        assert len('ab') == 3\n",
+    "assert-behind-an-empty-range": _BODY + "    for _ in range(0):\n        assert len('ab') == 3\n",
+    "assert-behind-a-local-iterable": _BODY + "    xs = ()\n    for _ in xs:\n        assert len('ab') == 3\n",
+    "assert-behind-an-empty-top-level-literal": "E = ()\n\n\n" + _BODY + "    for _ in E:\n        assert len('ab') == 3\n",
+    "assert-behind-a-product-of-an-empty": ("import itertools\n\n\n" + _BODY
+                                            + "    for _ in itertools.product(()):\n        assert len('ab') == 3\n"),
+    "assert-behind-a-shadowed-range": _BODY + "    def range(n):\n        return ()\n\n    for _ in range(5):\n        assert len('ab') == 3\n",
+    "assert-after-a-continue": _BODY + "    for _ in (1,):\n        if len('a') == 1:\n            continue\n        assert len('ab') == 3\n",
+    "assert-of-a-bare-builtin": _BODY + "    assert len\n",
+    "assert-of-a-generator": _BODY + "    assert (x for x in ())\n",
+    "assert-of-an-f-string": _BODY + "    assert f\"x{len('')}\"\n",
+    "assert-or-a-constant": _BODY + "    assert len('ab') == 3 or 1\n",
+    "assert-of-a-display": _BODY + "    assert [len('ab') == 3]\n",
+    "assert-of-an-always-truthy-call": _BODY + "    assert repr(len('ab') == 3)\n",
+    "assert-through-a-local-alias": _BODY + "    f = repr\n    assert f(len('ab') == 3)\n",
+    "assert-through-a-shadowed-builtin": _BODY + "    len = repr\n    assert len('ab')\n",
+    "assert-all-of-an-empty-generator": _BODY + "    assert all(len('ab') == 3 for _ in ())\n",
+    "assert-of-an-unbound-method": _BODY + "    assert 'ab'.startswith\n",
+    "assert-not-a-false-constant": _BODY + "    assert not False\n",
+}
+
+
 @pytest.mark.parametrize(("witnesses", "name", "expect"), [
     ("def w1_holds():\n    assert False, 'it does not'\n", "w1_holds", "WITNESS red w1_holds"),
     ("def w1_holds():\n    raise AssertionError('it does not')\n", "w1_holds", "WITNESS red w1_holds"),
@@ -808,11 +833,12 @@ def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
                  id="an-assert-behind-an-if-is-not-reached"),
     pytest.param("X = 1\n\n\ndef w1_holds():\n    global X\n    X = 2\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
                  id="global-in-the-witness-module"),
-    pytest.param("def w1_holds():\n    assert (lambda: True)()\n", "w1_holds", "REGISTRY bad", id="node-off-the-table"),
+    pytest.param("def w1_holds():\n    assert (lambda: 1)() == 1\n", "w1_holds", "REGISTRY bad", id="node-off-the-table"),
     pytest.param("def w1_holds():\n    print('WITNESS ok w1_holds')\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
                  id="builtin-off-the-table"),
-    pytest.param("def w1_holds():\n    assert type('S', (), {'a': 1})\n", "w1_holds", "REGISTRY bad", id="type-of-three-arguments"),
-    pytest.param("import sys\n\n\ndef w1_holds():\n    assert len((sys,)) == 1\n", "w1_holds", "REGISTRY bad",
+    pytest.param("def w1_holds():\n    assert type('S', (), {'a': 1}) is not None\n", "w1_holds", "REGISTRY bad",
+                 id="type-of-three-arguments"),
+    pytest.param("import json\n\n\ndef w1_holds():\n    assert len((json,)) == 1\n", "w1_holds", "REGISTRY bad",
                  id="a-module-used-as-a-value"),
     pytest.param("X = {'a': 1}\n\n\ndef w1_holds():\n    X['a'] = 2\n    assert len('ab') == 2\n", "w1_holds", "REGISTRY bad",
                  id="a-store-into-a-top-level-literal"),
@@ -821,6 +847,10 @@ def test_a_witness_that_holds_only_in_the_checkout_stops_the_run(
     pytest.param("X = 1\n\n\ndef w1_holds():\n    X = 2\n    assert X == 2\n", "w1_holds", "REGISTRY bad",
                  id="a-top-level-name-bound-again-in-a-def"),
     pytest.param("def w1_holds():\n    assert len.__self__\n", "w1_holds", "REGISTRY bad", id="a-dunder-of-a-value"),
+    # F5 (round 6): a witness that can pass without checking, each by the one fact its id names
+    *(pytest.param(text, "w1_holds", "REGISTRY bad", id=name) for name, text in VACUOUS.items()),
+    pytest.param("import inspect\n\n\ndef w1_holds():\n    assert inspect.currentframe() is not None\n", "w1_holds", "REGISTRY bad",
+                 id="stdlib-attribute-off-the-table"),
     pytest.param("import contextlib\n\n\ndef w1_holds():\n    with contextlib.ExitStack() as stack:\n"
                  "        stack.push(lambda *exc: True)\n        assert len('ab') == 3\n", "w1_holds", "REGISTRY bad",
                  id="swallowed-by-an-exitstack"),
@@ -1175,24 +1205,164 @@ COMPUTED = {
 }
 
 
-@pytest.mark.parametrize("kind", list(COMPUTED))
+#: F4 (round 6): a resolver outside the first list reaches gate by a string it computes. A fixture whose gate records its
+#: calls (some resolvers call it and drop the value, or call it with no argument), and one source per resolver road. Each is
+#: run in a child interpreter (``-I``, the copy's src on sys.path), never in the pytest process: dictConfig disables the
+#: loggers that exist, and cProfile and doctest change process state that later tests of the same session would inherit.
+RECORDING_A = "CALLED = []\n\n\n" + GATE.replace("def gate(x):\n", "def gate(x=0):\n    CALLED.append(x)\n")
+_COMPUTED_NAME = "'tinypkg.a.' + 'ga' + 'te'"
+COMPUTED_CHILD = {
+    "formatter-get-field": "import string\nfrom tinypkg import a\nR = string.Formatter().get_field('0.' + 'ga' + 'te', (a,), {})[0](4)\n",
+    "formatter-format-field": (
+        "import string\nfrom tinypkg import a\nSEEN = []\n\n\nclass F(string.Formatter):\n"
+        "    def format_field(self, value, spec):\n        SEEN.append(value)\n        return ''\n\n\n"
+        "F().vformat('{0.' + 'ga' + 'te}', (a,), {})\nR = SEEN[0](4)\n"),
+    "pydoc-resolve": f"import pydoc\nR = pydoc.resolve({_COMPUTED_NAME})[0](4)\n",
+    "pydoc-through-an-attribute": f"import tinypkg_outside as o\nR = o.pydoc.resolve({_COMPUTED_NAME})[0](4)\n",
+    "logging-dictconfig": (
+        "import logging.config\nlogging.config.dictConfig({'version': 1, 'filters': {'f': {'()': " + _COMPUTED_NAME + ", 'x': 4}}})\n"),
+    "unittest-loader": (
+        "import unittest\ntry:\n    unittest.TestLoader().loadTestsFromName(" + _COMPUTED_NAME + ")\nexcept TypeError:\n    pass\n"),
+    "xmlrpc-resolve-dotted-attribute": (
+        "from xmlrpc.server import resolve_dotted_attribute\nfrom tinypkg import a\nR = resolve_dotted_attribute(a, 'ga' + 'te')(4)\n"),
+    "entry-point-load": (
+        "from importlib.metadata import EntryPoint\nR = EntryPoint(name='g', value='tinypkg.a:' + 'ga' + 'te', group='x').load()(4)\n"),
+    "annotations-to-get-type-hints": (
+        "import typing\nfrom tinypkg import a\n\n\ndef f(x):\n    pass\n\n\n"
+        "f.__annotations__['x'] = 'a.' + 'ga' + 'te'\nR = typing.get_type_hints(f, {'a': a})['x'](4)\n"),
+    "annotations-to-get-annotations": (
+        "import inspect\nfrom tinypkg import a\n\n\ndef f(x):\n    pass\n\n\n"
+        "f.__annotations__['x'] = 'a.' + 'ga' + 'te'\nR = inspect.get_annotations(f, globals={'a': a}, eval_str=True)['x'](4)\n"),
+    "doctest-run": (
+        "import doctest\nfrom tinypkg import a\nOUT = []\n"
+        "doctest.run_docstring_examples('>>> OUT.append(a.' + 'ga' + 'te(4))\\n', {'a': a, 'OUT': OUT})\n"),
+    "timeit-run": (
+        "import timeit\nfrom tinypkg import a\nOUT = []\n"
+        "timeit.timeit('OUT.append(a.' + 'ga' + 'te(4))', number=1, globals={'a': a, 'OUT': OUT})\n"),
+    "cprofile-run": (
+        "import cProfile\nfrom tinypkg import a\nOUT = []\ncProfile.runctx('OUT.append(a.' + 'ga' + 'te(4))', {'a': a, 'OUT': OUT}, {})\n"),
+    "pickle-loads": "import _pickle\nR = _pickle.loads(b'c' + b'tinypkg.a\\nga' + b'te\\n.')(4)\n",
+    "forking-pickler-loads": (
+        "from multiprocessing import reduction\nR = reduction.ForkingPickler.loads(b'c' + b'tinypkg.a\\nga' + b'te\\n.')(4)\n"),
+}
+_REACH = ("import importlib, json, sys\nsys.path.insert(0, sys.argv[1])\nimportlib.import_module('tinypkg.d')\n"
+          "print(json.dumps(importlib.import_module('tinypkg.a').CALLED))\n")
+
+
+def _reached_in_a_child(project: Path) -> list[object]:
+    """The arguments gate was called with by importing tinypkg.d in an isolated child interpreter."""
+    done = subprocess.run([sys.executable, "-I", "-c", _REACH, str(project / "src")], capture_output=True, encoding="utf-8",
+                          errors="replace", check=False, timeout=120)
+    assert done.returncode == 0, done.stderr[-800:]
+    calls: list[object] = json.loads(done.stdout.splitlines()[-1])
+    return calls
+
+
+@pytest.mark.parametrize("kind", [*COMPUTED, *COMPUTED_CHILD])
 def test_a_helper_reached_by_a_computed_name_is_never_a_clean_callsite_set(
         harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
         kind: str) -> None:
     module, project = harness
     monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
     _write(project, {"src/tinypkg/c.py": "from .a import gate\n\n\ndef first(x):\n    return gate(x)\n"})
+    if kind in COMPUTED_CHILD:
+        _write(project, {"src/tinypkg/a.py": RECORDING_A, "src/tinypkg_outside.py": "import pydoc  # noqa: F401\n"})
     _only(monkeypatch, module, [SPARE])
     _register(module, project, [1], klass="caller-precondition", helpers=("gate",))
     assert _static(module, project).lines == []
-    _write(project, {"src/tinypkg/d.py": COMPUTED[kind]})
-    monkeypatch.syspath_prepend(str(project / "src"))
-    for name in [m for m in sys.modules if m == "tinypkg" or m.startswith("tinypkg.")]:
-        monkeypatch.delitem(sys.modules, name)
-    assert importlib.import_module("tinypkg.d").use(4) == "big", "the new caller really reaches gate"
+    _write(project, {"src/tinypkg/d.py": COMPUTED[kind] if kind in COMPUTED else COMPUTED_CHILD[kind]})
+    if kind in COMPUTED_CHILD:
+        assert _reached_in_a_child(project), f"{kind}: the new caller really reaches gate"
+    else:
+        monkeypatch.syspath_prepend(str(project / "src"))
+        for name in [m for m in sys.modules if m == "tinypkg" or m.startswith("tinypkg.")]:
+            monkeypatch.delitem(sys.modules, name)
+        assert importlib.import_module("tinypkg.d").use(4) == "big", "the new caller really reaches gate"
     checked = _static(module, project)
     assert checked.failed, f"{kind}: a new caller of gate by a computed name leaves the call-site set clean"
     assert not _refusals(module, capsys)
+
+
+#: R2 and R3: one source per member the second list adds, whose ONLY refused form is that member, so a hand mutant that drops
+#: any single member fails its own case. Static only (no reach is claimed): bdb, pdb, trace, profile, rlcompleter, fileConfig,
+#: loadTestsFromNames, entry_points, ForwardRef, evaluate_forward_ref, call_annotate_function and Unpickler have no
+#: reaching case in COMPUTED_CHILD. The lists are typed here, never read from the harness.
+ADDED_MODULES = ("_pickle", "annotationlib", "bdb", "cProfile", "doctest", "importlib.metadata", "logging.config", "multiprocessing",
+                 "pdb", "profile", "pydoc", "rlcompleter", "string", "timeit", "trace", "unittest", "xmlrpc")
+ADDED_NAMES = ("Formatter", "get_field", "vformat", "format_field", "resolve_dotted_attribute", "dictConfig", "fileConfig",
+               "loadTestsFromName", "loadTestsFromNames", "EntryPoint", "entry_points", "get_type_hints", "get_annotations",
+               "ForwardRef", "evaluate_forward_ref", "call_annotate_function", "run_docstring_examples", "ForkingPickler",
+               "Unpickler", "pydoc")
+ADDED_DUNDERS = ("__annotations__", "__annotate__")
+MEMBER_SOURCES: dict[str, tuple[str, str]] = {  # id: (source, the text its site names)
+    **{f"import-{m}": (f"import {m}\n", f"imports {m}") for m in ADDED_MODULES},
+    "from-importlib-metadata": ("from importlib import metadata\n", "imports metadata from importlib"),
+    "from-logging-config": ("from logging import config\n", "imports config from logging"),
+    "from-string-templatelib": ("from string.templatelib import Template\n", "imports Template from string.templatelib"),
+    **{f"attr-{n}": (f"def f(x):\n    return x.{n}\n", f"uses .{n}") for n in (*ADDED_NAMES, *ADDED_DUNDERS)},
+    **{f"name-{n}": (f"def f():\n    return {n}\n", f"uses {n}") for n in (*ADDED_NAMES, *ADDED_DUNDERS)},
+    **{f"from-{n}": (f"from elsewhere import {n}\n", f"imports {n} from elsewhere") for n in (*ADDED_NAMES, *ADDED_DUNDERS)},
+    "store-annotations": ("def f(x):\n    pass\n\n\nf.__annotations__['x'] = 'a.' + 'gate'\n", "uses .__annotations__"),
+}
+
+
+@pytest.mark.parametrize("member", list(MEMBER_SOURCES))
+def test_each_added_resolver_member_is_refused_on_its_own(harness: tuple[ModuleType, Path], member: str) -> None:
+    module, _ = harness
+    source, form = MEMBER_SOURCES[member]
+    sites = module._sites("d.py", ast.parse(source))
+    assert len(sites) == 1 and form in sites[0], (member, sites)
+
+
+def test_the_bare_name_resolve_is_no_refused_form(harness: tuple[ModuleType, Path]) -> None:
+    """R1: Path.resolve is read by two real modules (one use at module level, which no digest can pin); pydoc.resolve is closed
+    by refusing pydoc, never by refusing the word."""
+    module, _ = harness
+    assert module._sites("d.py", ast.parse("from pathlib import Path\n\nHERE = Path('.').resolve()\n")) == []
+    assert module._sites("d.py", ast.parse("import pydoc\n\nR = pydoc.resolve\n")) != []
+
+
+@pytest.mark.parametrize("source", ["import annotationlib\n", "from string.templatelib import Template\n", "import cProfile\n",
+                                    "from annotationlib import get_annotations\n"])
+def test_a_resolver_module_this_interpreter_lacks_is_refused_all_the_same(
+        harness: tuple[ModuleType, Path], source: str) -> None:
+    """A refusal reads the text: it never depends on whether the module imports here (3.12 has no annotationlib, 3.13 no
+    string.templatelib), and no import is attempted."""
+    module, _ = harness
+    before = set(sys.modules)
+    sites = module._sites("d.py", ast.parse(source))
+    assert sites and set(sys.modules) == before, (source, sites)
+
+
+#: R4: two reference kinds that are no name node: a class-pattern keyword and a string that is a path ending in the helper. Each
+#: is a new caller (drift); prose that mentions the helper among other words is none.
+REFERENCES: dict[str, tuple[str, bool]] = {
+    "match-keyword": ("from . import a\n\n\ndef use(x):\n    match a:\n        case object(gate=g):\n            return g(x)\n\n\nR = use(4)\n", True),
+    "dotted-string": ("NAME = 'tinypkg.a.gate'\n", True),
+    "colon-string": ("NAME = 'tinypkg.a:gate'\n", True),
+    "bare-string": ("NAME = 'gate'\n", True),
+    "prose-string": ("NAME = 'the gate is open'\n", False),
+    "docstring": ('"""Calls gate among other words."""\n', False),
+    "path-of-another-name": ("NAME = 'tinypkg.a.gates'\n", False),
+}
+
+
+@pytest.mark.parametrize("kind", list(REFERENCES))
+def test_a_match_keyword_or_a_dotted_string_naming_a_helper_is_a_caller(
+        harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch, kind: str) -> None:
+    module, project = harness
+    monkeypatch.setattr(module, "SOURCES", Path("src/tinypkg"))
+    _write(project, {"src/tinypkg/c.py": "from .a import gate\n\n\ndef first(x):\n    return gate(x)\n", "src/tinypkg/a.py": RECORDING_A})
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1], klass="caller-precondition", helpers=("gate",))
+    assert module.callers(project, "gate") == ["c:<module>", "c:first"]
+    source, drifts = REFERENCES[kind]
+    _write(project, {"src/tinypkg/d.py": source})
+    if kind == "match-keyword":
+        assert _reached_in_a_child(project) == [4], "the class-pattern keyword really reaches gate"
+    checked = _static(module, project)
+    assert checked.drift == (1 if drifts else 0), (kind, checked.lines)
+    assert ("EQUIVALENT_DRIFT 001 callsites gate" in checked.lines) is drifts
 
 
 REBIND = {
@@ -1736,6 +1906,225 @@ def test_the_identity_of_every_real_mutant_is_pinned() -> None:
 
 # ---- round 5: the closing read (VERDICT r4, F1 to F3 and F6), each under the name the verdict gives it ----------------------
 
+def _why(module: ModuleType, project: Path, text: str) -> str | None:
+    """Why the witness module ``text`` cannot serve w1_holds (``_witness_problem``), or None."""
+    _write(project, {WITNESS_PY: text})
+    return module._witness_problem(project, ["w1_holds"])  # type: ignore[no-any-return]
+
+
+#: R7 through its static read: each witness in another layout, spelling or form is refused exactly as its plain form.
+LAYOUTS = {
+    "one-line": "def w1_holds():\n    for _ in (): assert len('ab') == 3\n",
+    "parenthesised": "def w1_holds():\n    assert(len)\n",
+    "with-a-message": "def w1_holds():\n    assert len ,'msg'\n",
+    "a-semicolon": "def w1_holds():\n    assert len; x = 1\n",
+    "a-backslash": "def w1_holds():\n    for _ in \\\n            ():\n        assert len('ab') == 3\n",
+    "a-comment-between": "def w1_holds():\n    for _ in ():\n        # nothing runs\n        assert len('ab') == 3\n",
+    "a-spaced-empty-tuple": "def w1_holds():\n    for _ in ( ):\n        assert len('ab') == 3\n",
+    "a-fullwidth-name": "def w1_holds():\n    assert \uff4c\uff45\uff4e\n",
+    "a-fullwidth-range": "def w1_holds():\n    for _ in \uff52\uff41\uff4e\uff47\uff45(0):\n        assert len('ab') == 3\n",
+}
+
+
+@pytest.mark.parametrize("how", list(LAYOUTS))
+def test_a_vacuous_witness_in_another_layout_is_still_refused(harness: tuple[ModuleType, Path], how: str) -> None:
+    module, project = harness
+    assert "asserts nothing that it always reaches" in str(_why(module, project, LAYOUTS[how]))
+
+
+@pytest.mark.parametrize("source", ["import pydoc as p\n", "import logging.config as lc\n", "from importlib import metadata as m\n",
+                                    "from string import Formatter as F\n", "def f(x):\n    return x.\uff47et_field\n",
+                                    "\uff50ydoc = None\n\n\ndef f():\n    return \uff50ydoc\n"])
+def test_a_resolver_or_a_vacuous_assert_in_another_spelling_is_still_refused(
+        harness: tuple[ModuleType, Path], source: str) -> None:
+    """NFKC: Python folds a fullwidth identifier, so the tree holds the plain name; an alias hides nothing."""
+    module, _ = harness
+    assert module._sites("d.py", ast.parse(source)), source
+
+
+@pytest.mark.parametrize(("body", "reached"), [
+    ("for v in (1,):\n        assert v == 1\n        if v:\n            continue\n", True),
+    ("for v in (1,):\n        if v:\n            continue\n        assert v == 1\n", False),
+    ("for v in (1,):\n        continue\n        assert v == 1\n", False),
+    ("for v in (1,):\n        for w in (2,):\n            continue\n        assert v == 1\n", True),
+    ("for v in (1,):\n        for w in ():\n            pass\n        else:\n            continue\n        assert v == 1\n", False),
+    ("for v in (1,):\n        try:\n            pass\n        except ValueError:\n            continue\n        assert v == 1\n", False),
+    ("for v in (1,):\n        break\n        assert v == 1\n", False),
+    ("for v in (1,):\n        def g():\n            continue_not_a_keyword = 1\n        assert v == 1\n", True),
+], ids=["assert-then-continue", "continue-then-assert", "bare-continue", "nested-loop-continue", "continue-in-a-nested-else",
+        "continue-in-a-try", "break", "a-def-in-the-loop"])
+def test_an_assert_after_a_continue_is_not_reached_and_one_before_it_is(
+        harness: tuple[ModuleType, Path], body: str, reached: bool) -> None:
+    module, project = harness
+    why = _why(module, project, f"def w1_holds():\n    {body}")
+    assert (why is None) is reached, (body, why)
+    both = "def w1_holds():\n    for _ in ():\n        assert len('ab') == 3\n    assert len('ab') == 2\n"
+    assert _why(module, project, both) is None, "an assert that is reached makes the witness live, in either order"
+    swapped = "def w1_holds():\n    assert len('ab') == 2\n    for _ in ():\n        assert len('ab') == 3\n"
+    assert _why(module, project, swapped) is None
+
+
+_FOLD_CHILD = """\
+import ast, importlib.util, json, resource, sys
+resource.setrlimit(resource.RLIMIT_AS, (2 << 30, 2 << 30))
+spec = importlib.util.spec_from_file_location('h', sys.argv[1])
+h = importlib.util.module_from_spec(spec)
+sys.modules['h'] = h
+spec.loader.exec_module(h)
+facts = h._facts(ast.parse('import itertools\\n'))
+print(json.dumps([h._size(ast.parse(e, mode='eval').body, facts) for e in json.loads(sys.argv[2])]))
+"""
+BOUNDS = ["range(0)", "range(False)", "range(-1)", "range(1, 1)", "range(0, 10, -1)", "range(5, 0, -1)", "range(1 << 20)",
+          "range(10 ** 18)", "range(0x110000)", "range(6)", "range(0, 1, 0)", "range(10 ** 10 ** 10)", "range(1 << (1 << 40))",
+          "range(-(2 ** 65))", "range(2 ** 64)", "range(2 ** 64 + 1)", "range(3, 1 << 3, 2)"]
+
+
+def test_a_loop_bound_is_read_without_running_it_and_never_hangs() -> None:
+    """R5 (d): the read is one-way (never non-empty when bool(range) is False, never empty when it is True, not readable
+    always allowed), and it returns in a child process within 10 s for every bound, huge ones included."""
+    done = subprocess.run([sys.executable, "-I", "-c", _FOLD_CHILD, str(SCRIPT), json.dumps(BOUNDS)], capture_output=True,
+                          encoding="utf-8", errors="replace", check=False, timeout=10)
+    assert done.returncode == 0, done.stderr[-600:]
+    sizes = dict(zip(BOUNDS, json.loads(done.stdout.splitlines()[-1]), strict=True))
+    for text, size in sizes.items():
+        try:
+            truth: bool | None = bool(eval(text, {"__builtins__": {"range": range}}))
+        except (ValueError, MemoryError, OverflowError):
+            truth = None
+        assert size is None or truth is not None and (size == "nonempty") == truth, (text, size, truth)
+    assert sizes["range(0x110000)"] == "nonempty" and sizes["range(6)"] == "nonempty" and sizes["range(0)"] == "empty"
+    assert sizes["range(0, 1, 0)"] is None and sizes["range(-(2 ** 65))"] is None and sizes["range(10 ** 10 ** 10)"] is None
+
+
+#: R5 and R7 against the interpreter: a read that says non-empty never meets an empty iterable, one that says empty never
+#: meets an element, and a test shape refused because its node type fixes its truth is true whatever it holds.
+ITERABLES = ["()", "[]", "(1,)", "[1, 2]", "'ab'", "''", "b'x'", "b''", "FULL", "NONE", "TEXT", "range(0)", "range(3)", "range(False)",
+             "range(True)", "range(-1)", "range(1, 1)", "range(0, 10, -1)", "range(5, 0, -1)", "range(1 << 20)", "range(0x110000)",
+             "range(2 ** 3 - 8)", "range(0, 1, 0)", "itertools.product()", "itertools.product(())", "itertools.product((1,), (2,))",
+             "itertools.product((1,), ())", "itertools.product((1,), repeat=2)", "itertools.product((), repeat=0)",
+             "itertools.product((), repeat=2)", "itertools.product(range(2), 'ab')", "itertools.product(FULL, TEXT)",
+             "itertools.product(NONE, TEXT, repeat=3)", "itertools.product(*())", "(*(),)", "(*(1,),)", "'x' * 3", "FULL + FULL"]
+TRUTH_FIXED = ["len", "json", "helper", "(x for x in ())", "(1, 2)", "[0]", "{0: 0}", "f'x{len}'", "repr(0)", "chr(1)", "hex(0)",
+               "type(0)", "object()", "AssertionError()", "ValueError()", "urlsplit('')", "str(1).encode", "'a'.join",
+               "len('a') == 1 or 1", "1 or len('a')", "not False", "True", "1", "'x'", "f(0)"]
+
+
+def test_the_static_read_of_a_loop_and_an_assert_agrees_with_the_interpreter(harness: tuple[ModuleType, Path]) -> None:
+    import itertools
+    module, _ = harness
+    header = "import itertools\n\nFULL = (1, 2)\nNONE = ()\nTEXT = 'ab'\n\n\ndef w1_holds():\n    pass\n"
+    tree = ast.parse(header)
+    facts = module._facts(tree, next(s for s in tree.body if isinstance(s, ast.FunctionDef)))
+    seen = {"nonempty": 0, "empty": 0}
+    for text in ITERABLES:
+        size = module._size(ast.parse(text, mode="eval").body, facts)
+        hits = 0
+        try:
+            for _ in eval(text, {"itertools": itertools, "FULL": (1, 2), "NONE": (), "TEXT": "ab"}):
+                hits += 1
+                break
+        except (ValueError, TypeError):
+            hits = -1  # raised: fine for a non-empty read, never for an empty one
+        assert size != "empty" or hits == 0, (text, size, hits)
+        assert size != "nonempty" or hits != 0, (text, size, hits)
+        seen[size or "empty"] += size is not None
+    assert seen["nonempty"] >= 12 and seen["empty"] >= 8, seen
+    witness = ast.parse("import json\nfrom urllib.parse import urlsplit\n\n\ndef helper():\n    return 0\n\n\ndef w1_holds():\n    pass\n")
+    live = module._facts(witness, next(s for s in witness.body if isinstance(s, ast.FunctionDef) and s.name == "w1_holds"))
+    for text in TRUTH_FIXED:
+        assert not module._decides(ast.parse(text, mode="eval").body, live), text
+        if text != "f(0)":
+            namespace = {"json": json, "helper": lambda: 0, "urlsplit": __import__("urllib.parse").parse.urlsplit, "len": len}
+            assert eval(text, namespace), text
+
+
+def _rule(node: ast.expr) -> str:
+    return ("a" if isinstance(node, (ast.Tuple, ast.List)) else "b" if isinstance(node, ast.Constant) else "c" if isinstance(node, ast.Name)
+            else "d" if isinstance(node, ast.Call) and getattr(node.func, "id", "") == "range" else "e")
+
+
+def test_every_real_witness_reaches_an_assert_that_decides() -> None:
+    module, package, _ = _real()
+    tree = ast.parse((package / module.WITNESSES).read_text(encoding="utf-8"))
+    loops = []
+    for fn in (s for s in tree.body if isinstance(s, ast.FunctionDef) and re.fullmatch(r"w\d{3}_\w+", s.name)):
+        assert module._witness_live(fn, tree) is None, fn.name
+        facts = module._facts(tree, fn)
+        reached = module._reached(fn.body, facts)
+        assert any(isinstance(s, ast.Raise) or (isinstance(s, ast.Assert) and module._decides(s.test, facts)) for s in reached), fn.name
+        for node in ast.walk(fn):
+            if isinstance(node, ast.For):
+                loops.append((fn.name[:4], ast.unparse(node.iter), _rule(node.iter), module._size(node.iter, facts)))
+            if isinstance(node, ast.Assert) and node in reached:
+                assert module._decides(node.test, facts), (fn.name, ast.unparse(node.test))
+    assert loops == REAL_LOOPS_PINNED, loops
+
+
+#: Every ``for`` of the 17 real witnesses in source order: (the witness, its iterable, the rule of R5 that reads it, what the
+#: static read says). Generated from the read of the real module, never typed; a loop that is added, removed or read
+#: differently is a diff here that a reviewer reads.
+REAL_LOOPS_PINNED: list[tuple[str, str, str, str | None]] = [
+    ('w013', 'range(64)', 'd', 'nonempty'),
+    ('w013', 'values', 'c', None),
+    ('w030', '(1 << 20, 4096)', 'a', 'nonempty'),
+    ('w031', '(1 << 20, 4096)', 'a', 'nonempty'),
+    ('w031', '(1, 2, 255, 4096, limit)', 'a', 'nonempty'),
+    ('w063', "(True, False, 0, 1, -1, 2 ** 53 - 1, 2 ** 53, 1.0, '1', None)", 'a', 'nonempty'),
+    ('w064', "('0001-01-01T00:00:00+23:59', '0001-01-01T00:00:00Z', '9999-12-31T23:59:59.999999-23:59', '9999-12-31T23:59:59.999999Z', '0001-01-01T00:00:00.000001+23:59', '9999-12-31T23:59:59Z')", 'a', 'nonempty'),
+    ('w064', "('0000-01-01T00:00:00Z', '2026-13-01T00:00:00Z', '2026-02-30T00:00:00Z', '2026-01-01T24:00:00Z', '2026-01-01T00:00:00+24:00', '2026-01-01', 'x', 5, None)", 'a', 'nonempty'),
+    ('w145', '(b\'[]\', b\'1\', b\'"x"\', b\'null\', b\'true\')', 'a', 'nonempty'),
+    ('w148', 'not_booleans', 'c', None),
+    ('w157', "('a', '{subject}', 'alice&x=1')", 'a', 'nonempty'),
+    ('w182', 'range(6)', 'd', 'nonempty'),
+    ('w182', 'itertools.product(_HOSTS, repeat=width)', 'e', 'nonempty'),
+    ('w187', 'range(1114112)', 'd', 'nonempty'),
+    ('w193', 'range(6)', 'd', 'nonempty'),
+    ('w193', 'itertools.product(_URL, repeat=width)', 'e', 'nonempty'),
+    ('w193', "('', 'https://h')", 'a', 'nonempty'),
+    ('w276', "('subject', 'a=b&c', 'a=b&', '&a=b')", 'a', 'nonempty'),
+]
+
+
+PINNED_EDITS: dict[str, Callable[[str], str]] = {  # each is admitted by the grammar and the static read: only the pin refuses it
+    "weakened-to-a-tautology": lambda text: text.replace("        assert not _refused(limit, limit), limit\n", "        assert len('ab') == 2\n"),
+    "a-helper-that-always-agrees": lambda text: text.replace("    assert len(raw) == size\n", "    return True\n"),
+    "a-top-level-literal-emptied": lambda text: re.sub(r"^_URL = .*$", "_URL = ()", text, flags=re.MULTILINE),
+}
+
+
+@pytest.mark.parametrize("how", list(PINNED_EDITS))
+def test_a_witness_module_that_differs_from_its_reviewed_text_stops_the_run(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str], how: str) -> None:
+    """R10: a real witness weakened without leaving the grammar is a diff nobody re-pinned: exit 2, no mutant line."""
+    module, pkg = _real_copy(tmp_path, monkeypatch)
+    witnesses = pkg / module.WITNESSES
+    text = witnesses.read_text(encoding="utf-8")
+    assert PINNED_EDITS[how](text) != text, how
+    witnesses.write_text(PINNED_EDITS[how](text), encoding="utf-8")
+    assert module.witness_digest(pkg) != module.REVIEWED_WITNESSES
+    _refused_for(module, capsys, "the witness module differs from its reviewed text", (["anchors"], ["--jobs", "1"]))
+
+
+def test_a_docstring_edit_of_the_witness_module_is_no_difference(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    module, pkg = _real_copy(tmp_path, monkeypatch)
+    assert module.witness_digest(pkg) == module.REVIEWED_WITNESSES, "the real module is the reviewed one"
+    witnesses = pkg / module.WITNESSES
+    witnesses.write_text(witnesses.read_text(encoding="utf-8").replace("The facts each entry", "Notes on the facts each entry", 1))
+    assert module.witness_digest(pkg) == module.REVIEWED_WITNESSES
+
+
+def test_a_copy_whose_witness_module_differs_runs_no_witness(harness: tuple[ModuleType, Path], monkeypatch: pytest.MonkeyPatch) -> None:
+    """R10's second reader: each worker copy checks its own witness module before it starts the child."""
+    module, project = harness
+    _only(monkeypatch, module, [SPARE])
+    _register(module, project, [1])
+    assert module.run_witnesses(project, str(project / "src"), ["w1_holds"], "a copy") == []
+    (project / WITNESS_PY).write_text(WITNESS_OK.replace("== 2", "== 3"), encoding="utf-8")
+    red = module.run_witnesses(project, str(project / "src"), ["w1_holds"], "a copy")
+    assert red == ["WITNESS red w1_holds: the witness module of this copy differs from its reviewed text in a copy"], red
+
+
+#: Hand mutants moved or added by R5 to R8 are in HAND_MUTANTS below.
 #: A witness the grammar admits that never ends: the clock stops it.
 NEVER_ENDS = "def w1_holds():\n    for _ in range(10 ** 18):\n        x = 1\n    assert len('ab') == 2\n"
 
@@ -1793,7 +2182,11 @@ OTHER = {
                                          "mock._patch_object(a, 'gate', lambda x: 'big').start()\n"),
     "patched-through-the-unittest-package": ("import unittest\n\nfrom . import a\n\n"
                                              "unittest.mock.patch.object(a, 'gate', lambda x: 'big').start()\n"),
+    # the name patch alone: the object comes from a module that is outside the scanned package
+    "patched-through-an-object-outside-the-scan": ("import tinypkg_outside\n\nfrom . import a\n\n"
+                                                   "tinypkg_outside.patch.object(a, 'gate', lambda x: 'big').start()\n"),
 }
+OUTSIDE = {"patched-through-an-object-outside-the-scan": "from unittest.mock import patch  # noqa: F401\n"}
 
 
 @pytest.mark.parametrize("how", list(OTHER))
@@ -1806,8 +2199,9 @@ def test_a_premise_rebound_from_another_module_is_refused(
     _only(monkeypatch, module, [SPARE])
     _register(module, project, [1], premises=("src/tinypkg/a.py:gate",))
     assert _static(module, project).lines == []
-    _write(project, {"src/tinypkg/d.py": OTHER[how]})
+    _write(project, {"src/tinypkg/d.py": OTHER[how], **({"src/tinypkg_outside.py": OUTSIDE[how]} if how in OUTSIDE else {})})
     monkeypatch.syspath_prepend(str(project / "src"))
+    monkeypatch.delitem(sys.modules, "tinypkg_outside", raising=False)
     for name in [m for m in sys.modules if m == "tinypkg" or m.startswith("tinypkg.")]:
         monkeypatch.delitem(sys.modules, name)
     try:
@@ -1857,7 +2251,7 @@ def test_a_star_import_in_a_scanned_module_is_refused(
 BYPASSED = {
     "rebound-to-another-def": ("def _other():\n    assert len('ab') == 2\n\n\ndef w1_holds():\n    assert False\n\n\n"
                                "w1_holds = _other\n"),
-    "same-code-other-globals": ("import types\n\n\ndef w1_holds():\n    assert flag\n\n\nflag = False\n"
+    "same-code-other-globals": ("import types\n\n\ndef w1_holds():\n    assert flag is True\n\n\nflag = False\n"
                                 "w1_holds = types.FunctionType(w1_holds.__code__, {'flag': True})\n"),
     "forged-ok-then-exit": ("import os\n\n\ndef w1_holds():\n    print('WITNESS ok w1_holds', flush=True)\n    os._exit(0)\n"
                             "    assert False\n"),
@@ -1970,14 +2364,24 @@ HAND_MUTANTS: dict[str, tuple[str, str, str]] = {
                                 "test_a_premise_rebound_from_another_module_is_refused[module-replaced-through-os-sys]"),
     "setattr-dunder-allowed": ("            and not (func in _STORE_CALLS and _dunder(named.value)))", "            and True)",
                                "test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused[code-object-set-by-name]"),
-    "mock-module-allowed": ('"shelve", "unittest.mock"})', '"shelve"})',
+    "mock-module-allowed": ('"unittest", "xmlrpc"})', '"xmlrpc"})',
                             "test_a_premise_rebound_from_another_module_is_refused[patched-through-a-private-helper]"),
     "patch-names-allowed": ('"__import__", "patch", "monkeypatch"})', '"__import__"})',
-                            "test_a_premise_rebound_from_another_module_is_refused[patched-through-the-unittest-package]"),
+                            "test_a_premise_rebound_from_another_module_is_refused[patched-through-an-object-outside-the-scan]"),
+    "resolver-modules-allowed": ('"shelve"}) | _RESOLVER_MODULES', '"shelve"})',
+                                 "test_each_added_resolver_member_is_refused_on_its_own[import-pdb]"),
+    "resolver-names-allowed": ('"patch", "monkeypatch"}) | _RESOLVER_NAMES', '"patch", "monkeypatch"})',
+                               "test_each_added_resolver_member_is_refused_on_its_own[attr-get_field]"),
+    "match-keyword-ignored": ("or (isinstance(child, ast.MatchClass) and helper in child.kwd_attrs)", "or False",
+                              "test_a_match_keyword_or_a_dotted_string_naming_a_helper_is_a_caller[match-keyword]"),
+    "dotted-string-ignored": ("isinstance(child.value, str) and _names_helper(child.value, helper)", "child.value == helper",
+                              "test_a_match_keyword_or_a_dotted_string_naming_a_helper_is_a_caller[dotted-string]"),
+    "annotations-allowed": ('_ANNOTATION_ATTRS = frozenset({"__annotations__", "__annotate__"})', "_ANNOTATION_ATTRS = frozenset()",
+                            "test_each_added_resolver_member_is_refused_on_its_own[attr-__annotations__]"),
     "node-table-open": ("        if type(node).__name__ not in WITNESS_NODES:", "        if False:",
                         "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[node-off-the-table]"),
     "stdlib-attribute-open": ("                allowed = WITNESS_MODULES[modules[base]]", "                allowed = frozenset({node.attr})",
-                              "test_a_witness_that_forges_its_own_proof_or_is_rebound_stops_the_run[sys-modules-read]"),
+                              "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[stdlib-attribute-off-the-table]"),
     "module-as-a-value": ("            if node.id in modules and not dotted:", "            if False:",
                           "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[a-module-used-as-a-value]"),
     "builtin-table-open": ("            if node.id not in top and node.id not in local and node.id not in WITNESS_BUILTINS:",
@@ -2012,9 +2416,24 @@ HAND_MUTANTS: dict[str, tuple[str, str, str]] = {
     "launcher-done-line-ignored": ('finished = f"WITNESSES done {nonce}" in out and done.returncode in (0, 1)', "finished = True",
                                    "test_a_launcher_that_never_prints_its_last_line_proves_nothing"),
     "launcher-O-check-off": ("if sys.flags.optimize:", "if False:", "test_a_witness_run_under_optimize_is_red"),
-    "if-counts-as-reached": ("if isinstance(statement, (ast.For, ast.AsyncFor, ast.With, ast.AsyncWith)):",
-                             "if isinstance(statement, (ast.For, ast.AsyncFor, ast.With, ast.AsyncWith, ast.If, ast.Try)):",
+    "if-counts-as-reached": ('        return _size(statement.iter, facts) == "nonempty"\n    return False\n',
+                             '        return _size(statement.iter, facts) == "nonempty"\n    return isinstance(statement, (ast.If, ast.Try))\n',
                              "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[an-assert-behind-an-if-is-not-reached]"),
+    "for-always-reached": ('        return _size(statement.iter, facts) == "nonempty"', "        return True",
+                           "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[assert-behind-an-empty-for]"),
+    "fold-unbounded": ("and not 0 <= right <= 64)", "and False)", "test_a_loop_bound_is_read_without_running_it_and_never_hangs"),
+    "continue-ignored": ("        if _leaves(statement):\n            break", "        if False:\n            break",
+                         "test_an_assert_after_a_continue_is_not_reached_and_one_before_it_is[continue-then-assert]"),
+    "witness-pin-off": ("    if witness_digest(root) != REVIEWED_WITNESSES:\n        checked.refuse(", "    if False:\n        checked.refuse(",
+                        "test_a_witness_module_that_differs_from_its_reviewed_text_stops_the_run[weakened-to-a-tautology]"),
+    "witness-copy-pin-off": ("    if witness_digest(root) != REVIEWED_WITNESSES:\n        return [", "    if False:\n        return [",
+                             "test_a_copy_whose_witness_module_differs_runs_no_witness"),
+    "decides-any-name": ("    if isinstance(test, ast.Constant):\n        return test.value is False",
+                         "    if isinstance(test, (ast.Constant, ast.Name)):\n        return isinstance(test, ast.Name) or test.value is False",
+                         "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[assert-of-a-bare-builtin]"),
+    "empty-comprehension-admitted": ("    return not any(_vacuous(node, facts) for node in ast.walk(test)) and _shape_decides(test, facts)",
+                                     "    return _shape_decides(test, facts)",
+                                     "test_a_witness_that_is_red_or_empty_stops_the_run_before_any_mutant[assert-all-of-an-empty-generator]"),
     "del-not-a-binding": ("count += node.id == name and not isinstance(node.ctx, ast.Load)",
                           "count += node.id == name and isinstance(node.ctx, ast.Store)",
                           "test_a_premise_rebound_after_its_first_binding_drifts_or_is_refused[deleted]"),
