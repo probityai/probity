@@ -59,6 +59,7 @@ from .adapters import (
 from .common import CaseError
 from .identifiers import identifier
 from .identity import verifier_reference
+from .run_context import RunContext, checked
 from .vocabulary import ACCEPTED_WITNESS_SCOPES, EXTERNAL, PEER, witness_scope_error
 
 #: Names this verifier in every decision it prints, as ``reference.verifier.id``. A
@@ -162,6 +163,7 @@ def adjudicate(
     *,
     adapters: Mapping[str, Callable[[Any, Any, Path], dict]] | None = None,
     require_witness_scope: str = PEER,
+    run_context: RunContext | None = None,
 ) -> dict:
     """Check one claim using built-in and explicitly selected adapters.
 
@@ -187,12 +189,23 @@ def adjudicate(
     reason is ``witness_scope_unwitnessed`` and the check names each claim.
     A ``contradicted`` verdict stands: a witness reporting failure cannot help
     an agent fake a pass.
+
+    ``run_context`` is the calling code's declaration of who ran the process
+    and which channel brought the policy (:mod:`.run_context`); the decision
+    carries it as ``run_context``. ``None`` means the relying party's own
+    process on a policy file it holds (``offline``, ``consumer_file``). When a
+    hosted service decides under a policy its operator fixed (``hosted``,
+    ``operator_file``), the pins are the operator's, so a ``supported`` verdict
+    becomes ``not_established`` with reason ``trust_root_operator_held``,
+    keeping the adapter's verdict in a ``trust_root`` check. That cap runs
+    after the witness-scope cap and only on a verdict still ``supported``.
     """
     if not isinstance(case, dict) or not isinstance(policy, dict):
         raise CaseError("case and policy must be JSON objects")
     if require_witness_scope not in WITNESS_SCOPES:
         raise CaseError("require_witness_scope must be PEER or EXTERNAL: "
                         + witness_scope_error(require_witness_scope))
+    context = checked(run_context)
     registry = _adapter_registry(adapters)
     case, policy = deepcopy(case), deepcopy(policy)
     control_bytes = _control_bytes(case, policy)
@@ -228,13 +241,39 @@ def adjudicate(
             not isinstance(result.get("checks"), list) or
             result.get("vantage", "independent") not in VANTAGES or
             result.get("witness_scope", PEER) not in WITNESS_SCOPES or
-            not isinstance(result.get("unwitnessed_scope_claims", []), list)):
+            not isinstance(result.get("unwitnessed_scope_claims", []), list) or
+            "run_context" in result):
         raise CaseError("adapter returned an invalid decision envelope")
     result["policy_sha256"] = policy_sha256
     result["reference"] = {"verifier": dict(verifier_reference(REFERENCE_VERIFIER_ID))}
     if require_witness_scope == EXTERNAL:
         _require_external(result)
+    _hold_operator_trust_root(result, context)
+    return stamp_run_context(result, context)
+
+
+def stamp_run_context(result: dict, run_context: RunContext) -> dict:
+    """Bind the calling code's declared context into a decision the kernel finished."""
+    result["run_context"] = checked(run_context).member()
     return result
+
+
+def _hold_operator_trust_root(result: dict, context: RunContext) -> None:
+    """Hold a supported verdict as unestablished when a hosted service's operator fixed the policy.
+
+    The policy that holds the pins also holds the claim requirements, so under (hosted,
+    operator_file) the whole policy is the operator's, whichever adapter ran. A ``contradicted``
+    verdict stands: pinning keys cannot help a record pass, and dropping a refusal loses evidence.
+    """
+    if (result["decision"] != "supported"
+            or (context.deployment_mode, context.trust_root_source) != ("hosted", "operator_file")):
+        return
+    result["checks"].append({"id": "trust_root", "status": "unavailable",
+                             "deployment_mode": context.deployment_mode,
+                             "trust_root_source": context.trust_root_source,
+                             "adapter_decision": result["decision"],
+                             "adapter_reason": result["reason"]})
+    result.update(decision="not_established", reason="trust_root_operator_held")
 
 
 def _require_external(result: dict) -> None:
@@ -276,6 +315,8 @@ def render_packet(result: dict) -> str:
         f"Reference verifier: {result['reference']['verifier']['id']}",
         f"Verifier release: {result['reference']['verifier'].get('version', 'not an installed release')}",
         f"Verifier package SHA-256: {result['reference']['verifier']['package_sha256']}",
+        f"Run context: deployment_mode {result['run_context']['deployment_mode']}, "
+        f"trust_root_source {result['run_context']['trust_root_source']}",
         "Scope and evidence:",
         json.dumps(result["scope"], indent=2, sort_keys=True, ensure_ascii=True),
         "Checks:",

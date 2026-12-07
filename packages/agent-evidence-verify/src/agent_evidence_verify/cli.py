@@ -11,6 +11,7 @@ from .common import MAX_ARTIFACT_BYTES, _read_input
 from .core import CaseError, adjudicate, canonical_json, render_packet
 from .dsse import IN_TOTO_PAYLOAD_TYPE, adjudicate_envelope, is_envelope, load_key
 from .json_input import parse_json
+from .run_context import OFFLINE
 
 
 def _load(path: Path) -> object:
@@ -50,7 +51,7 @@ def _decide(args: argparse.Namespace) -> dict:
         if args.envelope_case or args.key:
             raise CaseError("--case and --key apply only to a DSSE envelope input")
         return adjudicate(value, policy, args.artifact_root or args.input.parent,
-                          require_witness_scope=args.require_witness_scope)
+                          require_witness_scope=args.require_witness_scope, run_context=OFFLINE)
     if args.envelope_case is None:
         raise CaseError("a DSSE envelope input needs --case")
     keys = [load_key(_read_input(path, 64 * 1024, "key"), f"key {path.name}")
@@ -58,7 +59,8 @@ def _decide(args: argparse.Namespace) -> dict:
     return adjudicate_envelope(value, _load(args.envelope_case), policy,
                                args.artifact_root or args.envelope_case.parent, keys,
                                payload_type=args.payload_type,
-                               require_witness_scope=args.require_witness_scope)
+                               require_witness_scope=args.require_witness_scope,
+                               run_context=OFFLINE)
 
 
 def run(args: argparse.Namespace, prog: str) -> int:
