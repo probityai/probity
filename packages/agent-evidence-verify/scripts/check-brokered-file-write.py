@@ -9,6 +9,7 @@ No producer runs here: the capture was made by the operator's runtime.
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import time
 import zipfile
@@ -169,6 +170,9 @@ def bind_retained(retained):
 #: were written by probity-verify 0.4.x, so those bytes stay spelled out under the host it used.
 CURRENT_ID = REFERENCE_VERIFIER_ID.encode("ascii")
 PREDECESSOR_ID = b"https://probityai.github.io/probity/verifiers/probity-verify"
+#: The ``run_context`` member (a flat object in compact sorted JSON) that every decision of this
+#: release carries and the retained answers predate.
+RUN_CONTEXT = re.compile(rb',"run_context":\{[^{}]*\}')
 
 
 def replay_mode(retained, output, verifier, mode):
@@ -195,9 +199,10 @@ def replay_mode(retained, output, verifier, mode):
         answer = json.loads(replayed) if code == 0 else None
         # The retained answers were written by probity-verify 0.4.x, which named the verifier by the
         # predecessor identifier alone; the only bytes that differ in this release's answer are that
-        # identifier and the release detail (version, package digest) it now carries beside it.
+        # identifier, the release detail (version, package digest) it now carries beside it, and the
+        # run_context member every decision of this release adds.
         same = (code == recorded["exit"] and
-                without_release_detail(replayed).replace(CURRENT_ID, PREDECESSOR_ID)
+                RUN_CONTEXT.sub(b"", without_release_detail(replayed)).replace(CURRENT_ID, PREDECESSOR_ID)
                 == (root / (label + ".stdout")).read_bytes())
         rows.append({"assertion": completion, "expected": expected, "exit": code,
                      "actual": answer["decision"] if answer else None,

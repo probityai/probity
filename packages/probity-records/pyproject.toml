@@ -15,7 +15,7 @@ dependencies = [
     "cel-expr-python==0.1.3",
     "cryptography>=50,<51",
     "jcs-admit~=0.1.1",
-    "agent-evidence-verify>=0.9.0,<0.15",
+    "agent-evidence-verify>=0.9.0,<0.16",
     "agent-evidence-vectors>=0.38.0,<0.41",
 ]
 keywords = ["ai-agents", "dsse", "in-toto", "approvals", "tool-calls", "audit"]
