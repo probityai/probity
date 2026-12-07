@@ -706,6 +706,22 @@ REVIEWED: dict[str, str] = {
 }
 
 
+#: The digest (``_digest`` of the parsed module, so a docstring edit does not move it) of the witness module a reviewer has read.
+#: A witness that passes by its meaning (``len == len``, a helper that returns a constant) is no shape the static read can
+#: refuse, so any other edit of a reviewed witness is a diff here that a reviewer re-pins. Regenerate it with
+#: ``uv run python -c "import runpy; print(runpy.run_path('scripts/mutate_ai_passport.py')['witness_digest']('.'))"``.
+REVIEWED_WITNESSES: str = "fad3370d60e84a6ba5e32a3bae36bf96ffbe8498f4e643ea794d946346f839b0"
+
+
+def witness_digest(root: Path) -> str | None:
+    """The digest of the witness module under ``root`` as ``REVIEWED_WITNESSES`` pins it, or None when it cannot be read."""
+    try:
+        tree = ast.parse((root / WITNESSES).read_text(encoding="utf-8"))
+    except (OSError, SyntaxError, ValueError, RecursionError, MemoryError):
+        return None
+    return _digest(tree)
+
+
 def entry_digest(entry: dict[str, Any]) -> str:
     """The sha256 of one registry entry as read (every field, keys sorted, ASCII JSON): what ``REVIEWED`` pins. It is
     read from the parsed table, so a TOML respelling of the same values (a literal string, an escape, CRLF) pins the same."""
@@ -906,20 +922,38 @@ def identity_problems(ids: list[tuple[str, str, str, str, str]]) -> list[str]:
 # expression (sys.modules by every road: os.sys, importlib.sys, (sys,)[0]); a store into any dunder attribute
 # (f.__code__ = ..., which changes a function while its def stays byte for byte); eval, exec, compile, __import__,
 # breakpoint; importlib's import_module and module_from_spec, operator's attrgetter and methodcaller, inspect's
-# getmembers, pkgutil's resolve_name, gc's object walks, pickle's find_class, unittest.mock and its patch; an import of
-# builtins, __main__, code, codeop, copyreg, ctypes, gc, importlib.util, marshal, mock, pickle, pkgutil, runpy, shelve or
-# unittest.mock; and a star import. A form of the list in a def that a reviewer has read and pinned by its digest
+# getmembers, pkgutil's resolve_name, gc's object walks, pickle's find_class, unittest.mock and its patch; the resolvers
+# that turn a string into an object or run it as code, by module (_pickle, annotationlib, bdb, cProfile, doctest,
+# importlib.metadata, logging.config, multiprocessing, pdb, profile, pydoc, rlcompleter, string, timeit, trace, unittest,
+# xmlrpc) and by name (string.Formatter's get_field, vformat and format_field, pydoc's resolve through the module alone,
+# logging's dictConfig, unittest's loadTestsFromName, xmlrpc's resolve_dotted_attribute, importlib.metadata's
+# EntryPoint, typing's get_type_hints, inspect's get_annotations, ForwardRef, doctest's run_docstring_examples, the
+# pickle readers ForkingPickler and Unpickler); the annotation store (__annotations__ and __annotate__, whose strings
+# typing and inspect evaluate); an import of builtins, __main__, code, codeop, copyreg, ctypes, gc, importlib.util,
+# marshal, mock, pickle, pkgutil, runpy, shelve or any module above; and a star import. The bare name ``resolve`` is NOT
+# on the list: Path.resolve is read by clock_lint and clock_tripwire (one use at module level, which no digest pins), and
+# pydoc.resolve is closed by refusing the module pydoc and the attribute pydoc. A form of the list in a def that a reviewer has read and pinned by its digest
 # (``DYNAMIC_REVIEWED``) is allowed while the def is unchanged. A way to reach a name that is outside this list (reading
 # process memory, say) is not seen: that is the residual of a static read, and the list grows with each one found.
 
 _ATTRIBUTE_CALLS = frozenset({"getattr", "setattr", "delattr", "hasattr", "__getattribute__", "__getattr__", "__setattr__",
                               "__delattr__"})
 _NAMESPACE_CALLS = frozenset({"globals", "vars", "locals"})
-_NAMESPACE_ATTRS = frozenset({"__dict__", "__globals__", "f_globals", "f_locals", "__builtins__"})
-_REFUSED_NAMES = frozenset({"eval", "exec", "compile", "__import__", "breakpoint", "__builtins__"})
+#: The annotation store: a string kept in it is evaluated by typing.get_type_hints and inspect.get_annotations, so a store
+#: of a computed string into it reaches a name. Refused as an attribute (``f.__annotations__``) and as a name.
+_ANNOTATION_ATTRS = frozenset({"__annotations__", "__annotate__"})
+_NAMESPACE_ATTRS = frozenset({"__dict__", "__globals__", "f_globals", "f_locals", "__builtins__"}) | _ANNOTATION_ATTRS
+_REFUSED_NAMES = frozenset({"eval", "exec", "compile", "__import__", "breakpoint", "__builtins__"}) | _ANNOTATION_ATTRS
+#: Names that resolve a string to an object (or run it) through a module the scan allows or through an object: a Formatter
+#: subclass, a module that imported pydoc, typing, inspect. Refused as a name, as an attribute of any expression and as a
+#: from-imported name.
+_RESOLVER_NAMES = frozenset({"Formatter", "get_field", "vformat", "format_field", "resolve_dotted_attribute", "dictConfig",
+                             "fileConfig", "loadTestsFromName", "loadTestsFromNames", "EntryPoint", "entry_points",
+                             "get_type_hints", "get_annotations", "ForwardRef", "evaluate_forward_ref",
+                             "call_annotate_function", "run_docstring_examples", "ForkingPickler", "Unpickler", "pydoc"})
 _REFUSED_ANYWHERE = frozenset({"import_module", "module_from_spec", "attrgetter", "methodcaller", "getmembers",
                                "getmembers_static", "getattr_static", "resolve_name", "locate", "get_objects",
-                               "get_referrers", "get_referents", "find_class", "__import__", "patch", "monkeypatch"})
+                               "get_referrers", "get_referents", "find_class", "__import__", "patch", "monkeypatch"}) | _RESOLVER_NAMES
 #: The import table of the interpreter (``sys.modules``) and the ``sys`` module itself, reached from any expression: the
 #: object before the dot is often a module that imported sys (``os.sys``, ``importlib.sys``) or sys in another shape
 #: (``(sys,)[0]``), so the attribute name is what the scan refuses.
@@ -929,8 +963,16 @@ _UNREADABLE = (_NAMESPACE_ATTRS | _NAMESPACE_CALLS | _ATTRIBUTE_CALLS | _REFUSED
                | _REFUSED_ATTRS)
 #: The calls that store or delete an attribute by name: a constant dunder name is a store into the object's machinery.
 _STORE_CALLS = frozenset({"setattr", "delattr", "__setattr__", "__delattr__"})
+#: Modules that resolve a dotted or computed string to an object, or run a string as code: the pickle readers (a GLOBAL
+#: opcode names a module and an attribute in bytes), string.Formatter, pydoc, logging.config (the factory named by ``()``),
+#: unittest (a loader calls what it resolves, and every unittest.X, mock included, by prefix), xmlrpc.server, the entry
+#: points of importlib.metadata, annotationlib (3.14), and doctest, timeit, cProfile, profile, trace, pdb and bdb (each runs a
+#: string), rlcompleter (getattr by a typed name). Refused by the text, so a module this interpreter lacks is refused too.
+_RESOLVER_MODULES = frozenset({"_pickle", "annotationlib", "bdb", "cProfile", "doctest", "importlib.metadata", "logging.config",
+                               "multiprocessing", "pdb", "profile", "pydoc", "rlcompleter", "string", "timeit", "trace",
+                               "unittest", "xmlrpc"})
 _REFUSED_MODULES = frozenset({"__main__", "builtins", "code", "codeop", "copyreg", "ctypes", "gc", "importlib.util", "marshal",
-                              "mock", "pickle", "pkgutil", "runpy", "shelve", "unittest.mock"})
+                              "mock", "pickle", "pkgutil", "runpy", "shelve"}) | _RESOLVER_MODULES
 #: The defs that use a form of the list above, each read by a reviewer and pinned by its digest: none of them can reach a
 #: registered helper or rebind a premise. A change of one of these defs refuses the run until it is read again.
 #: canonical_identity reads the fields of its own frozen dataclass by name; clock_tripwire swaps the clock readers of the
@@ -1173,7 +1215,8 @@ def _callers(modules: dict[str, ast.Module], helper: str) -> list[str]:
 def callers(root: Path, helper: str) -> list[str]:
     """Every place under ``SOURCES`` that names ``helper``, as ``module:qualname`` (``<module>`` outside any def): a name
     that is read, an attribute of that name, an import of it (and then each read of the name it is imported as), and a
-    string that is that name (``getattr``, ``__all__``). A new caller anywhere is a new element. A name reached in any
+    string that names it (``getattr``, ``__all__``, ``'pkg.mod.helper'``) and a class-pattern keyword. A new caller anywhere
+    is a new element. A name reached in any
     other way is a computed-name site, which ``check_registry`` refuses."""
     scan = _Scan(root)
     modules = scan.sources()
@@ -1182,11 +1225,22 @@ def callers(root: Path, helper: str) -> list[str]:
     return _callers(modules, helper)
 
 
+def _names_helper(text: str, helper: str) -> bool:
+    """Whether the whole string ``text`` names ``helper``: the bare name, or a dotted or colon path that ends in it
+    (``pkg.mod.helper``, ``pkg.mod:helper``), the shape every resolver takes. Prose that mentions the helper among other
+    words is no reference."""
+    return re.fullmatch(rf"(?:{_IDENT}[.:])*{re.escape(helper)}", text) is not None
+
+
 def _references(node: ast.AST, module: str, helper: str, aliases: set[str], names: list[str]) -> set[str]:
+    """Every def (``<module>`` outside any) under ``node`` that reads ``helper``: a name, an attribute, an import, a string
+    that names it (``_names_helper``) and a class-pattern keyword (``case object(helper=h)``, whose ``kwd_attrs`` hold the
+    plain string and no Constant node)."""
     found: set[str] = set()
     for child in ast.iter_child_nodes(node):
         if ((isinstance(child, ast.Name) and child.id in aliases) or (isinstance(child, ast.Attribute) and child.attr == helper)
-                or (isinstance(child, ast.Constant) and child.value == helper)
+                or (isinstance(child, ast.Constant) and isinstance(child.value, str) and _names_helper(child.value, helper))
+                or (isinstance(child, ast.MatchClass) and helper in child.kwd_attrs)
                 or (isinstance(child, ast.ImportFrom) and any(a.name == helper for a in child.names))):  # fmt: skip
             found.add(f"{module}:{'.'.join(names) or '<module>'}")
         found |= _references(child, module, helper, aliases, [*names, child.name] if isinstance(child, _DEFS) else names)
@@ -1295,14 +1349,173 @@ def _own(body: list[ast.stmt]) -> list[ast.AST]:
     return found
 
 
-def _reached(body: list[ast.stmt]) -> list[ast.stmt]:
-    """The statements of ``body`` that run whenever the body runs to its end: its own, and those of every ``for`` and
-    ``with`` in it (never one behind an ``if``, ``while``, ``try`` or ``match``)."""
+#: The bound of a static read of an integer: every operand and result within 2**64 in absolute value, and a shift or power
+#: exponent in 0..64, so no read allocates more than a few kilobytes and ``10 ** 10 ** 10`` is simply not read.
+_FOLD_BOUND = 1 << 64
+
+
+def _fold(node: ast.expr) -> int | None:
+    """The value of an integer constant expression read without running it (int and bool constants, unary minus, ``+ - *
+    << **``), or None when it cannot be read."""
+    if isinstance(node, ast.Constant) and type(node.value) in (int, bool):
+        value: int | None = int(node.value)
+    elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.USub):
+        inner = _fold(node.operand)
+        value = None if inner is None else -inner
+    elif isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub, ast.Mult, ast.LShift, ast.Pow)):
+        left, right = _fold(node.left), _fold(node.right)
+        if left is None or right is None or (isinstance(node.op, (ast.LShift, ast.Pow)) and not 0 <= right <= 64):
+            return None
+        value = (left + right if isinstance(node.op, ast.Add) else left - right if isinstance(node.op, ast.Sub)
+                 else left * right if isinstance(node.op, ast.Mult) else left << right if isinstance(node.op, ast.LShift)
+                 else left ** right)
+    else:
+        return None
+    return value if value is not None and abs(value) <= _FOLD_BOUND else None
+
+
+def _literal_size(node: ast.expr) -> str | None:
+    """``nonempty`` or ``empty`` for a display (a list or tuple with no starred element) or a str or bytes constant, else None."""
+    if isinstance(node, (ast.Tuple, ast.List)):
+        return None if any(isinstance(e, ast.Starred) for e in node.elts) else "nonempty" if node.elts else "empty"
+    if isinstance(node, ast.Constant) and isinstance(node.value, (str, bytes)):
+        return "nonempty" if node.value else "empty"
+    return None
+
+
+@dataclass(frozen=True)
+class _Facts:
+    """What a static read of one witness may lean on: the witness module's top level, and the names the witness binds."""
+
+    literals: dict[str, ast.expr]  # top-level names bound once to a display or a str or bytes constant
+    top: frozenset[str]  # every top-level name
+    defs: frozenset[str]  # the defs of the witness module
+    froms: frozenset[str]  # the names from-imported on WITNESS_FROM
+    modules: frozenset[str]  # the standard-library modules imported
+    bound: frozenset[str]  # every name bound anywhere inside this witness (a parameter, target, def, import, except name)
+    nested: frozenset[str]  # the defs nested in this witness whose name is bound exactly once in it
+
+    def builtin(self, name: str) -> bool:
+        """Whether ``name`` is the builtin: nothing at the top level or in the witness binds it (``def range(n): return ()``
+        would make every read of ``range`` false)."""
+        return name not in self.top and name not in self.bound
+
+
+def _facts(tree: ast.Module, fn: ast.FunctionDef | None = None) -> _Facts:
+    literals: dict[str, ast.expr] = {}
+    top: set[str] = set()
+    defs: set[str] = set()
+    froms: set[str] = set()
+    modules: set[str] = set()
+    for statement in tree.body:
+        if isinstance(statement, ast.FunctionDef):
+            defs.add(statement.name)
+            top.add(statement.name)
+        elif isinstance(statement, ast.Import):
+            for alias in statement.names:
+                modules.add(alias.asname or alias.name)
+                top.add(alias.asname or alias.name.split(".")[0])
+        elif isinstance(statement, ast.ImportFrom):
+            for alias in statement.names:
+                top.add(alias.asname or alias.name)
+                if statement.level == 0 and not alias.asname and f"{statement.module}.{alias.name}" in WITNESS_FROM:
+                    froms.add(alias.name)
+        elif isinstance(statement, (ast.Assign, ast.AnnAssign)):
+            targets = statement.targets if isinstance(statement, ast.Assign) else [statement.target]
+            names = [target.id for target in targets if isinstance(target, ast.Name)]
+            for name in names:
+                if name in top or len(targets) != 1 or statement.value is None or _literal_size(statement.value) is None:
+                    literals.pop(name, None)
+                elif name not in top:
+                    literals[name] = statement.value
+                top.add(name)
+    counts: dict[str, int] = {}
+    nested_defs: list[str] = []
+    for node in ast.walk(fn) if fn is not None else ():
+        names = []
+        if isinstance(node, ast.Name) and not isinstance(node.ctx, ast.Load):
+            names = [node.id]
+        elif isinstance(node, ast.arg):
+            names = [node.arg]
+        elif isinstance(node, _DEFS) and node is not fn:
+            names = [node.name]
+            nested_defs.append(node.name)
+        elif isinstance(node, (ast.ExceptHandler, ast.MatchAs, ast.MatchStar)) and node.name:
+            names = [node.name]
+        elif isinstance(node, (ast.Import, ast.ImportFrom)):
+            names = [alias.asname or alias.name.split(".")[0] for alias in node.names]
+        for name in names:
+            counts[name] = counts.get(name, 0) + 1
+    return _Facts(literals, frozenset(top), frozenset(defs), frozenset(froms), frozenset(modules), frozenset(counts),
+                  frozenset(name for name in nested_defs if counts[name] == 1))
+
+
+def _size(node: ast.expr, facts: _Facts) -> str | None:
+    """``nonempty`` when iterating ``node`` yields at least once or raises, ``empty`` when it yields never, else None (the
+    read is one-way: whatever it cannot read is neither). Read by rule: (a) a list or tuple display, (b) a str or bytes
+    constant, (c) a top-level name bound once to one of those, (d) range of folded integer constants, (e) itertools.product
+    of iterables read the same way."""
+    literal = _literal_size(node)
+    if literal is not None:
+        return literal
+    if isinstance(node, ast.Name):
+        value = facts.literals.get(node.id)
+        return None if value is None or node.id in facts.bound else _literal_size(value)
+    if not isinstance(node, ast.Call):
+        return None
+    if isinstance(node.func, ast.Name) and node.func.id == "range" and facts.builtin("range"):
+        bounds = [_fold(arg) for arg in node.args]
+        if node.keywords or not 1 <= len(bounds) <= 3 or None in bounds or (len(bounds) == 3 and bounds[2] == 0):
+            return None
+        return "nonempty" if range(*bounds) else "empty"  # type: ignore[arg-type]
+    if (isinstance(node.func, ast.Attribute) and isinstance(node.func.value, ast.Name) and node.func.value.id == "itertools"
+            and node.func.attr == "product" and "itertools" in facts.modules and "itertools" not in facts.bound):
+        if any(keyword.arg != "repeat" for keyword in node.keywords):
+            return None
+        sizes = [_size(arg, facts) for arg in node.args]
+        if all(size == "nonempty" for size in sizes):
+            return "nonempty"  # a negative or non-int repeat raises, which is red
+        repeat = [keyword.value for keyword in node.keywords]
+        if "empty" in sizes and (not repeat or (_fold(repeat[0]) or 0) >= 1):
+            return "empty"
+    return None
+
+
+def _descends(statement: ast.stmt, facts: _Facts) -> bool:
+    """Whether the body of ``statement`` runs whenever the statement does: a ``for`` (never an async one, never its ``else``)
+    over something statically non-empty. A ``with`` may swallow the failure, and an ``if``, ``try`` or ``match`` may skip."""
+    if isinstance(statement, ast.For):
+        return _size(statement.iter, facts) == "nonempty"
+    return False
+
+
+def _leaves(statement: ast.stmt) -> bool:
+    """Whether a ``continue`` or ``break`` of the loop whose body holds ``statement`` is inside it, at any depth outside a
+    nested def, class or lambda and outside the body of a nested loop (its ``else`` belongs to this loop)."""
+    stack: list[ast.AST] = [statement]
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.Continue, ast.Break)):
+            return True
+        if isinstance(node, (*_DEFS, ast.Lambda)):
+            continue
+        if isinstance(node, (ast.For, ast.AsyncFor, ast.While)):
+            stack.extend(node.orelse)
+            continue
+        stack.extend(ast.iter_child_nodes(node))
+    return False
+
+
+def _reached(body: list[ast.stmt], facts: _Facts) -> list[ast.stmt]:
+    """The statements of ``body`` that run whenever the body runs to its end: its own, those of every ``for`` over something
+    statically non-empty in it, and none after a statement that holds a ``continue`` or ``break`` of its own loop."""
     found: list[ast.stmt] = []
     for statement in body:
         found.append(statement)
-        if isinstance(statement, (ast.For, ast.AsyncFor, ast.With, ast.AsyncWith)):
-            found += _reached(statement.body)
+        if _descends(statement, facts):
+            found += _reached(statement.body, facts)  # type: ignore[attr-defined]
+        if _leaves(statement):
+            break
     return found
 
 
@@ -1317,17 +1530,79 @@ def _catches_a_failure(kind: ast.expr | None) -> bool:
     return name is None or name in ("AssertionError", "Exception", "BaseException")
 
 
-def _decides(test: ast.expr) -> bool:
-    """Whether an assert of ``test`` checks anything: it reads a name, an attribute or a call (a test of constants alone
-    decides nothing), or it is the constant False, a failure on purpose."""
-    return (isinstance(test, ast.Constant) and test.value is False) or any(
-        isinstance(node, (ast.Name, ast.Attribute, ast.Call)) for node in ast.walk(test))
+#: Calls whose value is never false: an object, a non-empty string or a tuple of five.
+_ALWAYS_TRUE_CALLS = frozenset({"AssertionError", "ValueError", "chr", "hex", "object", "repr", "type", "urlsplit"})
+#: The entries of WITNESS_VALUE_ATTRS that are methods: read without a call, a method is an object and always true.
+_METHOD_ATTRS = frozenset({"encode", "join", "partition", "fullmatch", "startswith"})
 
 
-def _witness_live(fn: ast.FunctionDef) -> str | None:
+def _falsy(node: ast.expr) -> bool:
+    """Whether ``node`` is false by its shape: a falsy constant or an empty display."""
+    if isinstance(node, ast.Constant):
+        return not node.value
+    return isinstance(node, (ast.Tuple, ast.List, ast.Set)) and not node.elts or isinstance(node, ast.Dict) and not node.keys
+
+
+def _vacuous(node: ast.AST, facts: _Facts) -> bool:
+    """Whether ``node`` is a comprehension that never yields: it iterates something statically empty, or has an ``if`` that is
+    false by its shape."""
+    return isinstance(node, ast.comprehension) and (_size(node.iter, facts) == "empty" or any(_falsy(test) for test in node.ifs))
+
+
+def _chain_calls(node: ast.expr) -> bool:
+    """Whether the chain of ``.value`` under an attribute or subscript reaches a call, whose result the test then reads."""
+    while isinstance(node, (ast.Attribute, ast.Subscript)):
+        node = node.value
+    return isinstance(node, ast.Call)
+
+
+def _callee_decides(name: str, facts: _Facts) -> bool:
+    """Whether a call of the plain name ``name`` can be false: a def of the witness module or one nested once in the witness,
+    a name from-imported on the table, or a builtin on the table that no binding shadows (a local bound by assignment, as in
+    ``f = repr``, is read as nothing)."""
+    if name in facts.nested:
+        return True
+    if name in facts.bound:
+        return False
+    if name in facts.defs:
+        return True
+    if name in facts.froms:
+        return name not in _ALWAYS_TRUE_CALLS
+    return name in WITNESS_BUILTINS and name not in _ALWAYS_TRUE_CALLS and facts.builtin(name)
+
+
+def _shape_decides(test: ast.expr, facts: _Facts) -> bool:
+    if isinstance(test, ast.Constant):
+        return test.value is False
+    if isinstance(test, ast.Compare):
+        return any(isinstance(node, (ast.Name, ast.Attribute, ast.Call)) for node in ast.walk(test))
+    if isinstance(test, ast.Call):
+        if isinstance(test.func, ast.Attribute):
+            return True
+        return isinstance(test.func, ast.Name) and _callee_decides(test.func.id, facts)
+    if isinstance(test, ast.UnaryOp) and isinstance(test.op, ast.Not):
+        return not isinstance(test.operand, ast.Constant) and _shape_decides(test.operand, facts)
+    if isinstance(test, (ast.Attribute, ast.Subscript)):
+        return _chain_calls(test) and not (isinstance(test, ast.Attribute) and test.attr in _METHOD_ATTRS)
+    if isinstance(test, ast.BoolOp):
+        return all(_shape_decides(value, facts) for value in test.values)
+    return False
+
+
+def _decides(test: ast.expr, facts: _Facts) -> bool:
+    """Whether an assert of ``test`` checks anything. An allow-list of shapes: the constant False (a failure on purpose); a
+    comparison that reads a name, attribute or call; a call of an attribute, of a def, of an imported name or of a builtin
+    that can be false; an attribute or subscript of a call's result that is no method; ``not`` of any of these (never of a
+    constant); and ``and``/``or`` of them. A bare name, a display, a generator, an f-string, a constant other than False,
+    a sum or a lambda decides nothing. Whatever its shape, a test with a comprehension that never yields decides nothing."""
+    return not any(_vacuous(node, facts) for node in ast.walk(test)) and _shape_decides(test, facts)
+
+
+def _witness_live(fn: ast.FunctionDef, tree: ast.Module) -> str | None:
     """Why the witness ``fn`` can pass without checking anything, or None. It takes no argument; it has an assert that
-    decides something, or a raise, that it reaches whenever it runs to its end; it does not return; and nothing in it
-    catches a failed assert. (A decorator, a yield, an await and a ``with`` are outside the witness grammar.)"""
+    decides something, or a raise, that it reaches whenever it runs to its end (``_reached``, ``_decides``); it does not
+    return; and nothing in it catches a failed assert. (A decorator, a yield, an await and a ``with`` are outside the
+    witness grammar.) ``tree`` is the witness module: the names a static read of ``fn`` leans on."""
     a = fn.args
     if a.posonlyargs or a.args or a.vararg or a.kwonlyargs or a.kwarg:
         return "takes an argument"
@@ -1336,7 +1611,8 @@ def _witness_live(fn: ast.FunctionDef) -> str | None:
         return "returns"
     if any(isinstance(node, ast.ExceptHandler) and _catches_a_failure(node.type) for node in own):
         return "catches a failed assert"
-    if not any(isinstance(s, ast.Raise) or (isinstance(s, ast.Assert) and _decides(s.test)) for s in _reached(fn.body)):
+    facts = _facts(tree, fn)
+    if not any(isinstance(s, ast.Raise) or (isinstance(s, ast.Assert) and _decides(s.test, facts)) for s in _reached(fn.body, facts)):
         return "asserts nothing that it always reaches"
     return None
 
@@ -1378,7 +1654,6 @@ WITNESS_MODULES: dict[str, dict[str, str]] = {
     "itertools": {"product": "w182 and w193 enumerate every short URL"},
     "json": {"dumps": "w148 writes an answer body"},
     "re": {"compile": "w187 compiles a pattern", "ASCII": "w187", "IGNORECASE": "w187"},
-    "sys": {"maxunicode": "w187 walks every code point"},
 }
 #: ``from X import Y`` of the standard library (never ``as``), each with what needs it.
 WITNESS_FROM: dict[str, str] = {
@@ -1545,7 +1820,7 @@ def _witness_defs(root: Path, names: list[str]) -> tuple[dict[str, int], str | N
     for name in names:
         if name not in defs:
             return {}, f"witness {name!r} is no function of {WITNESSES}"
-        why = _witness_live(defs[name])
+        why = _witness_live(defs[name], tree)
         if why is not None:
             return {}, f"witness {name!r} {why}"
         lines[name] = defs[name].lineno
@@ -1597,6 +1872,8 @@ def check_registry(root: Path, ids: list[tuple[str, str, str, str, str]]) -> Che
             checked.refuse(f"an entry differs from its reviewed content: {_key(entry)}")
     if not entries:
         return checked
+    if witness_digest(root) != REVIEWED_WITNESSES:
+        checked.refuse("the witness module differs from its reviewed text")
     _, why = _witness_defs(root, sorted({e["witness"] for e in entries}))
     if why is not None:
         checked.refuse(why)
@@ -1710,6 +1987,8 @@ def run_witnesses(root: Path, src: str, names: list[str], label: str) -> list[st
     launcher printed its ok line with this run's nonce and then its own last line, and ended with status 0."""
     if not names:
         return []
+    if witness_digest(root) != REVIEWED_WITNESSES:
+        return [f"WITNESS red {name}: the witness module of this copy differs from its reviewed text in {label}" for name in names]
     lines, why = _witness_defs(root, names)
     if why is not None:
         return [f"WITNESS red {name}: {why} in {label}" for name in names]
