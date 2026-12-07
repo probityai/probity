@@ -62,7 +62,7 @@ def _fixed_policy() -> tuple[dict, dict]:
 
 @pytest.mark.parametrize("mode,source", [
     ("Hosted", "request"), ("HOSTED", "request"), ("self_host", "request"),
-    ("self-host​", "request"), ("ｈｏｓｔｅｄ", "request"),
+    ("self-host\u200b", "request"), ("\uff48\uff4f\uff53\uff54\uff45\uff44", "request"),
     ("offLine", "consumer_file"), ("hosted", "Request"), ("hosted", "operator-file"),
     ("hosted", "OPERATOR_FILE"), ("self-host", "consumer-file"),
 ])
@@ -197,19 +197,41 @@ def test_every_shipped_example_moves_only_where_the_trust_root_is_the_operators(
     assert seen == {"supported", "contradicted", "not_established"}
 
 
-def test_a_record_cannot_name_its_own_mode_or_source():
-    case, policy = _complete()
-    declared = {"deployment_mode": "offline", "trust_root_source": "consumer_file"}
-    case.update(run_context=declared, deployment_mode="self-host", trust_root_source="consumer_file")
-    policy.update(run_context=declared, deployment_mode="offline", trust_root_source="consumer_file")
-    policy["assessments"][case["case_id"]].update(run_context=declared, deployment_mode="self-host")
-    offline = adjudicate(case, policy, SOURCE)
-    assert offline["run_context"] == OFFLINE.member()
-    held = adjudicate(case, policy, SOURCE, run_context=RUNS["hosted-operator"])
-    assert held["run_context"] == RUNS["hosted-operator"].member()
-    assert (held["decision"], held["reason"]) == ("not_established", "trust_root_operator_held")
-    for name, run in RUNS.items():
-        assert adjudicate(case, policy, SOURCE, run_context=run)["run_context"] == run.member(), name
+def test_a_record_cannot_name_its_own_mode_or_source(tmp_path):
+    """A member that names a mode is the ordinary unknown member it is, wherever it sits.
+
+    An adapter that refuses unknown members refuses it under every run alike; one that ignores them
+    decides under the caller's context, and the operator-held cap still applies.
+    """
+    declared = {"run_context": {"deployment_mode": "offline", "trust_root_source": "consumer_file"},
+                "deployment_mode": "self-host", "trust_root_source": "consumer_file"}
+    honest = {"case": _complete()[0], "policy": _complete()[1]}
+    placements = {}
+    for name in ("case", "policy", "assessment"):
+        case, policy = _complete()
+        target = {"case": case, "policy": policy,
+                  "assessment": policy["assessments"][case["case_id"]]}[name]
+        target.update(declared)
+        placements[name] = (case, policy)
+    outcomes = set()
+    for name, (case, policy) in placements.items():
+        runs = {}
+        for label, run in RUNS.items():
+            try:
+                runs[label] = adjudicate(case, policy, SOURCE, run_context=run)
+            except CaseError as error:
+                runs[label] = f"refused: {error}"
+        if all(isinstance(value, str) for value in runs.values()):
+            assert len(set(runs.values())) == 1, name
+            outcomes.add("refused")
+            continue
+        outcomes.add("decided")
+        for label, run in RUNS.items():
+            assert runs[label]["run_context"] == run.member(), (name, label)
+        assert runs["hosted-operator"]["reason"] == "trust_root_operator_held", name
+        plain = adjudicate(honest["case"], honest["policy"], SOURCE, run_context=RUNS["self-host"])
+        assert runs["self-host"]["decision"] == plain["decision"], name
+    assert outcomes, "no placement ran"
     request = build_request("case-complete.json", "policy-complete.json")
     for member, value in (("run_context", declared), ("deployment_mode", "offline"),
                           ("trust_root_source", "operator_file")):

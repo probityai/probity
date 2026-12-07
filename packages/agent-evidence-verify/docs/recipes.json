@@ -358,8 +358,8 @@
     },
     {
       "path": "src/agent_evidence_verify/core.py",
-      "bytes": 15449,
-      "sha256": "0c24b6851fa38794f29d300395cf93aafecd5178d05491879f90a4a00842c10f"
+      "bytes": 15452,
+      "sha256": "21de1a8935a7bbc3ce728d0f7253130564db368cb56e76ac45f76b31b66c8579"
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
