@@ -117,6 +117,11 @@
       "sha256": "e7a0a091a4f61d942a6397dfa8e2ed6730931b6254475084460c32e54bec0897"
     },
     {
+      "path": "src/agent_evidence_verify/adapters/agent_credential.py",
+      "bytes": 12452,
+      "sha256": "f7e628a3de37f29f062f312620d837f7738eeca43f19336a724eea8f6f95e075"
+    },
+    {
       "path": "src/agent_evidence_verify/adapters/agent_identity_statement.py",
       "bytes": 26474,
       "sha256": "ca2e33465ae9fede80a0744ca24fff38767acee4cb9225fa40eb1ad69de84bad"
@@ -358,8 +363,8 @@
     },
     {
       "path": "src/agent_evidence_verify/core.py",
-      "bytes": 15452,
-      "sha256": "21de1a8935a7bbc3ce728d0f7253130564db368cb56e76ac45f76b31b66c8579"
+      "bytes": 15530,
+      "sha256": "9c3ee5f8cb90048b98ccc3024e8b311450dea54c893817e0b40280200c2770e0"
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
@@ -440,6 +445,16 @@
       "path": "src/agent_evidence_verify/run_context.py",
       "bytes": 4018,
       "sha256": "3b90bdde4d0613b861525391d7d01149b32da092e782cdb83e92a81e94a4865e"
+    },
+    {
+      "path": "src/agent_evidence_verify/sd_jwt.py",
+      "bytes": 16605,
+      "sha256": "b93af708db960ded43defa3405f5b767993c181dfa11d3d59fd7884a0432f9cd"
+    },
+    {
+      "path": "src/agent_evidence_verify/status_list.py",
+      "bytes": 6548,
+      "sha256": "4a76f0cac3db574e122a0cdd559384aaabc09f1fe2e81fa5d9637e9cf6020861"
     },
     {
       "path": "src/agent_evidence_verify/strictb64.py",
@@ -2910,6 +2925,47 @@
           "path": "examples/delegation-chain-binding/events.json",
           "bytes": 2965,
           "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ]
+    },
+    {
+      "task": "Check that an agent credential presented to you was issued by the issuer you pinned, is bound to your request and is not revoked",
+      "claim_type": "agent_credential/v1",
+      "case": "examples/agent-credential/case.json",
+      "policy": "examples/agent-credential/policy.json",
+      "documentation": "docs/agent-credential.md",
+      "expected_decision": "supported",
+      "scope": "Synthetic SD-JWT VC, Key Binding JWT and Token Status List from fixed-seed keys; pinned issuer keys and verifier request; identity only, no authority; no live fetch.",
+      "case_id": "agent-credential-in-force",
+      "expected_reason": "credential_in_force",
+      "exit_code": 0,
+      "argv": [
+        "agent-evidence-verify",
+        "examples/agent-credential/case.json",
+        "--policy",
+        "examples/agent-credential/policy.json",
+        "--json"
+      ],
+      "bindings": [
+        {
+          "path": "examples/agent-credential/case.json",
+          "bytes": 438,
+          "sha256": "92b04cee413e62957e04eeb9e6301d9daffefef7061d096eda49062bbf1c9f2b"
+        },
+        {
+          "path": "examples/agent-credential/policy.json",
+          "bytes": 736,
+          "sha256": "e019b7556629e54b99c2e8c6bb127767366f05c848233f11942ef618fe67e8c6"
+        },
+        {
+          "path": "examples/agent-credential/presentation.txt",
+          "bytes": 1347,
+          "sha256": "747b47bb817a6ae3e145657d44cd2d03b40c755fae534e0e4b8508ff70bb43b9"
+        },
+        {
+          "path": "examples/agent-credential/status-list.txt",
+          "bytes": 305,
+          "sha256": "f0d65d5f066eb9fc2a5efa5413b56c860a8f9a35f2c70b9b959b80d67a79a088"
         }
       ]
     }
