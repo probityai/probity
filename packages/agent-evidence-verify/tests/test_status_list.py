@@ -251,3 +251,70 @@ def test_a_list_the_pinned_issuer_did_not_sign_for_this_uri_reads_cannot_tell_wh
     for member in ("ttl", "exp", "nbf"):
         assert _judge(world, world.status_token(over={member: None})) == ("refused", "status_list_malformed"), member
     assert _judge(world, world.status_token(over={"nbf": GEN.T - 0.5})) == ("refused", "status_list_malformed")
+
+
+def _sized_list(world: Any, lst: str, length: int, extra: int = 0) -> str:
+    """A list for GEN.URI signed by the pinned key, bits 1, padded by one filler claim to exactly ``length``
+    characters (a header member when the base64url length needs it), then ``extra`` filler characters more."""
+    signature = len(GEN.b64(world.issuer.sign(b"length")))
+    for pad in range(3):
+        header = {"alg": world.issuer.alg, "typ": "statuslist+jwt", **({"pad": "h" * pad} if pad else {})}
+        room = length - len(GEN.b64(GEN.compact(header))) - 2 - signature
+        if room % 4 == 1:
+            continue  # no byte count has a base64url text of this length
+        size = 3 * (room // 4) + {0: 0, 2: 1, 3: 2}[room % 4]
+        claims: dict[str, Any] = {"sub": GEN.URI, "iat": GEN.T - 60, "ttl": 3600,
+                                  "status_list": {"bits": 1, "lst": lst}, "filler": ""}
+        claims["filler"] = "f" * (size - len(GEN.compact(claims)) + extra)
+        return GEN.jws(header, claims, world.issuer)
+    raise AssertionError("no header pad reaches the length")
+
+
+def test_a_list_token_at_the_16_mib_bound_is_read_and_one_byte_more_reads_cannot_tell_before_any_parse(
+        tmp_path: Path, monkeypatch: Any) -> None:
+    import hashlib
+
+    from agent_evidence_verify import CaseError, common, sd_jwt, status_list
+    from agent_evidence_verify.core import adjudicate
+    world = GEN.World()
+    bound = 1 << 24
+    # (a) An incompressible list (fixed-seed bytes, the referenced slot's byte zeroed) padded to exactly the bound.
+    raw = bytearray(hashlib.shake_256(b"agent credential status list token bound").digest(1 << 23))
+    raw[GEN.IDX // 8] = 0
+    lst = GEN.b64(zlib.compress(bytes(raw), 9))
+    at_bound = _sized_list(world, lst, bound)
+    assert len(at_bound) == bound
+    assert _judge(world, at_bound) == ("valid", "status_valid")
+    body = at_bound.split(".")[1]
+    assert len(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4))) > sd_jwt.MAX_PRESENTATION_BYTES
+    # (b) The same list signed again with one filler character more is over the bound and never parsed.
+    one_over = _sized_list(world, lst, bound, extra=1)
+    assert len(one_over) > bound and one_over.split(".")[0] == at_bound.split(".")[0]
+
+    def never(*args: Any, **kwargs: Any) -> Any:
+        raise AssertionError("a token over the bound reached the JWS parser")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(status_list, "parse_jws", never)
+        assert _judge(world, one_over) == ("cannot_tell", "status_list_unreadable")
+    # (c) The token bound and the decompressed bound both equal the package's artifact bound.
+    assert status_list.MAX_TOKEN_BYTES == 1 << 24 == common.MAX_ARTIFACT_BYTES
+    assert status_list.MAX_LIST_BYTES == 1 << 24
+    # (d) The presentation keeps its own bound.
+    try:
+        sd_jwt.parse("a" * (sd_jwt.MAX_PRESENTATION_BYTES + 1))
+    except sd_jwt.SdJwtError as exc:
+        assert exc.code == "serialization_malformed"
+    else:
+        raise AssertionError("a presentation over its bound was parsed")
+    # (e) Through the reader the artifact binding decides first: a pinned length over the bound is no verdict.
+    directory = tmp_path / "over"
+    case, policy = GEN.write_case(directory, "agent-credential", world.presentation(), world.status_token(),
+                                  world.assessment())
+    case["artifacts"]["status_list"]["length"] = common.MAX_ARTIFACT_BYTES + 1
+    try:
+        adjudicate(case, policy, directory)
+    except CaseError as exc:
+        assert "status_list.length" in str(exc), str(exc)
+    else:
+        raise AssertionError("a status list pinned over the artifact bound reached a verdict")

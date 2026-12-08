@@ -7,10 +7,12 @@ The modules under test are imported inside each test, so on a tree without them 
 from __future__ import annotations
 
 import ast
+import hashlib
 import importlib.util
 import itertools
 import json
 import runpy
+import subprocess
 import sys
 from pathlib import Path
 from types import ModuleType
@@ -496,6 +498,9 @@ def test_the_accepted_type_matches_vct_or_one_aka_vcts_member_byte_for_byte_and_
     for vct in (5, [GEN.VCT], None, {"vct": GEN.VCT}, True):
         assert judged(with_claims(vct=vct)) == ("contradicted", "vct_mismatch", _MISSING), vct
     assert judged(_issue(world, {"vct": None})) == ("contradicted", "vct_mismatch", _MISSING)
+    # Nor does aka_vcts carry a vct that is not a non-empty string: the accepted type in aka_vcts does not save it.
+    for vct in (5, "", None, [GEN.VCT], True):
+        assert judged(with_claims(vct=vct, aka_vcts=[GEN.VCT]))[:2] == ("contradicted", "vct_mismatch"), vct
     # Nor is holder text no check authenticated: before the issuer signature and the disclosures pass, no type.
     payload, disclosures = world.standard()
     unchecked = {
@@ -598,3 +603,247 @@ def test_every_check_status_reason_and_sd_jwt_refusal_code_names_a_mutant_in_the
         assert mutant.killer in tests and mutant.killer != this, mutant.name
     killers = {m.killer for m in harness.MUTATIONS}
     assert not set(KILLING_ROWS) - killers, sorted(set(KILLING_ROWS) - killers)
+    # Every stop of the reader, by site: some READER mutation's old text, located where it occurs once in the source,
+    # spans the stop's own line or the header line of the if, elif or except that guards it. Text equality is not
+    # enough: a line that has a twin elsewhere in the reader would cover every twin with one mutant.
+    text = reader.read_text(encoding="utf-8")
+    spans = []
+    for mutant in harness.MUTATIONS:
+        if mutant.source == harness.READER and text.count(mutant.old) == 1:
+            start = text[:text.index(mutant.old)].count("\n") + 1
+            spans.append(range(start, start + mutant.old.rstrip("\n").count("\n") + 1))
+    tree = ast.parse(text)
+    parents = {child: node for node in ast.walk(tree) for child in ast.iter_child_nodes(node)}
+    stops, uncovered = [], []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Raise) and isinstance(node.exc, ast.Call) and isinstance(node.exc.func, ast.Name)
+                and node.exc.func.id == "_Stop"):
+            lines = {node.lineno}
+            guard = parents.get(node)
+            if isinstance(guard, ast.If) and node in guard.body or isinstance(guard, ast.ExceptHandler):
+                lines.add(guard.lineno)
+            stops.append(node.lineno)
+            if not any(line in span for span in spans for line in lines):
+                uncovered.append(f"line {node.lineno}: {text.splitlines()[node.lineno - 1].strip()}")
+    assert stops and not uncovered, uncovered
+
+
+HELD = ("witness_scope", "trust_root")
+
+
+def _held(result: dict[str, Any]) -> list[dict[str, Any]]:
+    """The checks a kernel cap appended when it held a supported verdict as not_established."""
+    return [check for check in result["checks"] if check.get("id") in HELD]
+
+
+def _paths_named(value: Any, name: str, path: tuple[Any, ...] = ()) -> list[tuple[Any, ...]]:
+    """Every path in ``value`` that ends in a member called ``name``."""
+    found: list[tuple[Any, ...]] = []
+    if isinstance(value, dict):
+        for key, item in value.items():
+            if key == name:
+                found.append((*path, key))
+            found.extend(_paths_named(item, name, (*path, key)))
+    elif isinstance(value, list):
+        for index, item in enumerate(value):
+            found.extend(_paths_named(item, name, (*path, index)))
+    return found
+
+
+LOWERING = "_hold_below_supported"
+
+
+def test_a_verdict_the_kernel_holds_below_supported_reports_no_tier_above_declared_for_any_adapter(tmp_path: Path) -> None:
+    from agent_evidence_verify import CaseError
+    from agent_evidence_verify.core import adjudicate
+    from agent_evidence_verify.run_context import RunContext
+    case = json.loads((EXAMPLE / "case.json").read_text(encoding="utf-8"))
+    policy = json.loads((EXAMPLE / "policy.json").read_text(encoding="utf-8"))
+    hosted = RunContext("hosted", "operator_file")
+    decisions: list[dict[str, Any]] = []
+    # (a) The recipe example under the EXTERNAL witness-scope cap: held, and its tier lowered to declared.
+    held = adjudicate(case, policy, EXAMPLE, require_witness_scope="EXTERNAL")
+    decisions.append(held)
+    assert (held["decision"], held["reason"], held["scope"]["evidence_tier"]) == (
+        "not_established", "witness_scope_below_required", "declared")
+    [check] = _held(held)
+    assert (check["id"], check["adapter_decision"], check["adapter_evidence_tier"]) == (
+        "witness_scope", "supported", "credentialed")
+    # (b) A hosted service under its operator's policy.
+    operator = adjudicate(case, policy, EXAMPLE, run_context=hosted)
+    decisions.append(operator)
+    assert (operator["decision"], operator["reason"], operator["scope"]["evidence_tier"]) == (
+        "not_established", "trust_root_operator_held", "declared")
+    [check] = _held(operator)
+    assert (check["id"], check["adapter_decision"], check["adapter_evidence_tier"]) == (
+        "trust_root", "supported", "credentialed")
+    # (c) Both caps: the witness cap holds first, the operator cap sees a verdict no longer supported.
+    both = adjudicate(case, policy, EXAMPLE, require_witness_scope="EXTERNAL", run_context=hosted)
+    decisions.append(both)
+    assert (both["decision"], both["reason"], both["scope"]["evidence_tier"]) == (
+        "not_established", "witness_scope_below_required", "declared")
+    assert [c["id"] for c in _held(both)] == ["witness_scope"]
+    # (d) The control: no cap, supported and credentialed, nothing held.
+    plain = adjudicate(case, policy, EXAMPLE)
+    decisions.append(plain)
+    assert (plain["decision"], plain["scope"]["evidence_tier"]) == ("supported", "credentialed")
+    assert not _held(plain)
+    # (e) A revoked credential stands as contradicted under every cap, declared, with nothing held.
+    world = GEN.World()
+    directory = tmp_path / "revoked"
+    revoked_case, revoked_policy = GEN.write_case(directory, "agent-credential", world.presentation(),
+                                                  world.status_token({GEN.IDX: 1}), world.assessment())
+    for caps in ({"require_witness_scope": "EXTERNAL"}, {"run_context": hosted},
+                 {"require_witness_scope": "EXTERNAL", "run_context": hosted}):
+        revoked = adjudicate(revoked_case, revoked_policy, directory, **caps)
+        decisions.append(revoked)
+        assert (revoked["decision"], revoked["reason"], revoked["scope"]["evidence_tier"]) == (
+            "contradicted", "status_invalid", "declared"), caps
+        assert not _held(revoked), caps
+    # (f) The command line prints the same held decision.
+    run = subprocess.run([sys.executable, "-m", "agent_evidence_verify.cli", str(EXAMPLE / "case.json"), "--policy",
+                          str(EXAMPLE / "policy.json"), "--require-witness-scope", "EXTERNAL", "--json"],
+                         capture_output=True, timeout=120, check=False)
+    assert run.returncode == 0, run.stderr
+    printed = json.loads(run.stdout)
+    decisions.append(printed)
+    assert (printed["decision"], printed["scope"]["evidence_tier"]) == ("not_established", "declared")
+    # (g) A caller-supplied adapter: the kernel lowers, never raises, and refuses an envelope that breaks the rule.
+    from agent_evidence_verify.common import EVIDENCE_TIERS
+    claim = "fixture_tier/v1"
+    fixture_case = {"case_id": "tier-case"}
+    fixture_policy = {"assessments": {"tier-case": {"claim_type": claim}}}
+
+    def adapter(verdict: str, scope: dict[str, Any]) -> Any:
+        def check(c: Any, p: Any, root: Path) -> dict[str, Any]:
+            return {"schema_version": "probity-decision/v1", "case_id": c["case_id"], "claim_type": claim,
+                    "decision": verdict, "reason": "fixture", "scope": dict(scope), "checks": []}
+        return check
+
+    def judge(verdict: str, scope: dict[str, Any], **caps: Any) -> dict[str, Any]:
+        result = adjudicate(fixture_case, fixture_policy, tmp_path, adapters={claim: adapter(verdict, scope)}, **caps)
+        decisions.append(result)
+        return result
+
+    assert EVIDENCE_TIERS == ("scored", "declared", "verified", "credentialed")
+    lowered = {}
+    for tier in EVIDENCE_TIERS:
+        result = judge("supported", {"evidence_tier": tier}, require_witness_scope="EXTERNAL")
+        lowered[tier] = (result["decision"], result["scope"]["evidence_tier"])
+        [check] = _held(result)
+        assert check.get("adapter_evidence_tier") == (tier if tier in ("verified", "credentialed") else None), tier
+        assert judge("supported", {"evidence_tier": tier})["scope"]["evidence_tier"] == tier
+        for verdict in ("contradicted", "not_established"):
+            if tier in ("scored", "declared"):
+                result = judge(verdict, {"evidence_tier": tier}, require_witness_scope="EXTERNAL")
+                assert (result["decision"], result["scope"]["evidence_tier"]) == (verdict, tier)
+    assert lowered == {"scored": ("not_established", "scored"), "declared": ("not_established", "declared"),
+                       "verified": ("not_established", "declared"), "credentialed": ("not_established", "declared")}
+    untiered = judge("supported", {}, require_witness_scope="EXTERNAL", run_context=hosted)
+    assert untiered["decision"] == "not_established" and "evidence_tier" not in untiered["scope"]
+    assert not any("adapter_evidence_tier" in c for c in untiered["checks"])
+    refused: list[tuple[str, Any]] = [(verdict, tier) for verdict in ("contradicted", "not_established")
+                                      for tier in ("verified", "credentialed")]
+    refused += [(verdict, tier) for verdict in ("supported", "contradicted", "not_established")
+                for tier in ("platinum", 3, None, True, "Declared", ["declared"])]
+    for verdict, tier in refused:
+        try:
+            judge(verdict, {"evidence_tier": tier})
+        except CaseError as exc:
+            assert "invalid decision envelope" in str(exc), (verdict, tier)
+        else:
+            raise AssertionError(f"the kernel accepted {verdict} with evidence_tier {tier!r}")
+    # (h) One lowering point: every write of a finished verdict in core.py sits in the one helper both caps call.
+    import agent_evidence_verify
+    tree = ast.parse((Path(agent_evidence_verify.__file__).parent / "core.py").read_text(encoding="utf-8"))
+    functions = {node.name: node for node in tree.body if isinstance(node, ast.FunctionDef)}
+    helper = functions[LOWERING]
+    inside = range(helper.lineno, (helper.end_lineno or helper.lineno) + 1)
+    writes = []
+    for node in ast.walk(tree):
+        if (isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+                and any(k.arg in ("decision", "reason") for k in node.keywords)):
+            writes.append(node.lineno)
+        targets = node.targets if isinstance(node, ast.Assign) else (
+            [node.target] if isinstance(node, (ast.AugAssign, ast.AnnAssign)) else [])
+        for target in targets:
+            if (isinstance(target, ast.Subscript) and isinstance(target.slice, ast.Constant)
+                    and target.slice.value in ("decision", "reason")):
+                writes.append(node.lineno)
+    assert writes and all(line in inside for line in writes), (writes, inside)
+    for cap in ("_require_external", "_hold_operator_trust_root"):
+        calls = [n for n in ast.walk(functions[cap])
+                 if isinstance(n, ast.Call) and isinstance(n.func, ast.Name) and n.func.id == LOWERING]
+        assert len(calls) == 1, cap
+    # (i) The tier lives at scope's top level and nowhere else in any decision.
+    for decision in decisions:
+        assert _paths_named(decision, "evidence_tier") in ([], [("scope", "evidence_tier")]), decision["reason"]
+
+
+def test_no_module_but_the_kernel_registry_reaches_the_agent_credential_reader_so_no_authority_reader_consumes_it() -> None:
+    import agent_evidence_verify
+    package = Path(agent_evidence_verify.__file__).parent
+    modules = sorted(package.rglob("*.py"))
+    reader, core, common = package / "adapters" / "agent_credential.py", package / "core.py", package / "common.py"
+    assert reader in modules and core in modules and common in modules
+    imports = []
+    for path in modules:
+        text = path.read_text(encoding="utf-8")
+        for node in ast.walk(ast.parse(text)):
+            if isinstance(node, ast.ImportFrom):
+                named = {alias.name for alias in node.names} | set((node.module or "").split("."))
+                if "agent_credential" in named:
+                    imports.append((path, node.lineno))
+            elif isinstance(node, ast.Import):
+                if any("agent_credential" in alias.name.split(".") for alias in node.names):
+                    imports.append((path, node.lineno))
+        # (b) No other module names the reader, an importlib string included.
+        if path not in (reader, core):
+            assert "agent_credential" not in text, path
+        # (c) The tier is the reader's, the kernel's and the tier set's alone.
+        if path not in (reader, core, common):
+            assert "evidence_tier" not in text, path
+    # (a) The one import is the kernel's, and the kernel uses the name only as its registry value.
+    assert [path for path, _ in imports] == [core], imports
+    tree = ast.parse(core.read_text(encoding="utf-8"))
+    uses = [node for node in ast.walk(tree) if isinstance(node, ast.Name) and node.id == "agent_credential"]
+    registry = next(node for node in tree.body if isinstance(node, (ast.Assign, ast.AnnAssign)) and any(
+        isinstance(t, ast.Name) and t.id == "ADAPTERS"
+        for t in (node.targets if isinstance(node, ast.Assign) else [node.target])))
+    assert isinstance(registry.value, ast.Dict)
+    values = [v for v in registry.value.values if isinstance(v, ast.Attribute) and isinstance(v.value, ast.Name)
+              and v.value.id == "agent_credential"]
+    assert len(uses) == 1 and len(values) == 1 and values[0].value is uses[0] and values[0].attr == "adjudicate"
+
+
+def _thumbprint(jwk: dict[str, Any]) -> str:
+    """The RFC 7638 thumbprint of a public OKP or EC key."""
+    members = ("crv", "kty", "x") if jwk["kty"] == "OKP" else ("crv", "kty", "x", "y")
+    return GEN.b64(hashlib.sha256(GEN.compact({m: jwk[m] for m in members})).digest())
+
+
+def test_a_kb_jwt_whose_header_names_a_key_is_judged_by_the_cnf_key_alone(tmp_path: Path) -> None:
+    for issuer_alg, holder_alg in (("EdDSA", "ES256"), ("ES256", "EdDSA")):
+        world = GEN.World(issuer_alg, holder_alg)
+        assert _decide(tmp_path, world)[:2] == ("supported", "credential_in_force")
+        # Strangers of both algorithms: the world's (the issuer's) and one of the holder's own algorithm.
+        for stranger in (world.stranger, GEN.Key("stranger-holder-" + holder_alg, holder_alg)):
+            named = {"jwk": stranger.jwk, "kid": _thumbprint(stranger.jwk), "jku": "https://stranger.example/jwks"}
+            # (a) A KB-JWT the stranger signed, naming the stranger's key, is not signed by the cnf key.
+            for members in (("jwk",), ("kid",), ("jku",), tuple(named)):
+                header = {"alg": stranger.alg, "typ": "kb+jwt", **{m: named[m] for m in members}}
+                text = world.presentation(key=stranger, header=header)
+                assert _decide(tmp_path, world, text)[:2] == ("contradicted", "kb_jwt_signature"), (
+                    issuer_alg, stranger.alg, members)
+            # (b) A KB-JWT the holder signed, naming the stranger's key: the member is not read.
+            text = world.presentation(header={"alg": holder_alg, "typ": "kb+jwt", **named})
+            assert _decide(tmp_path, world, text)[:2] == ("supported", "credential_in_force"), (issuer_alg, stranger.alg)
+        # (c) The twins: an issuer JWT and a status list the stranger signed, naming the stranger's key.
+        stranger = world.stranger
+        payload, disclosures = world.standard()
+        issued = world.issue(payload, disclosures, header={"alg": stranger.alg, "typ": "dc+sd-jwt", "jwk": stranger.jwk},
+                             key=stranger)
+        assert _decide(tmp_path, world, world.present(issued))[:2] == ("contradicted", "issuer_signature"), issuer_alg
+        token = world.status_token(key=stranger, header={"alg": stranger.alg, "typ": "statuslist+jwt",
+                                                         "jwk": stranger.jwk})
+        assert _decide(tmp_path, world, token=token)[:2] == ("not_established", "status_list_signature"), issuer_alg
