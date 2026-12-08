@@ -54,7 +54,7 @@ def admitted(root: str, path: object) -> bool:
 
 
 def test_the_refused_set_is_written_out_exactly() -> None:
-    expected = {*range(0x00, 0x21), *range(0x7F, 0xA1), 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F,
+    expected = {*range(0x21), *range(0x7F, 0xA1), 0x1680, *range(0x2000, 0x200B), 0x2028, 0x2029, 0x202F,
                 0x205F, 0x3000, 0xFEFF}  # fmt: skip
     assert expected == REFUSED
     assert json.loads(GRAMMAR.read_text())["productions"]["value"]["pattern"] == constraints.SUBPATH.pattern
@@ -71,7 +71,7 @@ def test_every_code_point_is_refused_exactly_when_the_set_holds_it(where: str) -
 
 
 _REFUSED_TEXT = st.sampled_from(sorted(chr(cp) for cp in REFUSED))
-_PATH_TEXT = st.sampled_from(["/", "srv", "data", "a.md", ".", "..", "q3", "café", "​", "\U0001f600", "x"])
+_PATH_TEXT = st.sampled_from(["/", "srv", "data", "a.md", ".", "..", "q3", "café", "\u200b", "\U0001f600", "x"])
 _SEGMENTS = st.lists(st.one_of(_PATH_TEXT, _REFUSED_TEXT, st.text(max_size=4)), max_size=12)
 
 
@@ -152,7 +152,7 @@ def test_both_readers_give_every_value_one_verdict(judged: tuple[list[Any], list
     assert len(values) > 50_000
     differ = []
     for value, theirs in zip(values, twin["checks"], strict=True):
-        ours = [_run(lambda r=r: constraints.check(subpath(r), value)) for r in ROOTS]
+        ours = [_run(lambda r=r, value=value: constraints.check(subpath(r), value)) for r in ROOTS]
         if ours != theirs:
             differ.append((value, ours, theirs))
         assert ours == [admitted(r, value) for r in ROOTS], value
