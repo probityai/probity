@@ -92,7 +92,9 @@ class BuildScriptTests(unittest.TestCase):
         self.text = BUILD.read_text()
 
     def test_build_sources_the_retry_helper_and_wraps_maven(self):
-        self.assertIn('source "$(dirname "$0")/retry.sh"', self.text)
+        # build.sh has already changed into its own directory when it sources the helper.
+        self.assertIn('cd "$(dirname "$0")"', self.text)
+        self.assertLess(self.text.index('cd "$(dirname "$0")"'), self.text.index("source ./retry.sh"))
         lines = [line for line in self.text.splitlines() if "mvn -B" in line]
         self.assertEqual(len(lines), 1, lines)
         start = self.text.index("retry_on_transfer_failure")
