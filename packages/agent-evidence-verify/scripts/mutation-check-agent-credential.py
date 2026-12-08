@@ -56,6 +56,13 @@ TYPE = ("test_the_accepted_type_matches_vct_or_one_aka_vcts_member_byte_for_byte
         "malformed_aka_vcts_is_refused")
 TYP = ("test_an_issuer_jwt_typ_other_than_exactly_dc_sd_jwt_such_as_vc_sd_jwt_an_application_prefix_or_a_case_variant_"
        "is_refused")
+TIER_FOLLOWS = "test_a_verdict_the_kernel_holds_below_supported_reports_no_tier_above_declared_for_any_adapter"
+TOKEN = "test_a_list_token_at_the_16_mib_bound_is_read_and_one_byte_more_reads_cannot_tell_before_any_parse"
+STRUCTURE = ("test_no_module_but_the_kernel_registry_reaches_the_agent_credential_reader_so_no_authority_reader_"
+             "consumes_it")
+HEADER = "test_a_kb_jwt_whose_header_names_a_key_is_judged_by_the_cnf_key_alone"
+CORE = "core.py"
+PAYMENT = "adapters/payment_mandate.py"
 
 
 class Mutation(NamedTuple):
@@ -133,6 +140,32 @@ MUTATIONS: list[Mutation] = [
       "if not isinstance(value, dict) or not set(value) <= _REQUEST_MEMBERS:", "if not isinstance(value, dict):"),
     M("rule:used-nonces-non-empty", "empty-used-nonce-read", READER, REQUEST,
       "all(isinstance(n, str) and n for n in used)", "all(isinstance(n, str) for n in used)"),
+    M("rule:status-cannot-tell-not-established", "status-unknown-reads-supported", READER, TIER,
+      "if outcome.state == status_list.CANNOT_TELL:", "if False:"),
+    M("rule:status-reference-malformed", "malformed-reference-uncaught", READER, TIER,
+      "except (TypeError, ValueError) as exc:", "except TypeError as exc:"),
+    # Every other stop site of the reader (the cover row needs a mutant at each one).
+    M("check:vct_mismatch", "vct-not-a-string-read", READER, TYPE,
+      "if not isinstance(vct, str) or not vct:", "if False:"),
+    M("check:vct_mismatch", "aka-vcts-shape-unchecked", READER, TYPE,
+      'if "aka_vcts" in claims and (not isinstance(aka, list) or not aka or vct in aka',
+      'if "aka_vcts" in claims and False and (not isinstance(aka, list) or not aka or vct in aka'),
+    M("check:vct_mismatch", "vct-integrity-unchecked", READER, TYPE,
+      'if "vct#integrity" in claims and not isinstance(claims["vct#integrity"], str):', "if False:"),
+    M("check:disclosures", "disclosure-refusal-reads-unknown", READER, TIER,
+      'raise _Stop("disclosures", exc.code) from exc',
+      'raise _Stop("disclosures", exc.code, "not_established") from exc'),
+    # The kernel: the tier follows the final verdict, for every adapter.
+    M("rule:kernel-cap-lowers-tier", "kernel-cap-keeps-tier", CORE, TIER_FOLLOWS,
+      '        scope["evidence_tier"] = "declared"\n', "        pass\n"),
+    M("rule:adapter-tier-envelope-checked", "adapter-tier-envelope-unchecked", CORE, TIER_FOLLOWS,
+      "if _tier_breaks_envelope(result):", "if False:"),
+    M("rule:one-lowering-point", "operator-cap-bypasses-lowering", CORE, TIER_FOLLOWS,
+      '_hold_below_supported(result, "trust_root_operator_held", check)',
+      'result.update(decision="not_established", reason="trust_root_operator_held")'),
+    # Identity reaches no authority reader.
+    M("rule:identity-reaches-no-authority-reader", "payment-reader-imports-identity", PAYMENT, STRUCTURE,
+      "from .. import evmsig\n", "from .. import evmsig\nfrom . import agent_credential as _identity  # noqa: F401\n"),
     # The status list outcomes.
     M("status:status_list_unavailable", "no-list-reads-valid", LIST, STALE,
       'return Outcome(CANNOT_TELL, "status_list_unavailable")', 'return Outcome(VALID, "status_list_unavailable")'),
@@ -167,6 +200,11 @@ MUTATIONS: list[Mutation] = [
       '_STATUS_REFUSED = {1: "status_invalid", 2: "status_suspended"}', '_STATUS_REFUSED = {2: "status_suspended"}'),
     M("status:status_suspended", "suspended-unread", LIST, STALE,
       '_STATUS_REFUSED = {1: "status_invalid", 2: "status_suspended"}', '_STATUS_REFUSED = {1: "status_invalid"}'),
+    M("rule:list-token-parse-bound", "list-token-parsed-under-presentation-bound", LIST, TOKEN,
+      'parse_jws(token, "status_list_unreadable", max_bytes=MAX_TOKEN_BYTES)',
+      'parse_jws(token, "status_list_unreadable", max_bytes=1 << 20)'),
+    M("rule:list-token-length-checked", "list-token-length-unchecked", LIST, TOKEN,
+      "len(token) > MAX_TOKEN_BYTES", "False"),
     M("rule:list-nbf-whole-seconds", "list-nbf-unchecked", LIST, ISSUER_NBF,
       "if iat is None or (has_exp and exp is None) or (has_nbf and nbf is None):",
       "if iat is None or (has_exp and exp is None):"),
@@ -210,6 +248,10 @@ MUTATIONS: list[Mutation] = [
     M("sd_jwt:kb_jwt_typ", "kb-typ-unchecked", SD, NONCE, 'if kb.header.get("typ") != "kb+jwt":', "if False:"),
     M("sd_jwt:kb_jwt_signature", "kb-signature-unchecked", SD, NONCE,
       "if not verify_jws(kb, [key], algorithms):", "if False:"),
+    M("rule:kb-header-key-never-read", "kb-header-key-read", SD, HEADER,
+      "if not verify_jws(kb, [key], algorithms):",
+      ('if not verify_jws(kb, [key, *([key_from_jwk(kb.header["jwk"])] if isinstance(kb.header.get("jwk"), dict) '
+       "else [])], algorithms):")),
     M("sd_jwt:kb_jwt_malformed", "kb-aud-shape-unchecked", SD, NONCE,
       "if iat is None or not isinstance(aud, str) or not isinstance(nonce, str)",
       "if iat is None or not isinstance(nonce, str)"),

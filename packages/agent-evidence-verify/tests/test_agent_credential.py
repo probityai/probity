@@ -539,6 +539,10 @@ KILLING_ROWS = (
     "test_an_issuer_jwt_typ_other_than_exactly_dc_sd_jwt_such_as_vc_sd_jwt_an_application_prefix_or_a_case_variant_is_refused",
     "test_a_pinned_list_whose_iss_names_another_issuer_or_whose_nbf_is_after_the_evidence_time_never_reads_valid",
     "test_a_list_the_pinned_issuer_did_not_sign_for_this_uri_reads_cannot_tell_whatever_it_holds_and_only_a_malformed_list_it_signed_for_this_uri_is_refused",
+    "test_a_verdict_the_kernel_holds_below_supported_reports_no_tier_above_declared_for_any_adapter",
+    "test_a_list_token_at_the_16_mib_bound_is_read_and_one_byte_more_reads_cannot_tell_before_any_parse",
+    "test_no_module_but_the_kernel_registry_reaches_the_agent_credential_reader_so_no_authority_reader_consumes_it",
+    "test_a_kb_jwt_whose_header_names_a_key_is_judged_by_the_cnf_key_alone",
 )
 
 
