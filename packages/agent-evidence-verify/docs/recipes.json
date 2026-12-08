@@ -118,8 +118,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/agent_credential.py",
-      "bytes": 12465,
-      "sha256": "4f3cfebaf5cec3844ef6a7e97ada4506c01f8906c8ac733ababf61cf5fe6ad4e"
+      "bytes": 14820,
+      "sha256": "77937631c18ccfedb97110aa450073234d674d716ac5b6b46ac8df3e6f8a87fb"
     },
     {
       "path": "src/agent_evidence_verify/adapters/agent_identity_statement.py",
@@ -448,13 +448,13 @@
     },
     {
       "path": "src/agent_evidence_verify/sd_jwt.py",
-      "bytes": 16605,
-      "sha256": "b93af708db960ded43defa3405f5b767993c181dfa11d3d59fd7884a0432f9cd"
+      "bytes": 16683,
+      "sha256": "b31002813bc3157718ac06669781e28a373c971178eaa0794f1c5363650fab49"
     },
     {
       "path": "src/agent_evidence_verify/status_list.py",
-      "bytes": 6560,
-      "sha256": "8ee3e95924a8fcce604a0d7b5f11826308e95cb5618b10a5b55a0b4f43da7159"
+      "bytes": 7655,
+      "sha256": "7762ed48dd67da9c7b72314d8c3f88a861f4c5d1f98119885f09e55b6f9b3152"
     },
     {
       "path": "src/agent_evidence_verify/strictb64.py",
