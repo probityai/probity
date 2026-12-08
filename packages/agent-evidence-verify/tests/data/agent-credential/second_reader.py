@@ -98,7 +98,7 @@ def _read(text: str, plain: frozenset[str]) -> dict[str, Any]:
                 raise ValueError("selectively disclosable member under a plain claim")
             sd = node.get("_sd", [])
             if not isinstance(sd, list):
-                raise ValueError("_sd shape")
+                raise TypeError("_sd shape")
             names = {k for k in node if k not in ("_sd", "_sd_alg")}
             for ref in sd:
                 if not isinstance(ref, str) or len(_b64(ref)) != 32:
@@ -122,7 +122,7 @@ def _read(text: str, plain: frozenset[str]) -> dict[str, Any]:
                         raise ValueError("element digest shape or under a plain claim")
                     ref = element["..."]
                     if not isinstance(ref, str) or len(_b64(ref)) != 32:
-                        raise TypeError("digest shape")
+                        raise ValueError("digest shape")
                     references.append(ref)
                     if ref in found:
                         if len(found[ref]) != 2:
