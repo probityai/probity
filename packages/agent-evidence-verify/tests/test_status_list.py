@@ -145,3 +145,108 @@ def test_a_stale_malformed_out_of_range_or_foreign_status_list_a_status_other_th
                        "empty": ""}.items():
         assert _judge(world, world.status_token(lst=lst)) == ("refused", "status_list_malformed"), label
     assert _judge(world, good, idx=64) == ("refused", "status_index_out_of_range")
+
+
+def test_a_pinned_list_whose_iss_names_another_issuer_or_whose_nbf_is_after_the_evidence_time_never_reads_valid() -> None:
+    import inspect
+
+    from agent_evidence_verify import status_list
+    # The pinned issuer is a required keyword: no caller can judge a list without naming whose list it must be.
+    param = inspect.signature(status_list.judge).parameters.get("issuer")
+    assert param is not None and param.kind is inspect.Parameter.KEYWORD_ONLY
+    assert param.default is inspect.Parameter.empty
+    world = GEN.World()
+    held = {"slot 0": {}, "slot 1": {GEN.IDX: 1}, "slot 2": {GEN.IDX: 2}, "slot 3": {GEN.IDX: 3}}
+    # A list naming another issuer is not this issuer's list, whatever its slot holds.
+    others = {"another issuer": "https://other.example", "a trailing slash": GEN.ISS + "/",
+              "upper case": GEN.ISS.upper(), "a trailing space": GEN.ISS + " ", "empty": "", "null": None,
+              "a number": 1, "a list": [GEN.ISS], "an object": {"iss": GEN.ISS}}
+    for label, iss in others.items():
+        for slot, statuses in held.items():
+            token = world.status_token(statuses, over={"iss": iss})
+            assert _judge(world, token) == ("cannot_tell", "status_list_issuer"), (label, slot)
+    # The pinned issuer's own iss, or none at all, reads as the slot says.
+    assert _judge(world, world.status_token(over={"iss": GEN.ISS})) == ("valid", "status_valid")
+    assert _judge(world, world.status_token({GEN.IDX: 1}, over={"iss": GEN.ISS})) == ("refused", "status_invalid")
+    assert _judge(world, world.status_token()) == ("valid", "status_valid")
+    # The same list judged under another pinned issuer is not that issuer's list.
+    assert _judge(world, world.status_token(over={"iss": GEN.ISS}), issuer="https://other.example") == (
+        "cannot_tell", "status_list_issuer")
+    # nbf after T: the list does not yet speak, whatever it holds; at nbf it does.
+    for nbf in (GEN.T + 1, GEN.T + 3600, 2**53 - 1):
+        for slot, statuses in held.items():
+            token = world.status_token(statuses, over={"nbf": nbf})
+            assert _judge(world, token) == ("cannot_tell", "status_list_stale"), (nbf, slot)
+    at_nbf = world.status_token(over={"nbf": GEN.T})
+    assert _judge(world, at_nbf) == ("valid", "status_valid")
+    assert _judge(world, at_nbf, at=GEN.T - 1) == ("cannot_tell", "status_list_stale")
+    assert _judge(world, world.status_token(over={"nbf": GEN.T - 3600}))[0] == "valid"
+    # An nbf that is not whole seconds is a malformed list the issuer signed: refused, never absent.
+    for nbf in (float(GEN.T), GEN.T - 0.5, str(GEN.T), True, None, -1, [GEN.T]):
+        assert _judge(world, world.status_token(over={"nbf": nbf})) == ("refused", "status_list_malformed"), nbf
+
+
+def test_a_list_the_pinned_issuer_did_not_sign_for_this_uri_reads_cannot_tell_whatever_it_holds_and_only_a_malformed_list_it_signed_for_this_uri_is_refused() -> None:
+    world = GEN.World()
+    bound = 4096
+    bodies: dict[str, dict[str, Any]] = {
+        "slot 0": {}, "slot 1": {"statuses": {GEN.IDX: 1}}, "slot 2": {"statuses": {GEN.IDX: 2}},
+        "slot 3": {"statuses": {GEN.IDX: 3}}, "bits 3": {"bits": 3}, "a broken lst": {"lst": GEN.b64(b"\x78\xda\xff")},
+        "ttl 0": {"ttl": 0}, "a fractional iat": {"iat": GEN.T - 60.5}, "an index past the list": {"size": 2},
+        "over the size bound": {"raw": bytes(bound + 1), "bits": 8}, "stale": {"iat": GEN.T - 7200},
+        "no window": {"ttl": None}}
+    issuer, stranger = world.issuer, world.stranger
+    substitutions: dict[str, tuple[dict[str, Any], str]] = {
+        "another key": ({"key": stranger}, "status_list_signature"),
+        "a key the header names": ({"key": stranger, "header": {"alg": stranger.alg, "typ": "statuslist+jwt",
+                                                                "jwk": stranger.jwk}}, "status_list_signature"),
+        "the pinned key named in the header, another key signing": (
+            {"key": stranger, "header": {"alg": stranger.alg, "typ": "statuslist+jwt", "jwk": issuer.jwk}},
+            "status_list_signature"),
+        "typ application/statuslist+jwt": ({"typ": "application/statuslist+jwt"}, "status_list_typ"),
+        "typ StatusList+JWT": ({"typ": "StatusList+JWT"}, "status_list_typ"),
+        "typ statuslist+JWT": ({"typ": "statuslist+JWT"}, "status_list_typ"),
+        "typ with a trailing space": ({"typ": "statuslist+jwt "}, "status_list_typ"),
+        "typ JWT": ({"typ": "JWT"}, "status_list_typ"),
+        "the credential's typ": ({"typ": "dc+sd-jwt"}, "status_list_typ"),
+        "no typ": ({"header": {"alg": issuer.alg}}, "status_list_typ"),
+        "a null typ": ({"header": {"alg": issuer.alg, "typ": None}}, "status_list_typ"),
+        "another uri": ({"sub": GEN.URI.replace("/1", "/2")}, "status_list_subject"),
+        "a uri with a trailing slash": ({"sub": GEN.URI + "/"}, "status_list_subject"),
+        "an upper-case uri": ({"sub": GEN.URI.upper()}, "status_list_subject"),
+        "a percent-encoded uri": ({"sub": GEN.URI.replace("lists", "%6Cists")}, "status_list_subject"),
+        "no sub": ({"drop": ("sub",)}, "status_list_subject"),
+        "a null sub": ({"over": {"sub": None}}, "status_list_subject"),
+    }
+
+    def cannot_tell(subs: dict[str, tuple[dict[str, Any], str]]) -> None:
+        for label, (swap, reason) in subs.items():
+            for body_label, body in bodies.items():
+                token = world.status_token(**{**body, **swap})
+                assert _judge(world, token, max_bytes=bound) == ("cannot_tell", reason), (label, body_label)
+
+    cannot_tell(substitutions)
+    # The pinned issuer's own list for this uri: a malformed one is refused, and only slot 0 reads valid.
+    stream = zlib.compress(bytes(16), 9)
+    signed: dict[str, tuple[dict[str, Any], tuple[str, str]]] = {
+        "slot 0": ({}, ("valid", "status_valid")),
+        "slot 1": ({"statuses": {GEN.IDX: 1}}, ("refused", "status_invalid")),
+        "slot 2": ({"statuses": {GEN.IDX: 2}}, ("refused", "status_suspended")),
+        "slot 3": ({"statuses": {GEN.IDX: 3}}, ("cannot_tell", "status_unknown_value")),
+        "bits 3": ({"bits": 3}, ("refused", "status_list_malformed")),
+        "a broken lst": ({"lst": GEN.b64(b"\x78\xda\xff")}, ("refused", "status_list_malformed")),
+        "bytes after the stream": ({"lst": GEN.b64(stream + b"\x00")}, ("refused", "status_list_malformed")),
+        "ttl 0": ({"ttl": 0}, ("refused", "status_list_malformed")),
+        "a fractional iat": ({"iat": GEN.T - 60.5}, ("refused", "status_list_malformed")),
+        "a string exp": ({"exp": str(GEN.T + 60)}, ("refused", "status_list_malformed")),
+        "an index past the list": ({"size": 2}, ("refused", "status_index_out_of_range")),
+        "over the size bound": ({"raw": bytes(bound + 1), "bits": 8}, ("refused", "status_list_too_large")),
+    }
+    for label, (body, expected) in signed.items():
+        assert _judge(world, world.status_token(**body), max_bytes=bound) == expected, label
+    # A list naming another issuer is not this issuer's list either; a present null time member is malformed.
+    cannot_tell({"an iss naming another issuer": ({"over": {"iss": "https://other.example"}}, "status_list_issuer"),
+                 "an iss with a trailing slash": ({"over": {"iss": GEN.ISS + "/"}}, "status_list_issuer")})
+    for member in ("ttl", "exp", "nbf"):
+        assert _judge(world, world.status_token(over={member: None})) == ("refused", "status_list_malformed"), member
+    assert _judge(world, world.status_token(over={"nbf": GEN.T - 0.5})) == ("refused", "status_list_malformed")

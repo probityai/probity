@@ -131,7 +131,9 @@ class World:
     def status_token(self, statuses: dict[int, int] | None = None, bits: int = 2, size: int = 64,
                      iat: Any = T - 60, ttl: Any = 3600, exp: Any = None, sub: str = URI,
                      typ: str = "statuslist+jwt", key: Key | None = None, lst: str | None = None,
-                     raw: bytes | None = None) -> str:
+                     raw: bytes | None = None, header: dict[str, Any] | None = None,
+                     over: dict[str, Any] | None = None, drop: tuple[str, ...] = ()) -> str:
+        """A status list JWT; ``over`` sets claims (a None value is written as JSON null), ``drop`` removes them."""
         if lst is None:
             if raw is None:
                 data = bytearray(size * bits // 8)
@@ -145,8 +147,11 @@ class World:
             claims["ttl"] = ttl
         if exp is not None:
             claims["exp"] = exp
+        claims.update(over or {})
+        for name in drop:
+            claims.pop(name, None)
         signer = key or self.issuer
-        return jws({"alg": signer.alg, "typ": typ}, claims, signer)
+        return jws(header if header is not None else {"alg": signer.alg, "typ": typ}, claims, signer)
 
     def assessment(self, **over: Any) -> dict[str, Any]:
         base: dict[str, Any] = {
