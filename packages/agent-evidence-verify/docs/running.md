@@ -77,6 +77,18 @@ earlier) still replay: their decision must match in every other field. A bundle 
 decision lacks the version and digest has been altered and is refused. A bundle whose decision differs only in
 `package_sha256` was written by other files of the same release, and the refusal says so.
 
+### Who ran it and whose pins decided
+
+Every decision also carries `run_context`. The command line and `probity-bundle` write
+`{"deployment_mode": "offline", "trust_root_source": "consumer_file"}`: you ran the check on a policy file you
+hold. The [A2A server](a2a.md) needs `--deployment-mode self-host` or `--deployment-mode hosted` and writes
+`operator_file`, because its operator fixed the policy at start; a hosted server holds `supported` verdicts
+as `not_established` with reason `trust_root_operator_held`. A service under the
+[service contract](verifier-service-contract.md) writes `request`. The members are the running code's
+declaration; [the trust boundary](trust-boundary.md#who-holds-the-pins) says what they do and do not prove.
+Bundles written by 0.13.0 and earlier carry no `run_context` and still replay; a bundle from a later release
+must carry the offline context, and one edited to claim another is refused as altered.
+
 ## Signed bundles
 
 `probityai verify` reads its first argument as a probity case or as a DSSE
