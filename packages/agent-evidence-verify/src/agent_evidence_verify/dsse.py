@@ -41,7 +41,8 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from .common import CaseError, supplied_artifacts
-from .core import adjudicate
+from .core import adjudicate, stamp_run_context
+from .run_context import RunContext, checked
 
 IN_TOTO_PAYLOAD_TYPE = "application/vnd.in-toto+json"
 ENVELOPE_FIELDS = frozenset({"payload", "payloadType", "signatures"})
@@ -136,24 +137,32 @@ def accepting_keys(keys: Sequence[Ed25519PublicKey], pre_image: bytes,
     return accepted
 
 
-def _unestablished(case: dict, policy: dict, reason: str, check: dict) -> dict:
+def _unestablished(case: dict, policy: dict, reason: str, check: dict,
+                   run_context: RunContext) -> dict:
     case_id = case.get("case_id")
     assessments = policy.get("assessments")
     assessment = assessments.get(case_id) if isinstance(assessments, dict) else None
     if not isinstance(case_id, str) or not isinstance(assessment, dict) or not isinstance(
             assessment.get("claim_type"), str):
         raise CaseError("case_id has no consumer assessment")
-    return {"schema_version": "probity-decision/v1", "case_id": case_id,
-            "claim_type": assessment["claim_type"], "decision": "not_established",
-            "reason": reason, "scope": {"envelope": check}, "checks": [check],
-            "vantage": "unestablished"}
+    return stamp_run_context({
+        "schema_version": "probity-decision/v1", "case_id": case_id,
+        "claim_type": assessment["claim_type"], "decision": "not_established",
+        "reason": reason, "scope": {"envelope": check}, "checks": [check],
+        "vantage": "unestablished"}, run_context)
 
 
 def adjudicate_envelope(envelope: Any, case: Any, policy: Any, artifact_root: Path,
                         keys: Sequence[Ed25519PublicKey], *,
                         payload_type: str = IN_TOTO_PAYLOAD_TYPE,
-                        require_witness_scope: str = "PEER") -> dict:
-    """Verify ``envelope`` under ``keys``, then decide the case on its payload."""
+                        require_witness_scope: str = "PEER",
+                        run_context: RunContext | None = None) -> dict:
+    """Verify ``envelope`` under ``keys``, then decide the case on its payload.
+
+    ``run_context`` is forwarded to the kernel (see :func:`.core.adjudicate`). A decision made here
+    without the kernel, for an envelope the keys do not establish, carries it too.
+    """
+    context = checked(run_context)
     if not keys:
         raise CaseError("a DSSE envelope needs at least one --key")
     if not isinstance(case, dict) or not isinstance(policy, dict):
@@ -165,13 +174,13 @@ def adjudicate_envelope(envelope: Any, case: Any, policy: Any, artifact_root: Pa
              "accepted_keys": accepted, "status": "met"}
     if not accepted:
         check["status"] = "unavailable"
-        return _unestablished(case, policy, "dsse_signature_unverified", check)
+        return _unestablished(case, policy, "dsse_signature_unverified", check, context)
     if kind != payload_type:
         check.update(status="unavailable", expected_payload_type=payload_type)
-        return _unestablished(case, policy, "dsse_payload_type_unexpected", check)
+        return _unestablished(case, policy, "dsse_payload_type_unexpected", check, context)
     with supplied_artifacts({digest: payload}) as used:
         result = adjudicate(case, policy, artifact_root,
-                            require_witness_scope=require_witness_scope)
+                            require_witness_scope=require_witness_scope, run_context=context)
     if digest not in used:
         raise CaseError("envelope payload is not an artifact the claim reads")
     result["checks"].insert(0, check)

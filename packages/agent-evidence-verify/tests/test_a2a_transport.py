@@ -18,6 +18,7 @@ import uvicorn
 from a2a.client import A2ACardResolver, ClientConfig, ClientFactory
 from a2a.server.context import ServerCallContext
 from a2a.types import (
+    GetTaskRequest,
     Message,
     Part,
     Role,
@@ -31,6 +32,7 @@ from agent_evidence_verify import a2a_client
 from agent_evidence_verify.a2a_client import request
 from agent_evidence_verify.a2a_server import (
     CASE_MIME,
+    DECISION_MIME,
     LAB_QUERY_MIME,
     MAX_CASE_BYTES,
     MAX_REQUEST_BYTES,
@@ -41,6 +43,8 @@ from agent_evidence_verify.a2a_server import (
     parse_raw,
 )
 from agent_evidence_verify.core import CaseError, adjudicate, canonical_json
+from agent_evidence_verify.run_context import RunContext
+from test_service_contract import build_request, handle
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = ROOT / "examples/source-coverage"
@@ -80,12 +84,12 @@ def test_client_command_connection_failure_has_no_verdict(monkeypatch, capsys):
 
 
 @contextmanager
-def server(policy, root, register=None):
+def server(policy, root, register=None, mode="self-host"):
     sock = socket.socket()
     sock.bind(("127.0.0.1", 0))
     url = f"http://127.0.0.1:{sock.getsockname()[1]}"
     pin = digest(register) if register is not None else None
-    app = create_app(policy, root, url, register, pin)
+    app = create_app(policy, root, url, register, pin, deployment_mode=mode)
     running = uvicorn.Server(uvicorn.Config(app, log_level="error", lifespan="off"))
     thread = threading.Thread(target=running.run, kwargs={"sockets": [sock]}, daemon=True)
     thread.start()
@@ -120,12 +124,19 @@ def test_native_decision_bytes_and_retained_task(directory, case_name, policy_na
     root = ROOT / "examples" / directory
     raw = (root / case_name).read_bytes()
     policy = (root / policy_name).read_bytes()
-    expected = canonical_json(adjudicate(parse_raw(raw), parse_raw(policy), root))
+    served = RunContext("self-host", "operator_file")
+    expected = canonical_json(adjudicate(parse_raw(raw), parse_raw(policy), root, run_context=served))
+    offline = adjudicate(parse_raw(raw), parse_raw(policy), root)
     with server(policy, root) as url:
         result, task_id = asyncio.run(request(url, raw, CASE_MIME,
                                              digest(canonical_json(parse_raw(policy)))))
         assert result == expected
         assert task_id
+    # The command line's decision and the served one differ only in run_context.
+    decision = parse_raw(result)
+    assert decision.pop("run_context") == served.member()
+    assert offline.pop("run_context") == {"deployment_mode": "offline", "trust_root_source": "consumer_file"}
+    assert canonical_json(decision) == canonical_json(offline)
 
 
 @pytest.fixture
@@ -224,10 +235,10 @@ def test_operator_pins_register_before_serving():
     policy = (SOURCE / "policy-june.json").read_bytes()
     register = canonical_json({"records": []})
     with pytest.raises(CaseError, match="operator pin"):
-        VerifyExecutor(policy, SOURCE, register, "0" * 64)
+        VerifyExecutor(policy, SOURCE, register, "0" * 64, deployment_mode="self-host")
     duplicate = canonical_json({"records": [{"id": "same"}, {"id": "same"}]})
     with pytest.raises(CaseError, match="distinct"):
-        VerifyExecutor(policy, SOURCE, duplicate, digest(duplicate))
+        VerifyExecutor(policy, SOURCE, duplicate, digest(duplicate), deployment_mode="self-host")
 
 
 def test_completed_task_retention_is_finite():
@@ -255,6 +266,7 @@ def test_card_and_discovery_match_configured_scope(configured):
     assert not card.get("capabilities", {}).get("pushNotifications", False)
     discovery = httpx.get(url + "/llms.txt", trust_env=False).text
     assert pin in discovery and url + "/a2a/jsonrpc" in discovery
+    assert "Deployment mode: self-host; trust root source: operator_file\n" in discovery
     assert "Lab register SHA-256" not in discovery
 
 
@@ -265,10 +277,12 @@ def test_real_client_cli_and_invalid_server_config(configured):
                              str(SOURCE / "policy-june.json")], capture_output=True, check=False)
     assert result.returncode == 0, result.stderr
     assert json.loads(result.stdout)["decision"] == "contradicted"
-    bad = subprocess.run([sys.executable, "-m", "agent_evidence_verify.a2a_server", "--policy",
+    bad = subprocess.run([sys.executable, "-m", "agent_evidence_verify.a2a_server",
+                          "--deployment-mode", "self-host", "--policy",
                           str(SOURCE / "policy-june.json"), "--artifact-root", str(SOURCE),
                           "--host", "0.0.0.0"], capture_output=True, check=False)
     assert bad.returncode == 2 and not bad.stdout
+    assert b"bind to a loopback address" in bad.stderr
 
 
 @pytest.mark.parametrize("kind", ["nested-policy", "invalid-url"])
@@ -288,3 +302,94 @@ def test_client_protocol_input_failure_exits_two_without_verdict(tmp_path, kind)
     assert result.stderr.startswith(b"probity-a2a-client:")
     assert b"Traceback" not in result.stderr
     assert b"not_established" not in result.stderr
+
+
+async def retained_decision(url, task_id):
+    """The decision bytes of a task the server retained, read back with a fresh client."""
+    async with httpx.AsyncClient(trust_env=False) as http:
+        card = await A2ACardResolver(http, url).get_agent_card()
+        client = ClientFactory(ClientConfig(streaming=False, httpx_client=http)).create(card)
+        try:
+            task = await client.get_task(GetTaskRequest(id=task_id))
+        finally:
+            await client.close()
+    (part,) = [part for artifact in task.artifacts for part in artifact.parts
+               if part.media_type == DECISION_MIME]
+    return part.raw
+
+
+def test_each_retained_decision_keeps_its_own_run_context():
+    policy = (SOURCE / "policy-complete.json").read_bytes()
+    raw = (SOURCE / "case-complete.json").read_bytes()
+    pin = digest(canonical_json(parse_raw(policy)))
+    contexts = {"self-host": RunContext("self-host", "operator_file"),
+                "hosted": RunContext("hosted", "operator_file")}
+    expected = {mode: canonical_json(adjudicate(parse_raw(raw), parse_raw(policy), SOURCE, run_context=context))
+                for mode, context in contexts.items()}
+    assert parse_raw(expected["self-host"])["decision"] == "supported"
+    assert parse_raw(expected["hosted"])["reason"] == "trust_root_operator_held"
+    with server(policy, SOURCE, mode="self-host") as own, server(policy, SOURCE, mode="hosted") as third:
+        urls = {own: "self-host", third: "hosted"}
+        answers, failures, lock = [], [], threading.Lock()
+
+        def submit(url):
+            try:
+                result, task_id = asyncio.run(request(url, raw, CASE_MIME, pin))
+            except Exception as error:  # noqa: BLE001 - every failure is reported below
+                with lock:
+                    failures.append(repr(error))
+                return
+            with lock:
+                answers.append((url, result, task_id))
+
+        threads = [threading.Thread(target=submit, args=(url,)) for url in [own, third] * 8]
+        for thread in threads:
+            thread.start()
+        for thread in threads:
+            thread.join(timeout=60)
+        assert failures == []
+        assert len(answers) == len(threads)
+        for url, result, _ in answers:
+            assert result == expected[urls[url]]
+        # A task retained before the later requests is not rewritten by them.
+        for url, result, task_id in answers:
+            assert asyncio.run(retained_decision(url, task_id)) == result
+
+
+def test_a_server_that_cannot_name_its_mode_or_policy_serves_nothing(monkeypatch, tmp_path, capsys):
+    from agent_evidence_verify import a2a_server
+
+    served = []
+    monkeypatch.setattr(uvicorn, "run", lambda app, **options: served.append(app))
+    policy, root = str(SOURCE / "policy-june.json"), str(SOURCE)
+    for argv in (["--policy", policy, "--artifact-root", root],
+                 ["--deployment-mode", "self-host ", "--policy", policy, "--artifact-root", root],
+                 ["--deployment-mode", "offline", "--policy", policy, "--artifact-root", root],
+                 ["--deployment-mode", "Hosted", "--policy", policy, "--artifact-root", root],
+                 ["--deployment-mode", "self-host", "--artifact-root", root]):
+        with pytest.raises(SystemExit) as exit_info:
+            a2a_server.main(argv)
+        assert exit_info.value.code == 2
+    refusals = capsys.readouterr().err
+    assert "the following arguments are required: --deployment-mode" in refusals
+    assert "invalid choice: 'self-host '" in refusals and "invalid choice: 'offline'" in refusals
+    assert a2a_server.main(["--deployment-mode", "hosted", "--policy", str(tmp_path / "absent.json"),
+                            "--artifact-root", root]) == 2
+    assert capsys.readouterr().err.startswith("probity-a2a:")
+    assert served == []
+    assert a2a_server.main(["--deployment-mode", "hosted", "--policy", policy, "--artifact-root", root]) == 0
+    assert len(served) == 1
+    raw_policy = (SOURCE / "policy-june.json").read_bytes()
+    with pytest.raises(TypeError, match="deployment_mode"):
+        create_app(raw_policy, SOURCE, "http://127.0.0.1:41241")
+    with pytest.raises(TypeError, match="deployment_mode"):
+        VerifyExecutor(raw_policy, SOURCE)
+    for mode in ("offline", "HOSTED", "self-host ", None):
+        with pytest.raises(CaseError, match="deployment mode"):
+            VerifyExecutor(raw_policy, SOURCE, deployment_mode=mode)
+    request_without_policy = build_request("case-complete.json", "policy-complete.json")
+    del request_without_policy["policy"]
+    assert handle(request_without_policy, "hosted")[0] == 400
+    for mode, source in (("offline", "request"), ("hosted", "consumer_file")):
+        with pytest.raises(CaseError, match=rf"\({mode}, {source}\) is not an allowed pair"):
+            RunContext(mode, source)

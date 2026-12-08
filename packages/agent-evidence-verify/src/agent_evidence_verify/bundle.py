@@ -39,6 +39,7 @@ from .core import (
 from .identifiers import same_identifier
 from .identity import running_release
 from .json_input import parse_json
+from .run_context import OFFLINE
 
 _CONTROL_LIMIT = 1024 * 1024
 _BUNDLE_LIMIT = 64 * 1024 * 1024
@@ -53,11 +54,26 @@ _LAST_ID_ONLY_RELEASE = (0, 5, 1)
 #: The identifier those releases wrote. It is the bytes they wrote, so it stays spelled out under the
 #: host they used whatever host this release writes.
 _ID_ONLY_VERIFIER_ID = "https://probityai.github.io/probity/verifiers/agent-evidence-verify"
+#: The last published release whose decisions carry no ``run_context`` (docs/release.json named it when
+#: the member was added). Its bundles and older ones are compared with ``run_context`` removed from the
+#: replayed decision, and their own decision must not carry one. A bundle of a later release must carry
+#: exactly the offline context, byte for byte: replay is the relying party's own process on the bundled
+#: policy, so a bundle edited to claim a self-hosted or hosted run differs from its replay.
+_LAST_RELEASE_WITHOUT_RUN_CONTEXT = (0, 13, 0)
+
+
+def _release_tuple(release: str) -> tuple[int, ...]:
+    return tuple(int(part) for part in release.split("."))
 
 
 def _names_verifier_by_id_only(producer: str | None) -> bool:
     """Whether the release that wrote a bundle wrote ``reference.verifier`` as an id alone."""
-    return producer is None or tuple(int(part) for part in producer.split(".")) <= _LAST_ID_ONLY_RELEASE
+    return producer is None or _release_tuple(producer) <= _LAST_ID_ONLY_RELEASE
+
+
+def _writes_run_context(producer: str | None) -> bool:
+    """Whether the release that wrote a bundle wrote ``run_context`` into its decisions."""
+    return producer is not None and _release_tuple(producer) > _LAST_RELEASE_WITHOUT_RUN_CONTEXT
 
 
 def _without_reference(decision: dict) -> dict:
@@ -222,7 +238,8 @@ def create_bundle(
             target = staged / member
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(data)
-        result = adjudicate(case, policy, staged / "artifacts", adapters=adapters)
+        result = adjudicate(case, policy, staged / "artifacts", adapters=adapters,
+                            run_context=OFFLINE)
     entries = {
         "case.json": canonical_json(case),
         "policy.json": canonical_json(policy),
@@ -307,7 +324,13 @@ def _check_decision(stored: bytes, result: dict, producer: str | None) -> None:
     another release may differ honestly; a mismatch under the same release means
     the bundle was altered. A bundle from before 0.3.0 must match byte for byte
     in the decision shape of one of the releases that wrote no record.
+
+    A release up to ``_LAST_RELEASE_WITHOUT_RUN_CONTEXT`` wrote no ``run_context``, so every
+    comparison for its bundle uses the replay without that member; a decision of such a bundle
+    that carries one matches no shape and is refused like any other altered decision.
     """
+    if not _writes_run_context(producer):
+        result = {key: value for key, value in result.items() if key != "run_context"}
     if stored == canonical_json(result):
         return
     current = _release()
@@ -401,7 +424,8 @@ def replay_bundle(
             target.parent.mkdir(parents=True, exist_ok=True)
             target.write_bytes(entries[member])
         _bound_files(case, staged / "artifacts")
-        result = adjudicate(case, policy, staged / "artifacts", adapters=adapters)
+        result = adjudicate(case, policy, staged / "artifacts", adapters=adapters,
+                            run_context=OFFLINE)
     _check_decision(entries["decision.json"], result, producer)
     return result
 
