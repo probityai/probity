@@ -66,7 +66,7 @@ def _read(text: str, plain: frozenset[str]) -> dict[str, Any]:
     if jwt[2]:
         _b64(jwt[2])
     if not isinstance(header, dict) or not isinstance(payload, dict):
-        raise ValueError("issuer JWT parts are objects")
+        raise TypeError("issuer JWT parts are objects")
     if kb:
         parts = kb.split(".")
         if len(parts) != 3:
@@ -122,7 +122,7 @@ def _read(text: str, plain: frozenset[str]) -> dict[str, Any]:
                         raise ValueError("element digest shape or under a plain claim")
                     ref = element["..."]
                     if not isinstance(ref, str) or len(_b64(ref)) != 32:
-                        raise ValueError("digest shape")
+                        raise TypeError("digest shape")
                     references.append(ref)
                     if ref in found:
                         if len(found[ref]) != 2:

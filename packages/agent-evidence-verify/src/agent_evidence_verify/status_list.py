@@ -53,9 +53,9 @@ class Outcome:
 
 
 def reference(status: Any) -> Reference:
-    """``status.status_list`` of a referenced token, or a ValueError: idx a non-negative integer, uri a string."""
+    """``status.status_list`` of a referenced token, or a TypeError or ValueError: idx a non-negative integer, uri a string."""
     if not isinstance(status, dict) or not isinstance(status.get("status_list"), dict):
-        raise ValueError("status names no status_list")
+        raise TypeError("status names no status_list")
     slot = status["status_list"]
     idx, uri = slot.get("idx"), slot.get("uri")
     if type(idx) is not int or idx < 0 or not isinstance(uri, str) or not uri:

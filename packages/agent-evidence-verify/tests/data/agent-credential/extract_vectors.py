@@ -15,6 +15,7 @@ from __future__ import annotations
 import json
 import re
 import sys
+from pathlib import Path
 
 
 def _block_after(lines: list[str], marker: str, start: int = 0) -> tuple[str, int]:
@@ -78,8 +79,8 @@ def status_list(text: str) -> dict:
 
 
 def main(argv: list[str]) -> None:
-    rfc = open(argv[1], encoding="utf-8").read()
-    draft = open(argv[2], encoding="utf-8").read()
+    rfc = Path(argv[1]).read_text(encoding="utf-8")
+    draft = Path(argv[2]).read_text(encoding="utf-8")
     out = {"rfc9901": rfc9901(rfc), "status_list": status_list(draft)}
     sys.stdout.write(json.dumps(out, indent=1, sort_keys=True) + "\n")
 

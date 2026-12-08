@@ -80,13 +80,13 @@ def test_index_range_bit_widths_and_the_decompressed_size_bound() -> None:
 
 def _bits_token(world: Any, bits: Any) -> str:
     token = world.status_token(bits=1)
-    head, body, _ = token.split(".")
+    _head, body, _ = token.split(".")
     claims = json.loads(base64.urlsafe_b64decode(body + "=" * (-len(body) % 4)))
     claims["status_list"]["bits"] = bits
     return GEN.jws({"alg": world.issuer.alg, "typ": "statuslist+jwt"}, claims, world.issuer)
 
 
-def test_a_stale_malformed_out_of_range_or_foreign_status_list_a_status_other_than_0_or_a_holder_chosen_evidence_time_never_reads_valid() -> None:  # noqa: E501
+def test_a_stale_malformed_out_of_range_or_foreign_status_list_a_status_other_than_0_or_a_holder_chosen_evidence_time_never_reads_valid() -> None:
     world = GEN.World()
     iat, ttl = GEN.T - 60, 3600
     good = world.status_token({GEN.IDX + 1: 1}, iat=iat, ttl=ttl)

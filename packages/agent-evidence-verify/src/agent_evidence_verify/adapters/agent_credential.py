@@ -176,7 +176,7 @@ def evaluate(text: Any, accepted_vct: str, issuer: str, keys: list[tuple[str, An
             raise _Stop("status_absent", "status_absent")
         try:
             ref = status_list.reference(claims["status"])
-        except ValueError as exc:
+        except (TypeError, ValueError) as exc:
             raise _Stop("status", "status_reference_malformed") from exc
         outcome = status_list.judge(status_token, keys, ref, request[2])
         if outcome.state == status_list.REFUSED:

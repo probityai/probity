@@ -146,7 +146,7 @@ def test_the_vendored_corpora_and_recipes_keep_every_decision_after_the_shared_m
     source = json.loads((ROOT / "docs" / "recipe-source.json").read_text(encoding="utf-8"))
     committed = json.loads((ROOT / "docs" / "recipes.json").read_text(encoding="utf-8"))
     built = generator["build"](ROOT, source)
-    key = lambda r: (r["claim_type"], r["case"])  # noqa: E731
+    key = lambda r: (r["claim_type"], r["case"])
     assert {key(r): (r["case_id"], r["expected_decision"], r["expected_reason"]) for r in built["recipes"]} == {
         key(r): (r["case_id"], r["expected_decision"], r["expected_reason"]) for r in committed["recipes"]}
     ours = [r for r in built["recipes"] if r["claim_type"] == "agent_credential/v1"]
@@ -165,7 +165,7 @@ def test_the_vendored_corpora_and_recipes_keep_every_decision_after_the_shared_m
             entry["expected"]["decision"], entry["expected"]["reason"]), entry["id"]
 
 
-def test_a_claim_the_reader_checks_or_any_member_under_status_or_cnf_carried_as_a_disclosure_is_refused_and_an_absent_status_or_cnf_never_reads_valid(tmp_path: Path) -> None:  # noqa: E501
+def test_a_claim_the_reader_checks_or_any_member_under_status_or_cnf_carried_as_a_disclosure_is_refused_and_an_absent_status_or_cnf_never_reads_valid(tmp_path: Path) -> None:
     from agent_evidence_verify import sd_jwt
     world = GEN.World()
     base = world.payload()

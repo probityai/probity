@@ -145,7 +145,7 @@ def test_a_doubled_or_missing_tilde_an_empty_disclosure_and_a_trailing_newline_a
     assert _refused(world.issue(payload2, [compact_twin])) == "disclosure_unused"
 
 
-def test_a_disclosure_listed_twice_a_digest_referenced_twice_an_unused_disclosure_or_one_naming_a_claim_already_present_is_refused() -> None:  # noqa: E501
+def test_a_disclosure_listed_twice_a_digest_referenced_twice_an_unused_disclosure_or_one_naming_a_claim_already_present_is_refused() -> None:
     world = GEN.World()
     payload, disclosures = world.standard()
     name, operator, element = disclosures
@@ -183,7 +183,7 @@ def test_a_disclosure_listed_twice_a_digest_referenced_twice_an_unused_disclosur
     assert _refused(world.issue(world.payload(_sd=[GEN.digest(dup)]), [dup])) == "disclosure_malformed"
 
 
-def test_an_independent_reader_that_never_imports_sd_jwt_py_reaches_the_same_digests_on_every_case_and_the_rfc_9901_examples() -> None:  # noqa: E501
+def test_an_independent_reader_that_never_imports_sd_jwt_py_reaches_the_same_digests_on_every_case_and_the_rfc_9901_examples() -> None:
     source = (DATA / "second_reader.py").read_text(encoding="utf-8")
     assert "agent_evidence_verify" not in source and "sd_jwt" not in source.replace("SD-JWT", "")
     sd = _sd()
@@ -207,7 +207,7 @@ def test_an_independent_reader_that_never_imports_sd_jwt_py_reaches_the_same_dig
     # Every case this suite builds, judged by both readers, with and without the plain-claims profile.
     world = GEN.World()
     payload, disclosures = world.standard()
-    name, operator, element = disclosures
+    name, _operator, element = disclosures
     cnf_twin = world.disclose("cnf", {})
     cases = [world.presentation(), world.issue(payload, disclosures), world.issue(payload, []),
              world.issue(payload, [element]), world.issue(payload, [name, name]),
