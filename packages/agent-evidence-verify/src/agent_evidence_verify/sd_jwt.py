@@ -105,8 +105,11 @@ class Jws:
     signature: bytes
 
 
-def parse_jws(text: str, code: str = "jws_malformed") -> Jws:
-    """A compact JWS whose header and payload are JSON objects, in canonical base64url; ``crit`` is refused."""
+def parse_jws(text: str, code: str) -> Jws:
+    """A compact JWS whose header and payload are JSON objects, in canonical base64url; ``crit`` is refused.
+
+    ``code`` names the refusal for the caller's kind of JWS: every caller states its own.
+    """
     parts = text.split(".")
     if len(parts) != 3 or not all(parts[:2]):
         raise _refuse(code, "not three base64url parts")

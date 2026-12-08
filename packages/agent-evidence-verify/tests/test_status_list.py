@@ -34,6 +34,7 @@ def _judge(world: Any, token: str | None, idx: int = GEN.IDX, at: int = GEN.T, u
            **kw: Any) -> tuple[str, str]:
     from agent_evidence_verify import sd_jwt, status_list
     keys = [sd_jwt.key_from_jwk(world.issuer.jwk)]
+    kw.setdefault("issuer", GEN.ISS)
     outcome = status_list.judge(token, keys, status_list.Reference(idx, uri), at, **kw)
     return outcome.state, outcome.reason
 

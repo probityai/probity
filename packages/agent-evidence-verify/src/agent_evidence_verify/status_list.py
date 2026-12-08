@@ -6,15 +6,20 @@ carrying ``status_list`` = ``{"bits": 1 | 2 | 4 | 8, "lst": <base64url of a ZLIB
 of ``bits`` bits, packed from the least significant bit of each byte.
 
 The list is judged at the evidence time ``at`` the relying party gives (never a time the holder wrote): it speaks for
-``iat <= at < iat + ttl`` and, when ``exp`` is present, ``at < exp``. Three outcomes, never more:
+``iat <= at < iat + ttl``, when ``exp`` is present ``at < exp``, and when ``nbf`` is present ``nbf <= at``. The caller
+names the pinned ``issuer``: a list whose ``iss``, when present, names anyone else is not that issuer's list. Three
+outcomes, never more:
 
 * ``valid``: the slot holds 0 (VALID). Nothing else reads valid.
 * ``refused``: the slot holds 1 (INVALID) or 2 (SUSPENDED); or the signed list is malformed (bits outside 1, 2, 4,
   8, a non-canonical ``lst``, a ZLIB stream that is broken, truncated or followed by other bytes, a decompressed
   size over ``max_bytes`` (read in bounded steps, so a compression bomb never expands past the bound), an ``iat``,
-  ``exp`` or ``ttl`` that is not a whole number of seconds); or the index is out of range.
-* ``cannot_tell``: no list was given; the bytes are not a list JWT signed by a pinned key for this ``uri``; the list
-  names neither ``ttl`` nor ``exp``; ``at`` is outside its window; or the slot holds a value other than 0, 1 and 2.
+  ``exp``, ``ttl`` or ``nbf`` that is not a whole number of seconds, a present JSON null included, or a ``ttl`` of 0);
+  or the index is out of range.
+* ``cannot_tell``: no list was given; the bytes are not a list JWT signed by a pinned key for this ``uri`` (another
+  key, a ``typ`` other than exactly ``statuslist+jwt``, another ``sub``, an ``iss`` naming another issuer), whatever
+  they hold; the list names neither ``ttl`` nor ``exp``; ``at`` is outside its window; or the slot holds a value other
+  than 0, 1 and 2.
 """
 
 from __future__ import annotations
@@ -86,23 +91,35 @@ def slot_value(data: bytes, bits: int, idx: int) -> int | None:
     return (data[idx // per_byte] >> ((idx % per_byte) * bits)) & ((1 << bits) - 1)
 
 
+def _optional_time(claims: dict[str, Any], name: str) -> tuple[bool, int | None]:
+    """(present, value): a present member that is not whole seconds, a JSON null included, has the value None."""
+    return name in claims, whole_seconds(claims[name]) if name in claims else None
+
+
 def _window(claims: dict[str, Any], at: int) -> Outcome | None:
     iat = whole_seconds(claims.get("iat"))
-    exp = claims.get("exp")
-    ttl = claims.get("ttl")
-    if iat is None or (exp is not None and whole_seconds(exp) is None) or (
-            ttl is not None and (whole_seconds(ttl) is None or ttl == 0)):
+    has_exp, exp = _optional_time(claims, "exp")
+    has_ttl, ttl = _optional_time(claims, "ttl")
+    has_nbf, nbf = _optional_time(claims, "nbf")
+    if iat is None or (has_exp and exp is None) or (has_nbf and nbf is None):
+        return Outcome(REFUSED, "status_list_malformed")
+    if has_ttl and (ttl is None or ttl == 0):
         return Outcome(REFUSED, "status_list_malformed")
     if exp is None and ttl is None:
         return Outcome(CANNOT_TELL, "status_list_window_absent")
-    if at < iat or (ttl is not None and at >= iat + ttl) or (exp is not None and at >= exp):
+    if at < iat or (nbf is not None and at < nbf):
+        return Outcome(CANNOT_TELL, "status_list_stale")
+    if (ttl is not None and at >= iat + ttl) or (exp is not None and at >= exp):
         return Outcome(CANNOT_TELL, "status_list_stale")
     return None
 
 
-def judge(token: str | None, keys: Iterable[tuple[str, Any]], ref: Reference, at: int,
+def judge(token: str | None, keys: Iterable[tuple[str, Any]], ref: Reference, at: int, *, issuer: str,
           max_bytes: int = MAX_LIST_BYTES) -> Outcome:
-    """The status of ``ref`` at ``at`` from the list ``token``, verified under ``keys`` (each bound to its algorithm)."""
+    """The status of ``ref`` at ``at`` from the list ``token``, verified under ``keys`` (each bound to its algorithm).
+
+    ``issuer`` is the pinned issuer whose keys ``keys`` are: a list naming another ``iss`` is not its list.
+    """
     if token is None:
         return Outcome(CANNOT_TELL, "status_list_unavailable")
     if whole_seconds(at) is None:
@@ -120,6 +137,8 @@ def judge(token: str | None, keys: Iterable[tuple[str, Any]], ref: Reference, at
     claims = jws.payload
     if claims.get("sub") != ref.uri:
         return Outcome(CANNOT_TELL, "status_list_subject")
+    if "iss" in claims and claims["iss"] != issuer:
+        return Outcome(CANNOT_TELL, "status_list_issuer")
     stale = _window(claims, at)
     if stale is not None:
         return stale
