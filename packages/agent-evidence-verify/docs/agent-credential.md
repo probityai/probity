@@ -72,8 +72,10 @@ Only status 0 inside the list's window reads valid.
 ## Identity, never authority
 
 The decision's scope reports `evidence_tier` from the ordered set `scored < declared < verified < credentialed`:
-`credentialed` when the decision is `supported`, otherwise `declared` (what the agent presented stands on its own
-word). No claim the holder discloses or writes into the KB-JWT, and no tier claim the issuer signs, moves it. The scope
+`credentialed` only when the final decision, after the kernel's caps, is `supported`, otherwise `declared` (what the
+agent presented stands on its own word). A verdict the kernel holds as `not_established` (under
+`--require-witness-scope EXTERNAL`, or in a hosted service under its operator's policy) reports `declared`, and its
+cap check keeps the adapter's tier as `adapter_evidence_tier`. No claim the holder discloses or writes into the KB-JWT, and no tier claim the issuer signs, moves it. The scope
 also states `authority`: the credential establishes who the agent is and satisfies no payment mandate. A spend is judged
 by a payment reader against a mandate its principal signed.
 

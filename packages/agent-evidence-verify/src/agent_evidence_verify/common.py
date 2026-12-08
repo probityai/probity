@@ -16,6 +16,14 @@ from typing import Any
 
 MAX_ARTIFACT_BYTES = 16 * 1024 * 1024
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
+#: The ordered closed set of evidence tiers a decision's scope may report as ``evidence_tier``, lowest first. The
+#: kernel and every adapter share it: a verdict other than ``supported`` never reports a tier above ``declared``.
+EVIDENCE_TIERS = ("scored", "declared", "verified", "credentialed")
+
+
+def tier_rank(tier: str) -> int:
+    """The place of ``tier`` in :data:`EVIDENCE_TIERS`; a ValueError for any other name."""
+    return EVIDENCE_TIERS.index(tier)
 
 
 class CaseError(ValueError):

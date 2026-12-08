@@ -35,8 +35,10 @@ checked, the type the credential presents (``presented_vct``), so a match throug
 check authenticated is never recorded as the credential's type.
 
 The credential carries identity, never authority. The decision reports ``evidence_tier``, one of the ordered set
-``scored < declared < verified < credentialed``: ``credentialed`` when every check holds, else ``declared`` (what the
-agent presented stands on its own word). No claim the holder writes or discloses moves it, and nothing in the
+``scored < declared < verified < credentialed`` (``common.EVIDENCE_TIERS``): ``credentialed`` only when the final
+decision, after the kernel's caps, is ``supported``, else ``declared`` (what the agent presented stands on its own
+word). A verdict the kernel holds as ``not_established`` reports ``declared``, and its cap check keeps this reader's
+tier as ``adapter_evidence_tier``. No claim the holder writes or discloses moves it, and nothing in the
 credential satisfies a payment mandate: a spend is judged by a payment reader against a mandate its principal signed.
 """
 
@@ -51,7 +53,6 @@ from .bound_records import assessment_for, bound, decision
 
 CLAIM_TYPE = "agent_credential/v1"
 SUPPORTED_REASON = "credential_in_force"
-TIERS = ("scored", "declared", "verified", "credentialed")
 CREDENTIAL_TYP = "dc+sd-jwt"
 MAX_LIFETIME = 24 * 60 * 60
 KB_IAT_WINDOW = 300
@@ -89,11 +90,6 @@ ABSENCE_ORDER = (
     "status_list_unavailable",
 )
 _REQUEST_MEMBERS = frozenset({"nonce", "aud", "at", "used_nonces"})
-
-
-def tier_rank(tier: str) -> int:
-    """The place of ``tier`` in the ordered closed set; a ValueError for any other name."""
-    return TIERS.index(tier)
 
 
 class _Stop(Exception):

@@ -118,8 +118,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/agent_credential.py",
-      "bytes": 14820,
-      "sha256": "77937631c18ccfedb97110aa450073234d674d716ac5b6b46ac8df3e6f8a87fb"
+      "bytes": 14827,
+      "sha256": "8dbcae0f695cb88d82f337aa30ca41aeb4bfec50f2ca55d3a2df7bc62c860be1"
     },
     {
       "path": "src/agent_evidence_verify/adapters/agent_identity_statement.py",
@@ -358,13 +358,13 @@
     },
     {
       "path": "src/agent_evidence_verify/common.py",
-      "bytes": 8762,
-      "sha256": "66d375e63bff750d50580ef44a889c83526624ae118b8298c0b5a6e9dfd74c44"
+      "bytes": 9223,
+      "sha256": "ef9daadd169eaca22945718dd836e9e9d7ab4e7f459bfe5034fc2fe77da2278b"
     },
     {
       "path": "src/agent_evidence_verify/core.py",
-      "bytes": 15530,
-      "sha256": "9c3ee5f8cb90048b98ccc3024e8b311450dea54c893817e0b40280200c2770e0"
+      "bytes": 17187,
+      "sha256": "45a1baec02be5a104282ada357878f265aa8c24d25df48bbc76486e83388378c"
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",

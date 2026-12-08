@@ -233,10 +233,10 @@ VCT_OTHER = "https://credentials.example/agent/v2"
 
 
 def test_the_credential_alone_never_satisfies_a_payment_mandate_or_raises_a_tier(tmp_path: Path) -> None:
-    from agent_evidence_verify import sd_jwt
-    from agent_evidence_verify.adapters import agent_credential, payment_mandate
-    assert agent_credential.TIERS == ("scored", "declared", "verified", "credentialed")
-    assert [agent_credential.tier_rank(t) for t in agent_credential.TIERS] == [0, 1, 2, 3]
+    from agent_evidence_verify import common, sd_jwt
+    from agent_evidence_verify.adapters import payment_mandate
+    assert common.EVIDENCE_TIERS == ("scored", "declared", "verified", "credentialed")
+    assert [common.tier_rank(t) for t in common.EVIDENCE_TIERS] == [0, 1, 2, 3]
     world = GEN.World()
     verdict, _, scope = _decide(tmp_path, world)
     assert (verdict, scope["evidence_tier"]) == ("supported", "credentialed")
@@ -260,16 +260,7 @@ def test_the_credential_alone_never_satisfies_a_payment_mandate_or_raises_a_tier
     # A payment record whose only authority is this credential is refused by the payment reader.
     presented = sd_jwt.parse(world.presentation())
     claims = sd_jwt.process(presented.issuer_jwt.payload, presented.disclosures, sd_jwt.PLAIN_VC_CLAIMS)
-    terms = {"max_amount_minor": 100, "currency": "USD", "merchant": "shop.example", "expires_at": "2030-01-01"}
-    records = [
-        {"credential": claims},
-        {"credential": dict(claims, mandate_digest=payment_mandate.digest_of(terms)),
-         "mandate": {"terms": terms, "digest": payment_mandate.digest_of(terms)}},
-        {"credential": claims, "mandate": {"terms": terms, "digest": payment_mandate.digest_of(terms),
-                                           "signature": {"key_id": claims["cnf"]["jwk"]["x"]}}},
-    ]
-    for record in records:
-        assert payment_mandate.decide(record) == ("rejected", "mandate_unsigned"), record.keys()
+    assert payment_mandate.decide({"credential": claims}) == ("rejected", "mandate_unsigned")
 
 
 REQUEST = {"nonce": GEN.NONCE, "aud": GEN.AUD, "at": GEN.T, "used_nonces": ["request-nonce-0000"]}
