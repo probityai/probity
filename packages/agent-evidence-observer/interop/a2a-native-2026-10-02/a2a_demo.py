@@ -16,6 +16,12 @@ sys.path.insert(0, str(ROOT.parent / "evaluation-contract-2026-10-01"))
 from a2a_contract import adapt, declaration, runtime_sources, verify
 from evaluation_contract import digest, encode
 
+# The server executor waits forever on this input (server.py), so the hang case ends on
+# the client's own bound.
+HANG_INPUT = "wait"
+HANG_DEADLINE_S = 0.5
+RETURN_DEADLINE_S = 120.0
+
 
 async def exchange(url: str, case: dict, directory: Path) -> dict:
     import httpx
@@ -43,8 +49,12 @@ async def exchange(url: str, case: dict, directory: Path) -> dict:
             encode({"status": response.status_code})
         )
 
+    # Only the case that is meant to hang is cut by the short bound. An attempt that is
+    # expected to return gets a deadline far above any runner stall, so a slow first
+    # exchange against a fresh server process never reads as a timeout.
+    deadline = HANG_DEADLINE_S if case["input"] == HANG_INPUT else RETURN_DEADLINE_S
     async with httpx.AsyncClient(
-        timeout=0.5,
+        timeout=deadline,
         trust_env=False,
         event_hooks={"request": [request_hook], "response": [response_hook]},
     ) as client:
