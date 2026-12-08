@@ -296,7 +296,9 @@ def _require_external(result: dict) -> None:
              "observed": scope or "unstated"}
     if claims:
         check["unwitnessed_claims"] = claims
-    _hold_below_supported(result, "witness_scope_unwitnessed" if claims else "witness_scope_below_required", check)
+    # The reason keeps its own line: scripts/mutation-check-done.py anchors a mutant on it.
+    _hold_below_supported(result, check=check,
+                          reason="witness_scope_unwitnessed" if claims else "witness_scope_below_required")
 
 
 def _tier_breaks_envelope(result: dict) -> bool:
