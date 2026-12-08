@@ -156,7 +156,8 @@ def test_the_ci_job_runs_the_action_on_the_committed_vectors() -> None:
 def test_the_ci_job_requires_a_tampered_copy_to_be_refused() -> None:
     steps = _job()["steps"]
     [control] = [s for s in steps if "tampered" in s.get("name", "")]
-    assert steps.index(control) > steps.index([s for s in steps if s.get("uses") == "./actions/records-identity"][0])
+    call = next(s for s in steps if s.get("uses") == "./actions/records-identity")
+    assert steps.index(control) > steps.index(call)
     assert "continue-on-error" not in control
     assert 'test "$status" -eq 1' in control["run"]
     assert control["env"]["PROBITY_PYTHON"] == "${{ steps.identity.outputs.python }}"
