@@ -448,13 +448,13 @@
     },
     {
       "path": "src/agent_evidence_verify/sd_jwt.py",
-      "bytes": 16683,
-      "sha256": "b31002813bc3157718ac06669781e28a373c971178eaa0794f1c5363650fab49"
+      "bytes": 17089,
+      "sha256": "322a0d439fbf9262febf87b0c6db4d2a555ec989031e61bc9ae33a7262f43dd9"
     },
     {
       "path": "src/agent_evidence_verify/status_list.py",
-      "bytes": 7655,
-      "sha256": "7762ed48dd67da9c7b72314d8c3f88a861f4c5d1f98119885f09e55b6f9b3152"
+      "bytes": 7887,
+      "sha256": "7135c38e25debc07b7d7164d4fca0ee7a0d03af8aabb76229cea777ad91b1864"
     },
     {
       "path": "src/agent_evidence_verify/strictb64.py",

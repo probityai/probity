@@ -36,6 +36,8 @@ VALID, CANNOT_TELL, REFUSED = "valid", "cannot_tell", "refused"
 BITS = (1, 2, 4, 8)
 #: The decompressed list is at most this many bytes: the package's artifact bound.
 MAX_LIST_BYTES = 1 << 24
+#: The list token is at most this many characters, and each of its JSON parts is parsed whole up to it: the package's
+#: artifact bound, so every list a relying party may pin as an artifact is read whole.
 MAX_TOKEN_BYTES = 1 << 24
 _STATUS_REFUSED = {1: "status_invalid", 2: "status_suspended"}
 
@@ -127,7 +129,7 @@ def judge(token: str | None, keys: Iterable[tuple[str, Any]], ref: Reference, at
     if not isinstance(token, str) or len(token) > MAX_TOKEN_BYTES or not token.isascii():
         return Outcome(CANNOT_TELL, "status_list_unreadable")
     try:
-        jws: Jws = parse_jws(token, "status_list_unreadable")
+        jws: Jws = parse_jws(token, "status_list_unreadable", max_bytes=MAX_TOKEN_BYTES)
     except SdJwtError:
         return Outcome(CANNOT_TELL, "status_list_unreadable")
     if jws.header.get("typ") != "statuslist+jwt":

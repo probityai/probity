@@ -47,9 +47,8 @@ ALGORITHMS = frozenset({"EdDSA", "ES256"})
 MAX_PRESENTATION_BYTES = 1 << 20
 MAX_DISCLOSURES = 1024
 MAX_TIME = 2**53 - 1
-_JSON_LIMITS = {"max_bytes": MAX_PRESENTATION_BYTES, "max_depth": 32, "max_nodes": 1 << 16}
+_JSON_SHAPE = {"max_depth": 32, "max_nodes": 1 << 16}
 _PRIVATE_JWK_MEMBERS = frozenset({"d", "p", "q", "dp", "dq", "qi", "oth", "k"})
-_HEADER_KEY_MEMBERS = frozenset({"jwk", "jku", "x5u", "x5c", "x5t", "x5t#S256"})
 
 
 class SdJwtError(ValueError):
@@ -80,9 +79,9 @@ def _canonical(text: str, code: str) -> bytes:
         raise _refuse(code, "not canonical unpadded base64url") from exc
 
 
-def _json(raw: bytes, code: str) -> Any:
+def _json(raw: bytes, code: str, *, max_bytes: int) -> Any:
     try:
-        return parse_json(raw, **_JSON_LIMITS)
+        return parse_json(raw, max_bytes=max_bytes, **_JSON_SHAPE)
     except CaseError as exc:
         raise _refuse(code, str(exc)) from exc
 
@@ -105,16 +104,19 @@ class Jws:
     signature: bytes
 
 
-def parse_jws(text: str, code: str) -> Jws:
+def parse_jws(text: str, code: str, *, max_bytes: int) -> Jws:
     """A compact JWS whose header and payload are JSON objects, in canonical base64url; ``crit`` is refused.
 
-    ``code`` names the refusal for the caller's kind of JWS: every caller states its own.
+    ``code`` names the refusal for the caller's kind of JWS, and ``max_bytes`` the JSON size limit of each decoded
+    part: every caller states its own (a presentation its 1 MiB bound, a status list token its 16 MiB bound). Nesting
+    stays at most 32 deep and 65536 nodes. A part decodes to at most three quarters of its text, so this limit never
+    binds before the caller's own bound on the text it passes.
     """
     parts = text.split(".")
     if len(parts) != 3 or not all(parts[:2]):
         raise _refuse(code, "not three base64url parts")
-    header = _json(_canonical(parts[0], code), code)
-    payload = _json(_canonical(parts[1], code), code)
+    header = _json(_canonical(parts[0], code), code, max_bytes=max_bytes)
+    payload = _json(_canonical(parts[1], code), code, max_bytes=max_bytes)
     signature = _canonical(parts[2], code)
     if not isinstance(header, dict) or not isinstance(payload, dict):
         raise _refuse(code, "header and payload must be JSON objects")
@@ -164,7 +166,7 @@ class Disclosure:
 
 def parse_disclosure(text: str) -> Disclosure:
     raw = _canonical(text, "disclosure_not_canonical")
-    value = _json(raw, "disclosure_malformed")
+    value = _json(raw, "disclosure_malformed", max_bytes=MAX_PRESENTATION_BYTES)
     if not isinstance(value, list) or len(value) not in (2, 3):
         raise _refuse("disclosure_malformed", "a disclosure is an array of two or three members")
     salt = value[0]
@@ -206,11 +208,11 @@ def parse(text: Any) -> Presentation:
         raise _refuse("serialization_malformed", "too many disclosures")
     if any(part == "" for part in middle):
         raise _refuse("serialization_malformed", "an empty disclosure")
-    issuer_jwt = parse_jws(parts[0], "issuer_jwt_malformed")
+    issuer_jwt = parse_jws(parts[0], "issuer_jwt_malformed", max_bytes=MAX_PRESENTATION_BYTES)
     disclosures = tuple(parse_disclosure(part) for part in middle)
     if len({d.digest for d in disclosures}) != len(disclosures):
         raise _refuse("disclosure_repeated", "one disclosure presented twice")
-    kb_jwt = parse_jws(parts[-1], "kb_jwt_malformed") if parts[-1] else None
+    kb_jwt = parse_jws(parts[-1], "kb_jwt_malformed", max_bytes=MAX_PRESENTATION_BYTES) if parts[-1] else None
     return Presentation(text, issuer_jwt, disclosures, kb_jwt, text[:len(text) - len(parts[-1])])
 
 
