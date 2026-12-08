@@ -15,6 +15,7 @@ from pathlib import Path
 import pytest
 from agent_evidence_verify import CaseError, RunContext, adjudicate
 from agent_evidence_verify.cli import main
+from agent_evidence_verify.common import tier_rank
 from agent_evidence_verify.core import canonical_json
 from agent_evidence_verify.run_context import (
     ALLOWED_PAIRS,
@@ -169,6 +170,7 @@ def _without(decision: dict, *members: str) -> dict:
 def test_every_shipped_example_moves_only_where_the_trust_root_is_the_operators():
     pairs = _pairs()
     seen = set()
+    seen_lowered = set()
     for case, policy in pairs:
         runs = {name: _run(case, policy, context) for name, context in RUNS.items()}
         offline = runs["offline"]
@@ -186,15 +188,28 @@ def test_every_shipped_example_moves_only_where_the_trust_root_is_the_operators(
             assert canonical_json(_without(held, "run_context")) == bare, (case, policy)
             continue
         assert (held["decision"], held["reason"]) == ("not_established", "trust_root_operator_held")
-        assert held["checks"][-1] == {
-            "id": "trust_root", "status": "unavailable", "deployment_mode": "hosted",
-            "trust_root_source": "operator_file", "adapter_decision": "supported",
-            "adapter_reason": offline["reason"]}
-        restored = {**_without(held, "run_context"), "decision": "supported",
-                    "reason": offline["reason"], "checks": held["checks"][:-1]}
+        # The tier follows the final verdict: a tier above declared reads declared under the cap, and the cap's
+        # check keeps the adapter's tier; a tier at or below declared, or none, is left as it is.
+        tier = offline["scope"].get("evidence_tier")
+        lowered = tier is not None and tier_rank(tier) > tier_rank("declared")
+        expected = {"id": "trust_root", "status": "unavailable", "deployment_mode": "hosted",
+                    "trust_root_source": "operator_file", "adapter_decision": "supported",
+                    "adapter_reason": offline["reason"]}
+        if lowered:
+            expected["adapter_evidence_tier"] = tier
+            seen_lowered.add(tier)
+        assert held["checks"][-1] == expected, (case, policy)
+        assert held["scope"].get("evidence_tier") == ("declared" if lowered else tier), (case, policy)
+        scope = dict(held["scope"])
+        if lowered:
+            scope["evidence_tier"] = held["checks"][-1]["adapter_evidence_tier"]
+        restored = {**_without(held, "run_context"), "decision": "supported", "reason": offline["reason"],
+                    "checks": held["checks"][:-1], "scope": scope}
         assert canonical_json(restored) == bare
     # The census reaches all three verdicts in the shipped data, so the cap and its absence both ran.
     assert seen == {"supported", "contradicted", "not_established"}
+    # And a shipped supported example reports a tier above declared, so the cap's lowering of it ran too.
+    assert seen_lowered
 
 
 def test_a_record_cannot_name_its_own_mode_or_source(tmp_path):
