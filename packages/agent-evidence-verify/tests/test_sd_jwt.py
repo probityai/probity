@@ -233,6 +233,17 @@ def test_an_independent_reader_that_never_imports_sd_jwt_py_reaches_the_same_dig
                 assert list(ours[1]) == [theirs["digests"], theirs["sd_hash"]]
             agreed += 1
     assert agreed == 2 * len(cases)
+    # A disclosure of any other shape is refused by both readers: its salt a non-empty string, two or three members,
+    # and a claim name that is a string other than _sd and ...
+    shapes = {"an empty salt": ["", "agent_name", "x"], "a number salt": [5, "agent_name", "x"],
+              "a null salt": [None, "agent_name", "x"], "one member": ["c2FsdA"],
+              "four members": ["c2FsdA", "agent_name", 1, 2], "an _sd name": ["c2FsdA", "_sd", 1],
+              "a ... name": ["c2FsdA", "...", 1], "a number name": ["c2FsdA", 1, 1], "an object": {"salt": "c2FsdA"}}
+    for label, shape in shapes.items():
+        odd = GEN.b64(GEN.compact(shape))
+        text = world.issue(world.payload(_sd=[GEN.digest(odd)]), [odd])
+        assert _refused(text) == "disclosure_malformed", label
+        assert SECOND.read(text)["verdict"] == "refuse", label
     # The profile's plain claims, and anything under one, are never disclosable.
     assert _refused(cases[7], sd.PLAIN_VC_CLAIMS) == "disclosure_names_plain_claim"
     assert _refused(cases[8], sd.PLAIN_VC_CLAIMS) == "disclosure_names_plain_claim"
