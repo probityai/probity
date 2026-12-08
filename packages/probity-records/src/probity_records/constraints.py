@@ -191,8 +191,14 @@ def _check_url_safe(c: dict[str, Any], v: Any) -> bool | None:
     return "hosts" not in c or _host_ok(host, c["hosts"])
 
 
+#: grammar/subpath.json: a path a subpath constraint judges is a slash and then no C0 or C1 control, DEL, or character
+#: a platform's trim or split reads as white space. The refused set is written out as code points, never read from
+#: ``str.isspace`` or a category table, so the TypeScript twin (``SUBPATH`` in verify.ts) holds the same text.
+SUBPATH = re.compile(r"/[^\x00-\x20\x7f-\xa0  -     　﻿]*")
+
+
 def _check_subpath(c: dict[str, Any], v: Any) -> bool:
-    if not isinstance(v, str) or "\x00" in v or not v.startswith("/"):
+    if not isinstance(v, str) or not SUBPATH.fullmatch(v):
         return False
     root = c["root"].rstrip("/") or "/"
     norm = posixpath.normpath(v)
