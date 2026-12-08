@@ -17,31 +17,47 @@ hold.
 | `verifier_request` | `{"nonce", "aud", "at", "used_nonces"}`: your request, the instant T you made it (whole seconds), and the nonces you already accepted. |
 | `status_list` | The case artifact holding the issuer's status list JWT for the credential's `status.status_list.uri`. |
 
-A missing `issuer_key_set` (or an empty one), `verifier_request` or `status_list`, or a missing artifact file, is
-`not_established`: the reader never fills a gap with a default.
+A missing input is `not_established`, decided before any check in one order; the first missing input names the
+reason: the presentation file (`presentation_unavailable`), the issuer key set or an empty one
+(`issuer_key_set_unavailable`), the verifier request or its `nonce` or `aud` (`verifier_request_unavailable`), its
+instant `at` (`evidence_time_unavailable`), its `used_nonces` (`used_nonces_unavailable`: without the nonces you
+already accepted the reader cannot tell a replay), and the status list member or its file (`status_list_unavailable`).
+The reader never fills a gap with a default. A member present in the wrong shape (a JSON null included, an empty
+string, an `at` that is not whole seconds, a `used_nonces` that is not a list of non-empty strings) or a request member
+other than these four is an input error with no decision.
 
 ## What it checks, in order
 
 1. The presentation is one compact SD-JWT+KB in US-ASCII with no whitespace, every part in canonical unpadded
    base64url. A padded or standard-alphabet disclosure is refused, never re-encoded: the digest is taken over the
    exact text.
-2. The issuer JWT is `typ` `dc+sd-jwt` and verifies under a pinned key, with `EdDSA` only for an Ed25519 key and
+2. The issuer JWT is `typ` exactly `dc+sd-jwt` (`vc+sd-jwt`, an `application/` prefix and every case variant are
+   refused) and verifies under a pinned key, with `EdDSA` only for an Ed25519 key and
    `ES256` only for a P-256 key. A key the JWS header names (`jwk`, `x5c` and the rest) is never used; `crit` is
    refused.
 3. The disclosures process as RFC 9901 section 7.1 says: each digest appears once, each disclosure is presented once
    and used once, a disclosure never names a claim already present. `_sd_alg` is `sha-256`. `iss`, `nbf`, `exp`,
    `iat`, `cnf`, `vct`, `vct#integrity`, `aka_vcts`, `status` and `_sd_alg` are plain claims: a disclosure naming
    one, or an `_sd` member or `...` element anywhere under one, is refused, so a holder can never withhold them.
-4. `iss` is the pinned issuer and the type is the one you accept.
-5. `iat` and `exp` are whole seconds (a fraction, a string or a boolean is refused), the lifetime `exp - iat` is at
-   most 24 hours, and T lies in `[max(iat, nbf), exp)`.
+4. `iss` is the pinned issuer, and the type you accept equals `vct` or one member of `aka_vcts`, byte for byte: no
+   case folding, Unicode normalisation or trimming. `aka_vcts`, when present, is a non-empty array of unique non-empty
+   strings that does not contain `vct`; `vct#integrity` must be a string and is not read. The decision's scope names
+   the type you accept (`vct`) and the type the credential presents (`presented_vct`), so a match through `aka_vcts`
+   is visible; `presented_vct` is recorded only after the issuer signature and the disclosures check, and only when it
+   is a string.
+5. `iat` and `exp` are whole seconds, and `nbf` too when present (a fraction, a string, a boolean or a JSON null is
+   refused), the lifetime `exp - iat` is at most 24 hours, and T lies in `[max(iat, nbf), exp)`.
 6. `cnf` is present and holds one public JWK; the KB-JWT (`typ` `kb+jwt`) is signed by it, its `sd_hash` covers the
    presented bytes up to the last tilde, its `nonce` and `aud` equal your request's, the nonce is not one you already
    accepted, and its `iat` lies in `[T - 300, T]`.
 7. `status` is present and names `status_list.idx` (a non-negative integer) and `uri`. The list JWT is `typ`
-   `statuslist+jwt`, signed by a pinned issuer key, with `sub` equal to that `uri`. It speaks for
-   `iat <= T < iat + ttl` and `T < exp` when `exp` is present; with neither `ttl` nor `exp` it speaks for no time.
-   `bits` is 1, 2, 4 or 8 and `lst` a ZLIB stream read in bounded steps up to 16 MiB.
+   exactly `statuslist+jwt`, signed by a pinned issuer key (the same key set as the credential: no second trust
+   root), with `sub` equal to that `uri` and, when it names an `iss`, the pinned issuer. Bytes that are not that list
+   (another key, another `typ`, `sub` or `iss`) cannot tell, whatever they hold. It speaks for `iat <= T < iat + ttl`,
+   `T < exp` when `exp` is present and `nbf <= T` when `nbf` is present; with neither `ttl` nor `exp` it speaks for no
+   time. Every time member is whole seconds (a JSON null is malformed), `ttl` is not 0, `bits` is 1, 2, 4 or 8 and
+   `lst` a ZLIB stream read in bounded steps up to 16 MiB; a list the pinned issuer signed for this `uri` that breaks
+   one of these is refused.
 
 ## Decisions
 
@@ -49,7 +65,7 @@ A missing `issuer_key_set` (or an empty one), `verifier_request` or `status_list
 | --- | --- |
 | `supported`, `credential_in_force` | Every check holds and the status slot holds 0 (VALID). |
 | `contradicted` | A check failed; the reason names it (for example `disclosure_names_plain_claim`, `lifetime_over_24_hours`, `kb_nonce_mismatch`, `status_invalid` for 1, `status_suspended` for 2, `status_list_malformed`, `status_list_too_large`, `status_index_out_of_range`). |
-| `not_established` | A pin or artifact is missing, or the status list cannot tell: stale (`status_list_stale`), without a window, signed by another key, for another `uri`, unreadable, or holding a value other than 0, 1 and 2 (`status_unknown_value`). |
+| `not_established` | An input is missing (the reasons above), or the status list cannot tell: stale or not yet in force (`status_list_stale`), without a window, signed by another key, of another `typ`, for another `uri`, naming another issuer (`status_list_issuer`), unreadable, or holding a value other than 0, 1 and 2 (`status_unknown_value`). |
 
 Only status 0 inside the list's window reads valid.
 
