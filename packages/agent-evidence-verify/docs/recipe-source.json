@@ -494,6 +494,15 @@
       "documentation": "docs/delegation-chain-binding.md",
       "expected_decision": "supported",
       "scope": "Synthetic OCSF event export with a three-hop delegation chain; pinned root issuer; the events' own integrity protection is not checked."
+    },
+    {
+      "task": "Check that an agent credential presented to you was issued by the issuer you pinned, is bound to your request and is not revoked",
+      "claim_type": "agent_credential/v1",
+      "case": "examples/agent-credential/case.json",
+      "policy": "examples/agent-credential/policy.json",
+      "documentation": "docs/agent-credential.md",
+      "expected_decision": "supported",
+      "scope": "Synthetic SD-JWT VC, Key Binding JWT and Token Status List from fixed-seed keys; pinned issuer keys and verifier request; identity only, no authority; no live fetch."
     }
   ]
 }

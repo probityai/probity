@@ -19,6 +19,7 @@ from .adapters import (
     a2a_signed_card,
     acceptance_observed,
     aep_package,
+    agent_credential,
     agent_identity_statement,
     audit_principal,
     audit_record,
@@ -115,6 +116,7 @@ ADAPTERS: dict[str, Callable[[Any, Any, Path], dict]] = {
     "web_bot_auth/v1": web_bot_auth.adjudicate,
     "agent_identity_statement/v1": agent_identity_statement.adjudicate,
     "delegation_chain_binding/v1": delegation_chain_binding.adjudicate,
+    "agent_credential/v1": agent_credential.adjudicate,
 }
 _BUILTIN_CLAIM_TYPES = frozenset(ADAPTERS)
 _ADAPTER_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*/v[1-9][0-9]*")
