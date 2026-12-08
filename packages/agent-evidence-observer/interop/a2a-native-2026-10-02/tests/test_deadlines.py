@@ -1,7 +1,7 @@
 """The client deadline belongs to the hang case alone; a slow server never reads as a timeout."""
 
-import pytest
 import a2a_demo
+import pytest
 from a2a_demo import run
 from evaluation_contract import decode
 
