@@ -502,7 +502,7 @@ def test_the_accepted_type_matches_vct_or_one_aka_vcts_member_byte_for_byte_and_
         "issuer_signature": world.present(world.issue(payload, disclosures, key=world.stranger)),
         "credential_typ": world.present(world.issue(payload, disclosures, header={"alg": "EdDSA", "typ": "JWT"})),
         "disclosure_unused": world.present(world.issue(payload, [*disclosures, world.disclose("loose", 1)])),
-        "serialization_malformed": world.presentation() + "~",
+        "serialization_malformed": world.presentation() + "\n",
     }
     for reason, text in unchecked.items():
         assert judged(text) == ("contradicted", reason, _MISSING), reason

@@ -162,6 +162,9 @@ jobs:
       # Corpus mode against every published corpus of every suite in corpus.SUITES, from the locked
       # agent-evidence-vectors release: one disagreeing member fails the job.
       - run: uv run --frozen --extra test python scripts/check-corpus-agreement.py --verifier 'agent-evidence-verify'
+      # Every guard of the agent credential reader, the status list module and the SD-JWT module has a mutant its
+      # named test kills. Last in the job: --python 3.12 may rebuild the environment the steps above used.
+      - run: uv run --frozen --extra test --python 3.12 python scripts/mutation-check-agent-credential.py
 
   # EXTERNAL witness scope is earned only from a witness co-signature, checked by
   # agent-evidence-observer's witness module. That module needs the jcs-admit
