@@ -1,4 +1,4 @@
-"""An independent SD-JWT reader: the Python standard library only, and nothing from agent_evidence_verify.
+"""An independent SD-JWT reader: the Python standard library only, nothing from the package under test.
 
 It reads a compact SD-JWT or SD-JWT+KB by another route than the package's parser: it decodes with ``base64`` and
 ``json`` directly, finds every digest reference breadth-first over the payload and the disclosed values instead of

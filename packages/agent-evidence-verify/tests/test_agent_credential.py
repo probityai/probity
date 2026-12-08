@@ -67,7 +67,6 @@ def test_a_presentation_whose_kb_jwt_nonce_or_aud_differs_from_the_verifier_requ
             "other audience": (world.presentation(aud="https://other.example"), "kb_aud_mismatch"),
             "audience with a trailing slash": (world.presentation(aud=GEN.AUD + "/"), "kb_aud_mismatch"),
             "audience as a list": (world.presentation(extra={"aud": [GEN.AUD]}), "kb_jwt_malformed"),
-            "a nonce already used": (world.presentation(nonce="request-nonce-0000"), "kb_nonce_replayed"),
             "KB-JWT by another key": (world.presentation(key=world.stranger), "kb_jwt_signature"),
             "KB-JWT of another type": (world.presentation(header={"alg": holder_alg, "typ": "JWT"}), "kb_jwt_typ"),
             "no KB-JWT": (world.issue(*world.standard()), "key_binding_missing"),
@@ -77,6 +76,8 @@ def test_a_presentation_whose_kb_jwt_nonce_or_aud_differs_from_the_verifier_requ
         for label, (text, reason) in refused.items():
             assert _decide(tmp_path, world, text)[:2] == ("contradicted", reason), (issuer_alg, label)
         assert _decide(tmp_path, world, world.presentation(iat=GEN.T - 300))[0] == "supported"
+        seen = {"nonce": GEN.NONCE, "aud": GEN.AUD, "at": GEN.T, "used_nonces": [GEN.NONCE]}
+        assert _decide(tmp_path, world, verifier_request=seen)[:2] == ("contradicted", "kb_nonce_replayed")
         assert _decide(tmp_path, world, world.presentation(iat=GEN.T))[0] == "supported"
         # A captured presentation answers one request: another request's nonce refuses it.
         captured = world.presentation()
@@ -242,8 +243,8 @@ def test_the_credential_alone_never_satisfies_a_payment_mandate_or_raises_a_tier
     revoked = world.status_token({GEN.IDX: 1})
     verdict, reason, scope = _decide(tmp_path, world, raised, token=revoked)
     assert (verdict, reason, scope["evidence_tier"]) == ("contradicted", "status_invalid", "declared")
-    for token in (world.status_token({GEN.IDX: 3}), None):
-        verdict, _, scope = _decide(tmp_path, world, raised, token=token)
+    for token, remove in ((world.status_token({GEN.IDX: 3}), ()), (world.status_token(), ("status-list",))):
+        verdict, _, scope = _decide(tmp_path, world, raised, token=token, remove=remove)
         assert (verdict, scope["evidence_tier"]) == ("not_established", "declared")
     # An issuer-signed tier claim is not read either: the tier comes from the checks alone.
     low = _issue(world, {"evidence_tier": "scored"})

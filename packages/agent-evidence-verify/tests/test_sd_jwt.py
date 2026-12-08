@@ -79,7 +79,7 @@ def _variants(disclosure: str) -> list[str]:
 
 def test_a_padded_or_standard_alphabet_disclosure_is_refused_not_rehashed() -> None:
     world = GEN.World()
-    tilde_name = world.disclose("agent_name", "a?>?>~~")  # standard-alphabet bytes: '+' and '/' in base64
+    tilde_name = world.disclose("motto", "a?>?>~~")  # standard-alphabet bytes: '+' and '/' in base64
     payload, disclosures = world.standard()
     payload["_sd"] = sorted([*payload["_sd"], GEN.digest(tilde_name)])
     issued = world.issue(payload, [*disclosures, tilde_name])
