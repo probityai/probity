@@ -160,16 +160,21 @@ export function listDigest(body: J): string {
   return "sha256:" + sha256Hex(canonicalBytes(body));
 }
 
-function checkTime(value: J, what: string): string {
-  const m = typeof value === "string" ? TIME.exec(value) : null;
-  if (!m) throw shape(`${what}_not_a_utc_second`);
+/** The instant a TIME match names, or null when it names no real calendar instant. */
+function utcInstant(m: RegExpExecArray): Date | null {
   const [year, month, day, hour, minute, second] = m.slice(1).map(Number);
   const at = new Date(0);
   at.setUTCFullYear(year, month - 1, day);
   at.setUTCHours(hour, minute, second, 0);
   const real = year >= 1 && at.getUTCFullYear() === year && at.getUTCMonth() === month - 1 && at.getUTCDate() === day
     && at.getUTCHours() === hour && at.getUTCMinutes() === minute && at.getUTCSeconds() === second;
-  if (!real) throw shape(`${what}_not_a_calendar_instant`);
+  return real ? at : null;
+}
+
+function checkTime(value: J, what: string): string {
+  const m = typeof value === "string" ? TIME.exec(value) : null;
+  if (!m) throw shape(`${what}_not_a_utc_second`);
+  if (utcInstant(m) === null) throw shape(`${what}_not_a_calendar_instant`);
   return value;
 }
 
@@ -306,15 +311,8 @@ const headShape = (why: string): Error => new Error(`revocation_head_shape:${why
 function epochSeconds(value: J, what: string): bigint {
   const m = typeof value === "string" ? TIME.exec(value) : null;
   if (!m) throw headShape(`${what}_not_a_utc_second`);
-  try {
-    checkTime(value, what);
-  } catch {
-    throw headShape(`${what}_not_a_calendar_instant`);
-  }
-  const [year, month, day, hour, minute, second] = m.slice(1).map(Number);
-  const at = new Date(0);
-  at.setUTCFullYear(year, month - 1, day);
-  at.setUTCHours(hour, minute, second, 0);
+  const at = utcInstant(m);
+  if (at === null) throw headShape(`${what}_not_a_calendar_instant`);
   return BigInt(at.getTime()) / 1000n;
 }
 

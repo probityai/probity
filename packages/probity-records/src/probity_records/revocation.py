@@ -88,6 +88,16 @@ HEAD_REFUSAL_CODES = (
     "revocation_head_expired",
 )
 _NS = 10**9
+#: The outcome each answer of steps 4 to 10 gives (None: every check held).
+_OUTCOME_OF: dict[str | None, str] = {
+    None: "current",
+    "revocation_head_from_future": "unverified",
+    "revocation_head_other_chain": "other_chain",
+    "revocation_head_fork": "fork",
+    "revocation_head_behind": "behind",
+    "revocation_head_stale": "stale",
+    "revocation_head_expired": "expired",
+}
 _HEAD_MEMBERS = frozenset({"type", "listId", "seq", "head", "issuedAt", "nextUpdate", "issuerKey"})
 #: Every subject kind a list names. A digest kind's id is 64 lowercase hex, an ``idp-key`` id is an RFC 7638
 #: thumbprint, the rest are identifiers.
@@ -133,13 +143,19 @@ def list_digest(body: Mapping[str, Any]) -> str:
     return "sha256:" + sha256_hex(canonical(dict(body)))
 
 
+def _instant(value: str) -> datetime | None:
+    """The UTC instant a string of the whole-second form names, or None when it names no real calendar instant."""
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
 def _time(value: Any, what: str) -> str:
     if not isinstance(value, str) or not _TIME.fullmatch(value):
         raise _shape(f"{what}_not_a_utc_second")
-    try:
-        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except ValueError:
-        raise _shape(f"{what}_not_a_calendar_instant") from None
+    if _instant(value) is None:
+        raise _shape(f"{what}_not_a_calendar_instant")
     return value
 
 
@@ -249,10 +265,9 @@ def _epoch_s(value: Any, what: str) -> int:
     """Seconds since 1970 of a whole-second UTC time in the list's form, or a head shape refusal."""
     if not isinstance(value, str) or not _TIME.fullmatch(value):
         raise _head_shape(f"{what}_not_a_utc_second")
-    try:
-        moment = datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ")
-    except ValueError:
-        raise _head_shape(f"{what}_not_a_calendar_instant") from None
+    moment = _instant(value)
+    if moment is None:
+        raise _head_shape(f"{what}_not_a_calendar_instant")
     return calendar.timegm(moment.timetuple())
 
 
@@ -560,31 +575,29 @@ class RevocationState:
         except _Unverified as failed:
             return HeadCurrency("unverified", failed.code)
         try:
-            outcome = self._order(body, issued * _NS, update * _NS, now_ns, window_ns)
+            code = self._order(body, issued * _NS, update * _NS, now_ns, window_ns)
         except Exception:  # noqa: BLE001 - steps 4 to 9 read only admitted values; a fault there is no pass
             return HeadCurrency("unverified", "revocation_head_shape")
-        if outcome == "current":
-            return HeadCurrency("current", None)
-        if outcome == "from_future":
-            return HeadCurrency("unverified", "revocation_head_from_future")
-        return HeadCurrency(outcome, f"revocation_head_{outcome}")
+        return HeadCurrency(_OUTCOME_OF[code], code)
 
-    def _order(self, body: Mapping[str, Any], issued_ns: int, update_ns: int, now_ns: int, window_ns: int) -> str:
+    def _order(self, body: Mapping[str, Any], issued_ns: int, update_ns: int, now_ns: int,
+               window_ns: int) -> str | None:
+        """Steps 4 to 10 of the one order: the code of the first that fails, or None (current)."""
         skew_ns = MAX_SKEW_S * _NS
         if issued_ns > now_ns + skew_ns:
-            return "from_future"
+            return "revocation_head_from_future"
         if body["listId"] != self.list_id:
-            return "other_chain"
+            return "revocation_head_other_chain"
         if body["seq"] == self.seq:
             if body["head"] != self.head:
-                return "fork"
+                return "revocation_head_fork"
         elif body["seq"] > self.seq:
-            return "behind"
+            return "revocation_head_behind"
         else:
-            return "stale"
+            return "revocation_head_stale"
         if now_ns + skew_ns >= min(update_ns, issued_ns + window_ns):
-            return "expired"
-        return "current"
+            return "revocation_head_expired"
+        return None
 
     def apply(self, signed: Any) -> RevocationState:
         """The state with ``signed`` as the list in force, or RevocationError (this state is never changed)."""
