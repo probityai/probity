@@ -4,10 +4,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { countBindings } from "../src/verify.ts";
+import { countBindings, parsePy } from "../src/verify.ts";
 import { applyRevocationList, newRevocationState, revokedAt } from "../src/revocation.ts";
 
-const fixture = JSON.parse(readFileSync(new URL("fixtures/count-bindings.json", import.meta.url), "utf8"));
+const fixture = parsePy(readFileSync(new URL("fixtures/count-bindings.json", import.meta.url), "utf8"));
 
 for (const c of fixture.cases) {
   test(`${c.id}: the Python count`, () => {

@@ -7,10 +7,11 @@ import { readdirSync, readFileSync } from "node:fs";
 import { generateKeyPairSync, sign } from "node:crypto";
 import * as rev from "../src/revocation.ts";
 import { applyRevocationList, newRevocationState, revocationSummary, revoked, REFUSAL_CODES, REVOCATION_LIST } from "../src/revocation.ts";
-import { canonicalBytes, isFloat, jwkThumbprint, sha256Hex } from "../src/verify.ts";
+import { canonicalBytes, isFloat, jwkThumbprint, parsePy, sha256Hex } from "../src/verify.ts";
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
-const vectors = JSON.parse(readFileSync(new URL("revocation.json", dir), "utf8"));
+// parsePy keeps RL55's 1.0 and RL56's 2.0 floats, as the Python reader reads them; JSON.parse folds both to integers.
+const vectors = parsePy(readFileSync(new URL("revocation.json", dir), "utf8"));
 
 for (const v of vectors) {
   test(`${v.id} ${v.description}`, () => {
