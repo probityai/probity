@@ -115,7 +115,7 @@ def test_seq_rises_by_one_and_previous_is_the_digest_of_the_last_body() -> None:
     assert list_digest(first["body"]) == "sha256:" + sha256_hex(
         canonical(first["body"])
     )
-    state = RevocationState.from_lists([second, first], {root.key_id})
+    state = RevocationState.from_lists([second, first], {root.key_id}, list_id="rl")
     assert (state.seq, state.head, state.list_id) == (
         2,
         list_digest(second["body"]),
@@ -147,7 +147,7 @@ def test_out_of_order_lists_are_refused_and_leave_the_state_unchanged(
         previous=one,
         issued_at="2026-06-02T00:00:00Z",
     )
-    state = RevocationState(roots=frozenset({root.key_id})).apply(one).apply(two)
+    state = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(one).apply(two)
     bad = {
         "replay": two,
         "rollback": one,
@@ -195,7 +195,7 @@ def test_a_fresh_verifier_starts_at_seq_one() -> None:
     root = Signer.generate()
     one = _list(root, 1, [])
     with pytest.raises(RevocationError) as exc:
-        RevocationState(roots=frozenset({root.key_id})).apply(
+        RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(
             _list(root, 2, [], previous=one)
         )
     assert _code(exc) == "revocation_list_gap"
@@ -211,7 +211,7 @@ def test_the_list_type_is_v2_and_a_v1_list_is_refused_for_its_type() -> None:
         type=identifier("agent-evidence-vectors/predicate/v1/revocation-list"),
     )
     with pytest.raises(RevocationError, match="^revocation_list_shape:type$"):
-        RevocationState.from_lists([_resign(root, v1)], {root.key_id})
+        RevocationState.from_lists([_resign(root, v1)], {root.key_id}, list_id="rl")
 
 
 def test_lists_are_deltas_that_fold_to_the_union() -> None:
@@ -222,7 +222,7 @@ def test_lists_are_deltas_that_fold_to_the_union() -> None:
         [_entry("agent", "agent:a", "1999-01-01T00:00:00Z"), _entry("stream", "s1")],
     )
     second = _list(root, 2, [_entry("agent", "agent:b")], previous=first)
-    state = RevocationState.from_lists([first, second], {root.key_id})
+    state = RevocationState.from_lists([first, second], {root.key_id}, list_id="rl")
     assert state.seq == 2 and len(state.entries) == 3
     assert (
         state.revoked("agent", "agent:a")
@@ -242,7 +242,7 @@ def test_a_seq_one_list_carries_entries_and_an_empty_delta_is_a_freshness_list()
         root, 1, [_entry("sponsor", "sponsor:acme")], issued_at="2026-06-01T00:00:00Z"
     )
     fresh = _list(root, 2, [], previous=first, issued_at="2026-06-02T00:00:00Z")
-    state = RevocationState.from_lists([first, fresh], {root.key_id})
+    state = RevocationState.from_lists([first, fresh], {root.key_id}, list_id="rl")
     assert (state.seq, state.issued_at, state.head) == (
         2,
         "2026-06-02T00:00:00Z",
@@ -265,7 +265,7 @@ def test_a_list_that_names_a_subject_an_earlier_list_revoked_is_refused(
         "reason": {**kept, "reason": "found"},
         "add-successor": {**kept, "successor": raw_public(root)},
     }[edit]
-    state = RevocationState.from_lists([first], {root.key_id})
+    state = RevocationState.from_lists([first], {root.key_id}, list_id="rl")
     with pytest.raises(RevocationError) as exc:
         state.apply(_list(root, 2, [again, _entry("stream", "s9")], previous=first))
     assert str(exc.value) == f"revocation_entry_repeated:key:{other.key_id[:12]}"
@@ -298,7 +298,7 @@ def test_an_older_state_never_sees_a_later_lists_entries() -> None:
         [_entry("agent", "agent:b")],
         [_entry("agent", "agent:c")],
     )
-    one = RevocationState(roots=frozenset({root.key_id})).apply(first)
+    one = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(first)
     two = one.apply(second)
     three = two.apply(third)
     assert sorted(one.entries) == [("agent", "agent:a")] and len(one.entries) == 1
@@ -318,7 +318,7 @@ def test_an_older_state_never_sees_a_later_lists_entries() -> None:
 def test_two_successors_of_one_state_are_both_correct() -> None:
     root = Signer.generate()
     (first,) = _chain(root, [_entry("agent", "agent:a")])
-    base = RevocationState(roots=frozenset({root.key_id})).apply(first)
+    base = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(first)
     left = base.apply(_list(root, 2, [_entry("agent", "agent:b")], previous=first))
     right_list = _list(root, 2, [_entry("agent", "agent:c")], previous=first)
     right = base.apply(right_list)
@@ -337,7 +337,7 @@ def test_two_successors_of_one_state_are_both_correct() -> None:
 def test_a_refused_list_adds_nothing_to_any_state() -> None:
     root = Signer.generate()
     (first,) = _chain(root, [_entry("agent", "agent:a")])
-    base = RevocationState(roots=frozenset({root.key_id})).apply(first)
+    base = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(first)
     with pytest.raises(RevocationError, match="^revocation_entry_repeated:"):
         base.apply(
             _list(
@@ -362,7 +362,7 @@ def test_a_state_built_with_a_plain_dict_still_applies() -> None:
     held = {("agent", "agent:a"): _entry("agent", "agent:a")}
     state = RevocationState(
         frozenset({root.key_id}), "rl", 1, list_digest(first["body"]), PAST, held
-    )
+    , list_id="rl")
     after = state.apply(second)
     assert after.summary()["revoked"]["agent"] == ["agent:a", "agent:b"]
     assert sorted(state.entries) == [("agent", "agent:a")]
@@ -383,7 +383,7 @@ def test_a_copied_or_pickled_state_is_a_state_of_its_own() -> None:
         [_entry("agent", "agent:b")],
         [_entry("agent", "agent:c")],
     )
-    one = RevocationState(roots=frozenset({root.key_id})).apply(first)
+    one = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(first)
     for copied in (copy.deepcopy(one), pickle.loads(pickle.dumps(one))):
         assert copied == one and copied.summary() == one.summary()
         assert copied.apply(second).apply(third).summary()["revoked"]["agent"] == [
@@ -398,7 +398,7 @@ def test_a_copied_or_pickled_state_is_a_state_of_its_own() -> None:
 def test_threads_applying_different_lists_to_one_state_each_get_their_own() -> None:
     root = Signer.generate()
     (first,) = _chain(root, [_entry("agent", "agent:a")])
-    base = RevocationState(roots=frozenset({root.key_id})).apply(first)
+    base = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(first)
     lists = [
         _list(root, 2, [_entry("stream", f"s{i:02d}")], previous=first)
         for i in range(16)
@@ -445,7 +445,7 @@ def test_a_thread_extending_the_tip_never_disturbs_readers_of_older_states() -> 
         [_entry("agent", f"agent:{i:04d}") for i in range(200)],
         *[[_entry("stream", f"s{j:04d}")] for j in range(400)],
     )
-    old = RevocationState(roots=frozenset({root.key_id})).apply(chain[0])
+    old = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(chain[0])
     want = old.summary()
     done = threading.Event()
     faults: list[Exception] = []
@@ -485,7 +485,7 @@ def _delta_costs(held: int, runs: int = 21) -> tuple[float, float]:
     """Median seconds to sign, and to apply, a one-entry delta onto a state already holding ``held`` entries."""
     root = Signer.generate()
     first = _list(root, 1, [_entry("agent", f"agent:{i:07d}") for i in range(held)])
-    state = RevocationState(roots=frozenset({root.key_id})).apply(first)
+    state = RevocationState(roots=frozenset({root.key_id}), list_id="rl").apply(first)
     previous, sign, apply = first, [], []
     gc.disable()
     try:
@@ -520,7 +520,7 @@ def test_signing_and_applying_a_delta_do_not_grow_with_the_entries_already_revok
 def test_a_list_from_a_key_that_is_not_a_pinned_root_is_refused() -> None:
     root, other = Signer.generate(), Signer.generate()
     with pytest.raises(RevocationError) as exc:
-        RevocationState.from_lists([_list(other, 1, [])], {root.key_id})
+        RevocationState.from_lists([_list(other, 1, [])], {root.key_id}, list_id="rl")
     assert _code(exc) == "revocation_list_signer_not_a_root"
 
 
@@ -545,7 +545,7 @@ def test_a_forged_list_is_refused(tamper: str) -> None:
         },
     }[tamper]
     with pytest.raises(RevocationError) as exc:
-        RevocationState.from_lists([forged], {root.key_id})
+        RevocationState.from_lists([forged], {root.key_id}, list_id="rl")
     assert _code(exc) == "revocation_list_signature_unverified"
 
 
@@ -557,12 +557,12 @@ def test_root_rotation_hands_over_to_the_successor() -> None:
         [_entry("key", old.key_id, reason="rotation", successor=raw_public(new))],
     )
     second = _list(new, 2, [], previous=first)
-    state = RevocationState.from_lists([first, second], {old.key_id})
+    state = RevocationState.from_lists([first, second], {old.key_id}, list_id="rl")
     assert state.roots == frozenset({new.key_id}) and state.seq == 2
     with pytest.raises(RevocationError) as exc:
         RevocationState.from_lists(
             [first, _list(old, 2, [], previous=first)], {old.key_id}
-        )
+        , list_id="rl")
     assert _code(exc) == "revocation_list_signer_not_a_root"
 
 
@@ -577,7 +577,7 @@ def test_a_revoked_successor_is_never_a_root_in_either_id_order() -> None:
         ]
         state = RevocationState.from_lists(
             [_list(old, 1, entries)], {old.key_id, other.key_id}
-        )
+        , list_id="rl")
         assert state.roots == frozenset({other.key_id})
         seen.add(old.key_id < new.key_id)
     assert seen == {True, False}
@@ -592,7 +592,7 @@ def test_a_successor_revoked_by_an_earlier_list_never_becomes_a_root() -> None:
         [_entry("key", old.key_id, reason="rotation", successor=raw_public(new))],
         previous=first,
     )
-    state = RevocationState.from_lists([first, second], {old.key_id, other.key_id})
+    state = RevocationState.from_lists([first, second], {old.key_id, other.key_id}, list_id="rl")
     assert state.roots == frozenset({other.key_id})
     with pytest.raises(RevocationError) as exc:
         state.apply(_list(new, 3, [], previous=second))
@@ -639,7 +639,7 @@ def test_malformed_lists_are_refused_even_when_signed(mutate) -> None:
     with pytest.raises(RevocationError) as exc:
         RevocationState.from_lists(
             [_resign(root, mutate(_list(root, 1, [])["body"]))], {root.key_id}
-        )
+        , list_id="rl")
     assert _code(exc) == "revocation_list_shape"
 
 
@@ -648,7 +648,7 @@ def test_malformed_lists_are_refused_even_when_signed(mutate) -> None:
 )
 def test_a_list_that_is_not_an_object_of_body_and_sig_is_refused(signed) -> None:
     with pytest.raises(RevocationError) as exc:
-        RevocationState(roots=frozenset({"00" * 32})).apply(signed)
+        RevocationState(roots=frozenset({"00" * 32}), list_id="rl").apply(signed)
     assert _code(exc) == "revocation_list_shape"
 
 
@@ -663,7 +663,7 @@ def test_an_entry_revoked_after_the_list_was_issued_is_refused() -> None:
     root = Signer.generate()
     body = _body(root, [_entry("agent", "a", at="2026-07-01T00:00:00Z")])
     with pytest.raises(RevocationError) as exc:
-        RevocationState.from_lists([_resign(root, body)], {root.key_id})
+        RevocationState.from_lists([_resign(root, body)], {root.key_id}, list_id="rl")
     assert _code(exc) == "revocation_entry_from_future"
 
 
@@ -676,7 +676,7 @@ def _some_id(kind: str) -> str:
 def test_the_issuer_sorts_entries_and_every_kind_is_listed() -> None:
     root = Signer.generate()
     entries = [_entry(k, _some_id(k)) for k in reversed(REVOCATION_KINDS)]
-    state = RevocationState.from_lists([_list(root, 1, entries)], {root.key_id})
+    state = RevocationState.from_lists([_list(root, 1, entries)], {root.key_id}, list_id="rl")
     assert [e["kind"] for e in _list(root, 1, entries)["body"]["entries"]] == sorted(
         REVOCATION_KINDS
     )
@@ -692,7 +692,7 @@ def test_the_issuer_sorts_entries_and_every_kind_is_listed() -> None:
 
 def test_an_unknown_kind_in_a_query_is_a_programming_error() -> None:
     with pytest.raises(ValueError, match="unknown_revocation_kind"):
-        RevocationState().revoked("tenant", "t")
+        RevocationState(roots=frozenset(), list_id="rl").revoked("tenant", "t")
 
 
 # -- the records audit reads the same list ------------------------------------------------------------------------
@@ -702,7 +702,7 @@ def test_revoked_approver_approval_is_refused() -> None:
     root, approver = Signer.generate(), Signer.generate()
     signed = sign_approval(approver, _approval(approver, "00" * 32))
     pems = {"human:ops": approver.public_pem()}
-    clean = RevocationState.from_lists([], {root.key_id})
+    clean = RevocationState.from_lists([], {root.key_id}, list_id="rl")
     assert (
         verify_approval_live(signed, pems, clean, "2026-06-01T00:00:00Z")
         == signed["body"]
@@ -724,7 +724,7 @@ def test_revoked_approver_approval_is_refused() -> None:
             )
         ],
         {root.key_id},
-    )
+    , list_id="rl")
     assert verify_approval_live(signed, pems, state, "2026-06-01T00:00:00Z") is None
     assert (
         verify_approval_live(signed, pems, state, "2026-04-01T00:00:00Z")
@@ -737,7 +737,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
     journal = Journal(tmp_path, gate, clock=SYSTEM_CLOCK)
     _write_run(journal, approver, "committed", "confirmed")
     lists = [_list(root, 1, [_entry("key", gate.key_id, reason="compromised")])]
-    trust = Trust(revocations=RevocationState.from_lists(lists, {root.key_id}))
+    trust = Trust(revocations=RevocationState.from_lists(lists, {root.key_id}, list_id="rl"))
     report = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=trust
     )
@@ -751,7 +751,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
         revocations=RevocationState.from_lists(
             [_list(root, 1, [_entry("key", approver.key_id, reason="left")])],
             {root.key_id},
-        ),
+        , list_id="rl"),
         quorum_policies=_trust(("human:ops", approver)).quorum_policies,
     )
     failures = verify_journal(
@@ -762,7 +762,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
     permit_out = Trust(
         revocations=RevocationState.from_lists(
             [_list(root, 1, [_entry("permit", pid, reason="cancelled")])], {root.key_id}
-        )
+        , list_id="rl")
     )
     failures = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=permit_out
@@ -770,7 +770,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
     assert sum("permit_revoked" in f for f in failures) == 3
     policies = _trust(("human:ops", approver)).quorum_policies
     # a chain of no lists cannot hold a revocation in force at any line's time: nothing rests on it
-    empty = Trust(revocations=RevocationState.from_lists([], {root.key_id}), quorum_policies=policies)
+    empty = Trust(revocations=RevocationState.from_lists([], {root.key_id}, list_id="rl"), quorum_policies=policies)
     stale = verify_journal(tmp_path, [gate.public_pem()], journal.checkpoint(), trust=empty)
     assert (stale["verdict"], stale["failures"], stale["revocation"]) == ("NOT_ESTABLISHED", [], "checked")
     assert stale["notEstablished"] == [
@@ -778,7 +778,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
     ]
     # a freshness list issued after every line: current, nothing revoked
     fresh = _list(root, 1, [], issued_at=iso_now(SYSTEM_CLOCK, 60))
-    clean = Trust(revocations=RevocationState.from_lists([fresh], {root.key_id}), quorum_policies=policies)
+    clean = Trust(revocations=RevocationState.from_lists([fresh], {root.key_id}, list_id="rl"), quorum_policies=policies)
     report = verify_journal(tmp_path, [gate.public_pem()], journal.checkpoint(), trust=clean)
     assert (report["verdict"], report["revocationHead"]["seq"]) == ("PASS", 1), report["failures"]
 
@@ -808,7 +808,7 @@ def test_revoking_a_parent_grant_revokes_its_descendants() -> None:
     )
     state = RevocationState.from_lists(
         [_list(rev, 1, [_entry("grant", grant_digest(parent["body"]))])], {rev.key_id}
-    )
+    , list_id="rl")
     verdict = verify_grant_allow(
         [parent, child],
         "t",
@@ -821,7 +821,7 @@ def test_revoking_a_parent_grant_revokes_its_descendants() -> None:
     assert verdict["reason"] == "grant_revoked:0"
     key_state = RevocationState.from_lists(
         [_list(rev, 1, [_entry("key", agent.key_id)])], {rev.key_id}
-    )
+    , list_id="rl")
     verdict = verify_grant_allow(
         [parent, child],
         "t",
@@ -841,7 +841,7 @@ def test_state_carries_the_newest_lists_signed_issue_time() -> None:
         root, 2, [], previous=first, issued_at="2026-06-02T00:00:00Z", list_id="L"
     )
     assert (
-        RevocationState.from_lists([first, second], {root.key_id}).issued_at
+        RevocationState.from_lists([first, second], {root.key_id}, list_id="rl").issued_at
         == "2026-06-02T00:00:00Z"
     )
 
@@ -872,7 +872,7 @@ def test_every_shared_vector_holds_under_this_reader() -> None:
     for row in json.loads(
         (ROOT / "vectors" / "shared" / "revocation.json").read_text()
     ):
-        state = RevocationState(roots=frozenset(row["roots"]))
+        state = RevocationState(roots=frozenset(row["roots"]), list_id=row["listId"])
         expected = row["expected"]
         for index, signed in enumerate(row["lists"]):
             try:
@@ -968,7 +968,7 @@ def test_an_idp_key_entry_is_read_by_its_thumbprint() -> None:
             )
         ],
         {root.key_id},
-    )
+    , list_id="rl")
     assert state.revoked("idp-key", THUMBPRINT) and state.revoked_ids(
         "idp-key"
     ) == frozenset({THUMBPRINT})
@@ -989,7 +989,7 @@ def test_idp_key_revoked_holds_at_and_after_revoked_at_only() -> None:
             )
         ],
         {root.key_id},
-    )
+    , list_id="rl")
     assert not state.idp_key_revoked(THUMBPRINT, "2026-04-30T23:59:59Z")
     assert state.idp_key_revoked(THUMBPRINT, "2026-05-01T00:00:00Z")
     assert state.idp_key_revoked(THUMBPRINT, "2026-05-01T01:00:00+01:00")
@@ -1014,7 +1014,7 @@ def test_an_idp_key_id_that_is_not_one_thumbprint_spelling_is_refused(
     ):
         RevocationState.from_lists(
             [_resign(root, _body(root, [_entry("idp-key", ident)]))], {root.key_id}
-        )
+        , list_id="rl")
 
 
 def test_a_thumbprint_never_names_a_key_entry() -> None:
@@ -1032,7 +1032,7 @@ def test_an_idp_key_entry_carries_no_successor() -> None:
     with pytest.raises(
         RevocationError, match="^revocation_list_shape:successor_on_non_key_entry$"
     ):
-        RevocationState.from_lists([_resign(root, body)], {root.key_id})
+        RevocationState.from_lists([_resign(root, body)], {root.key_id}, list_id="rl")
 
 
 def test_the_shared_vectors_hold_idp_key_lists() -> None:

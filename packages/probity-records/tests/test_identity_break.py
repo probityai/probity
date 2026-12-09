@@ -96,7 +96,7 @@ def _revocations(*entries: dict) -> RevocationState:
         issued_at="2026-01-01T00:00:00Z",
         entries=[{"reason": "test", **e} for e in entries],
     )
-    return RevocationState.from_lists([signed], [root.key_id])
+    return RevocationState.from_lists([signed], [root.key_id], list_id="idp")
 
 
 def test_a_suspended_sponsor_is_refused_when_a_person_is_in_the_session(

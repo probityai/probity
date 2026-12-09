@@ -1,0 +1,1150 @@
+[
+  {
+    "description": "a head naming the state's listId, seq and digest inside its window is current",
+    "expected": {
+      "code": null,
+      "currency": "current"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "yBhSErM4dde3g/bgQf21Qjs5SPLgZ3wlFc7GZGAeAEMbhD8hxdHT6tEwDHd0sOerpoxy7QYaxKbSSY44EFD1DQ=="
+    },
+    "id": "RH01",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head naming a later list than the state holds is behind",
+    "expected": {
+      "code": "revocation_head_behind",
+      "currency": "behind"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "yBhSErM4dde3g/bgQf21Qjs5SPLgZ3wlFc7GZGAeAEMbhD8hxdHT6tEwDHd0sOerpoxy7QYaxKbSSY44EFD1DQ=="
+    },
+    "id": "RH02",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head naming an earlier list is stale, whatever its age",
+    "expected": {
+      "code": "revocation_head_stale",
+      "currency": "stale"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 1,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "H2lzHePSdjBrFQSUXMcEc9KD2909lXwTx7rvLRz0uJtdEkrINtw0gDbqDCYkWxw5IU99h2K4SiPLvZMMeKfvCg=="
+    },
+    "id": "RH03",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a root-signed head naming the state's seq with another digest is a fork",
+    "expected": {
+      "code": "revocation_head_fork",
+      "currency": "fork"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "ZqrNAZJB5t5W+YrYCTJ76/zhHVS5s3qEE0vuPPTobgV936QihjBMoXFAKWj2dp+0VIWJQlTLaSwLbxezfU6nBg=="
+    },
+    "id": "RH04",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a fork is reported as a fork after its window has passed",
+    "expected": {
+      "code": "revocation_head_fork",
+      "currency": "fork"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:0000000000000000000000000000000000000000000000000000000000000000",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "ZqrNAZJB5t5W+YrYCTJ76/zhHVS5s3qEE0vuPPTobgV936QihjBMoXFAKWj2dp+0VIWJQlTLaSwLbxezfU6nBg=="
+    },
+    "id": "RH05",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780362300000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "the reader's time plus the skew equal to nextUpdate is expired",
+    "expected": {
+      "code": "revocation_head_expired",
+      "currency": "expired"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "yBhSErM4dde3g/bgQf21Qjs5SPLgZ3wlFc7GZGAeAEMbhD8hxdHT6tEwDHd0sOerpoxy7QYaxKbSSY44EFD1DQ=="
+    },
+    "id": "RH06",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358695000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "one nanosecond before the expiry boundary the head is current",
+    "expected": {
+      "code": null,
+      "currency": "current"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "yBhSErM4dde3g/bgQf21Qjs5SPLgZ3wlFc7GZGAeAEMbhD8hxdHT6tEwDHd0sOerpoxy7QYaxKbSSY44EFD1DQ=="
+    },
+    "id": "RH07",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358694999999999",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head of another chain under the same root is another chain",
+    "expected": {
+      "code": "revocation_head_other_chain",
+      "currency": "other_chain"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations-test",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "3caIZ38/F2Sg4ZYSyxTnUBFVqg6WqHpPqzM358xsRRkU6sGFVqUUs//nnTUQ1SIoG9mkeI5APHInVXTLGpRqAQ=="
+    },
+    "id": "RH08",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a window over the 300 second cap is not the format",
+    "expected": {
+      "code": "revocation_head_shape",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:01Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "gPg5rQks4+CCYn+4q9BMWMyx3xcedYnqnaUXcoZULt6MdKfY7D0tMV2pxnHTxB9R11brQ13YtVM2lPTfvPLYCw=="
+    },
+    "id": "RH09",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a nextUpdate equal to issuedAt is not the format",
+    "expected": {
+      "code": "revocation_head_shape",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:00:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "ua0Epu9MlONNhzo78yCHVDbumAIdD2bJQLzgc5fk+kZZNMSiPrEiMB70nZB4OfMvDiXg2uqzs8NxZBsjwHxTAA=="
+    },
+    "id": "RH10",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head issued exactly the skew after the reader's time is not from the future",
+    "expected": {
+      "code": null,
+      "currency": "current"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "yBhSErM4dde3g/bgQf21Qjs5SPLgZ3wlFc7GZGAeAEMbhD8hxdHT6tEwDHd0sOerpoxy7QYaxKbSSY44EFD1DQ=="
+    },
+    "id": "RH11",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358395000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head issued more than the skew after the reader's time is from the future",
+    "expected": {
+      "code": "revocation_head_from_future",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:01Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:01Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "Ya1j2zhdaoyweOsLo7EewXgwg+4SDw4IDFnjSbcCPoILNm7Y5o4QFLMsvRcgoxgIMi81SvMMrBh6yV68APMfDQ=="
+    },
+    "id": "RH12",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358395000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head signed by a key that is no root is unverified",
+    "expected": {
+      "code": "revocation_head_signer_not_a_root",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "ZJIFcfbKrNuxxYJFqKH486wr3jtppgb5UTRIQoR04Ws=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "GJWKU6zFlHuaDR6rfytyQMhJN62qZ9YAZ0fQtZE7J6N3PGl9Kjsqiad7dxBCf3XN+9ZN3WPJePoURAtwCxJzBQ=="
+    },
+    "id": "RH13",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head signed by the root a rotation revoked is unverified",
+    "expected": {
+      "code": "revocation_head_signer_not_a_root",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:06cef130a03d0cd62ccbbd358c7a55573961bb6d284f25eae09151ae8fd49d86",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "DjxLe2VtfW5n0vXZO9/Lai70I1zuRkGd17GlV1GtsniMi8ZrLBL6eYCT9NYulCsu8Hk+IQ69T5sGEs6FKzKSCw=="
+    },
+    "id": "RH14",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2",
+              "kind": "key",
+              "reason": "rotation",
+              "revokedAt": "2026-06-01T00:00:00Z",
+              "successor": "I9dejgXrb7a7eFLkgHTJdJE9EecCR936q+7+pt0qEUM="
+            }
+          ],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "ZYE10epR7bxhf9ttmEHF5dRItol7Vc0xyeM6Q2YbcKlBLR+ze8KTz8w5oXPPO33C8rma58xSb3Mys/Oi1wbrDA=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head signed by the successor before the state applied the rotation is unverified, never behind",
+    "expected": {
+      "code": "revocation_head_signer_not_a_root",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:06cef130a03d0cd62ccbbd358c7a55573961bb6d284f25eae09151ae8fd49d86",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "I9dejgXrb7a7eFLkgHTJdJE9EecCR936q+7+pt0qEUM=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "kKpZsmWKDEQUXfNAV1l0kuqJSQ2tNjDcLHsrOO2O0Ec7WHxf8tAUCbLsyjDfGPbtCe3q5V9m3krjEl1m2vxYAg=="
+    },
+    "id": "RH15",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head signed by the successor after the rotation is current",
+    "expected": {
+      "code": null,
+      "currency": "current"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:06cef130a03d0cd62ccbbd358c7a55573961bb6d284f25eae09151ae8fd49d86",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "I9dejgXrb7a7eFLkgHTJdJE9EecCR936q+7+pt0qEUM=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "kKpZsmWKDEQUXfNAV1l0kuqJSQ2tNjDcLHsrOO2O0Ec7WHxf8tAUCbLsyjDfGPbtCe3q5V9m3krjEl1m2vxYAg=="
+    },
+    "id": "RH16",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2",
+              "kind": "key",
+              "reason": "rotation",
+              "revokedAt": "2026-06-01T00:00:00Z",
+              "successor": "I9dejgXrb7a7eFLkgHTJdJE9EecCR936q+7+pt0qEUM="
+            }
+          ],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "ZYE10epR7bxhf9ttmEHF5dRItol7Vc0xyeM6Q2YbcKlBLR+ze8KTz8w5oXPPO33C8rma58xSb3Mys/Oi1wbrDA=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "head bytes that are not UTF-8 are not the format",
+    "expected": {
+      "code": "revocation_head_shape",
+      "currency": "unverified"
+    },
+    "headBytes": "eyJib2R5Ijp7ImhlYWQiOiJzaGEyNTY6MTlmOTc2ODBjMjg0M2RkMWRlMGE0NDg4MDZiZmU3NTc0ZjRmNmIxYTBjZTU2OTg1ODA0MmIyNzcwZjFjMzQ0MiIsImlzc3VlZEF0IjoiMjAyNi0wNi0wMlQwMDowMDowMFoiLCJpc3N1ZXJLZXkiOiIzMUo5WXQzMHJJYllFN0JVTWVMSndEK1d4THh6bnFHTmtib3V1eU9Rd3drPSIsImxpc3RJZCI6InByb2JpdHktcmV2b2NhdGlvbnMiLCJuZXh0VXBkYXRlIjoiMjAyNi0wNi0wMlQwMDowNTowMFoiLCJzZXEiOjIsInR5cGUiOiL/aHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YyL3Jldm9jYXRpb24taGVhZCJ9LCJzaWciOiJ5QmhTRXJNNGRkZTNnL2JnUWYyMVFqczVTUExnWjN3bEZjN0daR0FlQUVNYmhEOGh4ZEhUNnRFd0RIZDBzT2VycG94eTdRWWF4S2JTU1k0NEVGRDFEUT09In0=",
+    "id": "RH17",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "head bytes naming a member twice are not the format",
+    "expected": {
+      "code": "revocation_head_shape",
+      "currency": "unverified"
+    },
+    "headBytes": "eyJib2R5Ijp7InNlcSI6MiwiaGVhZCI6InNoYTI1NjoxOWY5NzY4MGMyODQzZGQxZGUwYTQ0ODgwNmJmZTc1NzRmNGY2YjFhMGNlNTY5ODU4MDQyYjI3NzBmMWMzNDQyIiwiaXNzdWVkQXQiOiIyMDI2LTA2LTAyVDAwOjAwOjAwWiIsImlzc3VlcktleSI6IjMxSjlZdDMwckliWUU3QlVNZUxKd0QrV3hMeHpucUdOa2JvdXV5T1F3d2s9IiwibGlzdElkIjoicHJvYml0eS1yZXZvY2F0aW9ucyIsIm5leHRVcGRhdGUiOiIyMDI2LTA2LTAyVDAwOjA1OjAwWiIsInNlcSI6MiwidHlwZSI6Imh0dHBzOi8vcHJvYml0eWFpLmdpdGh1Yi5pby9hZ2VudC1ldmlkZW5jZS12ZWN0b3JzL3ByZWRpY2F0ZS92Mi9yZXZvY2F0aW9uLWhlYWQifSwic2lnIjoieUJoU0VyTTRkZGUzZy9iZ1FmMjFRanM1U1BMZ1ozd2xGYzdHWkdBZUFFTWJoRDhoeGRIVDZ0RXdESGQwc09lcnBveHk3UVlheEtiU1NZNDRFRkQxRFE9PSJ9",
+    "id": "RH18",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a signed list presented as a head is not the format",
+    "expected": {
+      "code": "revocation_head_shape",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "entries": [],
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+      },
+      "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+    },
+    "id": "RH19",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a head body signed under the list domain does not verify",
+    "expected": {
+      "code": "revocation_head_signature_unverified",
+      "currency": "unverified"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "bFAq22MLFeAR++H2N5BWYNB8U9eU9N4SeZmrJRUcWxQfbl2El/NpYtiAW/wye/1s6dJBl4NW9W4Y9dHYZT67DQ=="
+    },
+    "id": "RH20",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a cold state at seq 0 is behind every verified head of its chain",
+    "expected": {
+      "code": "revocation_head_behind",
+      "currency": "behind"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "yBhSErM4dde3g/bgQf21Qjs5SPLgZ3wlFc7GZGAeAEMbhD8hxdHT6tEwDHd0sOerpoxy7QYaxKbSSY44EFD1DQ=="
+    },
+    "id": "RH21",
+    "listId": "probity-revocations",
+    "lists": [],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a reader's shorter window ends the head at issuedAt plus that window",
+    "expected": {
+      "code": "revocation_head_expired",
+      "currency": "expired"
+    },
+    "head": {
+      "body": {
+        "head": "sha256:19f97680c2843dd1de0a448806bfe7574f4f6b1a0ce569858042b2770f1c3442",
+        "issuedAt": "2026-06-02T00:00:00Z",
+        "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+        "listId": "probity-revocations",
+        "nextUpdate": "2026-06-02T00:05:00Z",
+        "seq": 2,
+        "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head"
+      },
+      "sig": "yBhSErM4dde3g/bgQf21Qjs5SPLgZ3wlFc7GZGAeAEMbhD8hxdHT6tEwDHd0sOerpoxy7QYaxKbSSY44EFD1DQ=="
+    },
+    "id": "RH22",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358455000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ],
+    "windowS": 60
+  },
+  {
+    "description": "head bytes with a byte after the document are not the format",
+    "expected": {
+      "code": "revocation_head_shape",
+      "currency": "unverified"
+    },
+    "headBytes": "eyJib2R5Ijp7ImhlYWQiOiJzaGEyNTY6MTlmOTc2ODBjMjg0M2RkMWRlMGE0NDg4MDZiZmU3NTc0ZjRmNmIxYTBjZTU2OTg1ODA0MmIyNzcwZjFjMzQ0MiIsImlzc3VlZEF0IjoiMjAyNi0wNi0wMlQwMDowMDowMFoiLCJpc3N1ZXJLZXkiOiIzMUo5WXQzMHJJYllFN0JVTWVMSndEK1d4THh6bnFHTmtib3V1eU9Rd3drPSIsImxpc3RJZCI6InByb2JpdHktcmV2b2NhdGlvbnMiLCJuZXh0VXBkYXRlIjoiMjAyNi0wNi0wMlQwMDowNTowMFoiLCJzZXEiOjIsInR5cGUiOiJodHRwczovL3Byb2JpdHlhaS5naXRodWIuaW8vYWdlbnQtZXZpZGVuY2UtdmVjdG9ycy9wcmVkaWNhdGUvdjIvcmV2b2NhdGlvbi1oZWFkIn0sInNpZyI6InlCaFNFck00ZGRlM2cvYmdRZjIxUWpzNVNQTGdaM3dsRmM3R1pHQWVBRU1iaEQ4aHhkSFQ2dEV3REhkMHNPZXJwb3h5N1FZYXhLYlNTWTQ0RUZEMURRPT0ifXg=",
+    "id": "RH23",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "head bytes with JSON whitespace between tokens are the same head",
+    "expected": {
+      "code": null,
+      "currency": "current"
+    },
+    "headBytes": "ewogImJvZHkiOiB7CiAgImhlYWQiOiAic2hhMjU2OjE5Zjk3NjgwYzI4NDNkZDFkZTBhNDQ4ODA2YmZlNzU3NGY0ZjZiMWEwY2U1Njk4NTgwNDJiMjc3MGYxYzM0NDIiLAogICJpc3N1ZWRBdCI6ICIyMDI2LTA2LTAyVDAwOjAwOjAwWiIsCiAgImlzc3VlcktleSI6ICIzMUo5WXQzMHJJYllFN0JVTWVMSndEK1d4THh6bnFHTmtib3V1eU9Rd3drPSIsCiAgImxpc3RJZCI6ICJwcm9iaXR5LXJldm9jYXRpb25zIiwKICAibmV4dFVwZGF0ZSI6ICIyMDI2LTA2LTAyVDAwOjA1OjAwWiIsCiAgInNlcSI6IDIsCiAgInR5cGUiOiAiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YyL3Jldm9jYXRpb24taGVhZCIKIH0sCiAic2lnIjogInlCaFNFck00ZGRlM2cvYmdRZjIxUWpzNVNQTGdaM3dsRmM3R1pHQWVBRU1iaEQ4aHhkSFQ2dEV3REhkMHNPZXJwb3h5N1FZYXhLYlNTWTQ0RUZEMURRPT0iCn0=",
+    "id": "RH24",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "PeyG6/Ra/twm34jAQqPr/1yxjFxq+PL8taGyyerqZ4T86Sba5eEipQZKDo4CYEyWoBkimylzFypzuiimi2nzBw=="
+      }
+    ],
+    "nowNs": "1780358410000000000",
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  }
+]

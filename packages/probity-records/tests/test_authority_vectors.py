@@ -111,7 +111,7 @@ def test_an_allow_names_the_head_it_holds_as_of() -> None:
 
 def test_a_trust_never_both_pins_and_waives_revocation() -> None:
     with pytest.raises(ValueError, match="revocation_waived_and_pinned"):
-        Trust(revocations=RevocationState(), waive_revocation=True)
+        Trust(revocations=RevocationState(roots=frozenset(), list_id="rl"), waive_revocation=True)
     assert (Trust().revocation_status, Trust(waive_revocation=True).revocation_status) == ("not_pinned", "waived")
 
 
@@ -126,7 +126,7 @@ def test_a_trust_never_both_pins_and_waives_revocation() -> None:
 def test_currency_compares_instants_never_texts(issued_at: str, at: Any, current: bool) -> None:
     from probity_records.authority_vectors import RLROOT, chain_of
 
-    state = RevocationState.from_lists(chain_of((issued_at, [])), [RLROOT.key_id])
+    state = RevocationState.from_lists(chain_of((issued_at, [])), [RLROOT.key_id], list_id="rl")
     assert Trust(revocations=state).revocation_current(at) is current
 
 
