@@ -18,6 +18,11 @@
     head signed for less than the reader window expires at its own `nextUpdate`.
   - Shared vectors: `listId` on every `revocation.json` row, RL53 to RL56, `revocation_head.json` (RH01 to RH64, each row
     with the head digest the Python reader computes) and `revocation_query.json` (RQ01 to RQ07).
+- **Two refusal meanings read more exactly.** `credential_header_repeated` now says the gateway holds the repeated
+  header back as a credential, proof or stamp, which is what the guard checks (it also covers `Cookie`, `X-Api-Key`
+  and the client's stamp fields, from which the gateway reads no credential). `peer_forwarded_wrong_credentials`
+  now says it also covers a credential line outside printable ASCII and HTAB, which no signer signs, so a header
+  presented with one was signed over other lines. Only the `meaning` text changes; no code, check or URI changes.
 
 ## 0.18.0 (2026-12-08)
 
