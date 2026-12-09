@@ -963,3 +963,34 @@ def test_the_passport_check_and_receipt_hold_exactly_their_codes() -> None:
         held = {e.code for e in refusal_codes.CODES.values() if e.check == check}
         assert held == set(codes)
     assert not refusal_codes.is_registered("passport_check_clock_order")
+
+
+_HEAD_MEANINGS = {
+    "revocation_head_shape": "a revocation head is not exactly the format",
+    "revocation_head_signer_not_a_root":
+        "a revocation head is signed by a key that is not a root of the state it is judged against",
+    "revocation_head_signature_unverified":
+        "a revocation head's signature does not verify under its issuer key and the head domain",
+    "revocation_head_from_future": "a revocation head was issued more than the clock skew after the reader's time",
+    "revocation_head_other_chain": "a revocation head names another chain of lists than the one the reader pins",
+    "revocation_head_fork": "a revocation head names the state's seq with another digest",
+    "revocation_head_behind": "a revocation head names a later list than the state holds",
+    "revocation_head_stale": "a revocation head names an earlier list than the state holds",
+    "revocation_head_expired":
+        "the reader's time plus the clock skew is at or past the end of the revocation head's window",
+}
+
+
+def test_the_revocation_head_codes_are_registered_under_their_check() -> None:
+    from probity_records import revocation
+
+    assert revocation.HEAD_REFUSAL_CODES == tuple(_HEAD_MEANINGS)
+    assert revocation.HEAD_OUTCOMES == ("current", "behind", "stale", "fork", "expired", "other_chain", "unverified")
+    for code, meaning in _HEAD_MEANINGS.items():
+        entry = refusal_codes.lookup(code)
+        assert (entry.check, entry.meaning) == ("revocation.head", meaning), code
+        assert entry.uri == refusal_codes.REGISTRY + "/" + code
+    assert {e.code for e in refusal_codes.CODES.values() if e.check == "revocation.head"} == set(_HEAD_MEANINGS)
+    query = refusal_codes.lookup("unknown_revocation_kind")
+    assert (query.check, query.meaning) == (
+        "revocation.query", "a revocation query names a subject kind the list format does not define")

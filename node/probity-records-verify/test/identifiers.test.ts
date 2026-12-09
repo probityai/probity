@@ -174,8 +174,8 @@ test("uncertain-effect: the http spelling of the contract is refused as an unkno
   assert.equal(bad.reason, "contract_id_unknown");
 });
 
-function applyAll(roots: string[], lists: any[]): unknown {
-  let state = newRevocationState(roots);
+function applyAll(roots: string[], listId: string, lists: any[]): unknown {
+  let state = newRevocationState(roots, listId);
   for (const [index, signed] of lists.entries()) {
     try { state = applyRevocationList(state, signed); } catch (e) { return { refused: (e as Error).message.split(":")[0], index }; }
   }
@@ -186,13 +186,13 @@ function applyAll(roots: string[], lists: any[]): unknown {
 test("revocation: every list under the probityai.org spelling gets the verdict it gets under the old one", () => {
   let moved = 0;
   for (const v of load("revocation.json")) {
-    const base = applyAll(v.roots, v.lists);
+    const base = applyAll(v.roots, v.listId, v.lists);
     const same = rehostRevocations(v.lists, OLD, NEW);
-    assert.deepEqual(applyAll(v.roots, same.lists), base, `${v.id} ${v.description}`);
+    assert.deepEqual(applyAll(v.roots, v.listId, same.lists), base, `${v.id} ${v.description}`);
     if (same.rewritten > 0) moved++;
     const http = rehostRevocations(v.lists, OLD, HTTP);
     const other = rehostRevocations(v.lists, OLD, OTHER);
-    assert.deepEqual(applyAll(v.roots, http.lists), applyAll(v.roots, other.lists), `${v.id} http`);
+    assert.deepEqual(applyAll(v.roots, v.listId, http.lists), applyAll(v.roots, v.listId, other.lists), `${v.id} http`);
   }
   assert.ok(moved >= 10, `${moved} vectors had a list rewritten`);
 });
@@ -200,5 +200,5 @@ test("revocation: every list under the probityai.org spelling gets the verdict i
 test("revocation: a list typed with the http spelling is refused as a shape fault", () => {
   const v = load("revocation.json").find((x: any) => x.id === "RL01");
   const http = rehostRevocations(v.lists, OLD, HTTP);
-  assert.deepEqual(applyAll(v.roots, http.lists), { refused: "revocation_list_shape", index: 0 });
+  assert.deepEqual(applyAll(v.roots, v.listId, http.lists), { refused: "revocation_list_shape", index: 0 });
 });

@@ -32,6 +32,7 @@ signed is refused from the entry's ``revokedAt`` on (``RevocationState.idp_key_r
 
 from __future__ import annotations
 
+import calendar
 import re
 import threading
 from collections.abc import Iterable, Iterator, Mapping
@@ -42,10 +43,12 @@ from typing import Any, cast
 
 from cryptography.exceptions import InvalidSignature
 
+from .clock import HighWater
 from .core import (
     MAX_EXACT_INT,
     Signer,
     _b64,
+    admitted_loads,
     canonical,
     key_id,
     load_public,
@@ -58,6 +61,44 @@ from .identifiers import identifier, same_identifier
 
 REVOCATION_DOMAIN = b"probity-revocation-v1\x00"
 REVOCATION_LIST = identifier("agent-evidence-vectors/predicate/v2/revocation-list")
+#: A root's signed statement that one list of one chain is the newest until ``nextUpdate`` (see ``currency_at``).
+REVOCATION_HEAD_DOMAIN = b"probity-revocation-head-v1\x00"
+REVOCATION_HEAD = identifier("agent-evidence-vectors/predicate/v2/revocation-head")
+#: The longest window a head may state: the publisher's signed value, not each reader's setting, decides when every
+#: reader stops. A reader may judge with a shorter window, never a longer one.
+MAX_HEAD_WINDOW_S = 300
+#: The clock skew every reader allows, in seconds: a reader running behind stops early rather than late.
+MAX_SKEW_S = 5
+#: The publisher signs a new head at least this often, so a reader that misses three heads stays current.
+HEAD_RESIGN_S = MAX_HEAD_WINDOW_S // 4
+#: The largest head document a reader reads, in bytes.
+MAX_HEAD_BYTES = 4096
+#: Every answer ``currency_at`` gives; only ``current`` admits work.
+HEAD_OUTCOMES = ("current", "behind", "stale", "fork", "expired", "other_chain", "unverified")
+#: Every refusal code ``currency_at`` gives, in the order it checks them.
+HEAD_REFUSAL_CODES = (
+    "revocation_head_shape",
+    "revocation_head_signer_not_a_root",
+    "revocation_head_signature_unverified",
+    "revocation_head_from_future",
+    "revocation_head_other_chain",
+    "revocation_head_fork",
+    "revocation_head_behind",
+    "revocation_head_stale",
+    "revocation_head_expired",
+)
+_NS = 10**9
+#: The outcome each answer of steps 4 to 10 gives (None: every check held).
+_OUTCOME_OF: dict[str | None, str] = {
+    None: "current",
+    "revocation_head_from_future": "unverified",
+    "revocation_head_other_chain": "other_chain",
+    "revocation_head_fork": "fork",
+    "revocation_head_behind": "behind",
+    "revocation_head_stale": "stale",
+    "revocation_head_expired": "expired",
+}
+_HEAD_MEMBERS = frozenset({"type", "listId", "seq", "head", "issuedAt", "nextUpdate", "issuerKey"})
 #: Every subject kind a list names. A digest kind's id is 64 lowercase hex, an ``idp-key`` id is an RFC 7638
 #: thumbprint, the rest are identifiers.
 REVOCATION_KINDS = ("agent", "build", "grant", "idp-key", "key", "permit", "sponsor", "stream")
@@ -102,13 +143,19 @@ def list_digest(body: Mapping[str, Any]) -> str:
     return "sha256:" + sha256_hex(canonical(dict(body)))
 
 
+def _instant(value: str) -> datetime | None:
+    """The UTC instant a string of the whole-second form names, or None when it names no real calendar instant."""
+    try:
+        return datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+
+
 def _time(value: Any, what: str) -> str:
     if not isinstance(value, str) or not _TIME.fullmatch(value):
         raise _shape(f"{what}_not_a_utc_second")
-    try:
-        datetime.strptime(value, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except ValueError:
-        raise _shape(f"{what}_not_a_calendar_instant") from None
+    if _instant(value) is None:
+        raise _shape(f"{what}_not_a_calendar_instant")
     return value
 
 
@@ -193,6 +240,167 @@ def sign_revocations(signer: Signer, *, list_id: str, seq: int, issued_at: str,
             "type": REVOCATION_LIST}
     _check_body(body)
     return {"body": body, "sig": _b64(signer.sign(REVOCATION_DOMAIN + canonical(body)))}
+
+
+# -- the signed revocation head ---------------------------------------------------------------------------------------
+#
+# A head is {"body": {"type": REVOCATION_HEAD, "listId": id, "seq": n, "head": "sha256:<hex>", "issuedAt": time,
+# "nextUpdate": time, "issuerKey": b64}, "sig": b64 Ed25519 over REVOCATION_HEAD_DOMAIN || JCS(body)}. The domain is
+# not the list's, so a list is never read as a head nor a head as a list.
+
+
+class _Unverified(Exception):
+    """The head failed check ``code``: carried from a stage of ``currency_at`` to its one exit."""
+
+    def __init__(self, code: str) -> None:
+        super().__init__(code)
+        self.code = code
+
+
+def _head_shape(why: str) -> RevocationError:
+    return RevocationError(f"revocation_head_shape:{why}")
+
+
+def _epoch_s(value: Any, what: str) -> int:
+    """Seconds since 1970 of a whole-second UTC time in the list's form, or a head shape refusal."""
+    if not isinstance(value, str) or not _TIME.fullmatch(value):
+        raise _head_shape(f"{what}_not_a_utc_second")
+    moment = _instant(value)
+    if moment is None:
+        raise _head_shape(f"{what}_not_a_calendar_instant")
+    return calendar.timegm(moment.timetuple())
+
+
+def _check_head_body(body: Any) -> tuple[int, int]:
+    """Raise ``revocation_head_shape`` unless ``body`` is exactly the format; the issue and update times in seconds."""
+    if not isinstance(body, dict) or set(body) != _HEAD_MEMBERS:
+        raise _head_shape("body_members")
+    if body["type"] != REVOCATION_HEAD:  # one spelling: a head is new, so no other host or case names its type
+        raise _head_shape("type")
+    if not isinstance(body["listId"], str) or not _IDENTIFIER.fullmatch(body["listId"]):
+        raise _head_shape("list_id_form")
+    seq = body["seq"]
+    if type(seq) is not int or not 1 <= seq <= MAX_EXACT_INT:
+        raise _head_shape("seq_not_a_positive_exact_integer")
+    if not isinstance(body["head"], str) or not _LIST_DIGEST.fullmatch(body["head"]):
+        raise _head_shape("head_form")
+    issued, update = _epoch_s(body["issuedAt"], "issuedAt"), _epoch_s(body["nextUpdate"], "nextUpdate")
+    if not issued < update:
+        raise _head_shape("next_update_not_after_issued_at")
+    if update - issued > MAX_HEAD_WINDOW_S:
+        raise _head_shape("window_over_the_cap")
+    try:
+        raw = unb64(body["issuerKey"])
+    except ValueError:
+        raise _head_shape("issuerKey_not_base64") from None
+    if len(raw) != 32:
+        raise _head_shape("issuerKey_not_an_ed25519_key")
+    canonical(body)
+    return issued, update
+
+
+def _check_head(signed: Any) -> tuple[dict[str, Any], int, int]:
+    if not isinstance(signed, dict) or set(signed) != {"body", "sig"}:
+        raise _head_shape("signed_head_members")
+    if not isinstance(signed["sig"], str):
+        raise _head_shape("sig_not_text")
+    body = signed["body"]
+    issued, update = _check_head_body(body)
+    return body, issued, update
+
+
+def sign_revocation_head(signer: Signer, *, list_id: str, seq: int, head: str, issued_at: str,
+                         next_update: str) -> dict[str, Any]:
+    """Sign the statement that list ``seq`` (digest ``head``) of chain ``list_id`` is the newest until ``next_update``.
+
+    The body is held to the format before it is signed, so a publisher cannot sign a head its readers refuse.
+    """
+    body = {"head": head, "issuedAt": issued_at, "issuerKey": raw_public(signer), "listId": list_id,
+            "nextUpdate": next_update, "seq": seq, "type": REVOCATION_HEAD}
+    _check_head_body(body)
+    return {"body": body, "sig": _b64(signer.sign(REVOCATION_HEAD_DOMAIN + canonical(body)))}
+
+
+def parse_revocation_head(data: bytes | bytearray | memoryview) -> dict[str, Any]:
+    """The head these received bytes hold, read only through the package's strict JSON reader and held to the format.
+
+    Non-UTF-8, a duplicate member, a number that is not I-JSON, trailing bytes or more than ``MAX_HEAD_BYTES`` bytes is
+    ``revocation_head_shape:not_i_json``; a document that is not exactly a head is ``revocation_head_shape:<why>``.
+    """
+    if not isinstance(data, bytes | bytearray | memoryview):
+        raise _head_shape("not_bytes")
+    raw = bytes(data)
+    if len(raw) > MAX_HEAD_BYTES:
+        raise _head_shape("not_i_json")
+    try:
+        signed = admitted_loads(raw, max_bytes=MAX_HEAD_BYTES)
+    except ValueError:
+        raise _head_shape("not_i_json") from None
+    _check_head(signed)
+    return cast(dict[str, Any], signed)
+
+
+def _verified(signed: Any, roots: frozenset[str]) -> tuple[dict[str, Any], int, int]:
+    """Steps 1 to 3 of the one order: shape, signer, signature. Raises ``_Unverified`` with the failing code."""
+    try:
+        if isinstance(signed, bytes | bytearray | memoryview):
+            signed = parse_revocation_head(signed)
+        body, issued, update = _check_head(signed)
+    except Exception:  # noqa: BLE001 - every fault reading the head is its shape refusal, never a pass
+        raise _Unverified("revocation_head_shape") from None
+    try:
+        key = load_public(unb64(body["issuerKey"]))
+        known = key_id(key) in roots
+    except Exception:  # noqa: BLE001 - a key that cannot be read is no root of this state
+        raise _Unverified("revocation_head_signer_not_a_root") from None
+    if not known:
+        raise _Unverified("revocation_head_signer_not_a_root")
+    try:
+        sig = unb64(signed["sig"])
+        if len(sig) != 64:
+            raise ValueError("signature is not 64 bytes")
+        key.verify(sig, REVOCATION_HEAD_DOMAIN + canonical(body))
+    except Exception:  # noqa: BLE001 - InvalidSignature or any fault while verifying: not verified
+        raise _Unverified("revocation_head_signature_unverified") from None
+    return body, issued, update
+
+
+def verify_revocation_head(signed: Any, roots: Iterable[str]) -> dict[str, Any]:
+    """The body of a head whose shape holds, whose issuer key is one of ``roots`` and whose signature verifies.
+
+    Raises RevocationError with the code of the first check that fails (``revocation_head_shape``,
+    ``revocation_head_signer_not_a_root``, ``revocation_head_signature_unverified``).
+    """
+    try:
+        body, _, _ = _verified(signed, frozenset(roots))
+    except _Unverified as failed:
+        raise RevocationError(failed.code) from None
+    return body
+
+
+def head_digest(signed: Mapping[str, Any]) -> str:
+    """The digest a record names as the head it was judged under: ``sha256:`` and the SHA-256 of JCS(body)."""
+    return "sha256:" + sha256_hex(canonical(dict(signed["body"])))
+
+
+@dataclass(frozen=True)
+class HeadCurrency:
+    """What a reader may do under a head: only ``current`` admits work; ``code`` names every other answer."""
+
+    outcome: str
+    code: str | None
+
+    @property
+    def current(self) -> bool:
+        return self.outcome == "current"
+
+
+def _window_ns(window_s: Any) -> int:
+    if type(window_s) is not int:
+        raise TypeError("window_s is an exact integer number of seconds")
+    if not 1 <= window_s <= MAX_HEAD_WINDOW_S:
+        raise ValueError(f"window_s is 1 to {MAX_HEAD_WINDOW_S} seconds")
+    return window_s * _NS
 
 
 class _ChainStore:
@@ -285,40 +493,111 @@ class _EntriesView(Mapping[tuple[str, str], Mapping[str, Any]]):
         return _EntriesView(branch, seq, len(branch.order))
 
 
-@dataclass(frozen=True)
-class RevocationState:
-    """The verifier's side: pinned roots and the list in force (none: ``seq`` 0, nothing revoked).
+def check_list_id(list_id: Any) -> str:
+    """The chain id a reader pins: a str of 1 to 512 printable ASCII characters, no space (a list's own listId form).
 
-    ``entries`` is every entry the chain has published up to ``seq``, as a read-only mapping keyed (kind, id). Every
-    state is an immutable snapshot: applying a list never changes the state it is applied to, an older state never sees
-    a later list's entries, and two lists applied to one state give two independent states, from any number of threads.
-    A state built with a plain mapping copies it once.
+    TypeError for a value that is not a str (None included: no reader follows whichever chain it meets first),
+    ValueError for a str of another form. The pin is compared with each list's ``listId`` byte for byte.
+    """
+    if not isinstance(list_id, str):
+        raise TypeError("list_id is required: the listId of the one chain this reader follows")
+    if not _IDENTIFIER.fullmatch(list_id):
+        raise ValueError("list_id is 1 to 512 printable ASCII characters with no space")
+    return list_id
+
+
+@dataclass(frozen=True, kw_only=True)
+class RevocationState:
+    """The verifier's side: pinned roots, the pinned chain id and the list in force (none: ``seq`` 0, nothing revoked).
+
+    ``list_id`` is the one chain this reader follows, from its configuration: a list of any other chain is refused
+    (``revocation_list_other_chain``), the first one included, so a cold reader never installs a second chain one of
+    its roots signed. ``entries`` is every entry the chain has published up to ``seq``, as a read-only mapping keyed
+    (kind, id). Every state is an immutable snapshot: applying a list never changes the state it is applied to, an
+    older state never sees a later list's entries, and two lists applied to one state give two independent states, from
+    any number of threads. A state built with a plain mapping copies it once.
     """
 
-    roots: frozenset[str] = frozenset()
-    list_id: str | None = None
+    roots: frozenset[str]
+    list_id: str
     seq: int = 0
     head: str | None = None
     issued_at: str | None = None
     entries: Mapping[tuple[str, str], Mapping[str, Any]] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
+        check_list_id(self.list_id)
         entries = self.entries
         if not (isinstance(entries, _EntriesView) and entries._seq == self.seq):
             object.__setattr__(self, "entries", _EntriesView.of(entries, self.seq))
 
     @classmethod
-    def from_lists(cls, lists: Iterable[Mapping[str, Any]], root_key_ids: Iterable[str]) -> RevocationState:
-        """Verify a whole chain from seq 1 and fold it. Raises RevocationError on any defect."""
+    def from_lists(cls, lists: Iterable[Mapping[str, Any]], root_key_ids: Iterable[str], *,
+                   list_id: str) -> RevocationState:
+        """Verify a whole chain of ``list_id`` from seq 1 and fold it. Raises RevocationError on any defect."""
         def seq_of(signed: Any) -> int:
             body = signed.get("body") if isinstance(signed, Mapping) else None
             seq = body.get("seq") if isinstance(body, Mapping) else None
             return seq if type(seq) is int else 0
 
-        state = cls(roots=frozenset(root_key_ids))
+        state = cls(roots=frozenset(root_key_ids), list_id=check_list_id(list_id))
         for signed in sorted(lists, key=seq_of):
             state = state.apply(signed)
         return state
+
+    def currency(self, head: Any, clock: HighWater, *, window_s: int = MAX_HEAD_WINDOW_S) -> HeadCurrency:
+        """``currency_at`` at the reader's own time: one read of a ``HighWater``, so a clock stepped back never reopens
+        an expired head. Any other clock is refused (TypeError); a clock that cannot be read raises, and no outcome is
+        given, so nothing is admitted."""
+        window_ns = _window_ns(window_s)
+        if not isinstance(clock, HighWater):
+            raise TypeError("currency reads a HighWater clock; use currency_at to judge a named instant")
+        return self._judge(head, clock.now(), window_ns)
+
+    def currency_at(self, head: Any, now_ns: int, *, window_s: int = MAX_HEAD_WINDOW_S) -> HeadCurrency:
+        """What this state may admit under ``head`` (bytes, read through ``parse_revocation_head``, or a parsed head) at
+        ``now_ns``, nanoseconds since 1970. The first failing check of one order decides:
+
+        1 shape, 2 issuer key a root of this state, 3 signature (each ``unverified``); 4 ``issuedAt`` more than the skew
+        after now (``unverified``, from future); 5 another listId (``other_chain``); 6 this seq with another digest
+        (``fork``); 7 a later seq (``behind``); 8 an earlier seq (``stale``); 9 now plus the skew at or past the end of
+        the window, the earlier of ``nextUpdate`` and ``issuedAt`` plus ``window_s`` (``expired``); else ``current``.
+        Every fault inside the check ends ``unverified``; none is ever ``current`` and none escapes.
+        """
+        window_ns = _window_ns(window_s)
+        if type(now_ns) is not int:
+            raise TypeError("now_ns is an exact integer number of nanoseconds")
+        return self._judge(head, now_ns, window_ns)
+
+    def _judge(self, head: Any, now_ns: int, window_ns: int) -> HeadCurrency:
+        try:
+            body, issued, update = _verified(head, self.roots)
+        except _Unverified as failed:
+            return HeadCurrency("unverified", failed.code)
+        try:
+            code = self._order(body, issued * _NS, update * _NS, now_ns, window_ns)
+        except Exception:  # noqa: BLE001 - steps 4 to 9 read only admitted values; a fault there is no pass
+            return HeadCurrency("unverified", "revocation_head_shape")
+        return HeadCurrency(_OUTCOME_OF[code], code)
+
+    def _order(self, body: Mapping[str, Any], issued_ns: int, update_ns: int, now_ns: int,
+               window_ns: int) -> str | None:
+        """Steps 4 to 10 of the one order: the code of the first that fails, or None (current)."""
+        skew_ns = MAX_SKEW_S * _NS
+        if issued_ns > now_ns + skew_ns:
+            return "revocation_head_from_future"
+        if body["listId"] != self.list_id:
+            return "revocation_head_other_chain"
+        if body["seq"] == self.seq:
+            if body["head"] != self.head:
+                return "revocation_head_fork"
+        elif body["seq"] > self.seq:
+            return "revocation_head_behind"
+        else:
+            return "revocation_head_stale"
+        if now_ns + skew_ns >= min(update_ns, issued_ns + window_ns):
+            return "revocation_head_expired"
+        return None
 
     def apply(self, signed: Any) -> RevocationState:
         """The state with ``signed`` as the list in force, or RevocationError (this state is never changed)."""
@@ -337,7 +616,7 @@ class RevocationState:
         except (InvalidSignature, ValueError) as exc:
             raise RevocationError("revocation_list_signature_unverified") from exc
         seq = body["seq"]
-        if self.list_id is not None and body["listId"] != self.list_id:
+        if body["listId"] != self.list_id:
             raise RevocationError("revocation_list_other_chain")
         if seq <= self.seq:
             raise RevocationError(f"revocation_list_rollback:{seq}<={self.seq}")
@@ -362,8 +641,8 @@ class RevocationState:
                       if kind == "key" and ident in self.roots and "successor" in e}
         successors = {kid for kid in successors if ("key", kid) not in held}
         roots = (self.roots | successors) - revoked_keys
-        return RevocationState(frozenset(roots), body["listId"], seq, list_digest(body), body["issuedAt"],
-                               held.extended(seq, delta))
+        return RevocationState(roots=frozenset(roots), list_id=self.list_id, seq=seq, head=list_digest(body),
+                               issued_at=body["issuedAt"], entries=held.extended(seq, delta))
 
     def revoked(self, kind: str, ident: str) -> bool:
         """Whether the list in force names ``ident`` under ``kind`` (in force from install)."""

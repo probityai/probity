@@ -17,7 +17,7 @@ import { celEnv, isCelError, parse as celParse, plan as celPlan } from "@bufbuil
 import { admit, JcsError } from "jcs-admit";
 import { inNetwork, networkWithin, parseAddress, parseNetwork } from "./addresses.ts";
 import { canonicalIdentifier, identifier, sameIdentifier } from "./identifiers.ts";
-import { applyRevocationList, newRevocationState, revoked, revokedAt, type RevocationState } from "./revocation.ts";
+import { applyRevocationList, checkListId, newRevocationState, revoked, revokedAt, type RevocationState } from "./revocation.ts";
 
 export { CanonicalIdentity, Evidence, IdentityStringError, Ref, judgeIdentity } from "./identity.ts";
 
@@ -1143,7 +1143,7 @@ export function strictShortfall(block: J, approvers: Set<string> | null, counted
 
 /** The signed revocation lists an auditor pinned and the root keys that may sign them (Trust.revocations,
  *  RevocationState.from_lists). */
-export interface RevocationsDoc { rootKeyIds: string[]; lists: J[] }
+export interface RevocationsDoc { rootKeyIds: string[]; listId: string; lists: J[] }
 export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
 
 // The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms. A
@@ -1737,6 +1737,17 @@ function verifyOidcApproval(embedded: J, pinned: J, pins: Record<string, string[
 }
 
 const revocationStates = new WeakMap<RevocationsDoc, RevocationState>();
+/** The listId the trust document pins for its revocation chain: required whenever it carries revocations. */
+export function revocationPin(trust: TrustDoc | null): string | null {
+  const doc = trust?.revocations;
+  if (doc === undefined || doc === null) return null;
+  try {
+    return checkListId((doc as J).listId);
+  } catch {
+    throw new TypeError("revocations.listId is required: the listId of the one chain the audit follows");
+  }
+}
+
 /** The list in force from the auditor's pinned revocation lists (Trust.revocations), or null when none are pinned. */
 function revocationState(trust: TrustDoc | null): RevocationState | null {
   const doc = trust?.revocations;
@@ -1744,9 +1755,9 @@ function revocationState(trust: TrustDoc | null): RevocationState | null {
   let state = revocationStates.get(doc);
   if (state === undefined) {
     // RevocationState.from_lists: the whole chain from seq 1, in seq order
-    const seqOf = (signed: J): number => (Number.isInteger(signed?.body?.seq) ? signed.body.seq : 0);
+    const seqOf = (signed: J): number => (Number.isInteger(signed?.body?.seq) && !isFloat(signed.body, "seq", signed.body.seq) ? signed.body.seq : 0);
     state = [...doc.lists].sort((a: J, b: J) => seqOf(a) - seqOf(b))
-      .reduce((st: RevocationState, signed: J) => applyRevocationList(st, signed), newRevocationState(doc.rootKeyIds));
+      .reduce((st: RevocationState, signed: J) => applyRevocationList(st, signed), newRevocationState(doc.rootKeyIds, doc.listId));
     revocationStates.set(doc, state);
   }
   return state;
@@ -2095,6 +2106,7 @@ export function verifyJournal(lines: string[], publicPems: string[], checkpointE
   const keys = publicPems.map((p) => createPublicKey(p));
   if (!keys.length) throw new Error("verify_journal needs at least one trusted public key");
   const skew = possessionSkew(trust);  // refused before any line is judged, as Python's Trust refuses it
+  revocationPin(trust);  // likewise: no default chain, so a document that names none is refused before any line
   let prev = GENESIS, verified = 0;
   const failures: string[] = [], bodies: [number, J][] = [];
   lines = lines.filter((l) => !BLANK_LINE.test(l));
