@@ -25,7 +25,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from probity_records import Signer, raw_public, sign_revocations
 from probity_records import revocation as rv
 from probity_records.clock import FixedClock, HighWater, SystemClock
-from probity_records.core import MAX_EXACT_INT, _b64, canonical, sha256_hex
+from probity_records.core import MAX_EXACT_INT, _b64, admitted_loads, canonical, sha256_hex
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / "vectors" / "shared"
@@ -330,17 +330,33 @@ def test_a_stdlib_reader_recomputes_the_head_digest_and_signed_bytes() -> None:
 def test_the_head_vectors_hold_under_this_reader() -> None:
     assert rv.HEAD_OUTCOMES
     rows = json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))
-    outcomes, codes = set(), set()
+    outcomes, codes, refused = set(), set(), set()
     for row in rows:
         state = rv.RevocationState.from_lists(row["lists"], row["roots"], list_id=row["listId"])
         presented = base64.b64decode(row["headBytes"]) if "headBytes" in row else row["head"]
         kw = {"window_s": row["windowS"]} if "windowS" in row else {}
+        if "refused" in row["expected"]:
+            error = {"window_s_out_of_range": ValueError, "window_s_not_an_exact_integer": TypeError}[
+                row["expected"]["refused"]]
+            with pytest.raises(error):
+                state.currency_at(presented, int(row["nowNs"]), **kw)
+            refused.add(row["expected"]["refused"])
+            continue
         got = state.currency_at(presented, int(row["nowNs"]), **kw)
         assert {"currency": got.outcome, "code": got.code} == row["expected"], row["id"]
         outcomes.add(got.outcome)
         codes.add(got.code)
+        # the digest a record names is on the row exactly when the head reads and verifies; both readers recompute it
+        try:
+            rv.verify_revocation_head(presented, row["roots"])
+        except rv.RevocationError:
+            assert "headDigest" not in row, row["id"]
+        else:
+            parsed = rv.parse_revocation_head(presented) if isinstance(presented, bytes) else presented
+            assert row["headDigest"] == rv.head_digest(parsed), row["id"]
     assert outcomes == set(rv.HEAD_OUTCOMES)
     assert codes == {None, *rv.HEAD_REFUSAL_CODES}
+    assert refused == {"window_s_out_of_range", "window_s_not_an_exact_integer"}
 
 
 _STAGES = (
@@ -523,3 +539,141 @@ def test_a_head_wrong_in_several_ways_gets_the_first_outcome_of_the_one_order() 
         summary["listId"], summary["seq"], summary["head"])
     assert judged(state, good, ns(T0)) == CURRENT
     assert sha256_hex(canonical(good["body"])) == rv.head_digest(good).split(":", 1)[1]
+
+
+FLOAT_SPELLINGS = (b"2.0", b"2e0", b"2E0", b"2.0e0", b"0.2e1", b"20e-1", b"2.00", b"2E+0")
+
+
+def test_a_float_spelled_seq_in_head_or_list_bytes_is_shape_in_both_readers() -> None:
+    lists = chain(2)
+    state = state_of(lists)
+    now = ns(T0) + S
+    good = head(state)
+    compact = canonical(good)
+    assert b'"seq":2,' in compact and judged(state, compact, now) == CURRENT
+    for spelling in FLOAT_SPELLINGS:
+        spelled = compact.replace(b'"seq":2,', b'"seq":' + spelling + b",")
+        assert spelled != compact
+        # JCS prints every one of them 2, so the root's signature holds: the refusal is the shape, not the signature
+        assert judged(state, spelled, now) == UNVERIFIED_SHAPE, spelling
+        with pytest.raises(rv.RevocationError, match="^revocation_head_shape"):
+            rv.parse_revocation_head(spelled)
+    ahead = canonical(head(state, seq=3))
+    assert judged(state, ahead, now) == ("behind", "revocation_head_behind")
+    assert judged(state, ahead.replace(b'"seq":3,', b'"seq":3.0,'), now) == UNVERIFIED_SHAPE
+    # the same in a list: the first and a later list, read from bytes as a received document is
+    first_bytes, second_bytes = canonical(lists[0]), canonical(lists[1])
+    for spelling in (b"1.0", b"1e0"):
+        spelled = admitted_loads(first_bytes.replace(b'"seq":1,', b'"seq":' + spelling + b","))
+        assert type(spelled["body"]["seq"]) is float
+        with pytest.raises(rv.RevocationError, match="^revocation_list_shape"):
+            rv.RevocationState(roots=frozenset({KEY.key_id}), list_id=LIST_ID).apply(spelled)
+    for spelling in FLOAT_SPELLINGS:
+        spelled = admitted_loads(second_bytes.replace(b'"seq":2,', b'"seq":' + spelling + b","))
+        with pytest.raises(rv.RevocationError, match="^revocation_list_shape"):
+            state_of(lists[:1]).apply(spelled)
+    assert state_of(lists[:1]).apply(admitted_loads(second_bytes)).seq == 2
+    # the shared rows hold the second reader to the same verdicts
+    heads = {r["id"]: r for r in json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))}
+    for vid in ("RH27", "RH28", "RH29", "RH30"):
+        assert heads[vid]["expected"] == {"code": "revocation_head_shape", "currency": "unverified"}, vid
+    assert b'"seq":2.0,' in base64.b64decode(heads["RH27"]["headBytes"])
+    assert b'"seq":2e0,' in base64.b64decode(heads["RH28"]["headBytes"])
+    assert type(heads["RH29"]["head"]["body"]["seq"]) is float
+    rows = {r["id"]: r for r in json.loads((SHARED / "revocation.json").read_text(encoding="utf-8"))}
+    assert rows["RL55"]["expected"] == {"index": 0, "refused": "revocation_list_shape"}
+    assert rows["RL56"]["expected"] == {"index": 1, "refused": "revocation_list_shape"}
+    assert type(rows["RL56"]["lists"][1]["body"]["seq"]) is float
+
+
+def test_a_head_signed_for_less_than_the_window_expires_at_its_next_update() -> None:
+    state = state_of(chain(1))
+    issued = ns(T0)
+    short = head(state, window=60)
+    # under the default reader window of 300 s the signed 60 s decides: expired at issuedAt + 60 s - skew, current 1 ns before
+    assert judged(state, short, issued + 60 * S - SKEW_NS) == ("expired", "revocation_head_expired")
+    assert judged(state, short, issued + 60 * S - SKEW_NS - 1) == CURRENT
+    assert judged(state, short, issued + 60 * S - SKEW_NS, window_s=300) == ("expired", "revocation_head_expired")
+    assert judged(state, short, issued + 60 * S - SKEW_NS - 1, window_s=120) == CURRENT
+    # a reader window shorter than the signed one decides instead: the earlier of the two ends the head
+    assert judged(state, short, issued + 30 * S - SKEW_NS, window_s=30) == ("expired", "revocation_head_expired")
+    assert judged(state, short, issued + 30 * S - SKEW_NS - 1, window_s=30) == CURRENT
+    assert judged(state, short, issued + 45 * S, window_s=300) == ("expired", "revocation_head_expired")
+    for signed_s in (1, 2, 59, 61, 299):
+        signed = head(state, window=signed_s)
+        end = issued + signed_s * S
+        assert judged(state, signed, end - SKEW_NS) == ("expired", "revocation_head_expired"), signed_s
+        assert judged(state, signed, end - SKEW_NS - 1) == CURRENT, signed_s
+    rows = {r["id"]: r for r in json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))}
+    assert rows["RH25"]["expected"] == {"code": "revocation_head_expired", "currency": "expired"}
+    assert rows["RH26"]["expected"] == {"code": None, "currency": "current"}
+    assert "windowS" not in rows["RH25"] and "windowS" not in rows["RH26"]
+    assert int(rows["RH25"]["nowNs"]) == int(rows["RH26"]["nowNs"]) + 1
+
+
+def test_a_malformed_sig_is_signature_unverified_and_a_sig_that_is_not_text_is_shape() -> None:
+    state = state_of(chain(1))
+    now = ns(T0) + S
+    good = head(state)
+    sig = good["sig"]
+    unverified = [
+        "not base64!", "", "AAAA", _b64(bytes(63)), _b64(bytes(65)), sig.rstrip("="), loosen(sig),
+        base64.urlsafe_b64encode(base64.b64decode(sig)).decode(), sig + "\n", " " + sig,
+    ]
+    for bad in unverified:
+        assert judged(state, {"body": good["body"], "sig": bad}, now) == UNVERIFIED_SIG, repr(bad)
+        with pytest.raises(rv.RevocationError, match="^revocation_head_signature_unverified$"):
+            rv.verify_revocation_head({"body": good["body"], "sig": bad}, state.roots)
+    for bad in (7, None, True, 1.5, [], {}, b"x"):
+        assert judged(state, {"body": good["body"], "sig": bad}, now) == UNVERIFIED_SHAPE, repr(bad)
+    assert judged(state, {"body": good["body"]}, now) == UNVERIFIED_SHAPE
+    # a key that is no root is the failure, whatever its signature says
+    outsider = head(state, signer=OUTSIDER)
+    assert judged(state, {"body": outsider["body"], "sig": _b64(bytes(64))}, now) == UNVERIFIED_SIGNER
+    assert judged(state, {"body": outsider["body"], "sig": "not base64!"}, now) == UNVERIFIED_SIGNER
+
+
+def test_every_step_of_the_one_order_decides_before_every_later_step() -> None:
+    state = state_of(chain(2))
+    other = "probity-revocations-test"
+    late = ns(shift(T0, 3600))
+    garbage = _b64(bytes(64))
+    future = shift(T0, 7200)
+    ahead = {"seq": 3, "head": "sha256:" + "1" * 64}
+    fork = {"head": "sha256:" + "2" * 64}
+    steps = [
+        (resign({**head(state, signer=OUTSIDER)["body"], "seq": 0}, signer=OUTSIDER), ns(T0), UNVERIFIED_SHAPE),
+        ({"body": head(state, signer=OUTSIDER)["body"], "sig": garbage}, ns(T0), UNVERIFIED_SIGNER),
+        (head(state, signer=OUTSIDER, issued=future), ns(T0), UNVERIFIED_SIGNER),
+        ({"body": head(state, list_id=other, issued=future)["body"], "sig": garbage}, ns(T0), UNVERIFIED_SIG),
+        (head(state, list_id=other, issued=future), ns(T0), ("unverified", "revocation_head_from_future")),
+        (head(state, list_id=other, **ahead), late, ("other_chain", "revocation_head_other_chain")),
+        (head(state, list_id=other, **fork), late, ("other_chain", "revocation_head_other_chain")),
+        (head(state, list_id=other, seq=1), late, ("other_chain", "revocation_head_other_chain")),
+        (head(state, list_id=other), late, ("other_chain", "revocation_head_other_chain")),
+        (head(state, **fork), late, ("fork", "revocation_head_fork")),
+        (head(state, **ahead), late, ("behind", "revocation_head_behind")),
+        (head(state, seq=1), late, ("stale", "revocation_head_stale")),
+        (head(state), late, ("expired", "revocation_head_expired")),
+        (head(state), ns(T0), CURRENT),
+    ]
+    for signed, now, expected in steps:
+        assert judged(state, signed, now) == expected, signed["body"]
+    # the shared rows give the second reader each step
+    rows = {r["id"]: r for r in json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))}
+    for vid in ("RH31", "RH32", "RH33", "RH34", "RH35", "RH36", "RH37", "RH38", "RH39", "RH40", "RH41"):
+        assert vid in rows, vid
+
+
+def test_the_byte_cap_and_the_window_refusals_are_rows_both_readers_judge() -> None:
+    rows = {r["id"]: r for r in json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))}
+    at_cap, over = base64.b64decode(rows["RH49"]["headBytes"]), base64.b64decode(rows["RH50"]["headBytes"])
+    assert (len(at_cap), len(over)) == (rv.MAX_HEAD_BYTES, rv.MAX_HEAD_BYTES + 1) == (4096, 4097)
+    assert rows["RH49"]["expected"]["currency"] == "current"
+    assert rows["RH50"]["expected"] == {"code": "revocation_head_shape", "currency": "unverified"}
+    windows = {repr(r["windowS"]): r["expected"]["refused"] for r in rows.values() if "refused" in r["expected"]}
+    assert windows == {"0": "window_s_out_of_range", "301": "window_s_out_of_range", "-1": "window_s_out_of_range",
+                       "1.5": "window_s_not_an_exact_integer", "True": "window_s_not_an_exact_integer",
+                       "'60'": "window_s_not_an_exact_integer"}
+    # a window refusal reads no head, so it carries no digest
+    assert all("headDigest" not in r for r in rows.values() if "refused" in r["expected"])

@@ -107,10 +107,14 @@ from probity_records.quorum import (
 )
 from probity_records.revocation import (
     DIGEST_KINDS,
+    MAX_HEAD_BYTES,
     REVOCATION_DOMAIN,
     REVOCATION_HEAD_DOMAIN,
     RevocationError,
+    head_digest,
+    parse_revocation_head,
     sign_revocation_head,
+    verify_revocation_head,
 )
 from probity_records.verified_identities_vectors import (
     vectors as verified_identity_vectors,
@@ -2705,6 +2709,22 @@ def revocation_rows() -> list[dict]:
             "revocation_list_other_chain",
             0,
         ),
+        (
+            "RL55",
+            "a first list whose seq is spelled 1.0 is refused: JCS prints it 1, so the signature holds, but it is no integer",
+            [{"body": {**one["body"], "seq": 1.0}, "sig": one["sig"]}],
+            refuse,
+            "revocation_list_shape",
+            0,
+        ),
+        (
+            "RL56",
+            "a later list whose seq is spelled 2.0 is refused with the signature valid over its meaning",
+            [one, {"body": {**two["body"], "seq": 2.0}, "sig": two["sig"]}],
+            refuse,
+            "revocation_list_shape",
+            1,
+        ),
     ]
     #: The chain each row's reader follows; every other row pins the chain its lists are signed under.
     pins = {"RL54": "Probity-Revocations"}
@@ -2777,6 +2797,16 @@ def revocation_head_rows() -> list[dict]:
     end = rl_ns(rl_time(T1, 300))
     skew = 5 * NS
     compact = canonical(good)
+    short = rl_head(s2, window=60)
+    late = end + 3600 * NS
+    garbage = _b64(bytes(64))
+
+    def spell(data: bytes, was: bytes, becomes: bytes) -> bytes:
+        """``data`` with the one ``"seq":<was>,`` spelled ``becomes``: the same number under JCS, so the signature holds."""
+        out = data.replace(b'"seq":' + was + b",", b'"seq":' + becomes + b",")
+        assert out != data and out.count(b'"seq":') == 1
+        return out
+
     cases: list[tuple[str, str, list, Any, int, int | None, str, str | None]] = [
         ("RH01", "a head naming the state's listId, seq and digest inside its window is current",
          [one, two], good, now, None, "current", None),
@@ -2828,6 +2858,68 @@ def revocation_head_rows() -> list[dict]:
          None, "unverified", "revocation_head_shape"),
         ("RH24", "head bytes with JSON whitespace between tokens are the same head", [one, two],
          json.dumps(good, indent=1).encode(), now, None, "current", None),
+        # A head signed for less than the reader's window ends at its own nextUpdate, never at issuedAt plus the window.
+        ("RH25", "a head signed for 60 seconds is expired at its own nextUpdate under the default reader window",
+         [one, two], short, rl_ns(T1) + 60 * NS - skew, None, "expired", "revocation_head_expired"),
+        ("RH26", "one nanosecond before its own nextUpdate a head signed for 60 seconds is current",
+         [one, two], short, rl_ns(T1) + 60 * NS - skew - 1, None, "current", None),
+        # An integer member spelled as a float is no integer, whatever JCS prints for it: the root's signature holds.
+        ("RH27", "head bytes spelling seq 2.0 are not the format", [one, two], spell(compact, b"2", b"2.0"), now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH28", "head bytes spelling seq 2e0 are not the format", [one, two], spell(compact, b"2", b"2e0"), now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH29", "a head object holding seq 2.0 is not the format", [one, two],
+         rl_head_resign({**good["body"], "seq": 2.0}), now, None, "unverified", "revocation_head_shape"),
+        ("RH30", "a float-spelled seq of a later list is shape, never behind", [one, two],
+         spell(canonical(rl_head(s2, seq=3)), b"3", b"3.0"), now, None, "unverified", "revocation_head_shape"),
+        # The order of the checks, one row for each step that decides before a later one.
+        ("RH31", "a head issued in the future is from the future before its chain is compared", [one, two],
+         rl_head(s2, list_id="other", issued=rl_time(T1, 7200)), now, None, "unverified",
+         "revocation_head_from_future"),
+        ("RH32", "another chain is another chain before the head is behind", [one, two],
+         rl_head(s2, list_id="probity-revocations-test", seq=3, head="sha256:" + "1" * 64), late, None,
+         "other_chain", "revocation_head_other_chain"),
+        ("RH33", "another chain is another chain before the head is stale", [one, two],
+         rl_head(s1, list_id="probity-revocations-test"), late, None, "other_chain", "revocation_head_other_chain"),
+        ("RH34", "another chain is another chain before the head is a fork", [one, two],
+         rl_head(s2, list_id="probity-revocations-test", head="sha256:" + "2" * 64), late, None, "other_chain",
+         "revocation_head_other_chain"),
+        ("RH35", "another chain is another chain before the head is expired", [one, two],
+         rl_head(s2, list_id="probity-revocations-test"), late, None, "other_chain", "revocation_head_other_chain"),
+        ("RH36", "a later list is behind before the head is expired", [one, two],
+         rl_head(s2, seq=3, head="sha256:" + "1" * 64), late, None, "behind", "revocation_head_behind"),
+        ("RH37", "an earlier list is stale before the head is expired", [one, two], rl_head(s1), late, None, "stale",
+         "revocation_head_stale"),
+        ("RH38", "a key that is no root is the failure, not the garbage signature it carries", [one, two],
+         {"body": rl_head(s2, signer=RL_OUTSIDER)["body"], "sig": garbage}, now, None, "unverified",
+         "revocation_head_signer_not_a_root"),
+        ("RH39", "a malformed body is shape before its signer is looked at", [one, two],
+         rl_head_resign({**rl_head(s2, signer=RL_OUTSIDER)["body"], "seq": 0}, signer=RL_OUTSIDER), now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH40", "a key that is no root is the failure before the head is judged from the future", [one, two],
+         rl_head(s2, signer=RL_OUTSIDER, issued=rl_time(T1, 7200)), now, None, "unverified",
+         "revocation_head_signer_not_a_root"),
+        ("RH41", "a root's garbage signature is the failure before another chain or the future", [one, two],
+         {"body": rl_head(s2, list_id="other", issued=rl_time(T1, 7200))["body"], "sig": garbage}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH42", "a signature that is not base64 is unverified", [one, two], {**good, "sig": "not base64!"}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH43", "a signature of 63 bytes is unverified", [one, two], {**good, "sig": _b64(bytes(63))}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH44", "a signature of 65 bytes is unverified", [one, two], {**good, "sig": _b64(bytes(65))}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH45", "a signature without its base64 padding is unverified", [one, two],
+         {**good, "sig": good["sig"].rstrip("=")}, now, None, "unverified", "revocation_head_signature_unverified"),
+        ("RH46", "a signature that is not text is not the format", [one, two], {**good, "sig": 7}, now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH47", "a null signature is not the format", [one, two], {**good, "sig": None}, now, None, "unverified",
+         "revocation_head_shape"),
+        ("RH48", "a head with no signature member is not the format", [one, two], {"body": good["body"]}, now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH49", "head bytes of exactly 4096 bytes are read", [one, two],
+         compact + b" " * (MAX_HEAD_BYTES - len(compact)), now, None, "current", None),
+        ("RH50", "head bytes of 4097 bytes are not the format", [one, two],
+         compact + b" " * (MAX_HEAD_BYTES + 1 - len(compact)), now, None, "unverified", "revocation_head_shape"),
     ]
     rows = []
     for vid, description, lists, presented, at_ns, window, outcome, code in cases:
@@ -2842,7 +2934,32 @@ def revocation_head_rows() -> list[dict]:
             row["head"] = presented
         if window is not None:
             row["windowS"] = window
+        try:  # the digest a record names, where the head reads and verifies: both readers must recompute it
+            verify_revocation_head(presented, state.roots)
+        except RevocationError:
+            pass
+        else:
+            row["headDigest"] = head_digest(
+                parse_revocation_head(presented) if isinstance(presented, bytes) else presented)
         rows.append(row)
+    # A reader's own window is an exact integer of 1 to 300 seconds, refused before any head is read.
+    refused = [("RH51", "a window of 0 seconds", 0, "window_s_out_of_range", ValueError),
+               ("RH52", "a window of 301 seconds", 301, "window_s_out_of_range", ValueError),
+               ("RH53", "a negative window", -1, "window_s_out_of_range", ValueError),
+               ("RH54", "a window of 1.5 seconds", 1.5, "window_s_not_an_exact_integer", TypeError),
+               ("RH55", "a window of true", True, "window_s_not_an_exact_integer", TypeError),
+               ("RH56", "a window given as text", "60", "window_s_not_an_exact_integer", TypeError)]
+    state = fold([one, two])
+    for vid, what, window, label, error in refused:
+        try:
+            state.currency_at(good, now, window_s=window)
+        except error:
+            pass
+        else:
+            raise AssertionError(vid)
+        rows.append({"description": f"{what} is refused, never a verdict", "expected": {"refused": label}, "head": good,
+                     "id": vid, "listId": RL_LIST_ID, "lists": [one, two], "nowNs": str(now),
+                     "roots": [RL_ROOT.key_id], "windowS": window})
     return rows
 
 

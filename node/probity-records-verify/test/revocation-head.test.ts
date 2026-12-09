@@ -10,19 +10,22 @@ import {
   headDigest,
   HEAD_OUTCOMES,
   HEAD_REFUSAL_CODES,
+  MAX_HEAD_BYTES,
   newRevocationState,
+  parseRevocationHead,
   revocationCurrencyAt,
   revocationSummary,
   revoked,
   REVOCATION_LIST,
   verifyRevocationHead,
 } from "../src/revocation.ts";
-import { canonicalBytes, sha256Hex, verifyJournal } from "../src/verify.ts";
+import { canonicalBytes, parsePy, sha256Hex, verifyJournal } from "../src/verify.ts";
 
 type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
-const load = (name: string): J[] => JSON.parse(readFileSync(new URL(name, dir), "utf8"));
+// parsePy keeps a float spelling of an integer (2.0, 2e0) where JSON.parse folds it, as a received document is read.
+const load = (name: string): J[] => parsePy(readFileSync(new URL(name, dir), "utf8"));
 
 function fold(roots: string[], listId: string, lists: J[]): J {
   let state = newRevocationState(roots, listId);
@@ -30,22 +33,106 @@ function fold(roots: string[], listId: string, lists: J[]): J {
   return state;
 }
 
+/** The verdict a row states for a reader: its currency and code, or the refusal of a window the reader will not take. */
+function judge(v: J): J {
+  const state = fold(v.roots, v.listId, v.lists);
+  const presented = "headBytes" in v ? new Uint8Array(Buffer.from(v.headBytes, "base64")) : v.head;
+  try {
+    const got = revocationCurrencyAt(state, presented, BigInt(v.nowNs), v.windowS ?? undefined);
+    return { code: got.code, currency: got.outcome };
+  } catch (e) {
+    if (e instanceof RangeError) return { refused: "window_s_out_of_range" };
+    if (e instanceof TypeError) return { refused: "window_s_not_an_exact_integer" };
+    throw e;
+  }
+}
+
+/** The digest a record names as the head it was judged under, where the head reads and verifies; else null. */
+function recomputedDigest(v: J): string | null {
+  const state = fold(v.roots, v.listId, v.lists);
+  const presented = "headBytes" in v ? new Uint8Array(Buffer.from(v.headBytes, "base64")) : v.head;
+  try {
+    verifyRevocationHead(presented, state.roots);
+  } catch {
+    return null;
+  }
+  return headDigest(presented instanceof Uint8Array ? parseRevocationHead(presented) : presented);
+}
+
 test("revocation_head_vectors_give_the_python_verdict", () => {
   const outcomes = new Set<string>(), codes = new Set<string | null>();
   for (const v of load("revocation_head.json")) {
-    const state = fold(v.roots, v.listId, v.lists);
-    const presented = "headBytes" in v ? new Uint8Array(Buffer.from(v.headBytes, "base64")) : v.head;
-    const got = revocationCurrencyAt(state, presented, BigInt(v.nowNs), v.windowS ?? undefined);
-    assert.deepEqual({ currency: got.outcome, code: got.code }, v.expected, `${v.id} ${v.description}`);
-    outcomes.add(got.outcome);
+    const got = judge(v);
+    assert.deepEqual(got, v.expected, `${v.id} ${v.description}`);
+    if ("refused" in v.expected) {
+      assert.ok(!("headDigest" in v), v.id);
+      continue;
+    }
+    outcomes.add(got.currency);
     codes.add(got.code);
-    if ("head" in v && got.outcome !== "unverified") {
-      assert.equal(headDigest(v.head), "sha256:" + sha256Hex(canonicalBytes(v.head.body)), v.id);
+    // the digest is the Python reader's, recomputed here from the head's bytes: present exactly when the head verifies
+    assert.equal(recomputedDigest(v), v.headDigest ?? null, `${v.id} head digest`);
+    if ("head" in v && v.headDigest !== undefined) {
+      const state = fold(v.roots, v.listId, v.lists);
       assert.deepEqual(verifyRevocationHead(v.head, state.roots), v.head.body, v.id);
     }
   }
   assert.deepEqual([...outcomes].sort(), [...HEAD_OUTCOMES].sort());
   assert.deepEqual(new Set(codes), new Set([null, ...HEAD_REFUSAL_CODES]));
+});
+
+test("every_order_step_and_refusal_row_gives_the_python_verdict", () => {
+  const rows = new Map<string, J>(load("revocation_head.json").map((v: J) => [v.id, v]));
+  const ids = Array.from({ length: 32 }, (_, i) => `RH${25 + i}`);
+  for (const id of ids) {
+    const v = rows.get(id);
+    assert.ok(v, `${id} is a row`);
+    assert.deepEqual(judge(v), v.expected, `${id} ${v.description}`);
+  }
+  // a head signed for 60 s ends at its own nextUpdate under the default reader window: the row and the one before it
+  const [ends, before] = [rows.get("RH25"), rows.get("RH26")];
+  assert.equal(BigInt(ends.nowNs), BigInt(before.nowNs) + 1n);
+  assert.equal("windowS" in ends || "windowS" in before, false);
+  assert.deepEqual([judge(ends).currency, judge(before).currency], ["expired", "current"]);
+  // each decision of the one order is a row: a failing step is never the one a later step would have given
+  assert.equal(judge(rows.get("RH38")).code, "revocation_head_signer_not_a_root");
+  assert.equal(judge(rows.get("RH41")).code, "revocation_head_signature_unverified");
+  // the byte cap is exactly 4096 bytes
+  const sizes = ["RH49", "RH50"].map((id) => Buffer.from(rows.get(id).headBytes, "base64").length);
+  assert.deepEqual(sizes, [MAX_HEAD_BYTES, MAX_HEAD_BYTES + 1]);
+});
+
+const FLOAT_SPELLINGS = ["2.0", "2e0", "2E0", "2.0e0", "0.2e1", "20e-1", "2.00", "2E+0"];
+
+test("a_float_spelled_seq_in_head_or_list_bytes_is_shape_in_both_readers", () => {
+  const row = load("revocation_head.json").find((v: J) => v.id === "RH01");
+  const state = fold(row.roots, row.listId, row.lists);
+  const now = BigInt(row.nowNs);
+  const compact = canonicalBytes(row.head).toString("utf8");
+  assert.ok(compact.includes('"seq":2,'));
+  const read = (text: string) => revocationCurrencyAt(state, new Uint8Array(Buffer.from(text, "utf8")), now);
+  assert.deepEqual(read(compact), { outcome: "current", code: null });
+  for (const spelling of FLOAT_SPELLINGS) {
+    const spelled = compact.replace('"seq":2,', `"seq":${spelling},`);
+    // JCS prints each of them 2, so the root's signature holds: the refusal is the shape
+    assert.deepEqual(read(spelled), { outcome: "unverified", code: "revocation_head_shape" }, spelling);
+    assert.throws(() => parseRevocationHead(new Uint8Array(Buffer.from(spelled, "utf8"))), /^Error: revocation_head_shape:/, spelling);
+  }
+  // the same in a list: a first and a later list, read as received documents are
+  const lists = load("revocation.json").find((v: J) => v.id === "RL02").lists;
+  const roots: string[] = load("revocation.json").find((v: J) => v.id === "RL02").roots;
+  const listId: string = load("revocation.json").find((v: J) => v.id === "RL02").listId;
+  const first = newRevocationState(roots, listId);
+  const spell = (list: J, seq: number, spelling: string): J =>
+    parsePy(canonicalBytes(list).toString("utf8").replace(`"seq":${seq},`, `"seq":${spelling},`));
+  for (const spelling of ["1.0", "1e0"]) {
+    assert.throws(() => applyRevocationList(first, spell(lists[0], 1, spelling)), /^Error: revocation_list_shape:/, spelling);
+  }
+  const one = applyRevocationList(first, lists[0]);
+  for (const spelling of FLOAT_SPELLINGS) {
+    assert.throws(() => applyRevocationList(one, spell(lists[1], 2, spelling)), /^Error: revocation_list_shape:/, spelling);
+  }
+  assert.equal(applyRevocationList(one, spell(lists[1], 2, "2")).seq, 2);
 });
 
 test("pinned_list_and_query_vectors_give_the_python_verdict", () => {
