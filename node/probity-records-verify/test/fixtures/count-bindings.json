@@ -1471,6 +1471,7 @@
     ]
    },
    "revocations": {
+    "listId": "rl",
     "lists": [
      {
       "body": {
@@ -1676,6 +1677,7 @@
     ]
    },
    "revocations": {
+    "listId": "rl",
     "lists": [
      {
       "body": {

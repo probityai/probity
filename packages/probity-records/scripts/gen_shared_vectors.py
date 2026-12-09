@@ -28,7 +28,7 @@ import json
 import sys
 import tempfile
 from collections.abc import Callable
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -105,7 +105,17 @@ from probity_records.quorum import (
     sign_deputy,
     sign_vote,
 )
-from probity_records.revocation import DIGEST_KINDS, REVOCATION_DOMAIN
+from probity_records.revocation import (
+    DIGEST_KINDS,
+    MAX_HEAD_BYTES,
+    REVOCATION_DOMAIN,
+    REVOCATION_HEAD_DOMAIN,
+    RevocationError,
+    head_digest,
+    parse_revocation_head,
+    sign_revocation_head,
+    verify_revocation_head,
+)
 from probity_records.verified_identities_vectors import (
     vectors as verified_identity_vectors,
 )
@@ -2683,26 +2693,329 @@ def revocation_rows() -> list[dict]:
             None,
             None,
         ),
+        (
+            "RL53",
+            "a fresh reader pinned to one chain refuses a first list of another chain under the same root",
+            [rl(1, [], list_id="probity-revocations-test")],
+            refuse,
+            "revocation_list_other_chain",
+            0,
+        ),
+        (
+            "RL54",
+            "a pinned chain id matches only its exact bytes: a chain whose id differs only in case is another chain",
+            [one],
+            refuse,
+            "revocation_list_other_chain",
+            0,
+        ),
+        (
+            "RL55",
+            "a first list whose seq is spelled 1.0 is refused: JCS prints it 1, so the signature holds, but it is no integer",
+            [{"body": {**one["body"], "seq": 1.0}, "sig": one["sig"]}],
+            refuse,
+            "revocation_list_shape",
+            0,
+        ),
+        (
+            "RL56",
+            "a later list whose seq is spelled 2.0 is refused with the signature valid over its meaning",
+            [one, {"body": {**two["body"], "seq": 2.0}, "sig": two["sig"]}],
+            refuse,
+            "revocation_list_shape",
+            1,
+        ),
     ]
+    #: The chain each row's reader follows; every other row pins the chain its lists are signed under.
+    pins = {"RL54": "Probity-Revocations"}
     rows = []
     for vid, description, lists, verdict, code, index in cases:
+        pin = pins.get(vid, RL_LIST_ID)
+        state = RevocationState(roots=frozenset({RL_ROOT.key_id}), list_id=pin)
         expected: dict
-        if verdict == accept:
-            state = RevocationState(roots=frozenset({RL_ROOT.key_id}))
-            for signed in lists:
+        try:
+            for at_index, signed in enumerate(lists):
                 state = state.apply(signed)
-            expected = {"state": state.summary()}
-        else:
+        except RevocationError as exc:
+            assert (verdict, str(exc).split(":", 1)[0], at_index) == (refuse, code, index), vid
             expected = {"index": index, "refused": code}
+        else:
+            assert verdict == accept, vid
+            expected = {"state": state.summary()}
         rows.append(
             {
                 "description": description,
                 "expected": expected,
                 "id": vid,
+                "listId": pin,
                 "lists": lists,
                 "roots": [RL_ROOT.key_id],
             }
         )
+    return rows
+
+
+RL_LIST_ID = "probity-revocations"
+NS = 10**9
+
+
+def rl_time(t: str, seconds: int = 0) -> str:
+    """A whole-second UTC time ``seconds`` after ``t``."""
+    moment = datetime.fromisoformat(t) + timedelta(seconds=seconds)
+    return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def rl_ns(t: str) -> int:
+    return int(datetime.fromisoformat(t).timestamp()) * NS
+
+
+def rl_head(state: RevocationState, *, signer: Signer = RL_ROOT, issued: str = T1, window: int = 300,
+            **over: Any) -> dict:
+    members = {"list_id": state.list_id, "seq": state.seq, "head": state.head, "issued_at": issued,
+               "next_update": rl_time(issued, window)}
+    members.update(over)
+    return sign_revocation_head(signer, **members)
+
+
+def rl_head_resign(body: dict, *, signer: Signer = RL_ROOT, domain: bytes = REVOCATION_HEAD_DOMAIN) -> dict:
+    """Sign a head body the publisher would refuse, so a reader sees a malformed head under a valid signature."""
+    return {"body": body, "sig": _b64(signer.sign(domain + canonical(body)))}
+
+
+def revocation_head_rows() -> list[dict]:
+    """Every outcome and code of a signed revocation head, judged by a state of the one pinned chain."""
+    one = rl(1, [])
+    two = rl(2, [], one, at=T1)
+    rotate = rl(2, [rl_entry("key", RL_ROOT.key_id, reason="rotation", successor=raw_public(RL_NEXT))], one, at=T1)
+
+    def fold(lists: list) -> RevocationState:
+        return RevocationState.from_lists(lists, [RL_ROOT.key_id], list_id=RL_LIST_ID)
+
+    s1, s2, rotated = fold([one]), fold([one, two]), fold([one, rotate])
+    good = rl_head(s2)
+    now = rl_ns(T1) + 10 * NS
+    end = rl_ns(rl_time(T1, 300))
+    skew = 5 * NS
+    compact = canonical(good)
+    short = rl_head(s2, window=60)
+    late = end + 3600 * NS
+    garbage = _b64(bytes(64))
+
+    def spell(data: bytes, was: bytes, becomes: bytes) -> bytes:
+        """``data`` with the one ``"seq":<was>,`` spelled ``becomes``: the same number under JCS, so the signature holds."""
+        out = data.replace(b'"seq":' + was + b",", b'"seq":' + becomes + b",")
+        assert out != data and out.count(b'"seq":') == 1
+        return out
+
+    cases: list[tuple[str, str, list, Any, int, int | None, str, str | None]] = [
+        ("RH01", "a head naming the state's listId, seq and digest inside its window is current",
+         [one, two], good, now, None, "current", None),
+        ("RH02", "a head naming a later list than the state holds is behind", [one], good, now, None, "behind",
+         "revocation_head_behind"),
+        ("RH03", "a head naming an earlier list is stale, whatever its age", [one, two], rl_head(s1), now, None,
+         "stale", "revocation_head_stale"),
+        ("RH04", "a root-signed head naming the state's seq with another digest is a fork", [one, two],
+         rl_head(s2, head="sha256:" + "0" * 64), now, None, "fork", "revocation_head_fork"),
+        ("RH05", "a fork is reported as a fork after its window has passed", [one, two],
+         rl_head(s2, head="sha256:" + "0" * 64), end + 3600 * NS, None, "fork", "revocation_head_fork"),
+        ("RH06", "the reader's time plus the skew equal to nextUpdate is expired", [one, two], good, end - skew, None,
+         "expired", "revocation_head_expired"),
+        ("RH07", "one nanosecond before the expiry boundary the head is current", [one, two], good, end - skew - 1,
+         None, "current", None),
+        ("RH08", "a head of another chain under the same root is another chain", [one, two],
+         rl_head(s2, list_id="probity-revocations-test"), now, None, "other_chain", "revocation_head_other_chain"),
+        ("RH09", "a window over the 300 second cap is not the format", [one, two],
+         rl_head_resign({**good["body"], "nextUpdate": rl_time(T1, 301)}), now, None, "unverified",
+         "revocation_head_shape"),
+        ("RH10", "a nextUpdate equal to issuedAt is not the format", [one, two],
+         rl_head_resign({**good["body"], "nextUpdate": T1}), now, None, "unverified", "revocation_head_shape"),
+        ("RH11", "a head issued exactly the skew after the reader's time is not from the future", [one, two], good,
+         rl_ns(T1) - skew, None, "current", None),
+        ("RH12", "a head issued more than the skew after the reader's time is from the future", [one, two],
+         rl_head(s2, issued=rl_time(T1, 1)), rl_ns(T1) - skew, None, "unverified", "revocation_head_from_future"),
+        ("RH13", "a head signed by a key that is no root is unverified", [one, two], rl_head(s2, signer=RL_OUTSIDER),
+         now, None, "unverified", "revocation_head_signer_not_a_root"),
+        ("RH14", "a head signed by the root a rotation revoked is unverified", [one, rotate],
+         rl_head(rotated, signer=RL_ROOT), now, None, "unverified", "revocation_head_signer_not_a_root"),
+        ("RH15", "a head signed by the successor before the state applied the rotation is unverified, never behind",
+         [one], rl_head(rotated, signer=RL_NEXT), now, None, "unverified", "revocation_head_signer_not_a_root"),
+        ("RH16", "a head signed by the successor after the rotation is current", [one, rotate],
+         rl_head(rotated, signer=RL_NEXT), now, None, "current", None),
+        ("RH17", "head bytes that are not UTF-8 are not the format", [one, two],
+         compact.replace(b'"type":"', b'"type":"\xff', 1), now, None, "unverified", "revocation_head_shape"),
+        ("RH18", "head bytes naming a member twice are not the format", [one, two],
+         compact.replace(b'{"body":{', b'{"body":{"seq":2,', 1), now, None, "unverified", "revocation_head_shape"),
+        ("RH19", "a signed list presented as a head is not the format", [one, two], two, now, None, "unverified",
+         "revocation_head_shape"),
+        ("RH20", "a head body signed under the list domain does not verify", [one, two],
+         rl_head_resign(good["body"], domain=REVOCATION_DOMAIN), now, None, "unverified",
+         "revocation_head_signature_unverified"),
+        ("RH21", "a cold state at seq 0 is behind every verified head of its chain", [], good, now, None, "behind",
+         "revocation_head_behind"),
+        ("RH22", "a reader's shorter window ends the head at issuedAt plus that window", [one, two], good,
+         rl_ns(T1) + 60 * NS - skew, 60, "expired", "revocation_head_expired"),
+        ("RH23", "head bytes with a byte after the document are not the format", [one, two], compact + b"x", now,
+         None, "unverified", "revocation_head_shape"),
+        ("RH24", "head bytes with JSON whitespace between tokens are the same head", [one, two],
+         json.dumps(good, indent=1).encode(), now, None, "current", None),
+        # A head signed for less than the reader's window ends at its own nextUpdate, never at issuedAt plus the window.
+        ("RH25", "a head signed for 60 seconds is expired at its own nextUpdate under the default reader window",
+         [one, two], short, rl_ns(T1) + 60 * NS - skew, None, "expired", "revocation_head_expired"),
+        ("RH26", "one nanosecond before its own nextUpdate a head signed for 60 seconds is current",
+         [one, two], short, rl_ns(T1) + 60 * NS - skew - 1, None, "current", None),
+        # An integer member spelled as a float is no integer, whatever JCS prints for it: the root's signature holds.
+        ("RH27", "head bytes spelling seq 2.0 are not the format", [one, two], spell(compact, b"2", b"2.0"), now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH28", "head bytes spelling seq 2e0 are not the format", [one, two], spell(compact, b"2", b"2e0"), now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH29", "a head object holding seq 2.0 is not the format", [one, two],
+         rl_head_resign({**good["body"], "seq": 2.0}), now, None, "unverified", "revocation_head_shape"),
+        ("RH30", "a float-spelled seq of a later list is shape, never behind", [one, two],
+         spell(canonical(rl_head(s2, seq=3)), b"3", b"3.0"), now, None, "unverified", "revocation_head_shape"),
+        # The order of the checks, one row for each step that decides before a later one.
+        ("RH31", "a head issued in the future is from the future before its chain is compared", [one, two],
+         rl_head(s2, list_id="other", issued=rl_time(T1, 7200)), now, None, "unverified",
+         "revocation_head_from_future"),
+        ("RH32", "another chain is another chain before the head is behind", [one, two],
+         rl_head(s2, list_id="probity-revocations-test", seq=3, head="sha256:" + "1" * 64), late, None,
+         "other_chain", "revocation_head_other_chain"),
+        ("RH33", "another chain is another chain before the head is stale", [one, two],
+         rl_head(s1, list_id="probity-revocations-test"), late, None, "other_chain", "revocation_head_other_chain"),
+        ("RH34", "another chain is another chain before the head is a fork", [one, two],
+         rl_head(s2, list_id="probity-revocations-test", head="sha256:" + "2" * 64), late, None, "other_chain",
+         "revocation_head_other_chain"),
+        ("RH35", "another chain is another chain before the head is expired", [one, two],
+         rl_head(s2, list_id="probity-revocations-test"), late, None, "other_chain", "revocation_head_other_chain"),
+        ("RH36", "a later list is behind before the head is expired", [one, two],
+         rl_head(s2, seq=3, head="sha256:" + "1" * 64), late, None, "behind", "revocation_head_behind"),
+        ("RH37", "an earlier list is stale before the head is expired", [one, two], rl_head(s1), late, None, "stale",
+         "revocation_head_stale"),
+        ("RH38", "a key that is no root is the failure, not the garbage signature it carries", [one, two],
+         {"body": rl_head(s2, signer=RL_OUTSIDER)["body"], "sig": garbage}, now, None, "unverified",
+         "revocation_head_signer_not_a_root"),
+        ("RH39", "a malformed body is shape before its signer is looked at", [one, two],
+         rl_head_resign({**rl_head(s2, signer=RL_OUTSIDER)["body"], "seq": 0}, signer=RL_OUTSIDER), now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH40", "a key that is no root is the failure before the head is judged from the future", [one, two],
+         rl_head(s2, signer=RL_OUTSIDER, issued=rl_time(T1, 7200)), now, None, "unverified",
+         "revocation_head_signer_not_a_root"),
+        ("RH41", "a root's garbage signature is the failure before another chain or the future", [one, two],
+         {"body": rl_head(s2, list_id="other", issued=rl_time(T1, 7200))["body"], "sig": garbage}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH42", "a signature that is not base64 is unverified", [one, two], {**good, "sig": "not base64!"}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH43", "a signature of 63 bytes is unverified", [one, two], {**good, "sig": _b64(bytes(63))}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH44", "a signature of 65 bytes is unverified", [one, two], {**good, "sig": _b64(bytes(65))}, now, None,
+         "unverified", "revocation_head_signature_unverified"),
+        ("RH45", "a signature without its base64 padding is unverified", [one, two],
+         {**good, "sig": good["sig"].rstrip("=")}, now, None, "unverified", "revocation_head_signature_unverified"),
+        ("RH46", "a signature that is not text is not the format", [one, two], {**good, "sig": 7}, now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH47", "a null signature is not the format", [one, two], {**good, "sig": None}, now, None, "unverified",
+         "revocation_head_shape"),
+        ("RH48", "a head with no signature member is not the format", [one, two], {"body": good["body"]}, now, None,
+         "unverified", "revocation_head_shape"),
+        ("RH49", "head bytes of exactly 4096 bytes are read", [one, two],
+         compact + b" " * (MAX_HEAD_BYTES - len(compact)), now, None, "current", None),
+        ("RH50", "head bytes of 4097 bytes are not the format", [one, two],
+         compact + b" " * (MAX_HEAD_BYTES + 1 - len(compact)), now, None, "unverified", "revocation_head_shape"),
+    ]
+    rows = [_head_row(fold, *case) for case in cases]
+    # A reader's own window is an exact integer of 1 to 300 seconds, refused before any head is read.
+    refused = [("RH51", "a window of 0 seconds", 0, "window_s_out_of_range", ValueError),
+               ("RH52", "a window of 301 seconds", 301, "window_s_out_of_range", ValueError),
+               ("RH53", "a negative window", -1, "window_s_out_of_range", ValueError),
+               ("RH54", "a window of 1.5 seconds", 1.5, "window_s_not_an_exact_integer", TypeError),
+               ("RH55", "a window of true", True, "window_s_not_an_exact_integer", TypeError),
+               ("RH56", "a window given as text", "60", "window_s_not_an_exact_integer", TypeError)]
+    state = fold([one, two])
+    for vid, what, window, label, error in refused:
+        try:
+            state.currency_at(good, now, window_s=window)
+        except error:
+            pass
+        else:
+            raise AssertionError(vid)
+        rows.append({"description": f"{what} is refused, never a verdict", "expected": {"refused": label}, "head": good,
+                     "id": vid, "listId": RL_LIST_ID, "lists": [one, two], "nowNs": str(now),
+                     "roots": [RL_ROOT.key_id], "windowS": window})
+    # Every string spelling of the signature that is not its canonical padded base64 of 64 bytes: the signature check
+    # refuses each (a sig that is not a string is the shape, RH46 to RH48). Each spells the same 64 bytes another way.
+    sig = good["sig"]
+    url = base64.urlsafe_b64encode(base64.b64decode(sig)).decode()
+    stem = sig.rstrip("=")
+    digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    loose = stem[:-1] + digits[digits.index(stem[-1]) | 1] + sig[len(stem):]
+    assert url != sig and loose != sig and base64.b64decode(loose) == base64.b64decode(sig)
+    bad_sig = "revocation_head_signature_unverified"
+    later: list[tuple[str, str, list, Any, int, int | None, str, str | None]] = [
+        # The reader's arm of the expiry rule one nanosecond before its boundary; RH22 is the boundary itself.
+        ("RH57", "one nanosecond before a reader's shorter window ends the head is current", [one, two], good,
+         rl_ns(T1) + 60 * NS - skew - 1, 60, "current", None),
+        ("RH58", "a signature in the base64url alphabet is unverified", [one, two], {**good, "sig": url}, now, None,
+         "unverified", bad_sig),
+        ("RH59", "a signature whose unused padding bits are not zero is unverified", [one, two],
+         {**good, "sig": loose}, now, None, "unverified", bad_sig),
+        ("RH60", "a signature followed by a newline is unverified", [one, two], {**good, "sig": sig + "\n"}, now,
+         None, "unverified", bad_sig),
+        ("RH61", "a signature after a space is unverified", [one, two], {**good, "sig": " " + sig}, now, None,
+         "unverified", bad_sig),
+        ("RH62", "an empty signature is unverified", [one, two], {**good, "sig": ""}, now, None, "unverified",
+         bad_sig),
+        ("RH63", "a signature wrapped by a newline inside it is unverified", [one, two],
+         {**good, "sig": sig[:76] + "\n" + sig[76:]}, now, None, "unverified", bad_sig),
+        ("RH64", "a signature with a space inside it is unverified", [one, two],
+         {**good, "sig": sig[:44] + " " + sig[44:]}, now, None, "unverified", bad_sig),
+    ]
+    rows += [_head_row(fold, *case) for case in later]
+    return rows
+
+
+def _head_row(fold: Any, vid: str, description: str, lists: list, presented: Any, at_ns: int, window: int | None,
+              outcome: str, code: str | None) -> dict:
+    """One row of revocation_head.json, asserted against this reader before it is written."""
+    state = fold(lists)
+    got = state.currency_at(presented, at_ns, **({"window_s": window} if window is not None else {}))
+    assert (got.outcome, got.code) == (outcome, code), vid
+    row: dict = {"description": description, "expected": {"code": code, "currency": outcome}, "id": vid,
+                 "listId": RL_LIST_ID, "lists": lists, "nowNs": str(at_ns), "roots": [RL_ROOT.key_id]}
+    if isinstance(presented, bytes):
+        row["headBytes"] = base64.b64encode(presented).decode()
+    else:
+        row["head"] = presented
+    if window is not None:
+        row["windowS"] = window
+    try:  # the digest a record names, where the head reads and verifies: both readers must recompute it
+        verify_revocation_head(presented, state.roots)
+    except RevocationError:
+        pass
+    else:
+        row["headDigest"] = head_digest(parse_revocation_head(presented) if isinstance(presented, bytes) else presented)
+    return row
+
+
+def revocation_query_rows() -> list[dict]:
+    """Lookups every reader answers alike: a kind outside the list format is refused, never answered not revoked."""
+    lists = [rl(1, [rl_entry("agent", "agent:one"), rl_entry("stream", "stream:one")])]
+    cases = [
+        ("RQ01", "a held subject of a known kind is revoked", "agent", "agent:one"),
+        ("RQ02", "an unheld subject of a known kind is not revoked", "agent", "agent:two"),
+        ("RQ03", "a held stream is revoked", "stream", "stream:one"),
+        ("RQ04", "a kind outside the format is refused", "tenant", "agent:one"),
+        ("RQ05", "a kind in another case is refused", "Agent", "agent:one"),
+        ("RQ06", "a kind with a trailing space is refused", "agent ", "agent:one"),
+        ("RQ07", "an empty kind is refused", "", "agent:one"),
+    ]
+    state = RevocationState.from_lists(lists, [RL_ROOT.key_id], list_id=RL_LIST_ID)
+    rows = []
+    for vid, description, kind, ident in cases:
+        try:
+            expected: dict = {"revoked": state.revoked(kind, ident)}
+        except ValueError as exc:
+            expected = {"refused": str(exc).split(":", 1)[0]}
+        rows.append({"description": description, "expected": expected, "id": vid, "listId": RL_LIST_ID,
+                     "lists": lists, "query": {"id": ident, "kind": kind}, "roots": [RL_ROOT.key_id]})
     return rows
 
 
@@ -3712,6 +4025,12 @@ def main(out: Path) -> None:
     )
     (out / "revocation.json").write_text(
         json.dumps(revocation_rows(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "revocation_head.json").write_text(
+        json.dumps(revocation_head_rows(), indent=2, sort_keys=True) + "\n"
+    )
+    (out / "revocation_query.json").write_text(
+        json.dumps(revocation_query_rows(), indent=2, sort_keys=True) + "\n"
     )
     (out / "exceptions.json").write_text(
         json.dumps(exception_vectors(), indent=2, sort_keys=True) + "\n"
