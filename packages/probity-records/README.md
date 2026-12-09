@@ -58,6 +58,13 @@ verify-export`.
 grant, and the authority's refusal, and it finds offline a key that two parties held. [The format](docs/instance-renewal.md)
 gives each record's members and domain tag, the refusal codes an authority signs, and why log facts are a trust input.
 
+## The signer's stake in an AI Passport
+
+`ai_passport.verify` checks an AI Passport v1 and, at its `stake` step, reports whether the issuer that signed it built
+or sells the subject (`self`), is a commercial partner of a party that does (`partner`), or has no stake (`none`),
+derived from the vendors the Passport names and the relying party's own stake table, never from the Passport's own
+label. [The rule](docs/ai-passport-signer-stake.md) gives the derivation, the two refusals and the optional policy bound.
+
 ## Where each identity piece lives
 
 `identity`, `canonical_identity`, `grants`, `possession`, `revocation` and `quorum` each have one module, and a TypeScript twin in `node/probity-records-verify` where one exists. [The table](docs/identity-homes.md) names every file.
