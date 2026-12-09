@@ -8,7 +8,8 @@ the party in front of it (``bindings``), and whether its subject still stands (`
 that decided it. Between ``members`` and ``validity`` it runs one step the specification leaves to the verifier,
 ``stake``: the stake the signer has in what it vouches for (``self``, ``partner`` or ``none``, else ``undetermined``),
 derived from the vendor references the signed Passport names and the relying party's own configuration, never from
-a label the Passport gives itself (docs/ai-passport-signer-stake.md). The revocation step is ``passport_check.decide``, the caller rule of Revocation Check v1, so a
+a label the Passport gives itself (docs/ai-passport-signer-stake.md). The revocation step is ``passport_check.decide``,
+the caller rule of Revocation Check v1, so a
 verifier and a gateway that records a passport-check/v2 receipt apply one rule.
 
 One owner per fact:

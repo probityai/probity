@@ -148,11 +148,11 @@ NONE_TABLE = {"independent": (SIGNER,)}
 
 #: Spellings that a case fold, a Unicode normalization or a width fold would make equal to the plain one.
 SPELLINGS = (
-    "URN:EXAMPLE:ORG:VENDOR", "urn:example:org:Vendor", "urn:example:org:vendorİ",
-    "urn:example:org:vеndor",  # Cyrillic e
-    "urn:example:org:ｖendor",  # fullwidth v
-    "urn:example:org:vendoŕ",  # r and a combining acute accent
-    "urn:example:org:vendor​",  # a zero-width space
+    "URN:EXAMPLE:ORG:VENDOR", "urn:example:org:Vendor", "urn:example:org:vendor\u0130",
+    "urn:example:org:v\u0435ndor",  # Cyrillic e
+    "urn:example:org:\uff56endor",  # fullwidth v
+    "urn:example:org:vendor\u0301",  # r and a combining acute accent
+    "urn:example:org:vendor\u200b",  # a zero-width space
 )
 
 
@@ -169,7 +169,7 @@ def test_a_reference_entity_alias_or_declared_value_in_another_case_or_unicode_f
         # an alias spelled otherwise resolves to nothing
         a = anchors(stake=table(partners={SIGNER: (VENDOR,)}, aliases={VENDOR: (VENDOR + "-alt",)}))
         assert derived(passport(vendor={"entity": (VENDOR + "-alt").upper()}), a) == "undetermined"
-    for value in ("Self", "SELF", "None", "PARTNER", "ｓｅｌｆ", "sеlf", "self​", "nOne"):
+    for value in ("Self", "SELF", "None", "PARTNER", "\uff53\uff45\uff4c\uff46", "s\u0435lf", "self\u200b", "nOne"):
         v = verdict(passport(vendor={"entity": VENDOR}, declared={"value": value}), anchors(stake=table(**SELF_TABLE)))
         assert refused(v, UNKNOWN), value
         assert v.signer_stake == "self"
@@ -179,7 +179,7 @@ def test_a_reference_entity_alias_or_declared_value_in_another_case_or_unicode_f
 
 
 def test_whitespace_added_to_a_reference_or_declared_value_never_matches_and_never_derives_none() -> None:
-    for pad in (" ", "\t", "\n", " ", "　"):
+    for pad in (" ", "\t", "\n", "\u00a0", "\u3000"):
         for spelling in (pad + VENDOR, VENDOR + pad, VENDOR.replace(":", ":" + pad, 1)):
             p = passport(vendor={"entity": spelling})
             assert derived(p, anchors(stake=table(**PARTNER_TABLE))) == "undetermined", repr(spelling)
