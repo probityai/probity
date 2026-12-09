@@ -67,7 +67,7 @@ def _workdir() -> Path:
 def _fresh_trust(**kw: Any) -> Trust:
     return Trust(
         grant_root_key_ids=frozenset({GROOT.key_id}),
-        revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id]),
+        revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id], list_id="rl"),
         **kw,
     )
 
@@ -170,7 +170,7 @@ def test_p03_trust_document_waiver_text_false_is_not_a_waiver() -> None:
 def test_p04_waive_and_pin_refused_also_through_replace() -> None:
     t = Trust(waive_revocation=True)
     try:
-        dataclasses.replace(t, revocations=RevocationState())
+        dataclasses.replace(t, revocations=RevocationState(roots=frozenset(), list_id="rl"))
     except ValueError:
         return
     raise AssertionError("replace() built a trust that both pins and waives")
@@ -182,7 +182,7 @@ def test_p05_empty_pinned_chain_is_not_current() -> None:
         PEMS,
         [],
         Trust(
-            grant_root_key_ids=frozenset({GROOT.key_id}), revocations=RevocationState()
+            grant_root_key_ids=frozenset({GROOT.key_id}), revocations=RevocationState(roots=frozenset(), list_id="rl")
         ),
     )
     assert (out["decision"], out["reason"]) == (
@@ -253,7 +253,7 @@ def test_p10_truncated_chain_head_before_at_is_not_current() -> None:
 def test_p11_chain_missing_its_first_list_is_refused() -> None:
     lists = revoking(entry("key", GATE.key_id, shift(AT, -60)))
     try:
-        RevocationState.from_lists(lists[1:], [RLROOT.key_id])
+        RevocationState.from_lists(lists[1:], [RLROOT.key_id], list_id="rl")
     except RevocationError:
         return
     raise AssertionError("a chain without list 1 folded")
@@ -382,7 +382,7 @@ def test_p20_duplicate_member_in_the_envelope_is_refused() -> None:
 def test_p21_time_reversed_chain_is_refused() -> None:
     lists = chain_of(("2026-07-01T00:00:00Z", []), ("2026-01-01T00:00:00Z", []))
     try:
-        RevocationState.from_lists(lists, [RLROOT.key_id])
+        RevocationState.from_lists(lists, [RLROOT.key_id], list_id="rl")
     except RevocationError:
         return
     raise AssertionError("a chain whose second list is older folded")
@@ -546,7 +546,7 @@ def test_p29b_a_signed_checkpoint_with_a_text_key_provenance_gives_a_verdict_nev
         trust = Trust(
             grant_root_key_ids=frozenset({GROOT.key_id}),
             key_custody={GATE.key_id: "aws-kms"},
-            revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id]),
+            revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id], list_id="rl"),
         )
         try:
             out = verify_journal(d, PEMS, env, trust=trust)
@@ -1140,14 +1140,14 @@ def test_a_current_chain_passes_and_a_chain_older_than_the_record_does_not() -> 
     raw, checkpoint = _no_approval_journal()
     d = _workdir()
     (d / JOURNAL_FILE).write_bytes(raw)
-    current = Trust(revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id]))
+    current = Trust(revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id], list_id="rl"))
     assert verify_journal(d, PEMS, checkpoint, trust=current)["verdict"] == "PASS"
     stale = chain_of(("2026-01-01T00:00:00Z", []), ("2026-02-01T00:00:00Z", []))
     out = verify_journal(
         d,
         PEMS,
         checkpoint,
-        trust=Trust(revocations=RevocationState.from_lists(stale, [RLROOT.key_id])),
+        trust=Trust(revocations=RevocationState.from_lists(stale, [RLROOT.key_id], list_id="rl")),
     )
     assert out["verdict"] == "NOT_ESTABLISHED" and out["notEstablished"] == [
         "line_1:revocation_not_current",

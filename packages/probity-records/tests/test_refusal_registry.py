@@ -532,7 +532,14 @@ _RUNTIME_GATE_CODES = {
                             "principal_instance_revoked", "principal_sponsor_departed",
                             "principal_standing_grant_revoked", "principals_need_act_chain",
                             "principals_one_token_under_two_token", "principals_session_not_the_instance_session",
-                            "principals_two_tokens", "session_changed", "session_model_changed"),
+                            "principals_two_tokens", "session_changed", "session_model_changed",
+                            "principal_issuer_not_delegation", "token_act_invalid",
+                            "token_authorization_details_invalid", "token_chain_mismatch", "token_claims_invalid",
+                            "token_cnf_invalid", "token_dlg_invalid"),
+    "gateway.admission": ("approval_unavailable", "arguments_not_bound", "binding_not_proven", "standing_grant_refused",
+                          "token_tools_not_read", "token_tools_refused", "token_tools_unevaluable"),
+    "approval.approver": ("approver_not_authenticated",),
+    "approval.oidc": ("oidc_code_rejected", "token_outside_validity"),
     "mesh.permit": ("permit_authority_mismatch", "permit_effect_binding_malformed", "permit_effect_binding_missing",
                     "permit_epoch_unavailable", "permit_malformed", "permit_no_window_key", "permit_store_full",
                     "permit_store_rolled_back", "permit_window_refused"),
@@ -558,6 +565,8 @@ _RUNTIME_GATE_CODES = {
 _RUNTIME_GATE_CHECKS = frozenset(
     {
         "revocation.rotation",
+        "gateway.admission",
+        "approval.approver",
         "mesh.tool",
         "mesh.provenance",
         "mesh.write",
@@ -779,12 +788,71 @@ _RUNTIME_GATE_MEANING_TEXTS = {
         "on a run that checks delegation, the value read back was written by an agent whose write named no principals"
     ),
     "writer_without_rule": "the value read back was written by an agent the reader has no rule for",
+    # the gateway's token authority (a delegated token and the tool bound it carries), its admission stages and the
+    # approver's sign-in
+    "approval_unavailable": "the call needs an approval and the gateway has no approver channel configured to ask for one",
+    "approver_not_authenticated": (
+        "the one approving is not authenticated as the approver the approval names: not a listed approver, without "
+        "the passkey or identity-provider principal the approval needs, or signed in or signed for as another"
+    ),
+    "arguments_not_bound": (
+        "the request's proof of possession binds its key but not its body, and the tool is not read-only, so the "
+        "arguments could change in transit"
+    ),
+    "binding_not_proven": (
+        "a one-token or strict tenant admits no call that reaches admission without a proven possession binding"
+    ),
+    "oidc_code_rejected": (
+        "the identity provider's token endpoint refused the approver's authorization code or answered without an "
+        "identity token"
+    ),
+    "principal_issuer_not_delegation": (
+        "a one-token request presents a token from an issuer the tenant does not pin as a delegation issuer"
+    ),
+    "standing_grant_refused": (
+        "an autonomous call is outside the agent's standing grant: the grant does not name the tool or does not "
+        "admit its arguments; the detail is the grant rule's reason"
+    ),
+    "token_act_invalid": (
+        "the delegated token's act claim is not a chain of actors that each name a sub, or its current actor is not "
+        "the token's client"
+    ),
+    "token_authorization_details_invalid": (
+        "the token's authorization_details claim is not exactly one probity_tools entry whose tools are a valid grant "
+        "tool map, or a delegated token carries no such entry"
+    ),
+    "token_chain_mismatch": (
+        "the delegated token's chain digest does not recompute from its claims or is not its last epoch, or its "
+        "parent is not the epoch before it"
+    ),
+    "token_claims_invalid": "the delegated token's aud claim is not a list or its client_id claim is not a string",
+    "token_cnf_invalid": "the delegated token's cnf claim does not name a jkt key thumbprint",
+    "token_dlg_invalid": (
+        "the delegated token's dlg claim is not exactly parent, depth, max_depth, chain and epochs, with one epoch "
+        "more than its depth"
+    ),
+    "token_outside_validity": (
+        "the approver's identity token is outside its validity window, from iat to exp, by more than the clock "
+        "allowance"
+    ),
+    "token_tools_not_read": (
+        "on a tenant that checks identity, a call reaches the token tools stage with the tool bounds of its tokens "
+        "never read"
+    ),
+    "token_tools_refused": (
+        "a tool bound that a token of the request carries does not admit the call, or does not admit the arguments "
+        "an evaluator rewrote; the detail is the grant rule's reason"
+    ),
+    "token_tools_unevaluable": (
+        "checking the call against a token's tool bound raised an error, so the call is refused and never admitted"
+    ),
 }  # fmt: skip
 
 
 def test_the_runtime_gate_codes_are_registered_under_their_checks() -> None:
-    """The gateway's identity, permit, stamp and revocation gates and the mesh's tool, provenance and write gates name
-    each public refusal by one registered identifier."""
+    """The gateway's identity, permit, stamp and revocation gates, its admission stages (the token tool bound, the
+    possession binding, the standing grant, the approval channel) and its approver sign-in, and the mesh's tool,
+    provenance and write gates name each public refusal by one registered identifier."""
     for check, codes in _RUNTIME_GATE_CODES.items():
         for code in codes:
             entry = refusal_codes.lookup(code)
@@ -895,3 +963,34 @@ def test_the_passport_check_and_receipt_hold_exactly_their_codes() -> None:
         held = {e.code for e in refusal_codes.CODES.values() if e.check == check}
         assert held == set(codes)
     assert not refusal_codes.is_registered("passport_check_clock_order")
+
+
+_HEAD_MEANINGS = {
+    "revocation_head_shape": "a revocation head is not exactly the format",
+    "revocation_head_signer_not_a_root":
+        "a revocation head is signed by a key that is not a root of the state it is judged against",
+    "revocation_head_signature_unverified":
+        "a revocation head's signature does not verify under its issuer key and the head domain",
+    "revocation_head_from_future": "a revocation head was issued more than the clock skew after the reader's time",
+    "revocation_head_other_chain": "a revocation head names another chain of lists than the one the reader pins",
+    "revocation_head_fork": "a revocation head names the state's seq with another digest",
+    "revocation_head_behind": "a revocation head names a later list than the state holds",
+    "revocation_head_stale": "a revocation head names an earlier list than the state holds",
+    "revocation_head_expired":
+        "the reader's time plus the clock skew is at or past the end of the revocation head's window",
+}
+
+
+def test_the_revocation_head_codes_are_registered_under_their_check() -> None:
+    from probity_records import revocation
+
+    assert revocation.HEAD_REFUSAL_CODES == tuple(_HEAD_MEANINGS)
+    assert revocation.HEAD_OUTCOMES == ("current", "behind", "stale", "fork", "expired", "other_chain", "unverified")
+    for code, meaning in _HEAD_MEANINGS.items():
+        entry = refusal_codes.lookup(code)
+        assert (entry.check, entry.meaning) == ("revocation.head", meaning), code
+        assert entry.uri == refusal_codes.REGISTRY + "/" + code
+    assert {e.code for e in refusal_codes.CODES.values() if e.check == "revocation.head"} == set(_HEAD_MEANINGS)
+    query = refusal_codes.lookup("unknown_revocation_kind")
+    assert (query.check, query.meaning) == (
+        "revocation.query", "a revocation query names a subject kind the list format does not define")

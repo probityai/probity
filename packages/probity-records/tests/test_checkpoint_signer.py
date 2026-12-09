@@ -77,7 +77,7 @@ def _write(raw_lines: list[bytes], keys: list[dict] | None = None) -> Path:
 
 
 def _chain(*entries: dict) -> RevocationState:
-    return RevocationState.from_lists(revoking(*entries), [RLROOT.key_id])
+    return RevocationState.from_lists(revoking(*entries), [RLROOT.key_id], list_id="rl")
 
 
 def _refused(out: dict, code: str) -> None:
@@ -90,7 +90,7 @@ def _refused(out: dict, code: str) -> None:
 
 
 def test_b0_the_untruncated_journal_with_an_honest_checkpoint_passes() -> None:
-    trust = Trust(revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id]))
+    trust = Trust(revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id], list_id="rl"))
     three = _lines(3)
     out = verify_journal(_write(three), t.PEMS, _cp(three, GATE, AT), trust=trust)
     assert (out["verdict"], out["checkpoint"], out["notEstablished"]) == ("PASS", "matches", []), out
@@ -118,7 +118,7 @@ def test_b1_ts_the_typescript_cli_refuses_the_same_revoked_checkpoint() -> None:
 def test_b2_a_session_key_whose_window_ended_signs_no_checkpoint() -> None:
     old = certificate(SESSION, GATE, "2026-05-01T00:00:00Z", "2026-05-01T00:10:00Z")
     trust = Trust(grant_root_key_ids=frozenset({GROOT.key_id}),
-                  revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id]))
+                  revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id], list_id="rl"))
     control = check_signed_record(line(predicate("no_approval_required", None), AT, SESSION), t.PEMS, [old], trust)
     assert control["problems"] == ["session_key_used_outside_its_certified_window"], control
     three = _lines(3)
@@ -169,7 +169,7 @@ def test_the_custody_of_a_refused_checkpoint_is_never_judged() -> None:
 
 def test_a_checkpoint_later_than_the_chain_head_keeps_the_run_from_pass() -> None:
     head_between = RevocationState.from_lists(chain_of(("2026-01-01T00:00:00Z", []), (shift(AT, 1800), [])),
-                                              [RLROOT.key_id])
+                                              [RLROOT.key_id], list_id="rl")
     two = _lines(2)
     trust = Trust(revocations=head_between)
     current = verify_journal(_write(two), t.PEMS, _cp(two, GATE, AT), trust=trust)
@@ -182,7 +182,7 @@ def test_a_checkpoint_later_than_the_chain_head_keeps_the_run_from_pass() -> Non
 
 def test_a_checkpoint_under_an_empty_chain_is_not_current() -> None:
     two = _lines(2)
-    trust = Trust(revocations=RevocationState.from_lists([], [RLROOT.key_id]))
+    trust = Trust(revocations=RevocationState.from_lists([], [RLROOT.key_id], list_id="rl"))
     out = verify_journal(_write(two), t.PEMS, _cp(two, GATE, AT), trust=trust)
     assert out["verdict"] == "NOT_ESTABLISHED" and "checkpoint:revocation_not_current" in out["notEstablished"], out
 
@@ -194,7 +194,7 @@ ODD_AT = [None, 7, True, [], {}, "", "2026-06-01T00:00:00", "2026-06-01T00:00:60
 TRUSTS = {
     # the signer is in the pinned list, so a revocation check at a non-instant would raise without the grammar check
     "pinned-signer-listed": lambda: Trust(revocations=_chain(entry("key", GATE.key_id, shift(AT, 60)))),
-    "pinned": lambda: Trust(revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id])),
+    "pinned": lambda: Trust(revocations=RevocationState.from_lists(FRESH, [RLROOT.key_id], list_id="rl")),
     "waived": lambda: Trust(waive_revocation=True),
     "none": lambda: None,
 }

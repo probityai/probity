@@ -23,6 +23,7 @@
       }
     },
     "id": "RL01",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -83,6 +84,7 @@
       }
     },
     "id": "RL02",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -211,6 +213,7 @@
       }
     },
     "id": "RL03",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -275,6 +278,7 @@
       }
     },
     "id": "RL04",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -307,6 +311,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL05",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -338,6 +343,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL06",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -374,6 +380,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL07",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -410,6 +417,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL08",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -441,6 +449,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL09",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -472,6 +481,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL10",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -503,6 +513,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL11",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -529,6 +540,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL12",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -554,6 +566,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL13",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -579,6 +592,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL14",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -604,6 +618,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL15",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -629,6 +644,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL16",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -654,6 +670,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL17",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -685,6 +702,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL18",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -717,6 +735,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL19",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -743,6 +762,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL20",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -768,6 +788,7 @@
       "refused": "revocation_list_signer_not_a_root"
     },
     "id": "RL21",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -793,6 +814,7 @@
       "refused": "revocation_list_signature_unverified"
     },
     "id": "RL22",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -818,6 +840,7 @@
       "refused": "revocation_list_signature_unverified"
     },
     "id": "RL23",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -843,6 +866,7 @@
       "refused": "revocation_list_signature_unverified"
     },
     "id": "RL24",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -868,6 +892,7 @@
       "refused": "revocation_list_signature_unverified"
     },
     "id": "RL25",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -893,6 +918,7 @@
       "refused": "revocation_list_other_chain"
     },
     "id": "RL26",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -930,6 +956,7 @@
       "refused": "revocation_list_rollback"
     },
     "id": "RL27",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1001,6 +1028,7 @@
       "refused": "revocation_list_rollback"
     },
     "id": "RL28",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1061,6 +1089,7 @@
       "refused": "revocation_list_gap"
     },
     "id": "RL29",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1147,6 +1176,7 @@
       "refused": "revocation_list_gap"
     },
     "id": "RL30",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1183,6 +1213,7 @@
       "refused": "revocation_list_previous_mismatch"
     },
     "id": "RL31",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1243,6 +1274,7 @@
       "refused": "revocation_list_time_reversed"
     },
     "id": "RL32",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1303,6 +1335,7 @@
       "refused": "revocation_entry_from_future"
     },
     "id": "RL33",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1334,6 +1367,7 @@
       "refused": "revocation_entry_repeated"
     },
     "id": "RL34",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1400,6 +1434,7 @@
       "refused": "revocation_entry_repeated"
     },
     "id": "RL35",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1467,6 +1502,7 @@
       "refused": "revocation_list_signer_not_a_root"
     },
     "id": "RL36",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1512,6 +1548,7 @@
       "refused": "revocation_list_signer_not_a_root"
     },
     "id": "RL37",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1556,6 +1593,7 @@
       "refused": "revocation_list_signer_not_a_root"
     },
     "id": "RL38",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1607,6 +1645,7 @@
       "refused": "revocation_list_signer_not_a_root"
     },
     "id": "RL39",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1677,6 +1716,7 @@
       }
     },
     "id": "RL40",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1709,6 +1749,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL41",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1740,6 +1781,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL42",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1771,6 +1813,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL43",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1802,6 +1845,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL44",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1833,6 +1877,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL45",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1864,6 +1909,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL46",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1896,6 +1942,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL47",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -1948,6 +1995,7 @@
       }
     },
     "id": "RL48",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -2008,6 +2056,7 @@
       "refused": "revocation_list_shape"
     },
     "id": "RL49",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -2033,6 +2082,7 @@
       "refused": "revocation_list_signer_not_a_root"
     },
     "id": "RL50",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -2097,6 +2147,7 @@
       "refused": "revocation_entry_repeated"
     },
     "id": "RL51",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -2181,6 +2232,7 @@
       }
     },
     "id": "RL52",
+    "listId": "probity-revocations",
     "lists": [
       {
         "body": {
@@ -2220,6 +2272,133 @@
           "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
         },
         "sig": "Ty/7/UXblDbBJb6V58y2hUJw0jkHpvGOMZukQltah3awvVz0MMj5ijm5aVmz8h3stoskRNksVhtcLBQF8wPsDw=="
+      }
+    ],
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a fresh reader pinned to one chain refuses a first list of another chain under the same root",
+    "expected": {
+      "index": 0,
+      "refused": "revocation_list_other_chain"
+    },
+    "id": "RL53",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations-test",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mn01Q/CpDfHxdLTqks1dPtdHVICrJs6BcGfXV1SbSgIiREy4LLxCtcMDakf9DwEebfMISvImM8qviPk+M65lAw=="
+      }
+    ],
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a pinned chain id matches only its exact bytes: a chain whose id differs only in case is another chain",
+    "expected": {
+      "index": 0,
+      "refused": "revocation_list_other_chain"
+    },
+    "id": "RL54",
+    "listId": "Probity-Revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      }
+    ],
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a first list whose seq is spelled 1.0 is refused: JCS prints it 1, so the signature holds, but it is no integer",
+    "expected": {
+      "index": 0,
+      "refused": "revocation_list_shape"
+    },
+    "id": "RL55",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1.0,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      }
+    ],
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a later list whose seq is spelled 2.0 is refused with the signature valid over its meaning",
+    "expected": {
+      "index": 1,
+      "refused": "revocation_list_shape"
+    },
+    "id": "RL56",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:alpha",
+              "kind": "agent",
+              "revokedAt": "2026-06-02T00:00:00Z"
+            },
+            {
+              "id": "stream-7",
+              "kind": "stream",
+              "revokedAt": "2026-06-02T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2.0,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mXU8h8LffgYyIwlWqOUOqML+EU4wriovB+SB+PW8qwZ67NLaV/deI5eD9qEsgvyyeO8pTJIbny/suhhoULpcBQ=="
       }
     ],
     "roots": [

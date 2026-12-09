@@ -34,7 +34,10 @@ agent-evidence-verify reports, and the `key` entries of a signed revocation list
 
 **Revocation is the signed list, not a new bundle.** The reader takes the `RevocationState` in force and refuses a
 statement from a key whose `kind = "key"` entry was revoked at or before the statement's trusted signing time.
-Status `revoked` in the bundle refuses everything, with or without a time.
+Status `revoked` in the bundle refuses everything, with or without a time. The state names the one chain it follows
+(`RevocationState(roots=..., list_id=...)`): a list of another chain under the same root is refused, so two readers
+configured alike never hold two different lists in force. A signed revocation head says whether the list held is still
+the newest one (`docs/revocation-head.md`).
 
 **A time the signer cannot choose.** A statement's own timestamps are the signer's word. The only signing time this
 reader trusts is an upper bound: the statement's bytes are a leaf of a C2SP checkpoint that the pinned witness quorum

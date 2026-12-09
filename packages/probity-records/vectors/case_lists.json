@@ -165,6 +165,16 @@
    "key": "id"
   },
   {
+   "file": "revocation_head.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "revocation_query.json",
+   "path": [],
+   "key": "id"
+  },
+  {
    "file": "standing_grants.json",
    "path": [],
    "key": "id"

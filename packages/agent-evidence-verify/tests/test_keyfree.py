@@ -192,6 +192,9 @@ STDLIB_PREFIXES = frozenset(
         "urllib",
         "uuid",
         "zipfile",
+        # status_list.py inflates a Token Status List with zlib.decompressobj: a codec, with no import, process or
+        # code route (zipfile above already reaches the same library).
+        "zlib",
     }
 )
 #: A value entry of ``BINDINGS``: a class, function or exception, used freely.

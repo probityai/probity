@@ -60,4 +60,4 @@ gives each record's members and domain tag, the refusal codes an authority signs
 
 ## Where each identity piece lives
 
-`identity`, `canonical_identity`, `grants`, `possession`, `revocation` and `quorum` each have one module, and a TypeScript twin in `node/probity-records-verify` where one exists. [The table](docs/identity-homes.md) names every file.
+`identity`, `canonical_identity`, `grants`, `possession`, `revocation` and `quorum` each have one module, and a TypeScript twin in `node/probity-records-verify` where one exists. [The table](docs/identity-homes.md) names every file. [The vectors action](docs/identity-vectors-action.md) runs `identity-vectors --check` in a workflow.
