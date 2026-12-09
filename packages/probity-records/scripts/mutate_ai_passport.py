@@ -61,7 +61,7 @@ from typing import Any
 
 V = Path("src/probity_records/ai_passport.py")
 R = Path("src/probity_records/ai_passport_responder.py")
-TESTS = ("tests/test_ai_passport.py", "tests/test_ai_passport_responder.py")
+TESTS = ("tests/test_ai_passport.py", "tests/test_ai_passport_responder.py", "tests/test_ai_passport_signer_stake.py")
 #: The mutants no test can tell from the original, one entry each, and the functions that re-prove each entry's premise.
 REGISTRY = Path("scripts/mutate_ai_passport.equivalent.toml")
 WITNESSES = Path("scripts/mutate_ai_passport_witnesses.py")
@@ -298,8 +298,8 @@ MUTANTS: list[tuple[Path, str, str]] = [
     (V, 'if not isinstance(parent, dict) or not _text(parent.get("issuer")) or not _text(parent.get("subject")):',
         'if not isinstance(parent, dict):'),
     (V, 'if parent["issuer"] != passport["issuer"]:', 'if False:'),
-    (V, 'unresolvable = _parent(passport)\n    if unresolvable is not None:\n        return Verdict(DENY, "parent", unresolvable)',
-        'unresolvable = None\n    if unresolvable is not None:\n        return Verdict(DENY, "parent", unresolvable)'),
+    (V, 'unresolvable = _parent(passport)\n    if unresolvable is not None:\n        return Verdict(DENY, "parent", unresolvable, signer_stake=stake)',
+        'unresolvable = None\n    if unresolvable is not None:\n        return Verdict(DENY, "parent", unresolvable, signer_stake=stake)'),
     # -- bindings and ranking (sections 3.3, 9.2, 10) ---------------------------------------------------------------
     (V, 'if presenter is None:\n        return None', 'if False:\n        return None'),
     (V, 'if refused is not None:\n        return Verdict(DENY, "bindings", refused)', 'if False:\n        return Verdict(DENY, "bindings", refused)'),
@@ -322,8 +322,8 @@ MUTANTS: list[tuple[Path, str, str]] = [
     (V, 'return Verdict(DENY, "bindings", "the presenter is not in bindings after the one refetch")',
         'return Verdict(REFETCH, "bindings", "the presenter is not in bindings after the one refetch")'),
     (V, 'higher_ranked if isinstance(higher_ranked, Mapping) else {}, now_us)', '{}, now_us)'),
-    (V, 'return Verdict(ACCEPT, "revocation", "", passport, attributed)', 'return Verdict(ACCEPT, "revocation", "", passport, None)'),
-    (V, 'return Verdict(ACCEPT, "revocation", "", passport, attributed)', 'return Verdict(ACCEPT, "revocation", "", None, attributed)'),
+    (V, 'return Verdict(ACCEPT, "revocation", "", passport, attributed, stake)', 'return Verdict(ACCEPT, "revocation", "", passport, None, stake)'),
+    (V, 'return Verdict(ACCEPT, "revocation", "", passport, attributed, stake)', 'return Verdict(ACCEPT, "revocation", "", None, attributed, stake)'),
     (V, 'if anchor.grants is None:\n        return True\n    for grant in anchor.grants:', 'if anchor.grants is None:\n        return False\n    for grant in anchor.grants:'),
     (V, 'return grant.tenants is None or (presenter.tenant is not None and presenter.tenant in grant.tenants)',
         'return True'),
@@ -612,6 +612,63 @@ MUTANTS: list[tuple[Path, str, str]] = [
     (R, 'withdrawn = any(b.withdrawn and b.authority_id == authority and b.identifier == identifier', 'withdrawn = any(b.withdrawn and b.authority_id == authority'),
     (R, 'return _State(True, 0, 0, "binding_revoked" if withdrawn else "unresolved_identity")', 'return _State(True, 0, 0, "unresolved_identity")'),
     (R, 'return _State(True, 0, 0, "binding_revoked" if withdrawn else "unresolved_identity")', 'return _State(True, 0, 1, "binding_revoked" if withdrawn else "unresolved_identity")'),
+    # -- the stake step: the configuration (StakeTable, IssuerAnchor.entity, Anchors.stake) ---------------------------
+    (V, 'return isinstance(value, str) and 0 < len(value) <= MAX_REFERENCE', 'return isinstance(value, str) and 0 < len(value) <= MAX_REFERENCE + 1'),
+    (V, 'return isinstance(value, str) and 0 < len(value) <= MAX_REFERENCE', 'return isinstance(value, str) and len(value) <= MAX_REFERENCE'),
+    (V, 'return isinstance(value, frozenset) and all(_reference(ref) for ref in value)', 'return all(_reference(ref) for ref in value)'),
+    (V, 'if not _references(self.own) or not _references(self.independent):', 'if not _references(self.independent):'),
+    (V, 'if not _references(self.own) or not _references(self.independent):', 'if not _references(self.own):'),
+    (V, 'if not isinstance(table, Mapping) or not all(_reference(k) and _references(v) for k, v in table.items()):',
+        'if not isinstance(table, Mapping) or not all(_references(v) for k, v in table.items()):'),
+    (V, 'if not isinstance(table, Mapping) or not all(_reference(k) and _references(v) for k, v in table.items()):',
+        'if not isinstance(table, Mapping) or not all(_reference(k) for k, v in table.items()):'),
+    (V, 'if other in self.aliases or other in entity:', 'if other in entity:'),  # an alias that is an entity
+    (V, 'if other in self.aliases or other in entity:', 'if other in self.aliases:'),  # the alias of two
+    (V, '(self.entity_of(other), self.entity_of(name))))', '(self.entity_of(name), self.entity_of(other))))'),  # one-sided
+    (V, 'if not self.independent.isdisjoint(entity):', 'if False:'),
+    (V, 'if not independent.isdisjoint(own) or not independent.isdisjoint(party for party, _ in links):',
+        'if not independent.isdisjoint(party for party, _ in links):'),
+    (V, 'if not independent.isdisjoint(own) or not independent.isdisjoint(party for party, _ in links):',
+        'if not independent.isdisjoint(own):'),
+    (V, 'own = frozenset(self.entity_of(ref) for ref in self.own)', 'own = self.own'),
+    (V, 'if anchor.entity is not None and not _reference(anchor.entity):', 'if False:'),
+    (V, 'if self.stake is not None and not isinstance(self.stake, StakeTable):', 'if False:'),
+    # -- the stake step: the parties a Passport names -----------------------------------------------------------------
+    (V, '        if _reference(entity):\n            return entity', '        if isinstance(entity, str):\n            return entity'),
+    (V, 'hidden = ref is None', 'hidden = False'),
+    (V, 'subject_vendor = True', 'subject_vendor = False'),
+    (V, 'if not isinstance(found, list):\n            hidden = True', 'if not isinstance(found, list):\n            hidden = False'),
+    (V, 'if ref is None:\n                    hidden = True', 'if False:\n                    hidden = True'),
+    # -- the stake step: the derivation ---------------------------------------------------------------------------------
+    (V, 'signer = table.entity_of(entity)', 'signer = entity'),
+    (V, 'named = frozenset(table.entity_of(ref) for ref in refs)', 'named = refs'),
+    (V, 'if signer in table._own or signer in named:', 'if signer in named:'),
+    (V, 'if signer in table._own or signer in named:', 'if signer in table._own:'),
+    (V, 'if hidden:\n        return UNDETERMINED', 'if False:\n        return UNDETERMINED'),
+    (V, 'if any((signer, party) in table._links for party in named):', 'if False:'),
+    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
+        'if signer in table._independent:'),
+    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
+        'if subject_vendor or passport.get("issuance_class") == "owned":'),
+    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
+        'if signer in table._independent and (subject_vendor or passport.get("issuance_class") != "proxy"):'),
+    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
+        'if signer in table._independent and passport.get("issuance_class") == "owned":'),
+    # -- the stake step: the declared value, the bound and the verdicts ---------------------------------------------------
+    (V, 'return True, (value if _one_of(value, SIGNER_STAKES) else None)', 'return True, value'),
+    (V, 'if declared and value is None:\n        return STAKE_VALUE_UNKNOWN', 'if False:\n        return STAKE_VALUE_UNKNOWN'),
+    (V, 'if declared and value != stake:\n        return STAKE_MISMATCH', 'if False:\n        return STAKE_MISMATCH'),
+    (V, 'if declared and value != stake:\n        return STAKE_MISMATCH', 'if declared and value != stake and stake != UNDETERMINED:\n        return STAKE_MISMATCH'),
+    (V, 'if bound is None:\n        return None', 'if bound is None or stake == "self":\n        return None'),
+    (V, 'return STAKE_UNDETERMINED', 'return STAKE_EXCEEDS_POLICY'),
+    (V, 'if _STAKE_STRENGTH[stake] > _STAKE_STRENGTH[bound]:', 'if _STAKE_STRENGTH[stake] >= _STAKE_STRENGTH[bound]:'),
+    (V, 'STAKE_BOUNDS: Final = frozenset({"none", "partner"})', 'STAKE_BOUNDS: Final = frozenset({"none", "partner", "self"})'),
+    (V, 'if max_signer_stake is not None and not _one_of(max_signer_stake, STAKE_BOUNDS):', 'if False:'),
+    (V, 'return Verdict(REJECT, "stake", refusal, signer_stake=stake)', 'return Verdict(REJECT, "stake", refusal, signer_stake=None)'),
+    (V, 'return replace(attributed, signer_stake=stake)', 'return attributed'),
+    (V, 'return Verdict(ACCEPT, "revocation", "", passport, attributed, stake)', 'return Verdict(ACCEPT, "revocation", "", passport, attributed, None)'),
+    (V, '    declared, value = _declared_stake(body["business_context"])\n    if declared and value is None:',
+        '    declared, value = _declared_stake(body["business_context"])\n    if False:'),
 ]
 assert all(old != new for _, old, new in MUTANTS), "a mutant that replaces a text with itself is no mutant"
 

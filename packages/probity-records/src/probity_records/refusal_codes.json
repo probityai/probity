@@ -3105,6 +3105,30 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_sd_alg_unsupported"
   },
   {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_exceeds_policy",
+   "meaning": "the signer of an AI Passport has a stronger stake in its subject than the caller's bound admits",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_exceeds_policy"
+  },
+  {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_mismatch",
+   "meaning": "an AI Passport declares a signer_stake other than the one the verifier derives from the Passport and its own stake table, or declares one where it derives none",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_mismatch"
+  },
+  {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_undetermined",
+   "meaning": "the caller bounds the signer's stake, and the Passport and the verifier's stake table do not decide it",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_undetermined"
+  },
+  {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_value_unknown",
+   "meaning": "an AI Passport declares a signer_stake that is not an object whose value is self, partner or none",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_value_unknown"
+  },
+  {
    "code": "peer_bundle_not_scoped_for_role",
    "check": "peer.certificate",
    "meaning": "the pinned bundle of the certificate's trust domain is not scoped for the role it would prove",
