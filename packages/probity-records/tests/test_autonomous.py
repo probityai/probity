@@ -298,7 +298,7 @@ def autonomous(tmp_path, *, revoke_sponsor: bool = False, pin_grant: bool = True
         signed = sign_revocations(root, list_id="acme", seq=1, issued_at=iso(NOW - timedelta(minutes=1)), entries=[
             {"kind": "sponsor", "id": sponsor_id(ISSUER, "owner@example.com"),
              "revokedAt": iso(NOW - timedelta(minutes=1)), "reason": "departed"}])  # fmt: skip
-        revocations = RevocationState.from_lists([signed], [root.key_id])
+        revocations = RevocationState.from_lists([signed], [root.key_id], list_id="acme")
     trust = Trust(identity_issuers={ISSUER: frozenset({jwk_thumbprint(idp.jwk)})}, identity_profile=profile,
                   grant_root_key_ids=frozenset({root.key_id} if root_pinned else set()),
                   agent_sponsors={"agent-nightly": frozenset({(ISSUER, "owner@example.com")})},
@@ -474,7 +474,7 @@ def rests_on(
                 for kind, name in revoke
             ],
         )
-        revocations = RevocationState.from_lists([signed], [root.key_id])
+        revocations = RevocationState.from_lists([signed], [root.key_id], list_id="acme")
     trust = Trust(
         identity_issuers={ISSUER: frozenset({jwk_thumbprint(idp.jwk)})},
         identity_profile="strict",

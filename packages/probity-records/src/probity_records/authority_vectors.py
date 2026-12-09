@@ -46,7 +46,7 @@ from .core import (
 from .grants import grant_digest, grant_evidence, issue_grant, raw_public
 from .possession import cnf_for_signer
 from .records import TOOL_CALL_RECORD, tool_call_predicate
-from .revocation import RevocationState, sign_revocations
+from .revocation import RevocationState, check_list_id, sign_revocations
 from .signing import DELEGATION_DOMAIN, DELEGATION_FORMAT
 
 NB, EXP = "2026-01-01T00:00:00Z", "2099-12-31T00:00:00Z"
@@ -184,7 +184,7 @@ def trust_doc(*, lists: list[dict[str, Any]] | None = None, waive: bool = False,
                            "quorumPolicies": dict(policies if policies is not None else {"pay": PAY}),
                            "recordSigners": [s.public_pem().decode() for s in signers], "waiveRevocation": waive}
     if lists is not None:
-        doc["revocations"] = {"lists": lists, "rootKeyIds": [RLROOT.key_id]}
+        doc["revocations"] = {"listId": "rl", "lists": lists, "rootKeyIds": [RLROOT.key_id]}
     return doc
 
 
@@ -192,7 +192,15 @@ def trust_from_doc(doc: Mapping[str, Any]) -> Trust:
     """The ``Trust`` a vector's trust document states."""
     revocations = None
     if "revocations" in doc:
-        revocations = RevocationState.from_lists(doc["revocations"]["lists"], doc["revocations"]["rootKeyIds"])
+        block = doc["revocations"]
+        pin = block.get("listId") if isinstance(block, Mapping) else None
+        try:
+            check_list_id(pin)
+        except (TypeError, ValueError):
+            # No default chain: a document that does not name the one chain it trusts is refused, never folded under
+            # whichever chain its first list names.
+            raise ValueError("revocations.listId is required: the listId of the one chain the audit follows") from None
+        revocations = RevocationState.from_lists(block["lists"], block["rootKeyIds"], list_id=pin)
     return Trust(grant_root_key_ids=frozenset(doc["grantRootKeyIds"]), quorum_policies=dict(doc["quorumPolicies"]),
                  revocations=revocations, waive_revocation=doc.get("waiveRevocation", False),
                  possession_skew_seconds=doc["possessionSkewSeconds"])

@@ -539,7 +539,7 @@ def test_an_empty_directory_reports_every_table_file_absent(tmp_path: Path) -> N
     files = sorted(
         {cast("str", e["file"]) for e in [*table["cases"], *table["not_cases"]]}
     )
-    assert len(files) == 30
+    assert len(files) == 32
     assert check_corpus(load_documents(tmp_path), table) == [
         f"{name} absent" for name in files
     ]
@@ -566,10 +566,10 @@ def test_every_list_of_the_real_corpus_is_classified_and_checked() -> None:
 
 def test_the_real_corpus_census_is_the_recorded_one() -> None:
     """The counts are literals: a file or list that disappears changes them, and so does a new one."""
-    assert len(REAL) == 30
-    assert len(REAL_TABLE["cases"]) == 32
+    assert len(REAL) == 32
+    assert len(REAL_TABLE["cases"]) == 34
     assert len(REAL_TABLE["not_cases"]) == 8
-    assert sum(len(walk_lists(d)) for d in REAL.values()) == 40
+    assert sum(len(walk_lists(d)) for d in REAL.values()) == 42
     assert {cast("str", e["key"]) for e in REAL_TABLE["cases"]} == {
         "id",
         "name",
