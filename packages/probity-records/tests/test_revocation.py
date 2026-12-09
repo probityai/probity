@@ -361,8 +361,9 @@ def test_a_state_built_with_a_plain_dict_still_applies() -> None:
     )
     held = {("agent", "agent:a"): _entry("agent", "agent:a")}
     state = RevocationState(
-        frozenset({root.key_id}), "rl", 1, list_digest(first["body"]), PAST, held
-    list_id="rl")
+        roots=frozenset({root.key_id}), list_id="rl", seq=1, head=list_digest(first["body"]), issued_at=PAST,
+        entries=held,
+    )
     after = state.apply(second)
     assert after.summary()["revoked"]["agent"] == ["agent:a", "agent:b"]
     assert sorted(state.entries) == [("agent", "agent:a")]
@@ -561,7 +562,7 @@ def test_root_rotation_hands_over_to_the_successor() -> None:
     assert state.roots == frozenset({new.key_id}) and state.seq == 2
     with pytest.raises(RevocationError) as exc:
         RevocationState.from_lists(
-            [first, _list(old, 2, [], previous=first)], {old.key_id}
+            [first, _list(old, 2, [], previous=first)], {old.key_id},
         list_id="rl")
     assert _code(exc) == "revocation_list_signer_not_a_root"
 
@@ -576,7 +577,7 @@ def test_a_revoked_successor_is_never_a_root_in_either_id_order() -> None:
             _entry("key", new.key_id, reason="compromised"),
         ]
         state = RevocationState.from_lists(
-            [_list(old, 1, entries)], {old.key_id, other.key_id}
+            [_list(old, 1, entries)], {old.key_id, other.key_id},
         list_id="rl")
         assert state.roots == frozenset({other.key_id})
         seen.add(old.key_id < new.key_id)
@@ -638,7 +639,7 @@ def test_malformed_lists_are_refused_even_when_signed(mutate) -> None:
     root = Signer.generate()
     with pytest.raises(RevocationError) as exc:
         RevocationState.from_lists(
-            [_resign(root, mutate(_list(root, 1, [])["body"]))], {root.key_id}
+            [_resign(root, mutate(_list(root, 1, [])["body"]))], {root.key_id},
         list_id="rl")
     assert _code(exc) == "revocation_list_shape"
 
@@ -761,7 +762,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
     pid = journal.statements()[0]["predicate"]["permitId"]
     permit_out = Trust(
         revocations=RevocationState.from_lists(
-            [_list(root, 1, [_entry("permit", pid, reason="cancelled")])], {root.key_id}
+            [_list(root, 1, [_entry("permit", pid, reason="cancelled")])], {root.key_id},
         list_id="rl")
     )
     failures = verify_journal(
@@ -807,7 +808,7 @@ def test_revoking_a_parent_grant_revokes_its_descendants() -> None:
         expires_at="2099-01-01T00:00:00Z",
     )
     state = RevocationState.from_lists(
-        [_list(rev, 1, [_entry("grant", grant_digest(parent["body"]))])], {rev.key_id}
+        [_list(rev, 1, [_entry("grant", grant_digest(parent["body"]))])], {rev.key_id},
     list_id="rl")
     verdict = verify_grant_allow(
         [parent, child],
@@ -820,7 +821,7 @@ def test_revoking_a_parent_grant_revokes_its_descendants() -> None:
     )
     assert verdict["reason"] == "grant_revoked:0"
     key_state = RevocationState.from_lists(
-        [_list(rev, 1, [_entry("key", agent.key_id)])], {rev.key_id}
+        [_list(rev, 1, [_entry("key", agent.key_id)])], {rev.key_id},
     list_id="rl")
     verdict = verify_grant_allow(
         [parent, child],
@@ -1013,7 +1014,7 @@ def test_an_idp_key_id_that_is_not_one_thumbprint_spelling_is_refused(
         RevocationError, match="^revocation_list_shape:entry_id_form:idp-key$"
     ):
         RevocationState.from_lists(
-            [_resign(root, _body(root, [_entry("idp-key", ident)]))], {root.key_id}
+            [_resign(root, _body(root, [_entry("idp-key", ident)]))], {root.key_id},
         list_id="rl")
 
 

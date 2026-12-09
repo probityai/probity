@@ -2741,12 +2741,12 @@ NS = 10**9
 
 def rl_time(t: str, seconds: int = 0) -> str:
     """A whole-second UTC time ``seconds`` after ``t``."""
-    moment = datetime.fromisoformat(t.replace("Z", "+00:00")) + timedelta(seconds=seconds)
+    moment = datetime.fromisoformat(t) + timedelta(seconds=seconds)
     return moment.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
 def rl_ns(t: str) -> int:
-    return int(datetime.fromisoformat(t.replace("Z", "+00:00")).timestamp()) * NS
+    return int(datetime.fromisoformat(t).timestamp()) * NS
 
 
 def rl_head(state: RevocationState, *, signer: Signer = RL_ROOT, issued: str = T1, window: int = 300,
