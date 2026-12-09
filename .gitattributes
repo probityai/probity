@@ -1,0 +1,6 @@
+# Machine-written data, declared so that a size check of a pull request counts it as generated rather than as
+# hand-written lines. The shared vectors are written by packages/probity-records/scripts/gen_shared_vectors.py and
+# the conformance generators, and tests/test_shared_vectors_reproducible.py holds them to their generators; the
+# verdict record holds the base reader's verdicts on those vectors. GitHub still shows every diff in full.
+packages/probity-records/vectors/shared/*.json pr-bloat=generated
+packages/probity-records/tests/data/revocation-verdicts-base.json pr-bloat=generated
