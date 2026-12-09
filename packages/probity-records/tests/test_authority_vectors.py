@@ -111,7 +111,7 @@ def test_an_allow_names_the_head_it_holds_as_of() -> None:
 
 def test_a_trust_never_both_pins_and_waives_revocation() -> None:
     with pytest.raises(ValueError, match="revocation_waived_and_pinned"):
-        Trust(revocations=RevocationState(), waive_revocation=True)
+        Trust(revocations=RevocationState(roots=frozenset(), list_id="rl"), waive_revocation=True)
     assert (Trust().revocation_status, Trust(waive_revocation=True).revocation_status) == ("not_pinned", "waived")
 
 
@@ -126,7 +126,7 @@ def test_a_trust_never_both_pins_and_waives_revocation() -> None:
 def test_currency_compares_instants_never_texts(issued_at: str, at: Any, current: bool) -> None:
     from probity_records.authority_vectors import RLROOT, chain_of
 
-    state = RevocationState.from_lists(chain_of((issued_at, [])), [RLROOT.key_id])
+    state = RevocationState.from_lists(chain_of((issued_at, [])), [RLROOT.key_id], list_id="rl")
     assert Trust(revocations=state).revocation_current(at) is current
 
 
@@ -219,3 +219,43 @@ def test_many_threads_judging_the_vectors_at_once_give_each_its_verdict() -> Non
     with ThreadPoolExecutor(max_workers=8) as pool:
         got = list(pool.map(lambda c: judge(c["record"], c["delegations"], c["trust"]), cases))
     assert [g for g, c in zip(got, cases, strict=True) if g != c["expected"]] == []
+
+
+@pytest.mark.regression_guard("the verdicts are the base reader's own")
+def test_every_base_authority_verdict_is_unchanged_under_the_pin() -> None:
+    from probity_records import authority_vectors
+
+    assert RevocationState.from_lists(authority_vectors.FRESH, [authority_vectors.RLROOT.key_id], list_id="rl").seq == 2
+    assert authority_vectors.trust_doc(lists=[])["revocations"]["listId"] == "rl"
+    base = json.loads((ROOT / "tests" / "data" / "revocation-verdicts-base.json").read_text())["authority"]
+    assert set(base) == set(FILES)
+    for name in FILES:
+        cases = {c["id"]: c for c in json.loads((SHARED / name).read_text())}
+        assert set(base[name]) <= set(cases), name
+        for vid, verdict in base[name].items():
+            case = cases[vid]
+            if "revocations" in case["trust"]:
+                assert case["trust"]["revocations"]["listId"] == "rl", vid
+            got = judge(case["record"], case["delegations"], case["trust"])
+            assert {k: got[k] for k in ("decision", "problems", "reason")} == verdict, (name, vid)
+
+
+def test_a_trust_document_without_a_list_id_is_refused() -> None:
+    from probity_records import authority_vectors
+
+    doc = trust_doc(lists=authority_vectors.FRESH)
+    assert authority_vectors.trust_from_doc(doc).revocations is not None
+    for spoiled in ("absent", None, "rl ", "", 7, " rl", "r\tl"):
+        bad = json.loads(json.dumps(doc))
+        if spoiled == "absent":
+            bad["revocations"].pop("listId", None)
+        else:
+            bad["revocations"]["listId"] = spoiled
+        with pytest.raises(ValueError, match="revocations.listId is required"):
+            authority_vectors.trust_from_doc(bad)
+        with pytest.raises(ValueError, match="revocations.listId is required"):
+            judge({}, [], bad)
+    other = json.loads(json.dumps(doc))
+    other["revocations"]["listId"] = "probity-revocations"
+    with pytest.raises(ValueError, match="revocation_list_other_chain"):
+        authority_vectors.trust_from_doc(other)

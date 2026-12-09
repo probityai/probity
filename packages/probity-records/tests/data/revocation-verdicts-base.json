@@ -1,0 +1,5180 @@
+{
+ "authority": {
+  "authority.json": {
+   "RA01": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RA02": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_revoked:0"
+    ],
+    "reason": "grant_deny:grant_revoked:0"
+   },
+   "RA03": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_revoked:0"
+    ],
+    "reason": "grant_deny:grant_revoked:0"
+   },
+   "RA04": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_issuer_key_revoked:0"
+    ],
+    "reason": "grant_deny:grant_issuer_key_revoked:0"
+   },
+   "RA05": {
+    "decision": "deny",
+    "problems": [
+     "quorum_pending"
+    ],
+    "reason": "quorum_pending"
+   },
+   "RA06": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RA07": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "RA08": {
+    "decision": "deny",
+    "problems": [
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_digest_differs_from_record"
+   },
+   "RA09": {
+    "decision": "deny",
+    "problems": [
+     "grant_needs_approval:approval_required"
+    ],
+    "reason": "grant_needs_approval:approval_required"
+   },
+   "RA10": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "RA11": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "RA12": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:chain"
+    ],
+    "reason": "grant_deny:grant_shape:chain"
+   },
+   "RA13": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "RA14": {
+    "decision": "deny",
+    "problems": [
+     "possession_not_the_grant_key"
+    ],
+    "reason": "possession_not_the_grant_key"
+   },
+   "RA15": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_missing"
+    ],
+    "reason": "possession_record_missing"
+   },
+   "RA16": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_revoked:0"
+    ],
+    "reason": "grant_deny:grant_revoked:0"
+   },
+   "RA17": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "reason_out_of_scope:rule"
+   },
+   "RA18": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "reason_out_of_scope:None"
+   },
+   "RA19": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "phase_out_of_scope"
+   },
+   "RA20": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "decision_out_of_scope"
+   },
+   "RA21": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_not_pinned"
+    ],
+    "reason": "quorum_policy_not_pinned"
+   },
+   "RA22": {
+    "decision": "deny",
+    "problems": [
+     "grant_use_time_invalid"
+    ],
+    "reason": "grant_use_time_invalid"
+   },
+   "RA23": {
+    "decision": "deny",
+    "problems": [
+     "record_statement_malformed"
+    ],
+    "reason": "record_statement_malformed"
+   },
+   "RC01": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "revocation_not_current"
+   },
+   "RC02": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RC03": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_issuer_key_revoked:0"
+    ],
+    "reason": "grant_deny:grant_issuer_key_revoked:0"
+   },
+   "RC04": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RC05": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RC06": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "revocation_not_current"
+   },
+   "RC07": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RC08": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_issuer_key_revoked:0"
+    ],
+    "reason": "grant_deny:grant_issuer_key_revoked:0"
+   },
+   "RC09": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "revocation_not_pinned"
+   },
+   "RC10": {
+    "decision": "allow_revocation_waived",
+    "problems": [],
+    "reason": null
+   },
+   "RC11": {
+    "decision": "not_established",
+    "problems": [],
+    "reason": "revocation_not_current"
+   },
+   "RQ01": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "RQ02": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RQ03": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RQ04": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "RQ05": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "RS01": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RS02": {
+    "decision": "deny",
+    "problems": [
+     "record_signature_unverified"
+    ],
+    "reason": "record_signature_unverified"
+   },
+   "RS03": {
+    "decision": "deny",
+    "problems": [
+     "record_signature_unverified"
+    ],
+    "reason": "record_signature_unverified"
+   },
+   "RS04": {
+    "decision": "deny",
+    "problems": [
+     "record_signature_unverified"
+    ],
+    "reason": "record_signature_unverified"
+   },
+   "RS05": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RS06": {
+    "decision": "deny",
+    "problems": [
+     "session_key_used_outside_its_certified_window"
+    ],
+    "reason": "session_key_used_outside_its_certified_window"
+   },
+   "RS07": {
+    "decision": "deny",
+    "problems": [
+     "record_delegation_invalid"
+    ],
+    "reason": "record_delegation_invalid"
+   },
+   "RS08": {
+    "decision": "deny",
+    "problems": [
+     "record_delegation_invalid"
+    ],
+    "reason": "record_delegation_invalid"
+   },
+   "RS09": {
+    "decision": "deny",
+    "problems": [
+     "record_delegation_invalid"
+    ],
+    "reason": "record_delegation_invalid"
+   },
+   "RS10": {
+    "decision": "deny",
+    "problems": [
+     "record_delegation_invalid"
+    ],
+    "reason": "record_delegation_invalid"
+   },
+   "RS11": {
+    "decision": "deny",
+    "problems": [
+     "record_delegation_invalid"
+    ],
+    "reason": "record_delegation_invalid"
+   },
+   "RS12": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RSK1": {
+    "decision": "deny",
+    "problems": [
+     "signer_key_revoked"
+    ],
+    "reason": "signer_key_revoked"
+   },
+   "RSK2": {
+    "decision": "deny",
+    "problems": [
+     "signer_key_revoked"
+    ],
+    "reason": "signer_key_revoked"
+   },
+   "RSK3": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RSP1": {
+    "decision": "deny",
+    "problems": [
+     "permit_revoked"
+    ],
+    "reason": "permit_revoked"
+   },
+   "RSP2": {
+    "decision": "deny",
+    "problems": [
+     "permit_revoked"
+    ],
+    "reason": "permit_revoked"
+   },
+   "RSP3": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RSR1": {
+    "decision": "deny",
+    "problems": [
+     "signer_root_key_revoked"
+    ],
+    "reason": "signer_root_key_revoked"
+   },
+   "RSR2": {
+    "decision": "deny",
+    "problems": [
+     "signer_root_key_revoked"
+    ],
+    "reason": "signer_root_key_revoked"
+   },
+   "RSR3": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT01": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT02": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_outside_window:0"
+    ],
+    "reason": "grant_deny:grant_outside_window:0"
+   },
+   "RT03": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT04": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_outside_window:0"
+    ],
+    "reason": "grant_deny:grant_outside_window:0"
+   },
+   "RT05": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_review_overdue:0"
+    ],
+    "reason": "grant_deny:grant_review_overdue:0"
+   },
+   "RT06": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT07": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_issuer_key_revoked:0"
+    ],
+    "reason": "grant_deny:grant_issuer_key_revoked:0"
+   },
+   "RT08": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_issuer_key_revoked:0"
+    ],
+    "reason": "grant_deny:grant_issuer_key_revoked:0"
+   },
+   "RT09": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT10": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_key_revoked"
+    ],
+    "reason": "quorum_vote_invalid:vote_key_revoked"
+   },
+   "RT11": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_key_revoked"
+    ],
+    "reason": "quorum_vote_invalid:vote_key_revoked"
+   },
+   "RT12": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT13": {
+    "decision": "deny",
+    "problems": [
+     "possession_iat_outside_skew"
+    ],
+    "reason": "possession_iat_outside_skew"
+   },
+   "RT14": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT15": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "RT16": {
+    "decision": "deny",
+    "problems": [
+     "possession_iat_outside_skew"
+    ],
+    "reason": "possession_iat_outside_skew"
+   },
+   "RT17": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_issuer_key_revoked:1"
+    ],
+    "reason": "grant_deny:grant_issuer_key_revoked:1"
+   },
+   "RT18": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_issuer_key_revoked:2"
+    ],
+    "reason": "grant_deny:grant_issuer_key_revoked:2"
+   },
+   "RT19": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   }
+  },
+  "authority_fuzz.json": {
+   "AF0000": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0001": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0002": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "AF0003": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0004": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0005": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0006": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0007": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0008": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0009": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0010": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0011": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0012": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0013": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+   },
+   "AF0014": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0015": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0016": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0017": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_approval_level:refund"
+   },
+   "AF0018": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0019": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0020": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0021": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0022": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0023": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0024": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0025": {
+    "decision": "deny",
+    "problems": [
+     "possession_not_the_grant_key"
+    ],
+    "reason": "possession_not_the_grant_key"
+   },
+   "AF0026": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0027": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0028": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0029": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0030": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0031": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:2:grant_approval_level:refund"
+   },
+   "AF0032": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:rationale"
+    ],
+    "reason": "exception_malformed:rationale"
+   },
+   "AF0033": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0034": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_not_pinned"
+    ],
+    "reason": "quorum_policy_not_pinned"
+   },
+   "AF0035": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0036": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0037": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0038": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0039": {
+    "decision": "deny",
+    "problems": [
+     "possession_iat_outside_skew"
+    ],
+    "reason": "possession_iat_outside_skew"
+   },
+   "AF0040": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0041": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0042": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0043": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:2"
+    ],
+    "reason": "grant_deny:grant_shape:2"
+   },
+   "AF0044": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.currency"
+    ],
+    "reason": "exception_malformed:scope.args.currency"
+   },
+   "AF0045": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0046": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0047": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tools_empty"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tools_empty"
+   },
+   "AF0048": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0049": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0050": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_approved_under_another_policy",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0051": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments",
+     "grant_deny:arguments_not_an_object"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0052": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0053": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0054": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0055": {
+    "decision": "deny",
+    "problems": [
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_digest_differs_from_record"
+   },
+   "AF0056": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0057": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0058": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0059": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0060": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_max_depth"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_max_depth"
+   },
+   "AF0061": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:1"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:1"
+   },
+   "AF0062": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_quorum_failed:quorum_for_another_request"
+   },
+   "AF0063": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0064": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0065": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0066": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0067": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:2"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:2"
+   },
+   "AF0068": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0069": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0070": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0071": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tools_empty"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tools_empty"
+   },
+   "AF0072": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "possession_iat_outside_skew"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0073": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0074": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:notBefore"
+    ],
+    "reason": "exception_malformed:notBefore"
+   },
+   "AF0075": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0076": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0077": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0078": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+   },
+   "AF0079": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_context_constraint_invalid:a:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_context_constraint_invalid:a:constraint_unknown"
+   },
+   "AF0080": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.currency"
+    ],
+    "reason": "exception_malformed:scope.args.currency"
+   },
+   "AF0081": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0082": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0083": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0084": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "possession_not_the_grant_key"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0085": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_tool_shape:refund"
+   },
+   "AF0086": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0087": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0088": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0089": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0090": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0091": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0092": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0093": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0094": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0095": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0096": {
+    "decision": "deny",
+    "problems": [
+     "grant_needs_approval:approval_required"
+    ],
+    "reason": "grant_needs_approval:approval_required"
+   },
+   "AF0097": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0098": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.currency"
+    ],
+    "reason": "exception_malformed:scope.args.currency"
+   },
+   "AF0099": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0100": {
+    "decision": "deny",
+    "problems": [
+     "quorum_pending"
+    ],
+    "reason": "quorum_pending"
+   },
+   "AF0101": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+   },
+   "AF0102": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0103": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:1"
+    ],
+    "reason": "grant_deny:grant_shape:1"
+   },
+   "AF0104": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args"
+    ],
+    "reason": "exception_malformed:scope.args"
+   },
+   "AF0105": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0106": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0107": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+   },
+   "AF0108": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0109": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:2:grant_issuer_key_invalid"
+   },
+   "AF0110": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_quorum_failed:quorum_for_another_request"
+   },
+   "AF0111": {
+    "decision": "deny",
+    "problems": [
+     "possession_not_the_grant_key"
+    ],
+    "reason": "possession_not_the_grant_key"
+   },
+   "AF0112": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0113": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0114": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments",
+     "grant_deny:arguments_not_an_object"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0115": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0116": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args"
+    ],
+    "reason": "exception_malformed:scope.args"
+   },
+   "AF0117": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0118": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0119": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0120": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0121": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:1:cnf_invalid"
+   },
+   "AF0122": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0123": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0124": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0125": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+   },
+   "AF0126": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0127": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0128": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:body"
+    ],
+    "reason": "exception_malformed:body"
+   },
+   "AF0129": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_max_depth"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_max_depth"
+   },
+   "AF0130": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0131": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0132": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_threshold_out_of_range"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_threshold_out_of_range"
+   },
+   "AF0133": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0134": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0135": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0136": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:quorum"
+    ],
+    "reason": "authority_evidence_missing:quorum"
+   },
+   "AF0137": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0138": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0139": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0140": {
+    "decision": "deny",
+    "problems": [
+     "exception_tool_mismatch"
+    ],
+    "reason": "exception_tool_mismatch"
+   },
+   "AF0141": {
+    "decision": "deny",
+    "problems": [
+     "possession_not_the_grant_key"
+    ],
+    "reason": "possession_not_the_grant_key"
+   },
+   "AF0142": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0143": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_max_depth"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_max_depth"
+   },
+   "AF0144": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_approval_level:refund"
+   },
+   "AF0145": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:2"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:2"
+   },
+   "AF0146": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0147": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0148": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:quorum"
+    ],
+    "reason": "authority_evidence_missing:quorum"
+   },
+   "AF0149": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0150": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0151": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0152": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0153": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0154": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0155": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0156": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0157": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "AF0158": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:requestedBy"
+    ],
+    "reason": "exception_malformed:requestedBy"
+   },
+   "AF0159": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0160": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0161": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0162": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0163": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0164": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0165": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0166": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0167": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0168": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0169": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0170": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:exception"
+    ],
+    "reason": "authority_evidence_missing:exception"
+   },
+   "AF0171": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0172": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0173": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+   },
+   "AF0174": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0175": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+   },
+   "AF0176": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:rationale"
+    ],
+    "reason": "exception_malformed:rationale"
+   },
+   "AF0177": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0178": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0179": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0180": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0181": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0182": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0183": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:a"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:a"
+   },
+   "AF0184": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0185": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0186": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_approval_level:refund"
+   },
+   "AF0187": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:2:cnf_invalid"
+   },
+   "AF0188": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "AF0189": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0190": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0191": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0192": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0193": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0194": {
+    "decision": "deny",
+    "problems": [
+     "exception_approved_under_another_policy",
+     "exception_quorum_failed:quorum_policy_not_pinned"
+    ],
+    "reason": "exception_approved_under_another_policy"
+   },
+   "AF0195": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0196": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0197": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0198": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0199": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0200": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0201": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0202": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_not_pinned"
+    ],
+    "reason": "quorum_policy_not_pinned"
+   },
+   "AF0203": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0204": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0205": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:2:cnf_invalid"
+   },
+   "AF0206": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0207": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0208": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0209": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0210": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0211": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0212": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "AF0213": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0214": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0215": {
+    "decision": "deny",
+    "problems": [
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_digest_differs_from_record"
+   },
+   "AF0216": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0217": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "AF0218": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_constraint_violation:amount_cents",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0219": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0220": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0221": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0222": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0223": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:chain"
+    ],
+    "reason": "grant_deny:grant_shape:chain"
+   },
+   "AF0224": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:body"
+    ],
+    "reason": "exception_malformed:body"
+   },
+   "AF0225": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0226": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0227": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0228": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0229": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0230": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0231": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tools_empty"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tools_empty"
+   },
+   "AF0232": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0233": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0234": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0235": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:tool_not_granted"
+    ],
+    "reason": "grant_deny:tool_not_granted"
+   },
+   "AF0236": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:quorum"
+    ],
+    "reason": "exception_malformed:quorum"
+   },
+   "AF0237": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0238": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0239": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+   },
+   "AF0240": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0241": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+   },
+   "AF0242": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.currency"
+    ],
+    "reason": "exception_malformed:scope.args.currency"
+   },
+   "AF0243": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tools_empty"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tools_empty"
+   },
+   "AF0244": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0245": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "AF0246": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0247": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+   },
+   "AF0248": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0249": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0250": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0251": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0252": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "possession_record_malformed"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0253": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0254": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:exception"
+    ],
+    "reason": "authority_evidence_missing:exception"
+   },
+   "AF0255": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+   },
+   "AF0256": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0257": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0258": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0259": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0260": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0261": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0262": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0263": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0264": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0265": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:2"
+    ],
+    "reason": "grant_deny:grant_shape:2"
+   },
+   "AF0266": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.currency"
+    ],
+    "reason": "exception_malformed:scope.args.currency"
+   },
+   "AF0267": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0268": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0269": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0270": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0271": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0272": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0273": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0274": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0275": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0276": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments",
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0277": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0278": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0279": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0280": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0281": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+   },
+   "AF0282": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+   },
+   "AF0283": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0284": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0285": {
+    "decision": "deny",
+    "problems": [
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_digest_differs_from_record"
+   },
+   "AF0286": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0287": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0288": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0289": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0290": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0291": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0292": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0293": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_max_depth"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_max_depth"
+   },
+   "AF0294": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0295": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0296": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments",
+     "arguments_not_an_object"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0297": {
+    "decision": "deny",
+    "problems": [
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_digest_differs_from_record"
+   },
+   "AF0298": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0299": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0300": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0301": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+   },
+   "AF0302": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "AF0303": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0304": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0305": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0306": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_proposer_bound_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_proposer_bound_shape"
+   },
+   "AF0307": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:cnf_missing"
+    ],
+    "reason": "grant_deny:grant_invalid:2:cnf_missing"
+   },
+   "AF0308": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0309": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0310": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0311": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:cnf_invalid"
+   },
+   "AF0312": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0313": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:chain"
+    ],
+    "reason": "grant_deny:grant_shape:chain"
+   },
+   "AF0314": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0315": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0316": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0317": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0318": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+   },
+   "AF0319": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_approval_level:refund"
+   },
+   "AF0320": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope"
+    ],
+    "reason": "exception_malformed:scope"
+   },
+   "AF0321": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0322": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0323": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0324": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0325": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_max_depth"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_max_depth"
+   },
+   "AF0326": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0327": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:chain"
+    ],
+    "reason": "grant_deny:grant_shape:chain"
+   },
+   "AF0328": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0329": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0330": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0331": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_approval_level:refund"
+   },
+   "AF0332": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0333": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0334": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0335": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0336": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0337": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0338": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0339": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0340": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0341": {
+    "decision": "deny",
+    "problems": [
+     "possession_not_the_grant_key"
+    ],
+    "reason": "possession_not_the_grant_key"
+   },
+   "AF0342": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_approval_level:refund"
+   },
+   "AF0343": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0344": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0345": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0346": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0347": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0348": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_proposer_bound_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_proposer_bound_shape"
+   },
+   "AF0349": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:cnf_invalid"
+   },
+   "AF0350": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0351": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:chain"
+    ],
+    "reason": "grant_deny:grant_shape:chain"
+   },
+   "AF0352": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0353": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0354": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0355": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0356": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_approved_under_another_policy",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0357": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0358": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0359": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:chain"
+    ],
+    "reason": "grant_deny:grant_shape:chain"
+   },
+   "AF0360": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0361": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:cnf_missing"
+    ],
+    "reason": "grant_deny:grant_invalid:0:cnf_missing"
+   },
+   "AF0362": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope"
+    ],
+    "reason": "exception_malformed:scope"
+   },
+   "AF0363": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0364": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0365": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0366": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+   },
+   "AF0367": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0368": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:exception"
+    ],
+    "reason": "authority_evidence_missing:exception"
+   },
+   "AF0369": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0370": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0371": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0372": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0373": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0374": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0375": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0376": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0377": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0378": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0379": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0380": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0381": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0382": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0383": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0384": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0385": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:1"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:1"
+   },
+   "AF0386": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0387": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tools_empty"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tools_empty"
+   },
+   "AF0388": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0389": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0390": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0391": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_context_shape"
+   },
+   "AF0392": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0393": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0394": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0395": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0396": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0397": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0398": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0399": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0400": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0401": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0402": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0403": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:2"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:2"
+   },
+   "AF0404": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments",
+     "arguments_not_an_object"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0405": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.type:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.type:constraint_unknown"
+   },
+   "AF0406": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_not_pinned"
+    ],
+    "reason": "quorum_policy_not_pinned"
+   },
+   "AF0407": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+   },
+   "AF0408": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0409": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:2:grant_approval_level:refund"
+   },
+   "AF0410": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0411": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0412": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0413": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0414": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0415": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0416": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0417": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "AF0418": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_not_pinned"
+    ],
+    "reason": "quorum_policy_not_pinned"
+   },
+   "AF0419": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0420": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_issuer_key_invalid"
+   },
+   "AF0421": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:chain"
+    ],
+    "reason": "grant_deny:grant_shape:chain"
+   },
+   "AF0422": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0423": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0424": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0425": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0426": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0427": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:2:grant_approval_level:refund"
+   },
+   "AF0428": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0429": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0430": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0431": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0432": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0433": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:2:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0434": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0435": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:cnf_invalid"
+   },
+   "AF0436": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0437": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0438": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0439": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0440": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:body"
+    ],
+    "reason": "exception_malformed:body"
+   },
+   "AF0441": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0442": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0443": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0444": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0445": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+   },
+   "AF0446": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0447": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0448": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0449": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0450": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0451": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "AF0452": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "AF0453": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0454": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0455": {
+    "decision": "deny",
+    "problems": [
+     "possession_iat_outside_skew"
+    ],
+    "reason": "possession_iat_outside_skew"
+   },
+   "AF0456": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0457": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+   },
+   "AF0458": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0459": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0460": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0461": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0462": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0463": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:1"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:1"
+   },
+   "AF0464": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0465": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0466": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0467": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0468": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0469": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:1:cnf_invalid"
+   },
+   "AF0470": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0471": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0472": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0473": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0474": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0475": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:2"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:2"
+   },
+   "AF0476": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "AF0477": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.max"
+   },
+   "AF0478": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0479": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0480": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0481": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0482": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:policyId"
+    ],
+    "reason": "exception_malformed:policyId"
+   },
+   "AF0483": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0484": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0485": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0486": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "possession_record_malformed"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0487": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:1"
+    ],
+    "reason": "grant_deny:grant_shape:1"
+   },
+   "AF0488": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0489": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0490": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0491": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0492": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_policy_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_policy_shape"
+   },
+   "AF0493": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "AF0494": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0495": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tools_empty"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tools_empty"
+   },
+   "AF0496": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0497": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0498": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "possession_record_malformed"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0499": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_approval_level:refund"
+   },
+   "AF0500": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0501": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments",
+     "grant_deny:arguments_not_an_object"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0502": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0503": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:expiresAt"
+   },
+   "AF0504": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0505": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0506": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0507": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0508": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0509": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0510": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant"
+    ],
+    "reason": "authority_evidence_missing:grant"
+   },
+   "AF0511": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:cnf_invalid"
+   },
+   "AF0512": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0513": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0514": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0515": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0516": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0517": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0518": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0519": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+   },
+   "AF0520": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0521": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_member_invalid:url_safe.schemes"
+   },
+   "AF0522": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_context_shape"
+   },
+   "AF0523": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_context_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_context_shape"
+   },
+   "AF0524": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:quorum"
+    ],
+    "reason": "exception_malformed:quorum"
+   },
+   "AF0525": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+   },
+   "AF0526": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0527": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0528": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "possession_iat_outside_skew"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0529": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:2"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:2"
+   },
+   "AF0530": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0531": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0532": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0533": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0534": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0535": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_member_invalid:range.min"
+   },
+   "AF0536": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0537": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0538": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0539": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0540": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0541": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:1:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:1:grant_tool_shape:refund"
+   },
+   "AF0542": {
+    "decision": "deny",
+    "problems": [
+     "exception_approved_under_another_policy",
+     "exception_quorum_failed:quorum_policy_not_pinned"
+    ],
+    "reason": "exception_approved_under_another_policy"
+   },
+   "AF0543": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0544": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_differs_from_pinned"
+    ],
+    "reason": "quorum_policy_differs_from_pinned"
+   },
+   "AF0545": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0546": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0547": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_approval_level:refund"
+   },
+   "AF0548": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "AF0549": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:0:cnf_invalid"
+   },
+   "AF0550": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_signature_unverified"
+    ],
+    "reason": "quorum_vote_invalid:vote_signature_unverified"
+   },
+   "AF0551": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0552": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0553": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_member_invalid:one_of.values"
+   },
+   "AF0554": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0555": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0556": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0557": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0558": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0559": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0560": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0561": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_shape:0"
+    ],
+    "reason": "grant_deny:grant_shape:0"
+   },
+   "AF0562": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0563": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0564": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned",
+     "grant_digest_differs_from_record"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0565": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.currency:constraint_unknown"
+   },
+   "AF0566": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "AF0567": {
+    "decision": "deny",
+    "problems": [
+     "authority_args_are_not_the_call_arguments",
+     "grant_deny:arguments_not_an_object"
+    ],
+    "reason": "authority_args_are_not_the_call_arguments"
+   },
+   "AF0568": {
+    "decision": "deny",
+    "problems": [
+     "quorum_for_another_request"
+    ],
+    "reason": "quorum_for_another_request"
+   },
+   "AF0569": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0570": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_approval_level:refund"
+   },
+   "AF0571": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:grant_approval_level:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:2:grant_approval_level:refund"
+   },
+   "AF0572": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:quorum"
+    ],
+    "reason": "exception_malformed:quorum"
+   },
+   "AF0573": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:tool_not_granted"
+    ],
+    "reason": "grant_deny:tool_not_granted"
+   },
+   "AF0574": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0575": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0576": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_tool_shape:refund"
+   },
+   "AF0577": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:2:cnf_invalid"
+    ],
+    "reason": "grant_deny:grant_invalid:2:cnf_invalid"
+   },
+   "AF0578": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0579": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0580": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:quorum"
+    ],
+    "reason": "authority_evidence_missing:quorum"
+   },
+   "AF0581": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "AF0582": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0583": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0584": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "exception_quorum_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0585": {
+    "decision": "deny",
+    "problems": [
+     "possession_record_malformed"
+    ],
+    "reason": "possession_record_malformed"
+   },
+   "AF0586": {
+    "decision": "deny",
+    "problems": [
+     "quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "quorum_vote_invalid:vote_shape"
+   },
+   "AF0587": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:constraint_violation:callback"
+    ],
+    "reason": "grant_deny:constraint_violation:callback"
+   },
+   "AF0588": {
+    "decision": "deny",
+    "problems": [
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
+    ],
+    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+   },
+   "AF0589": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_signature_unverified:0"
+    ],
+    "reason": "grant_deny:grant_signature_unverified:0"
+   },
+   "AF0590": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_shape"
+   },
+   "AF0591": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:grant:ctx"
+    ],
+    "reason": "authority_evidence_missing:grant:ctx"
+   },
+   "AF0592": {
+    "decision": "deny",
+    "problems": [
+     "authority_evidence_missing:quorum"
+    ],
+    "reason": "authority_evidence_missing:quorum"
+   },
+   "AF0593": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.callback:constraint_unknown"
+   },
+   "AF0594": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_quorum_invalid:refund:quorum_approver_key_shape"
+   },
+   "AF0595": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_arg_constraint_invalid:refund.amount_cents:constraint_unknown"
+   },
+   "AF0596": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+    ],
+    "reason": "exception_quorum_failed:quorum_vote_invalid:vote_from_unknown_approver"
+   },
+   "AF0597": {
+    "decision": "deny",
+    "problems": [
+     "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+    ],
+    "reason": "grant_deny:grant_invalid:0:grant_timestamp_invalid:notBefore"
+   },
+   "AF0598": {
+    "decision": "deny",
+    "problems": [
+     "quorum_policy_not_pinned"
+    ],
+    "reason": "quorum_policy_not_pinned"
+   },
+   "AF0599": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   }
+  },
+  "exceptions.json": {
+   "EX01": {
+    "decision": "allow",
+    "problems": [],
+    "reason": null
+   },
+   "EX02": {
+    "decision": "deny",
+    "problems": [
+     "exception_expired"
+    ],
+    "reason": "exception_expired"
+   },
+   "EX03": {
+    "decision": "deny",
+    "problems": [
+     "exception_not_yet_valid"
+    ],
+    "reason": "exception_not_yet_valid"
+   },
+   "EX04": {
+    "decision": "deny",
+    "problems": [
+     "exception_tool_mismatch"
+    ],
+    "reason": "exception_tool_mismatch"
+   },
+   "EX05": {
+    "decision": "deny",
+    "problems": [
+     "argument_outside_exception:currency"
+    ],
+    "reason": "argument_outside_exception:currency"
+   },
+   "EX06": {
+    "decision": "deny",
+    "problems": [
+     "exception_constraint_violation:amount_cents"
+    ],
+    "reason": "exception_constraint_violation:amount_cents"
+   },
+   "EX07": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "EX08": {
+    "decision": "deny",
+    "problems": [
+     "exception_digest_differs_from_record",
+     "exception_approved_under_another_policy",
+     "exception_quorum_failed:quorum_for_another_request"
+    ],
+    "reason": "exception_digest_differs_from_record"
+   },
+   "EX09": {
+    "decision": "deny",
+    "problems": [
+     "exception_quorum_failed:quorum_pending"
+    ],
+    "reason": "exception_quorum_failed:quorum_pending"
+   },
+   "EX10": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:body"
+    ],
+    "reason": "exception_malformed:body"
+   },
+   "EX11": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:members"
+    ],
+    "reason": "exception_malformed:members"
+   },
+   "EX12": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:members"
+    ],
+    "reason": "exception_malformed:members"
+   },
+   "EX13": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope"
+    ],
+    "reason": "exception_malformed:scope"
+   },
+   "EX14": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args"
+    ],
+    "reason": "exception_malformed:scope.args"
+   },
+   "EX15": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:scope.args.amount_cents"
+    ],
+    "reason": "exception_malformed:scope.args.amount_cents"
+   },
+   "EX16": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:expiresAt"
+    ],
+    "reason": "exception_malformed:expiresAt"
+   },
+   "EX17": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:quorum"
+    ],
+    "reason": "exception_malformed:quorum"
+   },
+   "EX18": {
+    "decision": "deny",
+    "problems": [
+     "exception_approved_under_another_policy",
+     "exception_quorum_failed:quorum_policy_not_pinned"
+    ],
+    "reason": "exception_approved_under_another_policy"
+   },
+   "EX19": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:owner"
+    ],
+    "reason": "exception_malformed:owner"
+   },
+   "EX20": {
+    "decision": "deny",
+    "problems": [
+     "exception_missing"
+    ],
+    "reason": "exception_missing"
+   },
+   "EX21": {
+    "decision": "deny",
+    "problems": [
+     "exception_malformed:canonical"
+    ],
+    "reason": "exception_malformed:canonical"
+   }
+  }
+ },
+ "base": "32982662fa7d3e7847f1becb2c5e3c781154ccad",
+ "revocation": {
+  "RL01": {
+   "state": {
+    "head": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+    "issuedAt": "2026-06-01T00:00:00Z",
+    "listId": "probity-revocations",
+    "revoked": {
+     "agent": [],
+     "build": [],
+     "grant": [],
+     "idp-key": [],
+     "key": [],
+     "permit": [],
+     "sponsor": [],
+     "stream": []
+    },
+    "roots": [
+     "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ],
+    "seq": 1
+   }
+  },
+  "RL02": {
+   "state": {
+    "head": "sha256:a56ee1ea10812a7719a51179abb2e8f59ad86d23dfdcb1c5c4c9c140062312e5",
+    "issuedAt": "2026-06-03T00:00:00Z",
+    "listId": "probity-revocations",
+    "revoked": {
+     "agent": [
+      "agent:alpha",
+      "agent:one"
+     ],
+     "build": [
+      "build:one"
+     ],
+     "grant": [
+      "1362c039c94e673a9abbf8b742aca7c0b7224e81772949ba38991962ecb20e32"
+     ],
+     "idp-key": [
+      "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"
+     ],
+     "key": [
+      "1362c039c94e673a9abbf8b742aca7c0b7224e81772949ba38991962ecb20e32"
+     ],
+     "permit": [
+      "1362c039c94e673a9abbf8b742aca7c0b7224e81772949ba38991962ecb20e32"
+     ],
+     "sponsor": [
+      "sponsor:one"
+     ],
+     "stream": [
+      "stream-7",
+      "stream:one"
+     ]
+    },
+    "roots": [
+     "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ],
+    "seq": 3
+   }
+  },
+  "RL03": {
+   "state": {
+    "head": "sha256:dca1227623e063ab2de317f8219ae1705450291e1043e0f9c8fb6da668198510",
+    "issuedAt": "2026-06-02T00:00:00Z",
+    "listId": "probity-revocations",
+    "revoked": {
+     "agent": [],
+     "build": [],
+     "grant": [],
+     "idp-key": [],
+     "key": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+     ],
+     "permit": [],
+     "sponsor": [],
+     "stream": []
+    },
+    "roots": [
+     "524227d0dbab017d1cfcd44aa540f82de137afcbeea296e92fcc768fd2daaef6"
+    ],
+    "seq": 2
+   }
+  },
+  "RL04": {
+   "state": {
+    "head": "sha256:1ddd92e029cf3590c5351bcfd901ddde8bccdde3f58368b8b0975ae44dd26b4b",
+    "issuedAt": "2026-06-01T00:00:00Z",
+    "listId": "probity-revocations",
+    "revoked": {
+     "agent": [],
+     "build": [],
+     "grant": [],
+     "idp-key": [],
+     "key": [],
+     "permit": [],
+     "sponsor": [
+      "sponsor:acme"
+     ],
+     "stream": []
+    },
+    "roots": [
+     "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ],
+    "seq": 1
+   }
+  },
+  "RL05": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL06": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL07": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL08": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL09": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL10": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL11": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL12": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL13": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL14": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL15": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL16": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL17": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL18": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL19": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL20": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL21": {
+   "index": 0,
+   "refused": "revocation_list_signer_not_a_root"
+  },
+  "RL22": {
+   "index": 0,
+   "refused": "revocation_list_signature_unverified"
+  },
+  "RL23": {
+   "index": 0,
+   "refused": "revocation_list_signature_unverified"
+  },
+  "RL24": {
+   "index": 0,
+   "refused": "revocation_list_signature_unverified"
+  },
+  "RL25": {
+   "index": 0,
+   "refused": "revocation_list_signature_unverified"
+  },
+  "RL26": {
+   "index": 1,
+   "refused": "revocation_list_other_chain"
+  },
+  "RL27": {
+   "index": 2,
+   "refused": "revocation_list_rollback"
+  },
+  "RL28": {
+   "index": 2,
+   "refused": "revocation_list_rollback"
+  },
+  "RL29": {
+   "index": 1,
+   "refused": "revocation_list_gap"
+  },
+  "RL30": {
+   "index": 0,
+   "refused": "revocation_list_gap"
+  },
+  "RL31": {
+   "index": 2,
+   "refused": "revocation_list_previous_mismatch"
+  },
+  "RL32": {
+   "index": 2,
+   "refused": "revocation_list_time_reversed"
+  },
+  "RL33": {
+   "index": 0,
+   "refused": "revocation_entry_from_future"
+  },
+  "RL34": {
+   "index": 2,
+   "refused": "revocation_entry_repeated"
+  },
+  "RL35": {
+   "index": 2,
+   "refused": "revocation_entry_repeated"
+  },
+  "RL36": {
+   "index": 1,
+   "refused": "revocation_list_signer_not_a_root"
+  },
+  "RL37": {
+   "index": 1,
+   "refused": "revocation_list_signer_not_a_root"
+  },
+  "RL38": {
+   "index": 1,
+   "refused": "revocation_list_signer_not_a_root"
+  },
+  "RL39": {
+   "index": 1,
+   "refused": "revocation_list_signer_not_a_root"
+  },
+  "RL40": {
+   "state": {
+    "head": "sha256:89151e687242acfd9a7da7704b194b36114241991de16175b03a45d28b6c596b",
+    "issuedAt": "2026-06-01T00:00:00Z",
+    "listId": "probity-revocations",
+    "revoked": {
+     "agent": [],
+     "build": [],
+     "grant": [],
+     "idp-key": [
+      "kPrK_qmxVWaYVA9wwBF6Iuo3vVzz7TxHCTwXBygrS4k"
+     ],
+     "key": [],
+     "permit": [],
+     "sponsor": [],
+     "stream": []
+    },
+    "roots": [
+     "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ],
+    "seq": 1
+   }
+  },
+  "RL41": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL42": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL43": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL44": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL45": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL46": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL47": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL48": {
+   "state": {
+    "head": "sha256:cd29f9efd56122cdf1f645ce06768aa72a4a60e73bdd9e709c46e1e2957fdeb6",
+    "issuedAt": "2026-06-03T00:00:00Z",
+    "listId": "probity-revocations",
+    "revoked": {
+     "agent": [
+      "agent:alpha"
+     ],
+     "build": [],
+     "grant": [],
+     "idp-key": [],
+     "key": [],
+     "permit": [],
+     "sponsor": [],
+     "stream": [
+      "stream-7"
+     ]
+    },
+    "roots": [
+     "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ],
+    "seq": 3
+   }
+  },
+  "RL49": {
+   "index": 0,
+   "refused": "revocation_list_shape"
+  },
+  "RL50": {
+   "index": 2,
+   "refused": "revocation_list_signer_not_a_root"
+  },
+  "RL51": {
+   "index": 2,
+   "refused": "revocation_entry_repeated"
+  },
+  "RL52": {
+   "state": {
+    "head": "sha256:6ac37f7f0c0bd0997a87a0106cee113e4e570554aa792b3f1681e265739e2bd8",
+    "issuedAt": "2026-06-02T00:00:00Z",
+    "listId": "probity-revocations",
+    "revoked": {
+     "agent": [],
+     "build": [],
+     "grant": [],
+     "idp-key": [],
+     "key": [
+      "524227d0dbab017d1cfcd44aa540f82de137afcbeea296e92fcc768fd2daaef6",
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+     ],
+     "permit": [],
+     "sponsor": [],
+     "stream": []
+    },
+    "roots": [],
+    "seq": 2
+   }
+  }
+ }
+}

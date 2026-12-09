@@ -1,5 +1,24 @@
 # Changelog
 
+## Unreleased
+
+- **A revocation reader follows one pinned chain and judges a signed head of it.** This breaks 0.x callers on purpose:
+  a reader that was never told which chain it follows fails at start instead of following whichever chain it meets
+  first.
+  - `RevocationState` is keyword-only and takes `list_id` with no default (`TypeError` when absent or not a str,
+    `ValueError` outside the listId form); `from_lists(lists, roots, *, list_id)`. A list of any other chain, the first
+    one included, is `revocation_list_other_chain`, compared byte for byte. The audit's trust document carries the pin
+    as `revocations.listId`, and a document without one is refused, by the TypeScript `verifyJournal` too.
+  - `predicate/v2/revocation-head`: `sign_revocation_head`, `parse_revocation_head`, `verify_revocation_head`,
+    `head_digest`, `RevocationState.currency(head, HighWater)` and `currency_at(head, now_ns)` returning a
+    `HeadCurrency` of current, behind, stale, fork, expired, other_chain or unverified, in one order of checks
+    (`docs/revocation-head.md`). Nine `revocation_head_*` codes under `revocation.head`, and `unknown_revocation_kind`
+    under `revocation.query`. The TypeScript twin verifies heads (`revocationCurrencyAt`) and signs none.
+  - A `seq` whose received bytes spell a float (`2.0`, `2e0`) is shape in a head and in a list, in both readers, and a
+    head signed for less than the reader window expires at its own `nextUpdate`.
+  - Shared vectors: `listId` on every `revocation.json` row, RL53 to RL56, `revocation_head.json` (RH01 to RH64, each row
+    with the head digest the Python reader computes) and `revocation_query.json` (RQ01 to RQ07).
+
 ## 0.18.0 (2026-12-08)
 
 This is a minor release: a caller that declared one of the codes below unregistered now finds it registered, and a

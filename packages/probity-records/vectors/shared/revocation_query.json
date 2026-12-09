@@ -1,0 +1,282 @@
+[
+  {
+    "description": "a held subject of a known kind is revoked",
+    "expected": {
+      "revoked": true
+    },
+    "id": "RQ01",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:one",
+              "kind": "agent",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            },
+            {
+              "id": "stream:one",
+              "kind": "stream",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mqJp3DptAD/rXEVGW3lkKL1IKouq3CXzDj42XmMtn6/wQY174pcis/3ZAIRX6CWBGmIMYTl654tnslRkTUZcAA=="
+      }
+    ],
+    "query": {
+      "id": "agent:one",
+      "kind": "agent"
+    },
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "an unheld subject of a known kind is not revoked",
+    "expected": {
+      "revoked": false
+    },
+    "id": "RQ02",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:one",
+              "kind": "agent",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            },
+            {
+              "id": "stream:one",
+              "kind": "stream",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mqJp3DptAD/rXEVGW3lkKL1IKouq3CXzDj42XmMtn6/wQY174pcis/3ZAIRX6CWBGmIMYTl654tnslRkTUZcAA=="
+      }
+    ],
+    "query": {
+      "id": "agent:two",
+      "kind": "agent"
+    },
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a held stream is revoked",
+    "expected": {
+      "revoked": true
+    },
+    "id": "RQ03",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:one",
+              "kind": "agent",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            },
+            {
+              "id": "stream:one",
+              "kind": "stream",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mqJp3DptAD/rXEVGW3lkKL1IKouq3CXzDj42XmMtn6/wQY174pcis/3ZAIRX6CWBGmIMYTl654tnslRkTUZcAA=="
+      }
+    ],
+    "query": {
+      "id": "stream:one",
+      "kind": "stream"
+    },
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a kind outside the format is refused",
+    "expected": {
+      "refused": "unknown_revocation_kind"
+    },
+    "id": "RQ04",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:one",
+              "kind": "agent",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            },
+            {
+              "id": "stream:one",
+              "kind": "stream",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mqJp3DptAD/rXEVGW3lkKL1IKouq3CXzDj42XmMtn6/wQY174pcis/3ZAIRX6CWBGmIMYTl654tnslRkTUZcAA=="
+      }
+    ],
+    "query": {
+      "id": "agent:one",
+      "kind": "tenant"
+    },
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a kind in another case is refused",
+    "expected": {
+      "refused": "unknown_revocation_kind"
+    },
+    "id": "RQ05",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:one",
+              "kind": "agent",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            },
+            {
+              "id": "stream:one",
+              "kind": "stream",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mqJp3DptAD/rXEVGW3lkKL1IKouq3CXzDj42XmMtn6/wQY174pcis/3ZAIRX6CWBGmIMYTl654tnslRkTUZcAA=="
+      }
+    ],
+    "query": {
+      "id": "agent:one",
+      "kind": "Agent"
+    },
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a kind with a trailing space is refused",
+    "expected": {
+      "refused": "unknown_revocation_kind"
+    },
+    "id": "RQ06",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:one",
+              "kind": "agent",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            },
+            {
+              "id": "stream:one",
+              "kind": "stream",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mqJp3DptAD/rXEVGW3lkKL1IKouq3CXzDj42XmMtn6/wQY174pcis/3ZAIRX6CWBGmIMYTl654tnslRkTUZcAA=="
+      }
+    ],
+    "query": {
+      "id": "agent:one",
+      "kind": "agent "
+    },
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "an empty kind is refused",
+    "expected": {
+      "refused": "unknown_revocation_kind"
+    },
+    "id": "RQ07",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:one",
+              "kind": "agent",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            },
+            {
+              "id": "stream:one",
+              "kind": "stream",
+              "revokedAt": "2026-06-01T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mqJp3DptAD/rXEVGW3lkKL1IKouq3CXzDj42XmMtn6/wQY174pcis/3ZAIRX6CWBGmIMYTl654tnslRkTUZcAA=="
+      }
+    ],
+    "query": {
+      "id": "agent:one",
+      "kind": ""
+    },
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  }
+]
