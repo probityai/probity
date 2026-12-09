@@ -315,8 +315,7 @@ def test_a_stdlib_reader_recomputes_the_head_digest_and_signed_bytes() -> None:
     rows = json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))
     read = 0
     for row in rows:
-        if "head" not in row or row["expected"]["code"] in ("revocation_head_shape",
-                                                             "revocation_head_signature_unverified"):
+        if "head" not in row or "headDigest" not in row:  # a head that does not verify has no digest to recompute
             continue
         body = row["head"]["body"]
         data = json.dumps(body, sort_keys=True, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -348,7 +347,7 @@ def test_the_head_vectors_hold_under_this_reader() -> None:
         codes.add(got.code)
         # the digest a record names is on the row exactly when the head reads and verifies; both readers recompute it
         try:
-            rv.verify_revocation_head(presented, row["roots"])
+            rv.verify_revocation_head(presented, state.roots)
         except rv.RevocationError:
             assert "headDigest" not in row, row["id"]
         else:
@@ -598,7 +597,7 @@ def test_a_head_signed_for_less_than_the_window_expires_at_its_next_update() -> 
     # a reader window shorter than the signed one decides instead: the earlier of the two ends the head
     assert judged(state, short, issued + 30 * S - SKEW_NS, window_s=30) == ("expired", "revocation_head_expired")
     assert judged(state, short, issued + 30 * S - SKEW_NS - 1, window_s=30) == CURRENT
-    assert judged(state, short, issued + 45 * S, window_s=300) == ("expired", "revocation_head_expired")
+    assert judged(state, short, issued + 55 * S, window_s=300) == ("expired", "revocation_head_expired")
     for signed_s in (1, 2, 59, 61, 299):
         signed = head(state, window=signed_s)
         end = issued + signed_s * S

@@ -2329,5 +2329,80 @@
     "roots": [
       "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
     ]
+  },
+  {
+    "description": "a first list whose seq is spelled 1.0 is refused: JCS prints it 1, so the signature holds, but it is no integer",
+    "expected": {
+      "index": 0,
+      "refused": "revocation_list_shape"
+    },
+    "id": "RL55",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1.0,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      }
+    ],
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
+  },
+  {
+    "description": "a later list whose seq is spelled 2.0 is refused with the signature valid over its meaning",
+    "expected": {
+      "index": 1,
+      "refused": "revocation_list_shape"
+    },
+    "id": "RL56",
+    "listId": "probity-revocations",
+    "lists": [
+      {
+        "body": {
+          "entries": [],
+          "issuedAt": "2026-06-01T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": null,
+          "seq": 1,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "LgBtVAXBs/iamf8vx4IAj8VhzI30iZDxWzzgV98FDifJgmLxDiQcNLEz7IJxRNxC9QpLqzMW8HPJJ6mvwjQrBA=="
+      },
+      {
+        "body": {
+          "entries": [
+            {
+              "id": "agent:alpha",
+              "kind": "agent",
+              "revokedAt": "2026-06-02T00:00:00Z"
+            },
+            {
+              "id": "stream-7",
+              "kind": "stream",
+              "revokedAt": "2026-06-02T00:00:00Z"
+            }
+          ],
+          "issuedAt": "2026-06-02T00:00:00Z",
+          "issuerKey": "31J9Yt30rIbYE7BUMeLJwD+WxLxznqGNkbouuyOQwwk=",
+          "listId": "probity-revocations",
+          "previous": "sha256:f8d8f6b5d1f3c69679639f13334952ee1ece7ef762dedae7eb4725db307a90fb",
+          "seq": 2.0,
+          "type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-list"
+        },
+        "sig": "mXU8h8LffgYyIwlWqOUOqML+EU4wriovB+SB+PW8qwZ67NLaV/deI5eD9qEsgvyyeO8pTJIbny/suhhoULpcBQ=="
+      }
+    ],
+    "roots": [
+      "66e0964922229d08455f3b8961827ac11e766a0cba43ee5a5b5dc2cd78870bf2"
+    ]
   }
 ]
