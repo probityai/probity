@@ -1058,3 +1058,166 @@ def test_the_shared_vectors_hold_idp_key_lists() -> None:
         )
     ]
     assert accepted and len(refused) >= 5
+
+
+# -- the pinned chain: a reader follows the one listId its configuration names --------------------------------------
+
+
+def _pinned(lists: list, roots, list_id: str):  # type: ignore[no-untyped-def]
+    return RevocationState.from_lists(lists, roots, list_id=list_id)
+
+
+def test_a_pinned_list_id_matches_only_its_exact_bytes() -> None:
+    import probity_records.revocation as rv
+
+    root = Signer.generate()
+    cold = rv.RevocationState(roots=frozenset({root.key_id}), list_id="probity-revocations")
+    for other in ("Probity-Revocations", "PROBITY-REVOCATIONS", "probity-revocations-test", "probity_revocations"):
+        with pytest.raises(RevocationError, match="^revocation_list_other_chain$"):
+            cold.apply(_list(root, 1, [], list_id=other))
+    held = cold.apply(_list(root, 1, [], list_id="probity-revocations"))
+    assert held.list_id == "probity-revocations" and held.seq == 1
+    signed = rv.sign_revocation_head(root, list_id="Probity-Revocations", seq=1, head=held.head,
+                                     issued_at=PAST, next_update="2000-01-01T00:05:00Z")
+    got = held.currency_at(signed, 946684800 * 10**9)
+    assert (got.outcome, got.code) == ("other_chain", "revocation_head_other_chain")
+
+
+def test_a_pin_with_a_space_or_tab_is_refused_at_construction() -> None:
+    import probity_records.revocation as rv
+
+    roots = frozenset({Signer.generate().key_id})
+    for bad in ("probity-revocations ", " probity-revocations", "probity\trevocations", "", "x" * 513,
+                "probité-revocations", "probity\nrevocations"):
+        with pytest.raises(ValueError):
+            rv.RevocationState(roots=roots, list_id=bad)
+        with pytest.raises(ValueError):
+            rv.RevocationState.from_lists([], roots, list_id=bad)
+    for wrong in (None, 1, b"probity-revocations", ["probity-revocations"]):
+        with pytest.raises(TypeError):
+            rv.RevocationState(roots=roots, list_id=wrong)
+        with pytest.raises(TypeError):
+            rv.RevocationState.from_lists([], roots, list_id=wrong)
+    assert rv.RevocationState(roots=roots, list_id="x" * 512).list_id == "x" * 512
+
+
+@pytest.mark.regression_guard("the verdicts are the base reader's own")
+def test_every_base_revocation_vector_keeps_its_verdict_under_its_pin() -> None:
+    import probity_records.revocation as rv
+
+    rows = {r["id"]: r for r in json.loads((ROOT / "vectors" / "shared" / "revocation.json").read_text())}
+    base = json.loads((ROOT / "tests" / "data" / "revocation-verdicts-base.json").read_text())["revocation"]
+    assert len(base) == 52 and set(base) <= set(rows)
+    for vid, verdict in base.items():
+        row = rows[vid]
+        state = rv.RevocationState(roots=frozenset(row["roots"]), list_id=row["listId"])
+        got: dict
+        try:
+            for index, signed in enumerate(row["lists"]):
+                state = state.apply(signed)
+        except RevocationError as exc:
+            got = {"index": index, "refused": str(exc).split(":", 1)[0]}
+        else:
+            got = {"state": state.summary()}
+        assert got == verdict, vid
+
+
+def test_a_fresh_state_refuses_a_first_list_of_another_chain() -> None:
+    import probity_records.revocation as rv
+
+    root = Signer.generate()
+    test_chain = [_list(root, 1, [], list_id="probity-revocations-test")]
+    with pytest.raises(RevocationError, match="^revocation_list_other_chain$"):
+        rv.RevocationState.from_lists(test_chain, [root.key_id], list_id="probity-revocations")
+    with pytest.raises(TypeError):
+        rv.RevocationState(roots=frozenset({root.key_id}))  # no pin: refused, never a state that installs any chain
+    with pytest.raises(TypeError):
+        rv.RevocationState(roots=frozenset({root.key_id}), list_id=None)
+    with pytest.raises(TypeError):
+        rv.RevocationState.from_lists(test_chain, [root.key_id])
+    held = rv.RevocationState.from_lists(test_chain, [root.key_id], list_id="probity-revocations-test")
+    assert held.summary()["listId"] == "probity-revocations-test"
+
+
+def _query(row: dict) -> dict:
+    import probity_records.revocation as rv
+
+    state = rv.RevocationState.from_lists(row["lists"], row["roots"], list_id=row["listId"])
+    try:
+        return {"revoked": state.revoked(row["query"]["kind"], row["query"]["id"])}
+    except ValueError as exc:
+        return {"refused": str(exc).split(":", 1)[0]}
+
+
+@pytest.mark.regression_guard("revoked() of an unknown kind already raises at the base")
+def test_the_query_vectors_hold_under_this_reader() -> None:
+    import probity_records.revocation as rv
+
+    assert rv.RevocationState.from_lists([], [], list_id="probity-revocations").seq == 0
+    rows = json.loads((ROOT / "vectors" / "shared" / "revocation_query.json").read_text())
+    kinds = {row["query"]["kind"] for row in rows}
+    assert {"Agent", "agent ", ""} <= kinds and kinds - set(REVOCATION_KINDS)
+    answers = []
+    for row in rows:
+        got = _query(row)
+        assert got == row["expected"], row["id"]
+        answers.append(got)
+        if row["query"]["kind"] not in REVOCATION_KINDS:
+            assert got == {"refused": "unknown_revocation_kind"}, row["id"]
+    assert {"revoked": True} in answers and {"revoked": False} in answers
+
+
+#: The callers whose state names a chain: every call must pass ``list_id`` by keyword, except a call written inside
+#: ``pytest.raises(TypeError)``, which can only prove that an unpinned state is refused and can build none.
+_PINNED_CALLS = frozenset({"RevocationState", "from_lists"})
+
+
+def _unpinned_calls(source: str, name: str) -> list[str]:
+    import ast
+
+    tree = ast.parse(source, filename=name)
+    refused_blocks: list[tuple[int, int]] = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.With):
+            for item in node.items:
+                call = item.context_expr
+                if (isinstance(call, ast.Call) and isinstance(call.func, ast.Attribute) and call.func.attr == "raises"
+                        and call.args and isinstance(call.args[0], ast.Name) and call.args[0].id == "TypeError"
+                        and len(node.body) == 1):
+                    refused_blocks.append((node.body[0].lineno, node.body[0].end_lineno or node.body[0].lineno))
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        called = func.id if isinstance(func, ast.Name) else func.attr if isinstance(func, ast.Attribute) else None
+        if called not in _PINNED_CALLS:
+            continue
+        if any(k.arg == "list_id" for k in node.keywords):
+            continue
+        if any(start <= node.lineno <= end for start, end in refused_blocks):
+            continue
+        found.append(f"{name}:{node.lineno}")
+    return found
+
+
+def test_every_caller_in_the_package_passes_the_pin() -> None:
+    import probity_records.revocation as rv
+
+    assert "list_id" in rv.RevocationState.from_lists.__code__.co_varnames[
+        rv.RevocationState.from_lists.__code__.co_argcount:]
+    found, read = [], 0
+    for directory in ("src", "scripts", "tests"):
+        for path in sorted((ROOT / directory).rglob("*.py")):
+            text = path.read_text(encoding="utf-8")
+            if "RevocationState" in text or "from_lists" in text:
+                read += 1
+                found += _unpinned_calls(text, str(path.relative_to(ROOT)))
+    assert read >= 10
+    assert found == []
+    planted = "state = RevocationState.from_lists(lists, roots)\nother = RevocationState(roots=r)\n"
+    assert _unpinned_calls(planted, "planted.py") == ["planted.py:1", "planted.py:2"]
+    hidden = "with pytest.raises(ValueError):\n    RevocationState(roots=r)\nwith pytest.raises(TypeError):\n    x = 1\n    RevocationState(roots=r)\n"
+    assert _unpinned_calls(hidden, "hidden.py") == ["hidden.py:2", "hidden.py:5"]
+    splat = "RevocationState(**kw)\nRevocationState.from_lists(a, b, list_id=p)\n"
+    assert _unpinned_calls(splat, "splat.py") == ["splat.py:1"]

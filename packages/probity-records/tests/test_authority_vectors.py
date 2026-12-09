@@ -219,3 +219,42 @@ def test_many_threads_judging_the_vectors_at_once_give_each_its_verdict() -> Non
     with ThreadPoolExecutor(max_workers=8) as pool:
         got = list(pool.map(lambda c: judge(c["record"], c["delegations"], c["trust"]), cases))
     assert [g for g, c in zip(got, cases, strict=True) if g != c["expected"]] == []
+
+
+@pytest.mark.regression_guard("the verdicts are the base reader's own")
+def test_every_base_authority_verdict_is_unchanged_under_the_pin() -> None:
+    from probity_records import authority_vectors
+
+    assert authority_vectors.trust_doc(lists=[])["revocations"]["listId"] == "rl"
+    base = json.loads((ROOT / "tests" / "data" / "revocation-verdicts-base.json").read_text())["authority"]
+    assert set(base) == set(FILES)
+    for name in FILES:
+        cases = {c["id"]: c for c in json.loads((SHARED / name).read_text())}
+        assert set(base[name]) <= set(cases), name
+        for vid, verdict in base[name].items():
+            case = cases[vid]
+            if "revocations" in case["trust"]:
+                assert case["trust"]["revocations"]["listId"] == "rl", vid
+            got = judge(case["record"], case["delegations"], case["trust"])
+            assert {k: got[k] for k in ("decision", "problems", "reason")} == verdict, (name, vid)
+
+
+def test_a_trust_document_without_a_list_id_is_refused() -> None:
+    from probity_records import authority_vectors
+
+    doc = trust_doc(lists=authority_vectors.FRESH)
+    assert authority_vectors.trust_from_doc(doc).revocations is not None
+    for spoiled in ("absent", None, "rl ", "", 7, " rl", "r\tl"):
+        bad = json.loads(json.dumps(doc))
+        if spoiled == "absent":
+            del bad["revocations"]["listId"]
+        else:
+            bad["revocations"]["listId"] = spoiled
+        with pytest.raises(ValueError, match="revocations.listId is required"):
+            authority_vectors.trust_from_doc(bad)
+        with pytest.raises(ValueError, match="revocations.listId is required"):
+            judge({}, [], bad)
+    other = json.loads(json.dumps(doc))
+    other["revocations"]["listId"] = "probity-revocations"
+    with pytest.raises(ValueError, match="revocation_list_other_chain"):
+        authority_vectors.trust_from_doc(other)
