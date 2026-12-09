@@ -26,7 +26,13 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 from probity_records import Signer, raw_public, sign_revocations
 from probity_records import revocation as rv
 from probity_records.clock import FixedClock, HighWater, SystemClock
-from probity_records.core import MAX_EXACT_INT, _b64, admitted_loads, canonical, sha256_hex
+from probity_records.core import (
+    MAX_EXACT_INT,
+    _b64,
+    admitted_loads,
+    canonical,
+    sha256_hex,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 SHARED = ROOT / "vectors" / "shared"
