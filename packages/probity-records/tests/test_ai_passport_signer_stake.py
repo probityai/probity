@@ -240,11 +240,12 @@ def test_references_at_and_over_the_2048_character_bound_and_a_large_composition
             with pytest.raises(ap.AnchorsInvalid):
                 table(**kw)
     # many entries, the deciding one last
-    many = [{"entity": f"urn:example:org:c{i}"} for i in range(4000)]
+    many = entries(*[{"entity": f"urn:example:org:c{i}"} for i in range(4000)])["entries"]
     a = anchors(stake=table(independent=(SIGNER,)))
     assert derived(passport(composition={"entries": many}), a) == "none"
-    assert derived(passport(composition={"entries": [*many, {"entity": SIGNER}]}), a) == "self"
-    assert derived(passport(composition={"entries": [*many, {"name": "x"}]}), a) == "undetermined"
+    last = {"id": "last", "kind": "model"}
+    assert derived(passport(composition={"entries": [*many, {**last, "vendor": {"entity": SIGNER}}]}), a) == "self"
+    assert derived(passport(composition={"entries": [*many, {**last, "vendor": {"name": "x"}}]}), a) == "undetermined"
 
 
 # --- second-reader ----------------------------------------------------------------------------------------------------
@@ -413,10 +414,10 @@ def test_the_servicenow_conformance_vectors_and_every_existing_passport_case_kee
             else:
                 key = f"{label}:{v.signer_stake}"
                 census[key] = census.get(key, 0) + 1
-    # 76 of the 81 vectors reach the stake step; each names urn:example:org:vendor-88 as the subject's vendor and as
-    # a component's, but one, whose vendor is null; 74 say owned, the rest say nothing
-    assert census == {"vendor:self": 75, "vendor:undetermined": 1, "independent:none": 75,
-                      "independent:undetermined": 1, "unlisted:undetermined": 76}, census
+    # 55 of the 81 vectors reach the stake step (the rest are refused at signature or members), and each of them names
+    # urn:example:org:vendor-88 by reference: self when the issuer is that party, none when the table lists the issuer
+    # as independent, and undetermined for an issuer the table does not list
+    assert census == {"vendor:self": 55, "independent:none": 55, "unlisted:undetermined": 55}, census
 
 
 # --- x-stake-from-record ----------------------------------------------------------------------------------------------
