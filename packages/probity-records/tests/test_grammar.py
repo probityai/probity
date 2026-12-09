@@ -24,8 +24,8 @@ from probity_records import (
 )
 
 GRAMMAR = Path(__file__).resolve().parents[1] / "grammar"
-FILES = ("compact-jws", "constraint-url", "integer", "ip-address", "stamp", "target-uri", "timestamp", "trust-bundle",
-         "x509")
+FILES = ("compact-jws", "constraint-url", "integer", "ip-address", "stamp", "subpath", "target-uri", "timestamp",
+         "trust-bundle", "x509")
 
 
 def rules(name: str) -> dict[str, Any]:
@@ -89,6 +89,16 @@ def test_the_constraint_url_reader_is_the_grammar() -> None:
         assert constraints.url_parts(url) == tuple(parts), url
     for url in doc["cases"]["refuse"]:
         assert constraints.url_parts(url) is None, url
+
+
+def test_the_subpath_reader_is_the_grammar() -> None:
+    """The pattern and the cases; ``test_constraint_subpath.py`` runs the property, the sweep and the twin."""
+    doc = json.loads((GRAMMAR / "subpath.json").read_text())
+    assert constraints.SUBPATH.pattern == doc["productions"]["value"]["pattern"]
+    for root, path in doc["cases"]["accept"]:
+        assert constraints.check({"type": "subpath", "root": root}, path), (root, path)
+    for root, path in doc["cases"]["refuse"]:
+        assert not constraints.check({"type": "subpath", "root": root}, path), (root, path)
 
 
 def test_the_certificate_reader_is_the_grammar() -> None:

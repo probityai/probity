@@ -44,7 +44,9 @@ class ArithmeticAgent(AgentExecutor):
             os.fsync(output.fileno())
         if text == "wait":
             await asyncio.Event().wait()
-        elif text == "task-failed":
+        # A test knob: every input but the hanging one answers only after this many seconds.
+        await asyncio.sleep(float(os.environ.get("A2A_DEMO_RESPONSE_DELAY_S", "0")))
+        if text == "task-failed":
             await event_queue.enqueue_event(
                 Task(
                     id=context.task_id,

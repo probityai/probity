@@ -189,6 +189,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approval_threshold_not_met"
   },
   {
+   "code": "approval_unavailable",
+   "check": "gateway.admission",
+   "meaning": "the call needs an approval and the gateway has no approver channel configured to ask for one",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approval_unavailable"
+  },
+  {
    "code": "approvals_below_threshold",
    "check": "journal.verify",
    "meaning": "fewer approvals hold than the pinned threshold",
@@ -199,6 +205,12 @@
    "check": "approval.quorum",
    "meaning": "an approver's key is revoked",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approver_key_revoked"
+  },
+  {
+   "code": "approver_not_authenticated",
+   "check": "approval.approver",
+   "meaning": "the one approving is not authenticated as the approver the approval names: not a listed approver, without the passkey or identity-provider principal the approval needs, or signed in or signed for as another",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approver_not_authenticated"
   },
   {
    "code": "approver_not_in_policy",
@@ -223,6 +235,12 @@
    "check": "grants.call",
    "meaning": "the call's arguments are not a JSON object",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/arguments_not_an_object"
+  },
+  {
+   "code": "arguments_not_bound",
+   "check": "gateway.admission",
+   "meaning": "the request's proof of possession binds its key but not its body, and the tool is not read-only, so the arguments could change in transit",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/arguments_not_bound"
   },
   {
    "code": "attestation_measurement_mismatch",
@@ -271,6 +289,12 @@
    "check": "authority.record",
    "meaning": "an authority allow is checked with no trust pinned for it",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/authority_trust_not_pinned"
+  },
+  {
+   "code": "binding_not_proven",
+   "check": "gateway.admission",
+   "meaning": "a one-token or strict tenant admits no call that reaches admission without a proven possession binding",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/binding_not_proven"
   },
   {
    "code": "browser_answer_unscrubbable",
@@ -2823,6 +2847,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/note_unverified"
   },
   {
+   "code": "oidc_code_rejected",
+   "check": "approval.oidc",
+   "meaning": "the identity provider's token endpoint refused the approver's authorization code or answered without an identity token",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/oidc_code_rejected"
+  },
+  {
    "code": "open_intent_no_effect_record",
    "check": "journal.verify",
    "meaning": "an intent stays open with no effect record",
@@ -3643,6 +3673,12 @@
    "check": "identity.principals",
    "meaning": "the principal's issuer member is not a valid issuer",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_issuer_invalid"
+  },
+  {
+   "code": "principal_issuer_not_delegation",
+   "check": "identity.principals",
+   "meaning": "a one-token request presents a token from an issuer the tenant does not pin as a delegation issuer",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_issuer_not_delegation"
   },
   {
    "code": "principal_issuer_not_scoped_for_role",
@@ -5079,6 +5115,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_wrong_issuer"
   },
   {
+   "code": "standing_grant_refused",
+   "check": "gateway.admission",
+   "meaning": "an autonomous call is outside the agent's standing grant: the grant does not name the tool or does not admit its arguments; the detail is the grant rule's reason",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/standing_grant_refused"
+  },
+  {
    "code": "standing_revoked",
    "check": "lifecycle.authority",
    "meaning": "the agent's standing mandate was revoked",
@@ -5169,10 +5211,40 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/threshold_not_pinned"
   },
   {
+   "code": "token_act_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's act claim is not a chain of actors that each name a sub, or its current actor is not the token's client",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_act_invalid"
+  },
+  {
+   "code": "token_authorization_details_invalid",
+   "check": "identity.principals",
+   "meaning": "the token's authorization_details claim is not exactly one probity_tools entry whose tools are a valid grant tool map, or a delegated token carries no such entry",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_authorization_details_invalid"
+  },
+  {
+   "code": "token_chain_mismatch",
+   "check": "identity.principals",
+   "meaning": "the delegated token's chain digest does not recompute from its claims or is not its last epoch, or its parent is not the epoch before it",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_chain_mismatch"
+  },
+  {
    "code": "token_claim_mismatch",
    "check": "identity.principals",
    "meaning": "a token claim differs from the principal block that cites it",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_claim_mismatch"
+  },
+  {
+   "code": "token_claims_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's aud claim is not a list or its client_id claim is not a string",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_claims_invalid"
+  },
+  {
+   "code": "token_cnf_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's cnf claim does not name a jkt key thumbprint",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_cnf_invalid"
   },
   {
    "code": "token_critical_unsupported",
@@ -5185,6 +5257,12 @@
    "check": "identity.principals",
    "meaning": "the token's digest differs from the digest the record names",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_digest_mismatch"
+  },
+  {
+   "code": "token_dlg_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's dlg claim is not exactly parent, depth, max_depth, chain and epochs, with one epoch more than its depth",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_dlg_invalid"
   },
   {
    "code": "token_header_names_a_key",
@@ -5217,10 +5295,34 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_not_yet_valid"
   },
   {
+   "code": "token_outside_validity",
+   "check": "approval.oidc",
+   "meaning": "the approver's identity token is outside its validity window, from iat to exp, by more than the clock allowance",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_outside_validity"
+  },
+  {
    "code": "token_signature_unverified",
    "check": "identity.principals",
    "meaning": "the token's signature does not verify under the pinned key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_signature_unverified"
+  },
+  {
+   "code": "token_tools_not_read",
+   "check": "gateway.admission",
+   "meaning": "on a tenant that checks identity, a call reaches the token tools stage with the tool bounds of its tokens never read",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_tools_not_read"
+  },
+  {
+   "code": "token_tools_refused",
+   "check": "gateway.admission",
+   "meaning": "a tool bound that a token of the request carries does not admit the call, or does not admit the arguments an evaluator rewrote; the detail is the grant rule's reason",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_tools_refused"
+  },
+  {
+   "code": "token_tools_unevaluable",
+   "check": "gateway.admission",
+   "meaning": "checking the call against a token's tool bound raised an error, so the call is refused and never admitted",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_tools_unevaluable"
   },
   {
    "code": "token_typ_not_id_jag",
