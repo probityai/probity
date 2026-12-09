@@ -9,7 +9,7 @@ list and on a timer, that list `seq` of chain `listId`, with digest `head`, is t
 
     {"body": {"type": "https://probityai.github.io/agent-evidence-vectors/predicate/v2/revocation-head",
               "listId": id, "seq": n, "head": "sha256:<64 lowercase hex>",
-              "issuedAt": "YYYY-MM-DDTHH:MM:SSZ", "nextUpdate": "YYYY-MM-DDTHH:MM:SSZ", "issuerKey": b64},
+              "issuedAt": "<UTC time>", "nextUpdate": "<UTC time>", "issuerKey": b64},
      "sig": b64 Ed25519 over b"probity-revocation-head-v1\x00" || JCS(body)}
 
 The body has exactly these seven members. `listId` has a list's listId form (1 to 512 printable ASCII characters, no
