@@ -19,7 +19,14 @@ times that name real calendar instants, with `issuedAt < nextUpdate` and `nextUp
 list's (`probity-revocation-v1\x00`), so a list is never read as a head nor a head as a list. Received bytes are read
 only through the package's strict JSON reader (`admitted_loads`, the TypeScript `parseReceived`), at most
 `MAX_HEAD_BYTES` (4096) bytes: a duplicate member, invalid UTF-8, a number that is not I-JSON or trailing bytes is
-`revocation_head_shape:not_i_json`.
+`revocation_head_shape:not_i_json`. An integer member (`seq`, in a head and in a list) whose received bytes spell a float
+(`2.0`, `2e0`, `20e-1`) is `revocation_head_shape` (a list: `revocation_list_shape`) in both readers, although JCS prints
+it `2` and the root's signature holds: the signature covers the meaning, the reader refuses the spelling.
+
+`sig` is a string: a `sig` that is not text, or a head with no `sig` member, is `revocation_head_shape` (step 1). A `sig`
+that is text but not the canonical padded base64 of 64 bytes, or that does not verify, is
+`revocation_head_signature_unverified` (step 3), and only after step 2: a key that is no root is
+`revocation_head_signer_not_a_root` whatever its `sig` says.
 
 ## Judging a head
 

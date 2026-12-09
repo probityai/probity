@@ -10,7 +10,7 @@
 // An identity provider's token-signing key is kind "idp-key", named by its RFC 7638 thumbprint, never kind "key".
 
 import { identifier, sameIdentifier } from "./identifiers.ts";
-import { canonicalBytes, edOk, parseReceived, rawKey, sha256Hex, ts, unb64 } from "./verify.ts";
+import { canonicalBytes, edOk, isFloat, parseReceived, rawKey, sha256Hex, ts, unb64 } from "./verify.ts";
 
 type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -211,7 +211,8 @@ function checkBody(body: J): void {
   if (!sameIdentifier(body.type, REVOCATION_LIST)) throw shape("type");
   if (typeof body.listId !== "string" || !IDENTIFIER.test(body.listId)) throw shape("list_id_form");
   const { seq, previous } = body;
-  if (typeof seq !== "number" || !Number.isSafeInteger(seq) || seq < 1) throw shape("seq_not_a_positive_exact_integer");
+  // a seq spelled as a float (2.0, 2e0) is no integer, though JCS prints it 2 and the signature holds: Python refuses it too
+  if (typeof seq !== "number" || !Number.isSafeInteger(seq) || isFloat(body, "seq", seq) || seq < 1) throw shape("seq_not_a_positive_exact_integer");
   if ((seq === 1) !== (previous === null) || (previous !== null && !(typeof previous === "string" && LIST_DIGEST.test(previous)))) {
     throw shape("previous_form");
   }
@@ -321,7 +322,7 @@ function checkHeadBody(body: J): [bigint, bigint] {
   if (body.type !== REVOCATION_HEAD) throw headShape("type");
   if (typeof body.listId !== "string" || !IDENTIFIER.test(body.listId)) throw headShape("list_id_form");
   const seq = body.seq;
-  if (typeof seq !== "number" || !Number.isSafeInteger(seq) || seq < 1) throw headShape("seq_not_a_positive_exact_integer");
+  if (typeof seq !== "number" || !Number.isSafeInteger(seq) || isFloat(body, "seq", seq) || seq < 1) throw headShape("seq_not_a_positive_exact_integer");
   if (typeof body.head !== "string" || !LIST_DIGEST.test(body.head)) throw headShape("head_form");
   const issued = epochSeconds(body.issuedAt, "issuedAt");
   const update = epochSeconds(body.nextUpdate, "nextUpdate");

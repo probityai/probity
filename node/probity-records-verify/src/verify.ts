@@ -1731,7 +1731,6 @@ function verifyOidcApproval(embedded: J, pinned: J, pins: Record<string, string[
 }
 
 const revocationStates = new WeakMap<RevocationsDoc, RevocationState>();
-/** The list in force from the auditor's pinned revocation lists (Trust.revocations), or null when none are pinned. */
 /** The listId the trust document pins for its revocation chain: required whenever it carries revocations. */
 export function revocationPin(trust: TrustDoc | null): string | null {
   const doc = trust?.revocations;
@@ -1743,13 +1742,14 @@ export function revocationPin(trust: TrustDoc | null): string | null {
   }
 }
 
+/** The list in force from the auditor's pinned revocation lists (Trust.revocations), or null when none are pinned. */
 function revocationState(trust: TrustDoc | null): RevocationState | null {
   const doc = trust?.revocations;
   if (doc === undefined) return null;
   let state = revocationStates.get(doc);
   if (state === undefined) {
     // RevocationState.from_lists: the whole chain from seq 1, in seq order
-    const seqOf = (signed: J): number => (Number.isInteger(signed?.body?.seq) ? signed.body.seq : 0);
+    const seqOf = (signed: J): number => (Number.isInteger(signed?.body?.seq) && !isFloat(signed.body, "seq", signed.body.seq) ? signed.body.seq : 0);
     state = [...doc.lists].sort((a: J, b: J) => seqOf(a) - seqOf(b))
       .reduce((st: RevocationState, signed: J) => applyRevocationList(st, signed), newRevocationState(doc.rootKeyIds, doc.listId));
     revocationStates.set(doc, state);

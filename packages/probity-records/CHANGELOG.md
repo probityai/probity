@@ -14,8 +14,10 @@
     `HeadCurrency` of current, behind, stale, fork, expired, other_chain or unverified, in one order of checks
     (`docs/revocation-head.md`). Nine `revocation_head_*` codes under `revocation.head`, and `unknown_revocation_kind`
     under `revocation.query`. The TypeScript twin verifies heads (`revocationCurrencyAt`) and signs none.
-  - Shared vectors: `listId` on every `revocation.json` row, RL53 and RL54, `revocation_head.json` (RH01 to RH24) and
-    `revocation_query.json` (RQ01 to RQ07).
+  - A `seq` whose received bytes spell a float (`2.0`, `2e0`) is shape in a head and in a list, in both readers, and a
+    head signed for less than the reader window expires at its own `nextUpdate`.
+  - Shared vectors: `listId` on every `revocation.json` row, RL53 to RL56, `revocation_head.json` (RH01 to RH56, each row
+    with the head digest the Python reader computes) and `revocation_query.json` (RQ01 to RQ07).
 
 ## 0.17.0 (2026-12-06)
 
