@@ -1,0 +1,16 @@
+{
+  "artifacts": {
+    "presentation": {
+      "length": 1347,
+      "path": "presentation.txt",
+      "sha256": "747b47bb817a6ae3e145657d44cd2d03b40c755fae534e0e4b8508ff70bb43b9"
+    },
+    "status_list": {
+      "length": 305,
+      "path": "status-list.txt",
+      "sha256": "f0d65d5f066eb9fc2a5efa5413b56c860a8f9a35f2c70b9b959b80d67a79a088"
+    }
+  },
+  "case_id": "agent-credential-in-force",
+  "schema_version": "probity-case/v1"
+}
