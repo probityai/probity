@@ -14,7 +14,7 @@ const vectors = JSON.parse(readFileSync(new URL("revocation.json", dir), "utf8")
 
 for (const v of vectors) {
   test(`${v.id} ${v.description}`, () => {
-    let state = newRevocationState(v.roots);
+    let state = newRevocationState(v.roots, v.listId);
     let got: unknown = null;
     for (const [index, signed] of v.lists.entries()) {
       try {
@@ -36,7 +36,7 @@ test("the vectors cover every refusal code and both kinds of verdict", () => {
 
 test("a refused list leaves the state unchanged", () => {
   const v = vectors.find((x: { id: string }) => x.id === "RL34");
-  let state = newRevocationState(v.roots);
+  let state = newRevocationState(v.roots, v.listId);
   for (const signed of v.lists.slice(0, v.expected.index)) state = applyRevocationList(state, signed);
   const before = revocationSummary(state);
   assert.throws(() => applyRevocationList(state, v.lists[v.expected.index]), /^Error: revocation_entry_repeated:/);
@@ -65,6 +65,7 @@ const BAD_THUMBPRINTS: Record<string, string> = {
 const root = generateKeyPairSync("ed25519");
 const rootRaw = Buffer.from(root.publicKey.export({ format: "jwk" }).x as string, "base64url");
 const rootId = sha256Hex(rootRaw);
+const LIST_ID = "rl";
 
 /** A seq-1 list holding `entries`, signed by the test root whatever its shape. */
 function signedList(entries: object[], issuedAt = "2026-05-02T00:00:00Z"): object {
@@ -87,7 +88,7 @@ const agentsOf = (state: rev.RevocationState): string[] => revocationSummary(sta
 test("the list type is v2 and a v1 list is refused for its type", () => {
   assert.ok(REVOCATION_LIST.endsWith("agent-evidence-vectors/predicate/v2/revocation-list"));
   const v1 = chainedList([], 1, null, undefined, REVOCATION_LIST.replace("/v2/", "/v1/"));
-  assert.throws(() => applyRevocationList(newRevocationState([rootId]), v1), /^Error: revocation_list_shape:type$/);
+  assert.throws(() => applyRevocationList(newRevocationState([rootId], LIST_ID), v1), /^Error: revocation_list_shape:type$/);
 });
 
 test("the refusal codes are the delta format's", () => {
@@ -99,7 +100,7 @@ test("deltas fold to the union, and an empty delta is a freshness list", () => {
   const one = chainedList([agent("agent:a", "1999-01-01T00:00:00Z")], 1, null);
   const two = chainedList([agent("agent:b")], 2, one);
   const three = chainedList([], 3, two, "2026-05-03T00:00:00Z");
-  let state = newRevocationState([rootId]);
+  let state = newRevocationState([rootId], LIST_ID);
   for (const signed of [one, two, three]) state = applyRevocationList(state, signed);
   assert.deepEqual(agentsOf(state), ["agent:a", "agent:b"]);
   assert.equal(state.seq, 3);
@@ -116,7 +117,7 @@ for (const [edit, again] of Object.entries({
 })) {
   test(`a list naming a subject an earlier list revoked is refused: ${edit}`, () => {
     const one = chainedList([agent("agent:a")], 1, null);
-    const state = applyRevocationList(newRevocationState([rootId]), one);
+    const state = applyRevocationList(newRevocationState([rootId], LIST_ID), one);
     const bad = chainedList([again, agent("agent:z")], 2, one);
     assert.throws(() => applyRevocationList(state, bad), /^Error: revocation_entry_repeated:agent:agent:a$/);
     assert.equal(state.seq, 1);
@@ -127,7 +128,7 @@ for (const [edit, again] of Object.entries({
 test("an older state never sees a later list's entries", () => {
   const one = chainedList([agent("agent:a")], 1, null);
   const two = chainedList([agent("agent:b")], 2, one);
-  const s1 = applyRevocationList(newRevocationState([rootId]), one);
+  const s1 = applyRevocationList(newRevocationState([rootId], LIST_ID), one);
   const s2 = applyRevocationList(s1, two);
   assert.deepEqual(agentsOf(s1), ["agent:a"]);
   assert.deepEqual([...s1.entries.keys()], ["agent\u0000agent:a"]);
@@ -139,7 +140,7 @@ test("an older state never sees a later list's entries", () => {
 
 test("two successors of one state are both correct", () => {
   const one = chainedList([agent("agent:a")], 1, null);
-  const base = applyRevocationList(newRevocationState([rootId]), one);
+  const base = applyRevocationList(newRevocationState([rootId], LIST_ID), one);
   const rightList = chainedList([agent("agent:c")], 2, one);
   const left = applyRevocationList(base, chainedList([agent("agent:b")], 2, one));
   const right = applyRevocationList(base, rightList);
@@ -152,7 +153,7 @@ test("two successors of one state are both correct", () => {
 
 test("a refused list adds nothing to any state", () => {
   const one = chainedList([agent("agent:a")], 1, null);
-  const base = applyRevocationList(newRevocationState([rootId]), one);
+  const base = applyRevocationList(newRevocationState([rootId], LIST_ID), one);
   assert.throws(() => applyRevocationList(base, chainedList([agent("agent:a"), agent("agent:z")], 2, one)), /revocation_entry_repeated/);
   const after = applyRevocationList(base, chainedList([agent("agent:y")], 2, one));
   assert.deepEqual(agentsOf(after), ["agent:a", "agent:y"]);
@@ -175,7 +176,7 @@ test("a successor revoked by an earlier list never becomes a root", () => {
   const nextId = sha256Hex(nextRaw);
   const one = chainedList([{ kind: "key", id: nextId, revokedAt: "2026-05-01T00:00:00Z" }], 1, null);
   const two = chainedList([{ kind: "key", id: rootId, revokedAt: "2026-05-01T00:00:00Z", successor: nextRaw.toString("base64") }], 2, one);
-  let state = newRevocationState([rootId]);
+  let state = newRevocationState([rootId], LIST_ID);
   for (const signed of [one, two]) state = applyRevocationList(state, signed);
   assert.deepEqual([...state.roots], []);
 });
@@ -183,7 +184,7 @@ test("a successor revoked by an earlier list never becomes a root", () => {
 /** Median milliseconds to apply a one-entry delta onto a state already holding `held` entries. */
 function deltaApplyMs(held: number, runs = 21): number {
   const first = chainedList(Array.from({ length: held }, (_, i) => agent(`agent:${String(i).padStart(7, "0")}`)), 1, null);
-  let state = applyRevocationList(newRevocationState([rootId]), first);
+  let state = applyRevocationList(newRevocationState([rootId], LIST_ID), first);
   let previous = first;
   const times: number[] = [];
   for (let n = 0; n < runs; n++) {
@@ -209,7 +210,7 @@ test("the thumbprint constant is RFC 8037's", () => {
 
 test("an idp-key entry is read by its thumbprint", () => {
   const entry = { kind: "idp-key", id: THUMBPRINT, revokedAt: "2026-05-01T00:00:00Z", reason: "signing key leaked" };
-  const state = applyRevocationList(newRevocationState([rootId]), signedList([entry]));
+  const state = applyRevocationList(newRevocationState([rootId], LIST_ID), signedList([entry]));
   assert.ok(revoked(state, "idp-key", THUMBPRINT));
   assert.ok(!revoked(state, "key", THUMBPRINT));
   assert.deepEqual(revocationSummary(state).revoked["idp-key"], [THUMBPRINT]);
@@ -217,7 +218,7 @@ test("an idp-key entry is read by its thumbprint", () => {
 
 test("idpKeyRevoked holds at and after revokedAt only", () => {
   const entry = { kind: "idp-key", id: THUMBPRINT, revokedAt: "2026-05-01T00:00:00Z" };
-  const state = applyRevocationList(newRevocationState([rootId]), signedList([entry]));
+  const state = applyRevocationList(newRevocationState([rootId], LIST_ID), signedList([entry]));
   assert.equal(rev.idpKeyRevoked(state, THUMBPRINT, "2026-04-30T23:59:59Z"), false);
   assert.equal(rev.idpKeyRevoked(state, THUMBPRINT, "2026-05-01T00:00:00Z"), true);
   assert.equal(rev.idpKeyRevoked(state, THUMBPRINT, "2026-05-01T01:00:00+01:00"), true);
@@ -229,16 +230,16 @@ test("idpKeyRevoked holds at and after revokedAt only", () => {
 for (const [why, id] of Object.entries(BAD_THUMBPRINTS)) {
   test(`an idp-key id is refused: ${why}`, () => {
     const list = signedList([{ kind: "idp-key", id, revokedAt: "2026-05-01T00:00:00Z" }]);
-    assert.throws(() => applyRevocationList(newRevocationState([rootId]), list), /^Error: revocation_list_shape:entry_id_form:idp-key$/);
+    assert.throws(() => applyRevocationList(newRevocationState([rootId], LIST_ID), list), /^Error: revocation_list_shape:entry_id_form:idp-key$/);
   });
 }
 
 test("a thumbprint never names a key entry", () => {
   const list = signedList([{ kind: "key", id: THUMBPRINT, revokedAt: "2026-05-01T00:00:00Z" }]);
-  assert.throws(() => applyRevocationList(newRevocationState([rootId]), list), /^Error: revocation_list_shape:entry_id_form:key$/);
+  assert.throws(() => applyRevocationList(newRevocationState([rootId], LIST_ID), list), /^Error: revocation_list_shape:entry_id_form:key$/);
 });
 
 test("an idp-key entry carries no successor", () => {
   const list = signedList([{ kind: "idp-key", id: THUMBPRINT, revokedAt: "2026-05-01T00:00:00Z", successor: rootRaw.toString("base64") }]);
-  assert.throws(() => applyRevocationList(newRevocationState([rootId]), list), /^Error: revocation_list_shape:successor_on_non_key_entry$/);
+  assert.throws(() => applyRevocationList(newRevocationState([rootId], LIST_ID), list), /^Error: revocation_list_shape:successor_on_non_key_entry$/);
 });

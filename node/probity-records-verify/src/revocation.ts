@@ -10,7 +10,7 @@
 // An identity provider's token-signing key is kind "idp-key", named by its RFC 7638 thumbprint, never kind "key".
 
 import { identifier, sameIdentifier } from "./identifiers.ts";
-import { canonicalBytes, edOk, rawKey, sha256Hex, ts, unb64 } from "./verify.ts";
+import { canonicalBytes, edOk, parseReceived, rawKey, sha256Hex, ts, unb64 } from "./verify.ts";
 
 type J = any; // eslint-disable-line @typescript-eslint/no-explicit-any
 
@@ -53,7 +53,8 @@ const sameMembers = (v: J, names: string[]): boolean => {
 /** The verifier's side: pinned roots and the list in force (none: seq 0, nothing revoked). Never mutated. */
 export interface RevocationState {
   readonly roots: ReadonlySet<string>;
-  readonly listId: string | null;
+  /** The one chain this reader follows, from its configuration. */
+  readonly listId: string;
   readonly seq: number;
   readonly head: string | null;
   readonly issuedAt: string | null;
@@ -141,8 +142,17 @@ const asMap = (view: EntriesView): ReadonlyMap<string, J> => view as unknown as 
 const viewOf = (state: RevocationState): EntriesView =>
   state.entries instanceof EntriesView && state.entries.seq === state.seq ? state.entries : EntriesView.of(state.entries, state.seq);
 
-export function newRevocationState(rootKeyIds: Iterable<string>): RevocationState {
-  return { roots: new Set(rootKeyIds), listId: null, seq: 0, head: null, issuedAt: null, entries: asMap(EntriesView.of(new Map(), 0)) };
+/** The chain id a reader pins, held to a list's own listId form: 1 to 512 printable ASCII characters, no space. */
+export function checkListId(listId: unknown): string {
+  if (typeof listId !== "string" || !IDENTIFIER.test(listId)) {
+    throw new TypeError("listId is required: the listId of the one chain this reader follows, 1 to 512 printable ASCII characters with no space");
+  }
+  return listId;
+}
+
+/** A reader of the one chain `listId` under `rootKeyIds`: a list of any other chain is refused, the first one included. */
+export function newRevocationState(rootKeyIds: Iterable<string>, listId: string): RevocationState {
+  return { roots: new Set(rootKeyIds), listId: checkListId(listId), seq: 0, head: null, issuedAt: null, entries: asMap(EntriesView.of(new Map(), 0)) };
 }
 
 /** The digest a list's successor names as `previous` and a permit names as the list it was minted under. */
@@ -230,7 +240,7 @@ export function applyRevocationList(state: RevocationState, signed: J): Revocati
   if (!state.roots.has(sha256Hex(issuerKey))) throw new Error("revocation_list_signer_not_a_root");
   if (!signatureHolds(issuerKey, signed.sig, body)) throw new Error("revocation_list_signature_unverified");
   const seq: number = body.seq;
-  if (state.listId !== null && body.listId !== state.listId) throw new Error("revocation_list_other_chain");
+  if (body.listId !== state.listId) throw new Error("revocation_list_other_chain");
   if (seq <= state.seq) throw new Error(`revocation_list_rollback:${seq}<=${state.seq}`);
   if (seq > state.seq + 1) throw new Error(`revocation_list_gap:${seq}>${state.seq + 1}`);
   if (body.previous !== state.head) throw new Error("revocation_list_previous_mismatch");
@@ -251,8 +261,168 @@ export function applyRevocationList(state: RevocationState, signed: J): Revocati
     if (!held.has(`key\u0000${successor}`)) roots.add(successor);
   }
   for (const e of delta.values()) if (e.kind === "key") roots.delete(e.id);
-  return { roots, listId: body.listId, seq, head: listDigest(body), issuedAt: body.issuedAt,
+  return { roots, listId: state.listId, seq, head: listDigest(body), issuedAt: body.issuedAt,
     entries: asMap(viewOf(state).extended(seq, delta)) };
+}
+
+// -- the signed revocation head: the twin of probity_records.revocation's head reader ------------------------------
+// A head is {"body": {"type", "listId", "seq", "head", "issuedAt", "nextUpdate", "issuerKey"}, "sig"}, signed over
+// REVOCATION_HEAD_DOMAIN || JCS(body). The twin verifies heads; it signs none.
+
+const REVOCATION_HEAD_DOMAIN = Buffer.from("probity-revocation-head-v1\u0000", "latin1");
+export const REVOCATION_HEAD = identifier("agent-evidence-vectors/predicate/v2/revocation-head");
+export const MAX_HEAD_WINDOW_S = 300;
+export const MAX_SKEW_S = 5;
+export const HEAD_RESIGN_S = MAX_HEAD_WINDOW_S / 4;
+export const MAX_HEAD_BYTES = 4096;
+export const HEAD_OUTCOMES = ["current", "behind", "stale", "fork", "expired", "other_chain", "unverified"] as const;
+export const HEAD_REFUSAL_CODES = [
+  "revocation_head_shape",
+  "revocation_head_signer_not_a_root",
+  "revocation_head_signature_unverified",
+  "revocation_head_from_future",
+  "revocation_head_other_chain",
+  "revocation_head_fork",
+  "revocation_head_behind",
+  "revocation_head_stale",
+  "revocation_head_expired",
+] as const;
+const HEAD_MEMBERS = ["head", "issuedAt", "issuerKey", "listId", "nextUpdate", "seq", "type"];
+const NS = 1_000_000_000n;
+
+export interface HeadCurrency { readonly outcome: (typeof HEAD_OUTCOMES)[number]; readonly code: string | null }
+
+class Unverified extends Error {
+  code: string;
+
+  constructor(code: string) {
+    super(code);
+    this.code = code;
+  }
+}
+const headShape = (why: string): Error => new Error(`revocation_head_shape:${why}`);
+
+/** Seconds since 1970 of a whole-second UTC time in the list's form, or a head shape refusal. */
+function epochSeconds(value: J, what: string): bigint {
+  const m = typeof value === "string" ? TIME.exec(value) : null;
+  if (!m) throw headShape(`${what}_not_a_utc_second`);
+  try {
+    checkTime(value, what);
+  } catch {
+    throw headShape(`${what}_not_a_calendar_instant`);
+  }
+  const [year, month, day, hour, minute, second] = m.slice(1).map(Number);
+  const at = new Date(0);
+  at.setUTCFullYear(year, month - 1, day);
+  at.setUTCHours(hour, minute, second, 0);
+  return BigInt(at.getTime()) / 1000n;
+}
+
+function checkHeadBody(body: J): [bigint, bigint] {
+  if (!isObj(body) || !sameMembers(body, HEAD_MEMBERS)) throw headShape("body_members");
+  if (body.type !== REVOCATION_HEAD) throw headShape("type");
+  if (typeof body.listId !== "string" || !IDENTIFIER.test(body.listId)) throw headShape("list_id_form");
+  const seq = body.seq;
+  if (typeof seq !== "number" || !Number.isSafeInteger(seq) || seq < 1) throw headShape("seq_not_a_positive_exact_integer");
+  if (typeof body.head !== "string" || !LIST_DIGEST.test(body.head)) throw headShape("head_form");
+  const issued = epochSeconds(body.issuedAt, "issuedAt");
+  const update = epochSeconds(body.nextUpdate, "nextUpdate");
+  if (!(issued < update)) throw headShape("next_update_not_after_issued_at");
+  if (update - issued > BigInt(MAX_HEAD_WINDOW_S)) throw headShape("window_over_the_cap");
+  let raw: Buffer;
+  try { raw = unb64(body.issuerKey); } catch { throw headShape("issuerKey_not_base64"); }
+  if (raw.length !== 32) throw headShape("issuerKey_not_an_ed25519_key");
+  canonicalBytes(body);
+  return [issued, update];
+}
+
+function checkHead(signed: J): [J, bigint, bigint] {
+  if (!isObj(signed) || !sameMembers(signed, ["body", "sig"])) throw headShape("signed_head_members");
+  if (typeof signed.sig !== "string") throw headShape("sig_not_text");
+  const [issued, update] = checkHeadBody(signed.body);
+  return [signed.body, issued, update];
+}
+
+/** The head received bytes hold, read only through the strict reader (parseReceived) and held to the format. */
+export function parseRevocationHead(raw: Uint8Array): J {
+  if (!(raw instanceof Uint8Array)) throw headShape("not_bytes");
+  if (raw.length > MAX_HEAD_BYTES) throw headShape("not_i_json");
+  let signed: J;
+  try { signed = parseReceived(raw); } catch { throw headShape("not_i_json"); }
+  checkHead(signed);
+  return signed;
+}
+
+function verified(signed: J, roots: ReadonlySet<string>): [J, bigint, bigint] {
+  let body: J, issued: bigint, update: bigint;
+  try {
+    if (signed instanceof Uint8Array) signed = parseRevocationHead(signed);
+    [body, issued, update] = checkHead(signed);
+  } catch {
+    throw new Unverified("revocation_head_shape");
+  }
+  let issuerKey: Buffer;
+  try {
+    issuerKey = unb64(body.issuerKey);
+    if (!roots.has(sha256Hex(issuerKey))) throw new Error("not a root");
+  } catch {
+    throw new Unverified("revocation_head_signer_not_a_root");
+  }
+  let holds = false;
+  try {
+    const sig = unb64(signed.sig);
+    holds = sig.length === 64 && edOk(rawKey(issuerKey), Buffer.concat([REVOCATION_HEAD_DOMAIN, canonicalBytes(body)]), sig);
+  } catch {
+    holds = false;
+  }
+  if (!holds) throw new Unverified("revocation_head_signature_unverified");
+  return [body, issued, update];
+}
+
+/** The body of a head whose shape, signer (one of `roots`) and signature hold, or an Error naming the first failure. */
+export function verifyRevocationHead(signed: J, roots: Iterable<string>): J {
+  try {
+    return verified(signed, new Set(roots))[0];
+  } catch (err) {
+    if (err instanceof Unverified) throw new Error(err.code);
+    throw err;
+  }
+}
+
+/** The digest a record names as the head it was judged under. */
+export function headDigest(signed: J): string {
+  return "sha256:" + sha256Hex(canonicalBytes(signed.body));
+}
+
+/** What `state` may admit under `head` (bytes or a parsed head) at `nowNs` nanoseconds since 1970, in Python's one order. */
+export function revocationCurrencyAt(state: RevocationState, head: J, nowNs: bigint, windowS: number = MAX_HEAD_WINDOW_S): HeadCurrency {
+  if (typeof windowS !== "number" || !Number.isSafeInteger(windowS)) throw new TypeError("windowS is an exact integer number of seconds");
+  if (windowS < 1 || windowS > MAX_HEAD_WINDOW_S) throw new RangeError(`windowS is 1 to ${MAX_HEAD_WINDOW_S} seconds`);
+  if (typeof nowNs !== "bigint") throw new TypeError("nowNs is a bigint of nanoseconds");
+  let body: J, issued: bigint, update: bigint;
+  try {
+    [body, issued, update] = verified(head, state.roots);
+  } catch (err) {
+    return { outcome: "unverified", code: err instanceof Unverified ? err.code : "revocation_head_shape" };
+  }
+  try {
+    const skew = BigInt(MAX_SKEW_S) * NS;
+    const issuedNs = issued * NS, updateNs = update * NS;
+    if (issuedNs > nowNs + skew) return { outcome: "unverified", code: "revocation_head_from_future" };
+    if (body.listId !== state.listId) return { outcome: "other_chain", code: "revocation_head_other_chain" };
+    if (body.seq === state.seq) {
+      if (body.head !== state.head) return { outcome: "fork", code: "revocation_head_fork" };
+    } else if (body.seq > state.seq) {
+      return { outcome: "behind", code: "revocation_head_behind" };
+    } else {
+      return { outcome: "stale", code: "revocation_head_stale" };
+    }
+    const end = updateNs < issuedNs + BigInt(windowS) * NS ? updateNs : issuedNs + BigInt(windowS) * NS;
+    if (nowNs + skew >= end) return { outcome: "expired", code: "revocation_head_expired" };
+    return { outcome: "current", code: null };
+  } catch {
+    return { outcome: "unverified", code: "revocation_head_shape" };
+  }
 }
 
 /** Whether the list in force names `id` under `kind` (in force from install). */

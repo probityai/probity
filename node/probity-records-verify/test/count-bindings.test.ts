@@ -13,7 +13,7 @@ for (const c of fixture.cases) {
   test(`${c.id}: the Python count`, () => {
     let keyRevoked: ((kid: string, at: string) => boolean) | undefined;
     if (c.revocations !== null) {
-      const state = c.revocations.lists.reduce(applyRevocationList, newRevocationState(c.revocations.rootKeyIds));
+      const state = c.revocations.lists.reduce(applyRevocationList, newRevocationState(c.revocations.rootKeyIds, c.revocations.listId));
       keyRevoked = (kid, at) => revokedAt(state, "key", kid, at);
     }
     const { counted, problems } = countBindings(fixture.policy, c.bindings, fixture.at, { keyRevoked, oidcPins: c.pins });
