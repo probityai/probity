@@ -382,7 +382,7 @@ def test_every_exception_inside_a_head_check_ends_unverified(monkeypatch: pytest
                 assert judged(state, data, now) == ("unverified", code), (name, error)
         real = rv.load_public
         with monkeypatch.context() as patch:
-            patch.setattr(rv, "load_public", lambda raw, _e=error: _KeyThatFails(real(raw), _e))
+            patch.setattr(rv, "load_public", lambda raw, _e=error, _real=real: _KeyThatFails(_real(raw), _e))
             assert judged(state, data, now) == UNVERIFIED_SIG, error
     assert judged(state, data, now) == CURRENT
 

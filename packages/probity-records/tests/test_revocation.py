@@ -362,7 +362,7 @@ def test_a_state_built_with_a_plain_dict_still_applies() -> None:
     held = {("agent", "agent:a"): _entry("agent", "agent:a")}
     state = RevocationState(
         frozenset({root.key_id}), "rl", 1, list_digest(first["body"]), PAST, held
-    , list_id="rl")
+    list_id="rl")
     after = state.apply(second)
     assert after.summary()["revoked"]["agent"] == ["agent:a", "agent:b"]
     assert sorted(state.entries) == [("agent", "agent:a")]
@@ -562,7 +562,7 @@ def test_root_rotation_hands_over_to_the_successor() -> None:
     with pytest.raises(RevocationError) as exc:
         RevocationState.from_lists(
             [first, _list(old, 2, [], previous=first)], {old.key_id}
-        , list_id="rl")
+        list_id="rl")
     assert _code(exc) == "revocation_list_signer_not_a_root"
 
 
@@ -577,7 +577,7 @@ def test_a_revoked_successor_is_never_a_root_in_either_id_order() -> None:
         ]
         state = RevocationState.from_lists(
             [_list(old, 1, entries)], {old.key_id, other.key_id}
-        , list_id="rl")
+        list_id="rl")
         assert state.roots == frozenset({other.key_id})
         seen.add(old.key_id < new.key_id)
     assert seen == {True, False}
@@ -639,7 +639,7 @@ def test_malformed_lists_are_refused_even_when_signed(mutate) -> None:
     with pytest.raises(RevocationError) as exc:
         RevocationState.from_lists(
             [_resign(root, mutate(_list(root, 1, [])["body"]))], {root.key_id}
-        , list_id="rl")
+        list_id="rl")
     assert _code(exc) == "revocation_list_shape"
 
 
@@ -724,7 +724,7 @@ def test_revoked_approver_approval_is_refused() -> None:
             )
         ],
         {root.key_id},
-    , list_id="rl")
+    list_id="rl")
     assert verify_approval_live(signed, pems, state, "2026-06-01T00:00:00Z") is None
     assert (
         verify_approval_live(signed, pems, state, "2026-04-01T00:00:00Z")
@@ -751,7 +751,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
         revocations=RevocationState.from_lists(
             [_list(root, 1, [_entry("key", approver.key_id, reason="left")])],
             {root.key_id},
-        , list_id="rl"),
+        list_id="rl"),
         quorum_policies=_trust(("human:ops", approver)).quorum_policies,
     )
     failures = verify_journal(
@@ -762,7 +762,7 @@ def test_records_signed_after_revocation_fail_offline(tmp_path) -> None:
     permit_out = Trust(
         revocations=RevocationState.from_lists(
             [_list(root, 1, [_entry("permit", pid, reason="cancelled")])], {root.key_id}
-        , list_id="rl")
+        list_id="rl")
     )
     failures = verify_journal(
         tmp_path, [gate.public_pem()], journal.checkpoint(), trust=permit_out
@@ -808,7 +808,7 @@ def test_revoking_a_parent_grant_revokes_its_descendants() -> None:
     )
     state = RevocationState.from_lists(
         [_list(rev, 1, [_entry("grant", grant_digest(parent["body"]))])], {rev.key_id}
-    , list_id="rl")
+    list_id="rl")
     verdict = verify_grant_allow(
         [parent, child],
         "t",
@@ -821,7 +821,7 @@ def test_revoking_a_parent_grant_revokes_its_descendants() -> None:
     assert verdict["reason"] == "grant_revoked:0"
     key_state = RevocationState.from_lists(
         [_list(rev, 1, [_entry("key", agent.key_id)])], {rev.key_id}
-    , list_id="rl")
+    list_id="rl")
     verdict = verify_grant_allow(
         [parent, child],
         "t",
@@ -968,7 +968,7 @@ def test_an_idp_key_entry_is_read_by_its_thumbprint() -> None:
             )
         ],
         {root.key_id},
-    , list_id="rl")
+    list_id="rl")
     assert state.revoked("idp-key", THUMBPRINT) and state.revoked_ids(
         "idp-key"
     ) == frozenset({THUMBPRINT})
@@ -989,7 +989,7 @@ def test_idp_key_revoked_holds_at_and_after_revoked_at_only() -> None:
             )
         ],
         {root.key_id},
-    , list_id="rl")
+    list_id="rl")
     assert not state.idp_key_revoked(THUMBPRINT, "2026-04-30T23:59:59Z")
     assert state.idp_key_revoked(THUMBPRINT, "2026-05-01T00:00:00Z")
     assert state.idp_key_revoked(THUMBPRINT, "2026-05-01T01:00:00+01:00")
@@ -1014,7 +1014,7 @@ def test_an_idp_key_id_that_is_not_one_thumbprint_spelling_is_refused(
     ):
         RevocationState.from_lists(
             [_resign(root, _body(root, [_entry("idp-key", ident)]))], {root.key_id}
-        , list_id="rl")
+        list_id="rl")
 
 
 def test_a_thumbprint_never_names_a_key_entry() -> None:
@@ -1105,6 +1105,7 @@ def test_a_pin_with_a_space_or_tab_is_refused_at_construction() -> None:
 def test_every_base_revocation_vector_keeps_its_verdict_under_its_pin() -> None:
     import probity_records.revocation as rv
 
+    assert rv.RevocationState.from_lists([], [], list_id="probity-revocations").seq == 0
     rows = {r["id"]: r for r in json.loads((ROOT / "vectors" / "shared" / "revocation.json").read_text())}
     base = json.loads((ROOT / "tests" / "data" / "revocation-verdicts-base.json").read_text())["revocation"]
     assert len(base) == 52 and set(base) <= set(rows)

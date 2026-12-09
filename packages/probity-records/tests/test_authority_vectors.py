@@ -225,6 +225,7 @@ def test_many_threads_judging_the_vectors_at_once_give_each_its_verdict() -> Non
 def test_every_base_authority_verdict_is_unchanged_under_the_pin() -> None:
     from probity_records import authority_vectors
 
+    assert RevocationState.from_lists(authority_vectors.FRESH, [authority_vectors.RLROOT.key_id], list_id="rl").seq == 2
     assert authority_vectors.trust_doc(lists=[])["revocations"]["listId"] == "rl"
     base = json.loads((ROOT / "tests" / "data" / "revocation-verdicts-base.json").read_text())["authority"]
     assert set(base) == set(FILES)
@@ -247,7 +248,7 @@ def test_a_trust_document_without_a_list_id_is_refused() -> None:
     for spoiled in ("absent", None, "rl ", "", 7, " rl", "r\tl"):
         bad = json.loads(json.dumps(doc))
         if spoiled == "absent":
-            del bad["revocations"]["listId"]
+            bad["revocations"].pop("listId", None)
         else:
             bad["revocations"]["listId"] = spoiled
         with pytest.raises(ValueError, match="revocations.listId is required"):

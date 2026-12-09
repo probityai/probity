@@ -100,10 +100,13 @@ test("a_trust_document_without_a_list_id_is_refused_before_any_line", () => {
   const withLists = load("authority.json").find((c: J) => c.trust.revocations !== undefined);
   assert.ok(withLists);
   const pems: string[] = withLists.trust.recordSigners;
+  // the unspoiled document is read: its one line is judged, and no refusal of the document is thrown
+  assert.doesNotThrow(() => verifyJournal(["not a journal line"], pems, null, JSON.parse(JSON.stringify(withLists.trust))));
   for (const spoiled of ["absent", null, "rl ", "", 7]) {
     const trust = JSON.parse(JSON.stringify(withLists.trust));
     if (spoiled === "absent") delete trust.revocations.listId;
     else trust.revocations.listId = spoiled;
-    assert.throws(() => verifyJournal(["not a journal line"], pems, null, trust), TypeError, String(spoiled));
+    assert.throws(() => verifyJournal(["not a journal line"], pems, null, trust),
+      (e: unknown) => e instanceof TypeError && /^revocations\.listId is required/.test(e.message), String(spoiled));
   }
 });
