@@ -194,7 +194,7 @@ def _check_url_safe(c: dict[str, Any], v: Any) -> bool | None:
 #: grammar/subpath.json: a path a subpath constraint judges is a slash and then no C0 or C1 control, DEL, or character
 #: a platform's trim or split reads as white space. The refused set is written out as code points, never read from
 #: ``str.isspace`` or a category table, so the TypeScript twin (``SUBPATH`` in verify.ts) holds the same text.
-SUBPATH = re.compile(r"/[^\x00-\x20\x7f-\xa0  -     　﻿]*")
+SUBPATH = re.compile(r"/[^\x00-\x20\x7f-\xa0\u1680\u2000-\u200a\u2028\u2029\u202f\u205f\u3000\ufeff]*")
 
 
 def _check_subpath(c: dict[str, Any], v: Any) -> bool:
