@@ -7,6 +7,13 @@ label the signer chose, whether the party that signed has a stake in what it vou
 that at its `stake` step, which runs after `members` and before `validity` and reads only the verified Passport and the
 relying party's configuration.
 
+## In brief
+
+`ai_passport.verify` checks an AI Passport v1 and, at its `stake` step, reports whether the issuer that signed it built
+or sells the subject (`self`), is a commercial partner of a party that does (`partner`), or has no stake (`none`),
+derived from the vendors the Passport names and the relying party's own stake table, never from the Passport's own
+label. This page gives the derivation, the two refusals and the optional policy bound.
+
 ## The values
 
 The values are those of the vocabulary term `signer_stake` (agent-evidence-vectors, `packages/vocabulary`, section
