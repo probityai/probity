@@ -842,7 +842,7 @@ def test_state_carries_the_newest_lists_signed_issue_time() -> None:
         root, 2, [], previous=first, issued_at="2026-06-02T00:00:00Z", list_id="L"
     )
     assert (
-        RevocationState.from_lists([first, second], {root.key_id}, list_id="rl").issued_at
+        RevocationState.from_lists([first, second], {root.key_id}, list_id="L").issued_at
         == "2026-06-02T00:00:00Z"
     )
 
