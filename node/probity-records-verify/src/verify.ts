@@ -459,8 +459,14 @@ function cidrOk(net: J, v: J): boolean | null {
   const address = parseAddress(v), network = parseNetwork(net);
   return address === null || network === null ? null : inNetwork(address, network);
 }
-function subpathOk(c: J, v: J): boolean {
-  if (typeof v !== "string" || v.includes("\x00") || !v.startsWith("/")) return false;
+// grammar/subpath.json: a slash and then no C0 or C1 control, DEL, or character a platform's trim or split reads as
+// white space, written out as code points (never \s, whose set is not Python's isspace), with the Python twin
+// constraints.SUBPATH.
+export const SUBPATH = "/[^\\x00-\\x20\\x7f-\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*";
+const SUBPATH_RE = new RegExp(`^(?:${SUBPATH})$`);
+/** constraints._check_subpath: a path the grammar accepts whose normal form is the root or under it. */
+export function subpathOk(c: J, v: J): boolean {
+  if (typeof v !== "string" || !SUBPATH_RE.test(v)) return false;
   const root = c.root.replace(/\/+$/, "") || "/";
   const n = normpath(v);
   return n === root || n.startsWith(root === "/" ? root : root + "/");

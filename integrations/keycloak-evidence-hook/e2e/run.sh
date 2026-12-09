@@ -30,6 +30,9 @@ trap cleanup EXIT
 python3 -I "$HERE/../test_check_alignment.py" > "$OUT/align-tests.log" 2>&1
 rc=$?; step align-tests "rc=$rc"; [ "$rc" = 0 ] || { cat "$OUT/align-tests.log"; exit 1; }
 
+python3 -I "$HERE/../test_retry.py" > "$OUT/retry-tests.log" 2>&1
+rc=$?; step retry-tests "rc=$rc"; [ "$rc" = 0 ] || { cat "$OUT/retry-tests.log"; exit 1; }
+
 LOCK_OUT="$OUT/resolved.lock" "$HERE/../build.sh" > "$OUT/build.log" 2>&1
 rc=$?; step build "rc=$rc"; [ "$rc" = 0 ] || { tail -40 "$OUT/build.log"; exit 1; }
 

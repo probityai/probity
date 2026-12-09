@@ -10,9 +10,16 @@ cd "$(dirname "$0")"
 IMAGE="maven:3.9.11-eclipse-temurin-21@sha256:6fdc855a6ed81d288ca7ca37ac6ff5e9308b612485c0801d70b25a858c83d237"
 M2="$(mktemp -d)"
 trap 'rm -rf "$M2"' EXIT
-docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e MAVEN_CONFIG=/tmp/.m2 \
+# A fetch from Maven Central that resets or times out is retried by Maven itself (the retry
+# count) and then by the whole run, three times in all; any other failure ends the run at once.
+# The repository directory stays a fresh temp dir on every run and is never a restored cache:
+# maven.lock holds exactly what a fresh fetch resolves, and a cache could carry a stale artifact
+# into that check.
+source ./retry.sh
+retry_on_transfer_failure 3 10 docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp -e MAVEN_CONFIG=/tmp/.m2 \
   -v "$PWD":/src -v "$M2":/m2 -w /src "$IMAGE" \
-  mvn -B -ntp -Dmaven.repo.local=/m2/repository -Dstyle.color=never clean verify
+  mvn -B -ntp -Dmaven.repo.local=/m2/repository -Daether.connector.http.retryHandler.count=5 \
+  -Dstyle.color=never clean verify
 (cd "$M2/repository" && find . -type f \( -name '*.jar' -o -name '*.pom' \) -print0 | LC_ALL=C sort -z \
   | xargs -0 sha256sum) > "$M2/resolved.lock"
 status=0
