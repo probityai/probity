@@ -216,10 +216,10 @@ class StakeTable:
     partners: Mapping[str, frozenset[str]] = field(default_factory=dict)
     independent: frozenset[str] = frozenset()
     aliases: Mapping[str, frozenset[str]] = field(default_factory=dict)
-    _entity: Mapping[str, str] = field(init=False, repr=False, compare=False)
-    _own: frozenset[str] = field(init=False, repr=False, compare=False)
-    _independent: frozenset[str] = field(init=False, repr=False, compare=False)
-    _links: frozenset[tuple[str, str]] = field(init=False, repr=False, compare=False)
+    _entity_by_alias: Mapping[str, str] = field(init=False, repr=False, compare=False)
+    _own_entities: frozenset[str] = field(init=False, repr=False, compare=False)
+    _independent_entities: frozenset[str] = field(init=False, repr=False, compare=False)
+    _partner_links: frozenset[tuple[str, str]] = field(init=False, repr=False, compare=False)
 
     def __post_init__(self) -> None:
         if not _references(self.own) or not _references(self.independent):
@@ -236,7 +236,7 @@ class StakeTable:
         # Frozen copies: the table is read at decision time exactly as it was checked here.
         object.__setattr__(self, "partners", MappingProxyType(dict(self.partners)))
         object.__setattr__(self, "aliases", MappingProxyType(dict(self.aliases)))
-        object.__setattr__(self, "_entity", MappingProxyType(entity))
+        object.__setattr__(self, "_entity_by_alias", MappingProxyType(entity))
         own = frozenset(self.entity_of(ref) for ref in self.own)
         independent = frozenset(self.entity_of(ref) for ref in self.independent)
         links = frozenset(pair for name, others in self.partners.items() for other in others
@@ -246,13 +246,13 @@ class StakeTable:
             raise AnchorsInvalid("an independent entity is the alias of another entity")
         if not independent.isdisjoint(own) or not independent.isdisjoint(party for party, _ in links):
             raise AnchorsInvalid("an independent entity is also own, or a partner of some entity")
-        object.__setattr__(self, "_own", own)
-        object.__setattr__(self, "_independent", independent)
-        object.__setattr__(self, "_links", links)
+        object.__setattr__(self, "_own_entities", own)
+        object.__setattr__(self, "_independent_entities", independent)
+        object.__setattr__(self, "_partner_links", links)
 
     def entity_of(self, ref: str) -> str:
         """The entity a reference names: the entity it is an alias of, else the reference itself."""
-        return self._entity.get(ref, ref)
+        return self._entity_by_alias.get(ref, ref)
 
 
 @dataclass(frozen=True)
@@ -670,13 +670,13 @@ def _stake_of(passport: dict[str, Any], anchors: Anchors) -> str:
     signer = table.entity_of(entity)
     refs, hidden, subject_vendor = _parties(passport["business_context"])
     named = frozenset(table.entity_of(ref) for ref in refs)
-    if signer in table._own or signer in named:
+    if signer in table._own_entities or signer in named:
         return "self"
     if hidden:
         return UNDETERMINED
-    if any((signer, party) in table._links for party in named):
+    if any((signer, party) in table._partner_links for party in named):
         return "partner"
-    if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):
+    if signer in table._independent_entities and (subject_vendor or passport.get("issuance_class") == "owned"):
         return "none"
     return UNDETERMINED
 

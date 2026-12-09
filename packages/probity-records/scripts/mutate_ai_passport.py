@@ -4,8 +4,8 @@
 The verifier and issuer (``ai_passport.py``) and the Revocation Check v1 responder (``ai_passport_responder.py``) are
 guards from the first line to the last: each refusal in them is a branch, a bound or a comparison that a test must hold.
 Every mutant below removes or weakens exactly one guard (a refusal turned off, a bound moved by one, a comparison
-loosened, a type check dropped). ``tests/test_ai_passport.py`` and ``tests/test_ai_passport_responder.py`` must fail on
-each one.
+loosened, a type check dropped). ``tests/test_ai_passport.py``, ``tests/test_ai_passport_responder.py`` and
+``tests/test_ai_passport_signer_stake.py`` (``TESTS``) must fail on each one.
 
 Run from packages/probity-records: ``uv run python scripts/mutate_ai_passport.py [--jobs N] [--report]``. Each mutant
 ends as one of: ``killed`` (the tests ran and some failed), ``killed_memory`` (a kill that ran out of its memory cap),
@@ -642,18 +642,18 @@ MUTANTS: list[tuple[Path, str, str]] = [
     # -- the stake step: the derivation ---------------------------------------------------------------------------------
     (V, 'signer = table.entity_of(entity)', 'signer = entity'),
     (V, 'named = frozenset(table.entity_of(ref) for ref in refs)', 'named = refs'),
-    (V, 'if signer in table._own or signer in named:', 'if signer in named:'),
-    (V, 'if signer in table._own or signer in named:', 'if signer in table._own:'),
+    (V, 'if signer in table._own_entities or signer in named:', 'if signer in named:'),
+    (V, 'if signer in table._own_entities or signer in named:', 'if signer in table._own_entities:'),
     (V, 'if hidden:\n        return UNDETERMINED', 'if False:\n        return UNDETERMINED'),
-    (V, 'if any((signer, party) in table._links for party in named):', 'if False:'),
-    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
-        'if signer in table._independent:'),
-    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
+    (V, 'if any((signer, party) in table._partner_links for party in named):', 'if False:'),
+    (V, 'if signer in table._independent_entities and (subject_vendor or passport.get("issuance_class") == "owned"):',
+        'if signer in table._independent_entities:'),
+    (V, 'if signer in table._independent_entities and (subject_vendor or passport.get("issuance_class") == "owned"):',
         'if subject_vendor or passport.get("issuance_class") == "owned":'),
-    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
-        'if signer in table._independent and (subject_vendor or passport.get("issuance_class") != "proxy"):'),
-    (V, 'if signer in table._independent and (subject_vendor or passport.get("issuance_class") == "owned"):',
-        'if signer in table._independent and passport.get("issuance_class") == "owned":'),
+    (V, 'if signer in table._independent_entities and (subject_vendor or passport.get("issuance_class") == "owned"):',
+        'if signer in table._independent_entities and (subject_vendor or passport.get("issuance_class") != "proxy"):'),
+    (V, 'if signer in table._independent_entities and (subject_vendor or passport.get("issuance_class") == "owned"):',
+        'if signer in table._independent_entities and passport.get("issuance_class") == "owned":'),
     # -- the stake step: the declared value, the bound and the verdicts ---------------------------------------------------
     (V, 'return True, (value if _one_of(value, SIGNER_STAKES) else None)', 'return True, value'),
     (V, 'if declared and value is None:\n        return STAKE_VALUE_UNKNOWN', 'if False:\n        return STAKE_VALUE_UNKNOWN'),
@@ -752,7 +752,7 @@ REVIEWED: dict[str, str] = {
     "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:8e8c66470f3d1d013d32c97aa70ef37e43887e6f4171432e8ac3df6667d5457c": "7eeb119027ecce463962ae54cbcb2a33f3d98ede344e501d831401f582c618b7",
     "src/probity_records/ai_passport.py:_unresolved:700105df0545b9de5bb12dd0d4a4d20f07a48735af0e86aab2c34f204979ff93:21831d6e374ebef7960c4952f5d21283a8b216b9e21d7ddd5f5020b5dfb98ac9": "643acb269d9128e247b135a4bd974452ab483a09de9cfa840ed14f82b4225b0e",
     "src/probity_records/ai_passport.py:_status_form:ad443caa573b9be43fe13e68cc4ab5b9dcab94b0c3ff91e3e2c55e8e28bdf2ba:3b71b380726bb522ac94103fda3706feeb038dd027d5fe2728986bf41daf2d48": "d186e488b3553167fa0cc94724968da115beeb9ef2cb247bffe37d80e8852bd1",
-    "src/probity_records/ai_passport.py:_subject_query:93ab80c869506ce5279b22f33cdd8f29c799fc1032f5f79206f095a583cb6278:30a74443c838db7bf4d5eaf63a3bd0d444a86c663aa6ce998f2ec17dc66ed069": "ea5fcdcd3f79492e197ff61e05ecd1e8d15363edb279d83ef3d1d2b18bdd906a",
+    "src/probity_records/ai_passport.py:_subject_query:93ab80c869506ce5279b22f33cdd8f29c799fc1032f5f79206f095a583cb6278:30a74443c838db7bf4d5eaf63a3bd0d444a86c663aa6ce998f2ec17dc66ed069": "da3cf920f85c3d7a0bc6cbdb3727f343ca2d5eed1696053a38788cd05d856174",
     "src/probity_records/ai_passport.py:_plain_path:70867bf1aadd082ebf311d31ce65b992bb10fdf3e9411bad19174cf5d96f80cf:139e859936a7240d6646a3633e9e99005fac3b2f2ba17c531dccd995a3e1eaeb": "f5e9053a4ce9f70571caf78d84508a80e73c0fff66895bb8c36e3b6c9cfd9db3",
     "src/probity_records/ai_passport.py:_SEGMENT:07fcfbe10b6f2501e8e115de2e059b28d75d31209feb8ebd3caaaa6e325dde0f:6ebb92038b5765735de407f8f53fcbd4e9e3e6bbf70e7bf56d73b1d3c9c0b7fd": "fcbbbf664f9dce96ebcc8f832ff250be0e89523b1d45b53f277355057802356b",
     "src/probity_records/ai_passport.py:_responder_prefix:51562be888e89d61be516c2820827e60a43f2520679c4467054007260f92fd83:225d2136bce5c23c456da01ca9b07a3db1602f71275c421b28269935ed2733d0": "9e55c18e6e6a2c98a2b2e2e69aa32930cb25cbbdf0e053fd63bfce367bc28faf",
