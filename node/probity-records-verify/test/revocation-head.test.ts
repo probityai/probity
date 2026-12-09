@@ -83,7 +83,7 @@ test("revocation_head_vectors_give_the_python_verdict", () => {
 
 test("every_order_step_and_refusal_row_gives_the_python_verdict", () => {
   const rows = new Map<string, J>(load("revocation_head.json").map((v: J) => [v.id, v]));
-  const ids = Array.from({ length: 32 }, (_, i) => `RH${25 + i}`);
+  const ids = ["RH22", ...Array.from({ length: 40 }, (_, i) => `RH${25 + i}`)];
   for (const id of ids) {
     const v = rows.get(id);
     assert.ok(v, `${id} is a row`);
@@ -94,6 +94,17 @@ test("every_order_step_and_refusal_row_gives_the_python_verdict", () => {
   assert.equal(BigInt(ends.nowNs), BigInt(before.nowNs) + 1n);
   assert.equal("windowS" in ends || "windowS" in before, false);
   assert.deepEqual([judge(ends).currency, judge(before).currency], ["expired", "current"]);
+  // a reader's 60 s window ends a head signed for 300 s at issuedAt + 60 s: the boundary row and the one before it
+  const [cut, justBefore] = [rows.get("RH22"), rows.get("RH57")];
+  assert.equal(BigInt(cut.nowNs), BigInt(justBefore.nowNs) + 1n);
+  assert.deepEqual([cut.windowS, justBefore.windowS], [60, 60]);
+  assert.deepEqual(cut.head, justBefore.head);
+  assert.deepEqual([judge(cut).currency, judge(justBefore).currency], ["expired", "current"]);
+  // every string spelling of a signature that is not its canonical base64 is the signature's failure
+  for (const id of ["RH42", "RH43", "RH44", "RH45", "RH58", "RH59", "RH60", "RH61", "RH62", "RH63", "RH64"]) {
+    assert.equal(typeof rows.get(id).head.sig, "string", id);
+    assert.equal(judge(rows.get(id)).code, "revocation_head_signature_unverified", id);
+  }
   // each decision of the one order is a row: a failing step is never the one a later step would have given
   assert.equal(judge(rows.get("RH38")).code, "revocation_head_signer_not_a_root");
   assert.equal(judge(rows.get("RH41")).code, "revocation_head_signature_unverified");

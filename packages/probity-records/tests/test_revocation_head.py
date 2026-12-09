@@ -15,6 +15,7 @@ import calendar
 import hashlib
 import itertools
 import json
+import subprocess
 import threading
 import time
 from pathlib import Path
@@ -676,3 +677,111 @@ def test_the_byte_cap_and_the_window_refusals_are_rows_both_readers_judge() -> N
                        "'60'": "window_s_not_an_exact_integer"}
     # a window refusal reads no head, so it carries no digest
     assert all("headDigest" not in r for r in rows.values() if "refused" in r["expected"])
+
+
+TWIN = ROOT.parents[1] / "node" / "probity-records-verify" / "src"
+# The twin reads the vector file as it reads any received document: through parsePy, which keeps a number's spelling.
+_TWIN_JUDGE = """
+Promise.all([import(process.argv[1]), import(process.argv[2])]).then(([rev, verify]) => {
+  const fs = require("node:fs");
+  const ids = JSON.parse(process.argv[4]);
+  const got = {};
+  for (const row of verify.parsePy(fs.readFileSync(process.argv[3], "utf8"))) {
+    if (!ids.includes(row.id)) continue;
+    let state = rev.newRevocationState(row.roots, row.listId);
+    for (const signed of row.lists) state = rev.applyRevocationList(state, signed);
+    const presented = "headBytes" in row ? new Uint8Array(Buffer.from(row.headBytes, "base64")) : row.head;
+    try {
+      const c = rev.revocationCurrencyAt(state, presented, BigInt(row.nowNs), row.windowS ?? undefined);
+      got[row.id] = { code: c.code, currency: c.outcome };
+    } catch (e) {
+      got[row.id] = { raised: e.constructor.name };
+    }
+  }
+  fs.writeFileSync(process.argv[5], JSON.stringify(got));
+});
+"""
+
+
+def _twin_verdicts(ids: list[str], tmp_path: Path) -> dict[str, dict]:
+    """The TypeScript twin's currency and code on the named rows of revocation_head.json."""
+    out = tmp_path / "twin.json"
+    done = subprocess.run(["node", "-e", _TWIN_JUDGE, str(TWIN / "revocation.ts"), str(TWIN / "verify.ts"),
+                           str(SHARED / "revocation_head.json"), json.dumps(ids), str(out)],
+                          capture_output=True, text=True, check=False)  # fmt: skip
+    assert done.returncode == 0, f"the TypeScript twin did not run: {done.stderr[-800:]}"
+    return json.loads(out.read_text(encoding="utf-8"))
+
+
+def _rows_by_id() -> dict[str, dict]:
+    return {r["id"]: r for r in json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))}
+
+
+def _python_verdict(row: dict) -> dict:
+    state = rv.RevocationState.from_lists(row["lists"], row["roots"], list_id=row["listId"])
+    presented = base64.b64decode(row["headBytes"]) if "headBytes" in row else row["head"]
+    kw = {"window_s": row["windowS"]} if "windowS" in row else {}
+    got = state.currency_at(presented, int(row["nowNs"]), **kw)
+    return {"code": got.code, "currency": got.outcome}
+
+
+def test_a_head_one_ns_before_its_expiry_is_current_in_both_readers(tmp_path: Path) -> None:
+    # this reader first: under a reader window of 60 s the head ends at issuedAt + 60 s whatever it was signed for
+    state = state_of(chain(2))
+    signed = head(state)
+    boundary = ns(T0) + 60 * S - SKEW_NS
+    assert judged(state, signed, boundary, window_s=60) == ("expired", "revocation_head_expired")
+    assert judged(state, signed, boundary - 1, window_s=60) == CURRENT
+    # the shared pair: the boundary row and the row one nanosecond before it, the same head under the same window
+    rows = _rows_by_id()
+    at, before = rows["RH22"], rows["RH57"]
+    assert at["head"] == before["head"] and at["windowS"] == before["windowS"] == 60
+    assert int(at["nowNs"]) == int(before["nowNs"]) + 1
+    end = ns(at["head"]["body"]["issuedAt"]) + 60 * S
+    assert int(at["nowNs"]) == end - SKEW_NS
+    assert ns(at["head"]["body"]["nextUpdate"]) > end  # the signed arm ends later, so the reader's arm decides
+    assert at["expected"] == {"code": "revocation_head_expired", "currency": "expired"}
+    assert before["expected"] == {"code": None, "currency": "current"}
+    twin = _twin_verdicts(["RH22", "RH57"], tmp_path)
+    for vid in ("RH22", "RH57"):
+        assert _python_verdict(rows[vid]) == rows[vid]["expected"], vid
+        assert twin[vid] == rows[vid]["expected"], vid
+
+
+# The string spellings of a signature that the format refuses as an unverified signature, beyond RH42 to RH45: the
+# base64url alphabet, non-zero padding bits, a newline after it, a space before it, the empty string, and a newline
+# or a space inside it.
+SIG_FORMS = {
+    "RH58": lambda sig: base64.urlsafe_b64encode(base64.b64decode(sig)).decode(),
+    "RH59": loosen,
+    "RH60": lambda sig: sig + "\n",
+    "RH61": lambda sig: " " + sig,
+    "RH62": lambda sig: "",
+    "RH63": lambda sig: sig[:76] + "\n" + sig[76:],
+    "RH64": lambda sig: sig[:44] + " " + sig[44:],
+}
+
+
+def test_five_sig_forms_each_give_their_d3_code_in_both_readers(tmp_path: Path) -> None:
+    # this reader first: each form is the signature's failure under a root, and the signer's under a key that is none
+    state = state_of(chain(1))
+    now = ns(T0) + S
+    # a signature with a "+" or "/" in it, so its base64url spelling differs (the key is new on every run)
+    good = next(h for h in (head(state, window=w) for w in range(300, 100, -1)) if set(h["sig"]) & {"+", "/"})
+    outsider = head(state, signer=OUTSIDER)
+    for vid, form in SIG_FORMS.items():
+        spelled = form(good["sig"])
+        assert isinstance(spelled, str) and spelled != good["sig"], vid
+        assert judged(state, {"body": good["body"], "sig": spelled}, now) == UNVERIFIED_SIG, vid
+        assert judged(state, {"body": outsider["body"], "sig": form(outsider["sig"])}, now) == UNVERIFIED_SIGNER, vid
+    # the shared rows: each spells the signature of the current head RH01 one of these ways, and both readers refuse it
+    rows = _rows_by_id()
+    current = rows["RH01"]["head"]
+    for vid, form in SIG_FORMS.items():
+        assert rows[vid]["head"] == {"body": current["body"], "sig": form(current["sig"])}, vid
+        assert rows[vid]["expected"] == {"code": "revocation_head_signature_unverified", "currency": "unverified"}, vid
+        assert "headDigest" not in rows[vid], vid
+    twin = _twin_verdicts(sorted(SIG_FORMS), tmp_path)
+    for vid in SIG_FORMS:
+        assert _python_verdict(rows[vid]) == rows[vid]["expected"], vid
+        assert twin[vid] == rows[vid]["expected"], vid

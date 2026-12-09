@@ -2921,27 +2921,7 @@ def revocation_head_rows() -> list[dict]:
         ("RH50", "head bytes of 4097 bytes are not the format", [one, two],
          compact + b" " * (MAX_HEAD_BYTES + 1 - len(compact)), now, None, "unverified", "revocation_head_shape"),
     ]
-    rows = []
-    for vid, description, lists, presented, at_ns, window, outcome, code in cases:
-        state = fold(lists)
-        got = state.currency_at(presented, at_ns, **({"window_s": window} if window is not None else {}))
-        assert (got.outcome, got.code) == (outcome, code), vid
-        row: dict = {"description": description, "expected": {"code": code, "currency": outcome}, "id": vid,
-                     "listId": RL_LIST_ID, "lists": lists, "nowNs": str(at_ns), "roots": [RL_ROOT.key_id]}
-        if isinstance(presented, bytes):
-            row["headBytes"] = base64.b64encode(presented).decode()
-        else:
-            row["head"] = presented
-        if window is not None:
-            row["windowS"] = window
-        try:  # the digest a record names, where the head reads and verifies: both readers must recompute it
-            verify_revocation_head(presented, state.roots)
-        except RevocationError:
-            pass
-        else:
-            row["headDigest"] = head_digest(
-                parse_revocation_head(presented) if isinstance(presented, bytes) else presented)
-        rows.append(row)
+    rows = [_head_row(fold, *case) for case in cases]
     # A reader's own window is an exact integer of 1 to 300 seconds, refused before any head is read.
     refused = [("RH51", "a window of 0 seconds", 0, "window_s_out_of_range", ValueError),
                ("RH52", "a window of 301 seconds", 301, "window_s_out_of_range", ValueError),
@@ -2960,7 +2940,59 @@ def revocation_head_rows() -> list[dict]:
         rows.append({"description": f"{what} is refused, never a verdict", "expected": {"refused": label}, "head": good,
                      "id": vid, "listId": RL_LIST_ID, "lists": [one, two], "nowNs": str(now),
                      "roots": [RL_ROOT.key_id], "windowS": window})
+    # Every string spelling of the signature that is not its canonical padded base64 of 64 bytes: the signature check
+    # refuses each (a sig that is not a string is the shape, RH46 to RH48). Each spells the same 64 bytes another way.
+    sig = good["sig"]
+    url = base64.urlsafe_b64encode(base64.b64decode(sig)).decode()
+    stem = sig.rstrip("=")
+    digits = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+    loose = stem[:-1] + digits[digits.index(stem[-1]) | 1] + sig[len(stem):]
+    assert url != sig and loose != sig and base64.b64decode(loose) == base64.b64decode(sig)
+    bad_sig = "revocation_head_signature_unverified"
+    later: list[tuple[str, str, list, Any, int, int | None, str, str | None]] = [
+        # The reader's arm of the expiry rule one nanosecond before its boundary; RH22 is the boundary itself.
+        ("RH57", "one nanosecond before a reader's shorter window ends the head is current", [one, two], good,
+         rl_ns(T1) + 60 * NS - skew - 1, 60, "current", None),
+        ("RH58", "a signature in the base64url alphabet is unverified", [one, two], {**good, "sig": url}, now, None,
+         "unverified", bad_sig),
+        ("RH59", "a signature whose unused padding bits are not zero is unverified", [one, two],
+         {**good, "sig": loose}, now, None, "unverified", bad_sig),
+        ("RH60", "a signature followed by a newline is unverified", [one, two], {**good, "sig": sig + "\n"}, now,
+         None, "unverified", bad_sig),
+        ("RH61", "a signature after a space is unverified", [one, two], {**good, "sig": " " + sig}, now, None,
+         "unverified", bad_sig),
+        ("RH62", "an empty signature is unverified", [one, two], {**good, "sig": ""}, now, None, "unverified",
+         bad_sig),
+        ("RH63", "a signature wrapped by a newline inside it is unverified", [one, two],
+         {**good, "sig": sig[:76] + "\n" + sig[76:]}, now, None, "unverified", bad_sig),
+        ("RH64", "a signature with a space inside it is unverified", [one, two],
+         {**good, "sig": sig[:44] + " " + sig[44:]}, now, None, "unverified", bad_sig),
+    ]
+    rows += [_head_row(fold, *case) for case in later]
     return rows
+
+
+def _head_row(fold: Any, vid: str, description: str, lists: list, presented: Any, at_ns: int, window: int | None,
+              outcome: str, code: str | None) -> dict:
+    """One row of revocation_head.json, asserted against this reader before it is written."""
+    state = fold(lists)
+    got = state.currency_at(presented, at_ns, **({"window_s": window} if window is not None else {}))
+    assert (got.outcome, got.code) == (outcome, code), vid
+    row: dict = {"description": description, "expected": {"code": code, "currency": outcome}, "id": vid,
+                 "listId": RL_LIST_ID, "lists": lists, "nowNs": str(at_ns), "roots": [RL_ROOT.key_id]}
+    if isinstance(presented, bytes):
+        row["headBytes"] = base64.b64encode(presented).decode()
+    else:
+        row["head"] = presented
+    if window is not None:
+        row["windowS"] = window
+    try:  # the digest a record names, where the head reads and verifies: both readers must recompute it
+        verify_revocation_head(presented, state.roots)
+    except RevocationError:
+        pass
+    else:
+        row["headDigest"] = head_digest(parse_revocation_head(presented) if isinstance(presented, bytes) else presented)
+    return row
 
 
 def revocation_query_rows() -> list[dict]:
