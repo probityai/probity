@@ -666,6 +666,16 @@ def test_every_step_of_the_one_order_decides_before_every_later_step() -> None:
 
 
 def test_the_byte_cap_and_the_window_refusals_are_rows_both_readers_judge() -> None:
+    # this reader first: the cap and the window refusals, before any vector file is read
+    state = state_of(chain(1))
+    compact = canonical(head(state))
+    now = ns(T0) + S
+    assert judged(state, compact + b" " * (rv.MAX_HEAD_BYTES - len(compact)), now) == CURRENT
+    assert judged(state, compact + b" " * (rv.MAX_HEAD_BYTES + 1 - len(compact)), now) == UNVERIFIED_SHAPE
+    for window, error in ((0, ValueError), (301, ValueError), (-1, ValueError), (1.5, TypeError), (True, TypeError),
+                          ("60", TypeError)):
+        with pytest.raises(error):
+            state.currency_at(compact, now, window_s=window)
     rows = {r["id"]: r for r in json.loads((SHARED / "revocation_head.json").read_text(encoding="utf-8"))}
     at_cap, over = base64.b64decode(rows["RH49"]["headBytes"]), base64.b64decode(rows["RH50"]["headBytes"])
     assert (len(at_cap), len(over)) == (rv.MAX_HEAD_BYTES, rv.MAX_HEAD_BYTES + 1) == (4096, 4097)
