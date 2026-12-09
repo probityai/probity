@@ -3,11 +3,11 @@
 // refused list, or the state summary, with the lists applied one at a time in the given order.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { generateKeyPairSync, sign } from "node:crypto";
 import * as rev from "../src/revocation.ts";
 import { applyRevocationList, newRevocationState, revocationSummary, revoked, REFUSAL_CODES, REVOCATION_LIST } from "../src/revocation.ts";
-import { canonicalBytes, jwkThumbprint, sha256Hex } from "../src/verify.ts";
+import { canonicalBytes, isFloat, jwkThumbprint, sha256Hex } from "../src/verify.ts";
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
 const vectors = JSON.parse(readFileSync(new URL("revocation.json", dir), "utf8"));
@@ -27,6 +27,50 @@ for (const v of vectors) {
     assert.deepEqual(got ?? { state: revocationSummary(state) }, v.expected);
   });
 }
+
+// Every file a test reads to hold the twin to the Python reader's verdict on a revocation list or head: the shared
+// vectors and the fixtures whose trust documents carry revocation lists.
+const STRICT_FILES = ["revocation.json", "revocation_head.json", "revocation_query.json", "count-bindings.json",
+  "checkpoint-signer.json", "many-approvers-r7-revoked.json"];
+// identifiers.test.ts reads revocation.json only to compare the twin with itself on copies it re-signs, which carry
+// no spelling either way; it never compares a verdict with a row's expected one.
+const SELF_COMPARED = new Set(["identifiers.test.ts"]);
+
+/** The files of STRICT_FILES that `source` reads through JSON.parse, directly or through a loader built on it. */
+function foldingReads(source: string): string[] {
+  const loaders = [...source.matchAll(/const (\w+) = \([^)]*\)(?:: [^=]+)? => JSON\.parse\(/g)].map((m) => m[1]);
+  return STRICT_FILES.filter((name) => {
+    const quoted = name.replace(/[.]/g, "\\.");
+    if (new RegExp(`JSON\\.parse\\(readFileSync\\(new URL\\("[^"]*${quoted}"`).test(source)) return true;
+    return loaders.some((loader) => new RegExp(`\\b${loader}\\("${quoted}"\\)`).test(source));
+  });
+}
+
+test("every_vector_row_is_read_through_the_strict_loader", () => {
+  // RL55's first list spells seq 1.0 and RL56's second list 2.0: the loader keeps the spelling, so the twin sees it
+  const rl55 = vectors.find((v: { id: string }) => v.id === "RL55");
+  const rl56 = vectors.find((v: { id: string }) => v.id === "RL56");
+  assert.ok(isFloat(rl55.lists[0].body, "seq", rl55.lists[0].body.seq), "RL55 keeps seq 1.0");
+  assert.ok(isFloat(rl56.lists[1].body, "seq", rl56.lists[1].body.seq), "RL56 keeps seq 2.0");
+  // a copy that lost the spelling (as JSON.parse reads the file) is admitted: the loader alone keeps the refusal
+  const folded = JSON.parse(JSON.stringify(rl55));
+  assert.equal(applyRevocationList(newRevocationState(folded.roots, folded.listId), folded.lists[0]).seq, 1);
+  // the census finds a folding read, direct or through a loader (each name is spliced in, so this file reads none)
+  const [list, head, fixture] = ["revocation.json", "revocation_head.json", "fixtures/count-bindings.json"];
+  assert.deepEqual(foldingReads(`const vectors = JSON.parse(readFileSync(new URL("${list}", dir), "utf8"));`), [list]);
+  assert.deepEqual(foldingReads(`const load = (name: string) => JSON.parse(readFileSync(new URL(name, dir), "utf8"));
+    for (const v of load("${head}")) {}`), [head]);
+  assert.deepEqual(foldingReads(`const rows = parsePy(readFileSync(new URL("${fixture}", u), "utf8"));`), []);
+  // no test that compares the twin with a Python verdict reads these files through JSON.parse
+  const testDir = new URL("./", import.meta.url);
+  const found: string[] = [];
+  for (const file of readdirSync(testDir).filter((f) => f.endsWith(".ts")).sort()) {
+    const reads = foldingReads(readFileSync(new URL(file, testDir), "utf8"));
+    if (reads.length > 0 && !SELF_COMPARED.has(file)) found.push(`${file}: ${reads.join(", ")}`);
+  }
+  assert.deepEqual(found, []);
+  assert.deepEqual(foldingReads(readFileSync(new URL("identifiers.test.ts", testDir), "utf8")), ["revocation.json"]);
+});
 
 test("the vectors cover every refusal code and both kinds of verdict", () => {
   const refused = new Set(vectors.filter((v: { expected: { refused?: string } }) => v.expected.refused).map((v: { expected: { refused: string } }) => v.expected.refused));
