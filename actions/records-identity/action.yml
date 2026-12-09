@@ -1,0 +1,32 @@
+name: Check the identity vectors
+description: Recompute every four-principal and ID-JAG identity vector with the probity-records source this action ships with, and fail when a recomputed outcome differs from the vectors file
+inputs:
+  vectors:
+    description: Path to the identity vectors JSON file to check, absolute or relative to the workspace
+    required: true
+outputs:
+  python:
+    description: Path to the interpreter of the environment the check ran in, with probity-records installed
+    value: ${{ steps.install.outputs.python }}
+runs:
+  using: composite
+  steps:
+    - name: Install the records package this action ships with
+      id: install
+      shell: bash
+      env:
+        PROBITY_SOURCE: ${{ github.action_path }}/../../packages/probity-records
+        PROBITY_VENV: ${{ runner.temp }}/records-identity-venv
+      run: |
+        set -euo pipefail
+        python -m venv "$PROBITY_VENV"
+        "$PROBITY_VENV/bin/python" -m pip install --quiet "$PROBITY_SOURCE"
+        printf 'python=%s/bin/python\n' "$PROBITY_VENV" >> "$GITHUB_OUTPUT"
+    - name: Recompute the identity vectors
+      shell: bash
+      env:
+        PROBITY_PYTHON: ${{ steps.install.outputs.python }}
+        PROBITY_VECTORS: ${{ inputs.vectors }}
+      run: |
+        set -euo pipefail
+        "$PROBITY_PYTHON" -m probity_records identity-vectors --check "$PROBITY_VECTORS"

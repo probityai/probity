@@ -1,0 +1,61 @@
+{
+  "text": "subpath",
+  "spec": "The path a grant's subpath constraint is asked about. It is a slash followed by any characters except the C0 and C1 controls with DEL (U+0000 to U+001F, U+007F to U+009F) and the characters a platform's trim or split reads as white space: the space, every other Unicode White_Space character (U+00A0, U+1680, U+2000 to U+200A, U+2028, U+2029, U+202F, U+205F, U+3000) and U+FEFF, which ECMAScript's trim removes. The refused set is written out as code points and never read from a platform's white-space or category table, since Python's isspace, ECMAScript's \\s and each Unicode release draw it differently. A path holding one is refused, so a tool that trims, splits or prints the path never reads another path than the one the constraint judged. A path the grammar accepts is then normalised (POSIX normpath, the same in both readers) and is inside the root when it is the root or under it. A refused path does not satisfy the constraint, and a child subpath constraint whose root the parent refuses does not narrow it.",
+  "readers": {
+    "python": [
+      "constraints._check_subpath"
+    ],
+    "typescript": [
+      "verify.ts subpathOk"
+    ]
+  },
+  "productions": {
+    "value": {
+      "pattern": "/[^\\x00-\\x20\\x7f-\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*"
+    }
+  },
+  "cases": {
+    "accept": [
+      ["/srv/data", "/srv/data"],
+      ["/srv/data", "/srv/data/"],
+      ["/srv/data", "/srv/data/a.md"],
+      ["/srv/data", "/srv/data/q3/../a.md"],
+      ["/srv/data", "/srv/data/café.md"],
+      ["/srv/data", "/srv/data/​.md"],
+      ["/srv/data", "/srv/data/😀.md"],
+      ["/", "/"],
+      ["/", "/etc/passwd"],
+      ["/srv/data/", "/srv/data/a"]
+    ],
+    "refuse": [
+      ["/srv/data", "srv/data/a.md"],
+      ["/srv/data", ""],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md\t"],
+      ["/srv/data", " /srv/data/a.md"],
+      ["/srv/data", "/srv/data/a b.md"],
+      ["/srv/data", "/srv/data/a.md\n/etc/passwd"],
+      ["/srv/data", "/srv/data/a.md\r"],
+      ["/srv/data", "/srv/data/a.md\u0000"],
+      ["/srv/data", "/srv/data/a.md\u000b"],
+      ["/srv/data", "/srv/data/a.md\u000c"],
+      ["/srv/data", "/srv/data/a.md\u001f"],
+      ["/srv/data", "/srv/data/a.md\u007f"],
+      ["/srv/data", "/srv/data/a.md\u0085"],
+      ["/srv/data", "/srv/data/a.md\u009f"],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md "],
+      ["/srv/data", "/srv/data/a.md　"],
+      ["/srv/data", "/srv/data/a.md﻿"],
+      ["/srv/data", "/srv/data/../etc/passwd"],
+      ["/srv/data", "/srv/database"],
+      ["/srv/data", "/srv"]
+    ]
+  }
+}

@@ -1,0 +1,29 @@
+{
+  "assessments": {
+    "agent-credential-in-force": {
+      "claim_type": "agent_credential/v1",
+      "issuer_key_set": {
+        "iss": "https://issuer.example",
+        "keys": [
+          {
+            "crv": "Ed25519",
+            "kty": "OKP",
+            "x": "Aa3O1-dVYlPZHFE0THR6LNYcLJkAsxYpETqlCdZvxCM"
+          }
+        ]
+      },
+      "presentation": "presentation",
+      "status_list": "status_list",
+      "vct": "https://credentials.example/agent/v1",
+      "verifier_request": {
+        "at": 1900000000,
+        "aud": "https://verifier.example",
+        "nonce": "request-nonce-0001",
+        "used_nonces": [
+          "request-nonce-0000"
+        ]
+      }
+    }
+  },
+  "schema_version": "probity-policy/v1"
+}

@@ -9,8 +9,58 @@
   `undetermined`. `Verdict.signer_stake` carries it. A declared `business_context.signer_stake` the derivation does not
   give, and a stake above `verify(..., max_signer_stake=...)`, are rejected with four `passport_signer_stake_*` codes.
   With no bound and no declared value every verdict is unchanged. See `docs/ai-passport-signer-stake.md`.
+- **A revocation reader follows one pinned chain and judges a signed head of it.** This breaks 0.x callers on purpose:
+  a reader that was never told which chain it follows fails at start instead of following whichever chain it meets
+  first.
+  - `RevocationState` is keyword-only and takes `list_id` with no default (`TypeError` when absent or not a str,
+    `ValueError` outside the listId form); `from_lists(lists, roots, *, list_id)`. A list of any other chain, the first
+    one included, is `revocation_list_other_chain`, compared byte for byte. The audit's trust document carries the pin
+    as `revocations.listId`, and a document without one is refused, by the TypeScript `verifyJournal` too.
+  - `predicate/v2/revocation-head`: `sign_revocation_head`, `parse_revocation_head`, `verify_revocation_head`,
+    `head_digest`, `RevocationState.currency(head, HighWater)` and `currency_at(head, now_ns)` returning a
+    `HeadCurrency` of current, behind, stale, fork, expired, other_chain or unverified, in one order of checks
+    (`docs/revocation-head.md`). Nine `revocation_head_*` codes under `revocation.head`, and `unknown_revocation_kind`
+    under `revocation.query`. The TypeScript twin verifies heads (`revocationCurrencyAt`) and signs none.
+  - A `seq` whose received bytes spell a float (`2.0`, `2e0`) is shape in a head and in a list, in both readers, and a
+    head signed for less than the reader window expires at its own `nextUpdate`.
+  - Shared vectors: `listId` on every `revocation.json` row, RL53 to RL56, `revocation_head.json` (RH01 to RH64, each row
+    with the head digest the Python reader computes) and `revocation_query.json` (RQ01 to RQ07).
+- **Two refusal meanings read more exactly.** `credential_header_repeated` now says the gateway holds the repeated
+  header back as a credential, proof or stamp, which is what the guard checks (it also covers `Cookie`, `X-Api-Key`
+  and the client's stamp fields, from which the gateway reads no credential). `peer_forwarded_wrong_credentials`
+  now says it also covers a credential line outside printable ASCII and HTAB, which no signer signs, so a header
+  presented with one was signed over other lines. Only the `meaning` text changes; no code, check or URI changes.
 
-## 0.17.0 (2026-12-06)
+## 0.18.0 (2026-12-08)
+
+This is a minor release: a caller that declared one of the codes below unregistered now finds it registered, and a
+subpath constraint refuses paths it admitted before.
+
+- **Seventeen refusal codes of the gateway's token authority, admission stages and approver sign-in are registered.**
+  Under `identity.principals`: `principal_issuer_not_delegation` (a one-token request presents a token from an issuer
+  the tenant does not pin as a delegation issuer), `token_authorization_details_invalid` (the token's
+  `authorization_details` is not exactly one `probity_tools` entry over a valid tool map, or a delegated token carries
+  none), and the five refusals of a delegated token's own claims, `token_dlg_invalid`, `token_chain_mismatch`,
+  `token_claims_invalid`, `token_cnf_invalid` and `token_act_invalid`. Under a new check, `gateway.admission`, the
+  refusals of the gateway's admission stages: `token_tools_refused`, `token_tools_not_read` and
+  `token_tools_unevaluable` (the tool bound a token carries), `binding_not_proven` and `arguments_not_bound` (the
+  possession binding), `standing_grant_refused` and `approval_unavailable`. Under a new check, `approval.approver`,
+  `approver_not_authenticated`; under `approval.oidc`, `oidc_code_rejected` and `token_outside_validity`. A gateway
+  already answered each of them; each is now registered, and the tests pin every meaning word for word. No code that
+  0.17.0 registered changes.
+- **A subpath constraint refuses a path holding a control character or white space, in both languages.**
+  `constraints._check_subpath` and the TypeScript twin's `subpathOk` refused only a NUL byte, so a path with a
+  trailing space, a tab, a line break or a no-break space was judged by its normal form and admitted under the root,
+  though a tool that trims, splits or prints the path may read another path. A path is now a slash followed by no C0
+  or C1 control, DEL, or character a platform's trim or split reads as white space (Unicode White_Space and U+FEFF),
+  stated by the new `grammar/subpath.json` as code points (`constraints.SUBPATH`, TypeScript `SUBPATH`), never by
+  `str.isspace` or `\s`, which each draw the set differently. Such a path no longer satisfies the constraint, and a
+  child subpath constraint whose root holds one no longer narrows its parent; no path refused before is now admitted.
+  `tests/test_constraint_subpath.py` checks every code point after the slash, inside a segment and at the end, a
+  property over generated paths, and both readers on more than 50,000 generated values and every narrowing pair. The
+  TypeScript verifier `@probityai/records-verify` 0.3.0 carries the same rule.
+- **The possession change below ships in this release.** It was listed under 0.17.0, but the 0.17.0 release was built
+  before it landed, so 0.18.0 is the first release that carries it.
 
 - **Possession proofs name their binding profile; RFC 9421 signatures and a replica-bound server nonce join DPoP.**
   This is a minor release: readers older than it refuse the new possession records (`possession_record_malformed`),
@@ -54,6 +104,8 @@
     record. The shared vectors gain VN1 to VN15, VH1 to VH22, VP1 to VP7 and GV31 to GV52 (GV43 removed: its case
     is GV46). Every grants.json row gains `possessionLabels`, the printed label of each authorize line's record by
     line number (null for a record no reader admits), derived and compared by both readers.
+
+## 0.17.0 (2026-12-06)
 
 - **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
   under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
