@@ -857,7 +857,7 @@
   {
    "code": "credential_header_repeated",
    "check": "gateway.request",
-   "meaning": "a header the gateway reads a credential, proof or stamp from appears more than once in the request",
+   "meaning": "a header the gateway holds back as a credential, proof or stamp appears more than once in the request",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/credential_header_repeated"
   },
   {
@@ -3185,7 +3185,7 @@
   {
    "code": "peer_forwarded_wrong_credentials",
    "check": "peer.forwarded",
-   "meaning": "the forwarded certificate header was signed for other credential header lines than the request carries",
+   "meaning": "the forwarded certificate header was signed for other credential header lines than the request carries, including a line outside printable ASCII and HTAB, which no signer signs",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/peer_forwarded_wrong_credentials"
   },
   {
