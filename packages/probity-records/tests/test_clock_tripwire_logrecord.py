@@ -596,10 +596,11 @@ def make_record_patched_after_install():
         logging.Logger.makeRecord = real
 
 @case
-def log_patched_after_install():
+def log_replaced_after_install():
+    # a replacement that makes its own record (a wrapper that hands the call to the real _log keeps the standard chain)
     real = logging.Logger._log
-    def patched(self, *args, **kwargs):
-        return real(self, *args, **kwargs)
+    def patched(self, level, msg, args, **kwargs):
+        self.handle(self.makeRecord(self.name, level, "p", 1, msg, args, None))
     logging.Logger._log = patched
     try:
         _stdlib_stamp()
@@ -630,7 +631,7 @@ def standard_after_the_changes_are_undone():
 def test_a_reloaded_patched_or_replaced_logging_module_is_never_exempt(tmp_path: Path) -> None:
     results = _scenario(tmp_path, _DEPENDENCY)
     assert _passed(results["standard_before_any_change"]), results
-    for name in ("init_patched_after_install", "make_record_patched_after_install", "log_patched_after_install",
+    for name in ("init_patched_after_install", "make_record_patched_after_install", "log_replaced_after_install",
                  "sys_modules_logging_replaced"):
         assert _tripped(results[name]), (name, results[name])
     assert _passed(results["standard_after_the_changes_are_undone"]), results
@@ -871,8 +872,15 @@ def _clock(name: str) -> Iterator[None]:
 
 def _wrap_user(depth: int, fn: Callable[[], None]) -> Callable[[], None]:
     for _ in range(depth):
-        fn = (lambda inner: lambda: inner())(fn)
+        fn = _one_more_frame(fn)
     return fn
+
+
+def _one_more_frame(inner: Callable[[], None]) -> Callable[[], None]:
+    def user_wrapper() -> None:
+        inner()
+
+    return user_wrapper
 
 
 @settings(max_examples=300, deadline=None, suppress_health_check=[HealthCheck.too_slow,

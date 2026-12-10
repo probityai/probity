@@ -187,20 +187,19 @@ def test_a_stdlib_read_is_attributed_to_the_code_that_called_the_stdlib(
 ) -> None:
     proc = _run(
         """
-        import logging
+        import queue
         def run():
-            logging.getLogger("x").warning("hi")
+            q = queue.Queue()
+            q.put(1)
+            return q.get(timeout=1)
     """,
         tmp_path,
     )
     assert proc.returncode == 0, proc.stderr
-    # logging stamps a record with time.time_ns on Python 3.13 and with time.time on 3.12.
-    reads = _reads(proc.stdout)
-    assert ("time.time_ns", "logging", "pipeline_under_test") in reads or (
-        "time.time",
-        "logging",
-        "pipeline_under_test",
-    ) in reads
+    # Queue.get with a timeout reads time.monotonic, bound in queue before the tripwire installs, so the monitor
+    # records it: the reader is queue, the origin the code that called it. (The logging record stamp, the example
+    # here until 0.16.3, is now recognised by its frame chain: tests/test_clock_tripwire_logrecord.py.)
+    assert ("time.monotonic", "queue", "pipeline_under_test") in _reads(proc.stdout), proc.stdout
 
 
 def test_an_exemption_by_reader_lets_only_that_read_through(tmp_path: Path) -> None:
