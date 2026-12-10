@@ -113,9 +113,30 @@ def loosen(text: str) -> str:
     return stem[:-1] + last + text[len(stem):]
 
 
+def head_with_marked_sig(state: Any, **body: Any) -> dict:
+    """A head whose signature holds a "+" or a "/", so its base64url spelling is a different text.
+
+    The key is new on every run, so a random signature lacks both marks about 6.5 percent of the time and its
+    base64url spelling would then be the signature itself. Ed25519 is deterministic, so each window gives another
+    signature; the search ends at the first one with a mark (a miss in all 200 has odds near 10^-237).
+    """
+    for window in range(300, 100, -1):
+        signed = head(state, window=window, **body)
+        if set(signed["sig"]) & {"+", "/"}:
+            return signed
+    raise AssertionError("no head in 200 windows has a signature with a '+' or '/'")
+
+
+def distinct(original: str, *spellings: str) -> tuple[str, ...]:
+    """The spellings, each proved to differ from the original, so a test of a bad spelling never judges the good text."""
+    for spelling in spellings:
+        assert spelling != original, "a variant equal to the good text tests nothing"
+    return spellings
+
+
 def test_every_other_spelling_of_a_head_member_type_digest_or_time_is_refused() -> None:
     state = state_of(chain(1))
-    good = head(state)
+    good = head_with_marked_sig(state)
     now = ns(T0) + S
     assert judged(state, good, now) == CURRENT
     hexdigest = state.head.split(":", 1)[1]
@@ -140,7 +161,8 @@ def test_every_other_spelling_of_a_head_member_type_digest_or_time_is_refused() 
     for spelling in (LIST_ID.upper(), "Probity-Revocations"):
         assert judged(state, head(state, list_id=spelling), now) == ("other_chain", "revocation_head_other_chain")
     sig = good["sig"]
-    for spelling in (base64.urlsafe_b64encode(base64.b64decode(sig)).decode().rstrip("="), loosen(sig)):
+    url_unpadded = base64.urlsafe_b64encode(base64.b64decode(sig)).decode().rstrip("=")
+    for spelling in distinct(sig, url_unpadded, loosen(sig)):
         assert judged(state, {"body": good["body"], "sig": spelling}, now) == UNVERIFIED_SIG
 
 
@@ -620,11 +642,12 @@ def test_a_head_signed_for_less_than_the_window_expires_at_its_next_update() -> 
 def test_a_malformed_sig_is_signature_unverified_and_a_sig_that_is_not_text_is_shape() -> None:
     state = state_of(chain(1))
     now = ns(T0) + S
-    good = head(state)
+    good = head_with_marked_sig(state)
     sig = good["sig"]
     unverified = [
-        "not base64!", "", "AAAA", _b64(bytes(63)), _b64(bytes(65)), sig.rstrip("="), loosen(sig),
-        base64.urlsafe_b64encode(base64.b64decode(sig)).decode(), sig + "\n", " " + sig,
+        "not base64!", "", "AAAA", _b64(bytes(63)), _b64(bytes(65)),
+        *distinct(sig, sig.rstrip("="), loosen(sig), base64.urlsafe_b64encode(base64.b64decode(sig)).decode(),
+                  sig + "\n", " " + sig),
     ]
     for bad in unverified:
         assert judged(state, {"body": good["body"], "sig": bad}, now) == UNVERIFIED_SIG, repr(bad)
@@ -782,8 +805,7 @@ def test_five_sig_forms_each_give_their_d3_code_in_both_readers(tmp_path: Path) 
     # this reader first: each form is the signature's failure under a root, and the signer's under a key that is none
     state = state_of(chain(1))
     now = ns(T0) + S
-    # a signature with a "+" or "/" in it, so its base64url spelling differs (the key is new on every run)
-    good = next(h for h in (head(state, window=w) for w in range(300, 100, -1)) if set(h["sig"]) & {"+", "/"})
+    good = head_with_marked_sig(state)
     outsider = head(state, signer=OUTSIDER)
     for vid, form in SIG_FORMS.items():
         spelled = form(good["sig"])
