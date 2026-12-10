@@ -29,7 +29,10 @@ seen here; the simulated tier adds a native check for those.
 
 As a pytest plugin (``pytest -p probity_records.clock_tripwire``), it installs when the plugin loads, before test
 modules are imported, fails each test that read the clock with the reads listed, and fails the session for reads
-made outside any test. ``PROBITY_CLOCK_EXEMPT`` names the exemption file.
+made outside any test. The exemption file is found from the project's own pytest configuration: the ini key
+``clock_exempt`` names it relative to the ini file, so every runner of the suite (CI, a developer, a batch job, a
+child pytest) loads the same file. ``PROBITY_CLOCK_EXEMPT``, when set, overrides the key. A configured file that does
+not exist is a usage error, never an empty set, and the report header names the file each run used.
 """
 
 from __future__ import annotations
@@ -363,24 +366,69 @@ def _report(reads: list[Read]) -> str:
 # pytest plugin ---------------------------------------------------------------------------------------------------
 
 _PLUGIN: Tripwire | None = None
+_SOURCE: Path | None = None
 _BETWEEN: list[Read] = []
 
+#: The ini key naming the exemption file, and the environment variable that overrides it.
+INI_KEY = "clock_exempt"
+ENV_KEY = "PROBITY_CLOCK_EXEMPT"
 
-def _plugin_install() -> Tripwire:
-    global _PLUGIN
+
+def exemption_path(config: Any) -> Path | None:
+    """The exemption file a pytest run uses: ``PROBITY_CLOCK_EXEMPT`` when set (relative to the working directory),
+    else the ini key ``clock_exempt`` resolved against the ini file's directory (the rootdir when there is no ini
+    file), else None. A path named either way that is not a file is a usage error, so a run never silently loads no
+    exemptions because a runner dropped or misspelled the file."""
+    named = os.environ.get(ENV_KEY)
+    if named:
+        path, how = Path(named), f"{ENV_KEY}={named}"
+    else:
+        value = str(config.getini(INI_KEY) or "").strip()
+        if not value:
+            return None
+        base = Path(config.inipath).parent if config.inipath is not None else Path(config.rootpath)
+        path, how = base / value, f"ini {INI_KEY} = {value!r} in {config.inipath or config.rootpath}"
+    resolved = path.resolve()
+    if not resolved.is_file():
+        raise _usage_error(f"clock tripwire: the exemption file {resolved} named by {how} does not exist")
+    return resolved
+
+
+def _usage_error(message: str) -> Exception:
+    try:
+        import pytest
+    except ImportError:  # pragma: no cover - the plugin hooks run only under pytest
+        return FileNotFoundError(message)
+    return pytest.UsageError(message)
+
+
+def _plugin_install(config: Any) -> Tripwire:
+    global _PLUGIN, _SOURCE
     if _PLUGIN is None:
-        path = os.environ.get("PROBITY_CLOCK_EXEMPT")
-        _PLUGIN = Tripwire(load_exemptions(path) if path else ())
-        _PLUGIN.install()
+        path = exemption_path(config)
+        wire = Tripwire(load_exemptions(path) if path is not None else ())
+        wire.install()
+        _PLUGIN, _SOURCE = wire, path
     return _PLUGIN
 
 
+def pytest_addoption(parser: Any) -> None:
+    parser.addini(INI_KEY, "path of the clock exemption file, relative to the ini file", type="string", default="")
+
+
 def pytest_load_initial_conftests(early_config: Any, parser: Any, args: list[str]) -> None:
-    _plugin_install()
+    _plugin_install(early_config)
 
 
 def pytest_configure(config: Any) -> None:
-    _plugin_install()
+    _plugin_install(config)
+
+
+def pytest_report_header(config: Any) -> str:
+    wire = _plugin_install(config)
+    if _SOURCE is None:
+        return "clock tripwire: no exemption file"
+    return f"clock tripwire: {len(wire.exemptions)} exemptions from {_SOURCE}"
 
 
 _HOOKWRAPPER: Callable[..., Any] = lambda f: f  # replaced below when pytest is importable
@@ -392,8 +440,8 @@ except ImportError:  # the module is usable without pytest; the hooks below are 
     pass
 
 
-def _phase() -> Any:
-    wire = _plugin_install()
+def _phase(config: Any) -> Any:
+    wire = _plugin_install(config)
     result = yield
     reads = wire.take()
     if reads:
@@ -403,19 +451,19 @@ def _phase() -> Any:
 
 @_HOOKWRAPPER
 def pytest_runtest_setup(item: Any) -> Any:
-    wire = _plugin_install()
+    wire = _plugin_install(item.config)
     _BETWEEN.extend(wire.take())  # reads between tests belong to the session, reported at its end
-    return (yield from _phase())
+    return (yield from _phase(item.config))
 
 
 @_HOOKWRAPPER
 def pytest_runtest_call(item: Any) -> Any:
-    return (yield from _phase())
+    return (yield from _phase(item.config))
 
 
 @_HOOKWRAPPER
 def pytest_runtest_teardown(item: Any, nextitem: Any) -> Any:
-    return (yield from _phase())
+    return (yield from _phase(item.config))
 
 
 def pytest_sessionfinish(session: Any, exitstatus: int) -> None:
