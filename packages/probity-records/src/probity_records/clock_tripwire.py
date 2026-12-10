@@ -17,6 +17,14 @@ all, and the monitor counts them from the calling instruction, judging a call wh
 (``f(*args)``) a read. So ``datetime.strptime``, ``calendar.day_abbr`` and ``date.strftime``, which format fixed
 dates through ``time.strftime``, pass, while ``time.strftime(fmt)`` is still refused.
 
+One read is not a read of the clock under test: the stamp ``logging`` puts on every record it makes. The standard
+library's own path (``Logger._log`` calls ``Logger.makeRecord``, which builds a ``LogRecord`` whose ``__init__`` calls
+``time.time_ns``, or ``time.time`` on Python 3.12) is recognised by the identity of those three code objects and of
+the ``logging`` module's globals, captured when the tripwire installs, never by a module name or a file path. Any
+other frame between the log call and the stamp (a record factory, a ``Logger`` or ``LogRecord`` subclass, a
+``LogRecord`` built by user code), a reloaded or patched ``logging``, or any other clock function read from that
+frame is judged as every other read is.
+
 ``SystemClock`` is not exempt: under the tripwire a component runs on a ``FixedClock`` or a simulated clock, and a
 real read anywhere is a finding. Each read is attributed twice: the *reader* is the module whose code called the
 clock function, and the *origin* is the first frame outside the standard library and the clock modules, which is
@@ -42,6 +50,7 @@ import datetime as _datetime_module
 import dis
 import fnmatch
 import functools
+import importlib
 import inspect
 import os
 import sys
@@ -200,6 +209,38 @@ def _monitored_call_gives_time(label: str, code: CodeType, offset: int, arg0: ob
     return True
 
 
+#: The clock functions the standard library's ``LogRecord.__init__`` reads for its stamp: ``time.time`` on Python
+#: 3.12, ``time.time_ns`` from 3.13. Any other function read from that frame is judged as every other read is.
+_STAMP_FUNCTIONS = frozenset({"time.time", "time.time_ns"})
+
+
+@dataclass(frozen=True, eq=False)
+class _StampChain:
+    """The objects that make a read the ``logging`` record stamp: compared by identity only, captured at install."""
+
+    record_init: CodeType
+    make_record: CodeType
+    log: CodeType
+    module_globals: dict[str, Any]
+
+    @classmethod
+    def capture(cls) -> _StampChain:
+        logging = importlib.import_module("logging")  # the module object sys.modules holds now, imported if absent
+        return cls(logging.LogRecord.__init__.__code__, logging.Logger.makeRecord.__code__,
+                   logging.Logger._log.__code__, vars(logging))
+
+    def holds(self, function: str, frame: FrameType) -> bool:
+        """True when ``frame`` is the stamp of a record ``Logger._log`` made through ``Logger.makeRecord``."""
+        if function not in _STAMP_FUNCTIONS:
+            return False
+        make = frame.f_back
+        log = make.f_back if make is not None else None
+        if make is None or log is None:
+            return False
+        chain = ((frame, self.record_init), (make, self.make_record), (log, self.log))
+        return all(f.f_code is code and f.f_globals is self.module_globals for f, code in chain)
+
+
 _MARK = "__probity_clock_tripwire__"
 _REAL_MODULES = {"datetime": _datetime_module, "time": time, "asyncio": asyncio, "threading": threading,
                  "uuid": uuid}
@@ -215,6 +256,7 @@ class Tripwire:
     _lock: threading.Lock = field(default_factory=threading.Lock)
     _active: bool = False
     _local: threading.local = field(default_factory=threading.local)
+    _stamp: _StampChain | None = None
 
     # attribution -------------------------------------------------------------------------------------------------
 
@@ -225,6 +267,8 @@ class Tripwire:
             reader_frame = reader_frame.f_back
         if reader_frame is None:
             return None
+        if self._stamp is not None and self._stamp.holds(function, reader_frame):
+            return None  # the logging record stamp, recognised by code and globals identity
         reader = str(reader_frame.f_globals.get("__name__", "?"))
         origin_frame: FrameType | None = reader_frame
         while origin_frame is not None and (_is_stdlib(origin_frame.f_code.co_filename)
@@ -313,6 +357,7 @@ class Tripwire:
             raise RuntimeError(f"sys.monitoring tool id {_TOOL_ID} is held by {sys.monitoring.get_tool(_TOOL_ID)}")
         sys.monitoring.use_tool_id(_TOOL_ID, "probity-clock-tripwire")
         try:
+            self._stamp = _StampChain.capture()  # before any clock is wrapped: importing logging stamps its start
             sys.monitoring.register_callback(_TOOL_ID, sys.monitoring.events.CALL, self._on_call)
             sys.monitoring.set_events(_TOOL_ID, sys.monitoring.events.CALL)
             for module_name, names in FORBIDDEN.items():
@@ -330,6 +375,7 @@ class Tripwire:
         for (module, attr), real in self._saved.items():
             setattr(module, attr, real)
         self._saved.clear()
+        self._stamp = None
         sys.monitoring.set_events(_TOOL_ID, sys.monitoring.events.NO_EVENTS)
         sys.monitoring.register_callback(_TOOL_ID, sys.monitoring.events.CALL, None)
         sys.monitoring.free_tool_id(_TOOL_ID)
