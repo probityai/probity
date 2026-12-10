@@ -159,9 +159,9 @@ def _forbidden_name(target: Any) -> str | None:
             if name in methods and issubclass(owner, real):
                 return f"{module}.{cls}.{name}"
         return None
-    module = getattr(target, "__module__", None)
-    if module in FORBIDDEN and name in FORBIDDEN[module]:
-        return f"{module}.{name}"
+    defined_in = getattr(target, "__module__", None)
+    if isinstance(defined_in, str) and name in FORBIDDEN.get(defined_in, ()):
+        return f"{defined_in}.{name}"
     return None
 
 
