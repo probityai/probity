@@ -252,17 +252,40 @@ _USER_SHAPES: dict[str, str] = {
                 self.makeRecord()
         Fake()._log()""",
     "module_named_logging": """
-        import importlib.util
-        spec = importlib.util.spec_from_file_location("logging", logging.__file__)
-        twin = importlib.util.module_from_spec(spec)
-        spec.loader.exec_module(twin)  # its own _startTime read is the first trip
-        twin_log = twin.getLogger("twin"); twin_log.setLevel(10); twin_log.warning("x")""",
+        twin_log = TWIN.getLogger("twin"); twin_log.setLevel(10); twin_log.propagate = False
+        twin_log.addHandler(TWIN.StreamHandler(io.StringIO()))
+        twin_log.warning("x")""",
+    # the real _log, the real makeRecord and LogRecord.__init__'s own code object: only the globals differ
+    "init_code_with_a_copy_of_the_logging_globals": """
+        init = types.FunctionType(logging.LogRecord.__init__.__code__, dict(vars(logging)), "__init__",
+                                  logging.LogRecord.__init__.__defaults__)
+        Rec = type("Rec", (logging.LogRecord,), {"__init__": init})
+        old = logging.getLogRecordFactory()
+        logging.setLogRecordFactory(Rec)
+        try:
+            _logger().warning("x")
+        finally:
+            logging.setLogRecordFactory(old)""",
 }
+
+# Built before the tripwire installs: a second module object loaded from logging's own file under the name logging
+# (its import stamps _startTime, a read the case must not be about).
+_TWIN_SETUP = """
+TWIN = None
+
+def setup():
+    global TWIN
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("logging", logging.__file__)
+    TWIN = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(TWIN)
+    assert TWIN is not logging and TWIN.__name__ == "logging"
+"""
 
 
 def _user_shape_case(name: str, code: str) -> str:
     body = textwrap.indent(textwrap.dedent(code).strip("\n"), "    ")
-    return f"""
+    return _TWIN_SETUP + f"""
 @case
 def standard_before_{name}():
     _logger().warning("standard")
@@ -278,6 +301,7 @@ def test_a_user_frame_reading_the_clock_through_logging_trips(shape: str, tmp_pa
     results = _scenario(tmp_path, _user_shape_case(shape, _USER_SHAPES[shape]))
     assert _passed(results[f"standard_before_{shape}"]), results
     tripped = results[shape]
+    assert not tripped[0].startswith("ERROR"), results  # the case reached the clock, never failed on its way there
     assert _tripped(tripped, _STAMP) or _tripped(tripped, "time.time_ns") or _tripped(tripped, "time.time"), results
 
 
@@ -607,18 +631,23 @@ def log_replaced_after_install():
     finally:
         logging.Logger._log = real
 
+OTHER = None
+
+def setup():
+    # a module object other than the one the tripwire captures, loaded before install (its import stamps _startTime)
+    global OTHER
+    spec = importlib.util.spec_from_file_location("logging", logging.__file__)
+    OTHER = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(OTHER)
+
 @case
 def sys_modules_logging_replaced():
-    spec = importlib.util.spec_from_file_location("logging", logging.__file__)
-    other = importlib.util.module_from_spec(spec)
     saved = sys.modules["logging"]
-    sys.modules["logging"] = other
+    sys.modules["logging"] = OTHER
     try:
-        spec.loader.exec_module(other)  # a module object other than the one captured; its import stamps _startTime
-    except Exception:
-        pass
-    try:
-        log = other.getLogger("dep-other"); log.setLevel(10); log.warning("x")
+        log = OTHER.getLogger("dep-other"); log.setLevel(10); log.propagate = False
+        log.addHandler(OTHER.StreamHandler(io.StringIO()))
+        log.warning("x")
     finally:
         sys.modules["logging"] = saved
 
@@ -633,6 +662,7 @@ def test_a_reloaded_patched_or_replaced_logging_module_is_never_exempt(tmp_path:
     assert _passed(results["standard_before_any_change"]), results
     for name in ("init_patched_after_install", "make_record_patched_after_install", "log_replaced_after_install",
                  "sys_modules_logging_replaced"):
+        assert not results[name][0].startswith("ERROR"), (name, results[name])
         assert _tripped(results[name]), (name, results[name])
     assert _passed(results["standard_after_the_changes_are_undone"]), results
 
