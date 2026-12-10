@@ -68,6 +68,11 @@ PLANTED = [
         "import time\ndef f(clock=time.monotonic_ns):\n    return clock()\n",
         "time.monotonic_ns",
     ),
+    ("import time\nx = time.gmtime(None)\n", "time.gmtime"),
+    ("from time import localtime\nx = localtime(None)\n", "time.localtime"),
+    ("import time\nx = time.ctime(None)\n", "time.ctime"),
+    ("import time\nparts = (0,)\nx = time.gmtime(*parts)\n", "time.gmtime"),
+    ("import time\nparts = ('%Y', (2001, 1, 1, 0, 0, 0, 0, 1, 0))\nx = time.strftime(*parts)\n", "time.strftime"),
 ]
 
 
