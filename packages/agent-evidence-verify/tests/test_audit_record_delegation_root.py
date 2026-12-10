@@ -96,7 +96,7 @@ def test_the_thumbprint_is_the_rfc_7638_one_of_the_key() -> None:
 def test_an_okp_key_hashes_crv_kty_x() -> None:
     key = {"kty": "OKP", "crv": "Ed25519", "x": ED25519_X, "kid": "a", "use": "sig"}
     want = base64.urlsafe_b64encode(hashlib.sha256(
-        ('{"crv":"Ed25519","kty":"OKP","x":"%s"}' % ED25519_X).encode()).digest()).rstrip(b"=").decode()
+        (f'{{"crv":"Ed25519","kty":"OKP","x":"{ED25519_X}"}}').encode()).digest()).rstrip(b"=").decode()
     assert _root({"keys": [key]})["keyThumbprint"] == want
 
 
