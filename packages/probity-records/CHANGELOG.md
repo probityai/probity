@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The clock tripwire judges a time function by the time it is given.** `time.strftime(fmt, t)`, `time.asctime(t)`,
+  `time.gmtime(secs)`, `time.localtime(secs)` and `time.ctime(secs)` format or convert the time they are handed and
+  read no clock, so the tripwire no longer refuses them; with the time left out, passed as None, or spread through
+  `f(*args)` where the count cannot be read, they are still a read. This ends a false `WallClockUse` from
+  `datetime.strptime`, `calendar.day_abbr` and `date.strftime`, which format fixed dates through `time.strftime`
+  (on Python 3.14 the first `strptime` of a process tripped it). The lint and the tripwire share one table,
+  `clock_lint.TIME_ARGUMENT`, and the lint now also refuses a literal None or a spread argument in the time position.
 - **A revocation reader follows one pinned chain and judges a signed head of it.** This breaks 0.x callers on purpose:
   a reader that was never told which chain it follows fails at start instead of following whichever chain it meets
   first.
