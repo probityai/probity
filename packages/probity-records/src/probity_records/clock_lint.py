@@ -19,7 +19,7 @@ from collections.abc import Iterable, Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
-__all__ = ["FORBIDDEN", "Finding", "Scan", "scan_paths", "scan_source"]
+__all__ = ["FORBIDDEN", "FORBIDDEN_METHODS", "TIME_ARGUMENT", "Finding", "Scan", "scan_paths", "scan_source"]
 
 #: Module-level functions that read the clock or wait on it, by module.
 FORBIDDEN: dict[str, frozenset[str]] = {
@@ -34,9 +34,11 @@ FORBIDDEN_METHODS: dict[tuple[str, str], frozenset[str]] = {
     ("datetime", "datetime"): frozenset({"now", "utcnow", "today"}),
     ("datetime", "date"): frozenset({"today"}),
 }
-#: Functions that read the clock only when the time argument is left out, with the arity that supplies it.
-_ARITY: dict[tuple[str, str], int] = {("time", "gmtime"): 1, ("time", "localtime"): 1, ("time", "ctime"): 1,
-                                      ("time", "asctime"): 1, ("time", "strftime"): 2}
+#: Functions that read the clock only when the time is left out: the position (counted from 1) of the argument
+#: that supplies it. ``time.strftime(fmt, t)`` formats ``t`` and reads nothing; ``time.strftime(fmt)`` and
+#: ``time.gmtime(None)`` read the current time. The runtime tripwire judges calls by the same table.
+TIME_ARGUMENT: dict[tuple[str, str], int] = {("time", "gmtime"): 1, ("time", "localtime"): 1, ("time", "ctime"): 1,
+                                             ("time", "asctime"): 1, ("time", "strftime"): 2}
 _LOOP_FACTORIES = frozenset({"get_running_loop", "get_event_loop", "new_event_loop"})
 
 
@@ -54,6 +56,20 @@ class Finding:
 class Scan:
     files: tuple[str, ...]
     findings: tuple[Finding, ...]
+
+
+def _time_left_out(args: list[ast.expr], position: int) -> str:
+    """Why a call to a ``TIME_ARGUMENT`` function reads the clock, or "" when its arguments supply the time.
+
+    A spread argument (``f(*parts)``) at or before the time's position cannot be counted, so it is judged a read."""
+    if any(isinstance(a, ast.Starred) for a in args[:position]):
+        return " with a spread argument the scan cannot count"
+    if len(args) < position:
+        return " with no time argument"
+    given = args[position - 1]
+    if isinstance(given, ast.Constant) and given.value is None:
+        return " with a None time argument"
+    return ""
 
 
 class _Visitor(ast.NodeVisitor):
@@ -81,7 +97,7 @@ class _Visitor(ast.NodeVisitor):
         for alias in node.names:
             local = alias.asname or alias.name
             module, member = node.module, alias.name
-            if member in FORBIDDEN.get(module, ()) and (module, member) not in _ARITY:
+            if member in FORBIDDEN.get(module, ()) and (module, member) not in TIME_ARGUMENT:
                 self._report(node, f"{module}.{member}")
             self.members[local] = (module, member)
 
@@ -108,10 +124,11 @@ class _Visitor(ast.NodeVisitor):
     def visit_Call(self, node: ast.Call) -> None:
         func = node.func
         origin = self._resolve(func) if isinstance(func, ast.Name | ast.Attribute) else None
-        if origin is not None and len(origin) == 2 and (origin[0], origin[1]) in _ARITY:
+        if origin is not None and len(origin) == 2 and (origin[0], origin[1]) in TIME_ARGUMENT:
             self._called.add(id(func))
-            if len(node.args) < _ARITY[(origin[0], origin[1])]:
-                self._report(node, ".".join(origin) + " with no time argument")
+            missing = _time_left_out(node.args, TIME_ARGUMENT[(origin[0], origin[1])])
+            if missing:
+                self._report(node, ".".join(origin) + missing)
         elif isinstance(func, ast.Attribute) and func.attr == "time" and not node.args and self._is_loop(func.value):
             self._report(node, "event loop time()")
         self.generic_visit(node)

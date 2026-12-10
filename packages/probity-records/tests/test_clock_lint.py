@@ -68,6 +68,17 @@ PLANTED = [
         "import time\ndef f(clock=time.monotonic_ns):\n    return clock()\n",
         "time.monotonic_ns",
     ),
+    ("import time\nx = time.gmtime(None)\n", "time.gmtime with a None time argument"),
+    ("from time import localtime\nx = localtime(None)\n", "time.localtime with a None time argument"),
+    ("import time\nx = time.ctime(None)\n", "time.ctime with a None time argument"),
+    (
+        "import time\nparts = (0,)\nx = time.gmtime(*parts)\n",
+        "time.gmtime with a spread argument the scan cannot count",
+    ),
+    (
+        "import time\nparts = ('%Y', (2001, 1, 1, 0, 0, 0, 0, 1, 0))\nx = time.strftime(*parts)\n",
+        "time.strftime with a spread argument the scan cannot count",
+    ),
 ]
 
 
@@ -88,6 +99,8 @@ def test_every_forbidden_name_has_a_planted_case() -> None:
 
 CLEAN = [
     "import time\nx = time.gmtime(0)\n",
+    "import time\nx = time.asctime((2001, 1, 1, 0, 0, 0, 0, 1, 0))\n",
+    "from time import strftime\nx = strftime('%a', (2001, 1, 1, 0, 0, 0, 0, 1, 0))\n",
     "import time\nx = time.strftime('%Y', time.gmtime(0))\n",
     "from datetime import datetime, UTC\nx = datetime.fromtimestamp(0, UTC)\n",
     "from datetime import datetime\ndef f(d: datetime):\n    return d.time()\n",
