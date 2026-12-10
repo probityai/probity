@@ -987,9 +987,9 @@ DYNAMIC_REVIEWED: dict[str, str] = {
     "src/probity_records/clock_lint.py:_Visitor.visit_Import": "3c0f7d0302ff94473a6a30a1c27da1a03dd3db60d7764c531a3baa412b8871a7",
     "src/probity_records/clock_tripwire.py:Tripwire._attribute": "7ba41f8eb1886fef0c95929431586e76ad1fa48df6a07d523ce341883a60399d",
     "src/probity_records/clock_tripwire.py:Tripwire._release": "17e6fd45179efd4857ef0eede706d7d4512daee88cc02cac8d09a34212b78016",
-    "src/probity_records/clock_tripwire.py:Tripwire._wrap": "2cebd8b3745e4248cdf8bc0496d870f55a954bc3af2db4af5b98f2e0169d3176",
+    "src/probity_records/clock_tripwire.py:Tripwire._wrap": "3de881058882c197ad0b1b232131608013c7390ef58fd071b8a10b211b51ad8c",
     "src/probity_records/clock_tripwire.py:Tripwire.install": "6e0872a20222d85e2444191fd1a3671b14362cb70dcab6018f9e3021ec0da607",
-    "src/probity_records/clock_tripwire.py:_forbidden_name": "2cf7d49dc6deff17ddff4144e62b63c4782a35f0f200bd0aaf64b29a0fae0ef2",
+    "src/probity_records/clock_tripwire.py:_forbidden_name": "ff03123d34c28aaf384c492d1823fd90760697c0f38788ebcaef89a7aad37f4e",
 }
 
 
