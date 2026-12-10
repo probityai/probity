@@ -1,7 +1,9 @@
 """agent_audit_record/v1 against every member of the agent audit record corpus.
 
 tests/data/audit-record is corpora/vectors-agent-audit-record of probityai/agent-evidence-vectors at
-3d5cfb198 (MANIFEST.json and the member files). Each member is judged through the public
+3d5cfb198 (MANIFEST.json and the member files), except that R13 declares the delegation root's
+binding and key thumbprint as the corpus does from 24d609dfbe (members R25 to R28 are in
+test_audit_record_delegation_root.py). Each member is judged through the public
 ``adjudicate`` entry point, under the corpus manifest as the trust document, and the check must
 carry every field the member declares: the verdict and first code, the recomputed tier, the
 consumption limit, the dating result of a retained record, and the joint result of a set. An open
