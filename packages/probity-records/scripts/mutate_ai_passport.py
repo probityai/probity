@@ -976,7 +976,8 @@ _REFUSED_MODULES = frozenset({"__main__", "builtins", "code", "codeop", "copyreg
 #: The defs that use a form of the list above, each read by a reviewer and pinned by its digest: none of them can reach a
 #: registered helper or rebind a premise. A change of one of these defs refuses the run until it is read again.
 #: canonical_identity reads the fields of its own frozen dataclass by name; clock_tripwire swaps the clock readers of the
-#: standard library's own modules (time, datetime, uuid, asyncio, threading) and reads frames' module names; clock_lint's
+#: standard library's own modules (time, datetime, uuid, asyncio, threading), reads frames' module names and compares a
+#: frame's globals by identity with the logging module's (_StampChain.holds); clock_lint's
 #: AST visitor keeps a dict of its own named ``modules`` (an import alias of the scanned text to a module name), which is
 #: never the interpreter's sys.modules.
 DYNAMIC_REVIEWED: dict[str, str] = {
@@ -989,7 +990,8 @@ DYNAMIC_REVIEWED: dict[str, str] = {
     "src/probity_records/clock_tripwire.py:Tripwire._release": "d9303711a479f589caa9a28c0a832bd57ac33e78febd2d1e4ae250ba4056205a",
     "src/probity_records/clock_tripwire.py:Tripwire._wrap": "3de881058882c197ad0b1b232131608013c7390ef58fd071b8a10b211b51ad8c",
     "src/probity_records/clock_tripwire.py:Tripwire.install": "b3bddc2ac6f02e4190b05e6202690e2a61abec2102fd6968b52a84d5c6b32593",
-    "src/probity_records/clock_tripwire.py:_forbidden_name": "ff03123d34c28aaf384c492d1823fd90760697c0f38788ebcaef89a7aad37f4e",
+    "src/probity_records/clock_tripwire.py:_StampChain.holds": "f630952a53a2155585bb08318a27755090ed454e8b44091f7792fdc5611f2981",
+    "src/probity_records/clock_tripwire.py:_forbidden_name":"ff03123d34c28aaf384c492d1823fd90760697c0f38788ebcaef89a7aad37f4e",
 }
 
 
