@@ -21,18 +21,26 @@ from probity_records.clock_tripwire import (
 
 
 def _run(
-    code: str, tmp_path: Path, *, exempt: str | None = None
+    code: str,
+    tmp_path: Path,
+    *,
+    exempt: str | None = None,
+    bind_early: bool = False,
 ) -> subprocess.CompletedProcess[str]:
+    """Run ``code`` as a module under a fresh tripwire. ``bind_early`` imports it before installing, so the names
+    it binds from ``time`` are the real builtins and only the monitor sees the calls."""
     module = tmp_path / "pipeline_under_test.py"
     module.write_text(textwrap.dedent(code))
     driver = tmp_path / "driver.py"
     driver.write_text(
         textwrap.dedent(f"""
         import sys
+        sys.path.insert(0, {str(tmp_path)!r})
+        if {bind_early!r}:
+            import pipeline_under_test
         from probity_records.clock_tripwire import Tripwire, WallClockUse, load_exemptions
         wire = Tripwire(load_exemptions({str(exempt)!r}) if {exempt is not None!r} else ())
         wire.install()
-        sys.path.insert(0, {str(tmp_path)!r})
         raised = None
         try:
             import pipeline_under_test
@@ -382,3 +390,139 @@ def test_a_failed_install_rolls_back_every_wrapper(tmp_path: Path) -> None:
     )
     assert done.returncode == 0, done.stderr
     assert done.stdout.strip() == "rolled back"
+
+
+# A function that formats or converts a time it is given reads no clock; the same function with the time left out
+# (or passed as None) reads the current time. The tripwire judges by the arguments, on both of its paths.
+
+_EPOCH_TUPLE = "(2001, 1, 1, 0, 0, 0, 0, 1, 0)"
+_GIVEN = {
+    "time.gmtime": "gmtime(0)",
+    "time.localtime": "localtime(0)",
+    "time.ctime": "ctime(0)",
+    "time.asctime": f"asctime({_EPOCH_TUPLE})",
+    "time.strftime": f"strftime('%a', {_EPOCH_TUPLE})",
+}
+_OMITTED = {
+    "time.gmtime": ["gmtime()", "gmtime(None)"],
+    "time.localtime": ["localtime()", "localtime(None)"],
+    "time.ctime": ["ctime()", "ctime(None)"],
+    "time.asctime": ["asctime()"],
+    "time.strftime": ["strftime('%a')"],
+}
+_OMITTED_CASES = [(label, call) for label, calls in _OMITTED.items() for call in calls]
+
+
+def test_the_cases_cover_every_function_judged_by_its_arguments() -> None:
+    from probity_records.clock_lint import TIME_ARGUMENT
+
+    assert set(_GIVEN) == set(_OMITTED) == {f"{m}.{n}" for m, n in TIME_ARGUMENT}
+
+
+@pytest.mark.parametrize("label", sorted(_GIVEN))
+def test_a_call_given_its_time_reads_no_clock(label: str, tmp_path: Path) -> None:
+    proc = _run(
+        f"""
+        import time
+        def run():
+            return time.{_GIVEN[label]}
+    """,
+        tmp_path,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert _reads(proc.stdout) == [] and "RAISED None" in proc.stdout, proc.stdout
+
+
+@pytest.mark.parametrize("label", sorted(_GIVEN))
+def test_a_reference_bound_early_and_given_its_time_reads_no_clock(
+    label: str, tmp_path: Path
+) -> None:
+    name = label.split(".")[1]
+    proc = _run(
+        f"""
+        from time import {name}
+        def run():
+            return {_GIVEN[label]}
+    """,
+        tmp_path,
+        bind_early=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert _reads(proc.stdout) == [] and "RAISED None" in proc.stdout, proc.stdout
+
+
+@pytest.mark.parametrize(("label", "call"), _OMITTED_CASES)
+def test_a_call_that_leaves_out_its_time_still_raises(
+    label: str, call: str, tmp_path: Path
+) -> None:
+    proc = _run(
+        f"""
+        import time
+        def run():
+            return time.{call}
+    """,
+        tmp_path,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert f"RAISED {label}" in proc.stdout, proc.stdout
+    assert (label, "pipeline_under_test", "pipeline_under_test") in _reads(proc.stdout)
+
+
+@pytest.mark.parametrize(("label", "call"), _OMITTED_CASES)
+def test_a_reference_bound_early_that_leaves_out_its_time_is_still_seen(
+    label: str, call: str, tmp_path: Path
+) -> None:
+    proc = _run(
+        f"""
+        from time import {label.split(".")[1]}
+        def run():
+            return {call}
+    """,
+        tmp_path,
+        bind_early=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert (label, "pipeline_under_test", "pipeline_under_test") in _reads(proc.stdout)
+
+
+def test_a_spread_call_whose_count_cannot_be_read_is_judged_a_read(
+    tmp_path: Path,
+) -> None:
+    # strftime's time is its second argument; through f(*args) the monitor cannot count them, so it fails closed.
+    proc = _run(
+        f"""
+        from time import strftime
+        def run():
+            parts = ("%a", {_EPOCH_TUPLE})
+            return strftime(*parts)
+    """,
+        tmp_path,
+        bind_early=True,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert ("time.strftime", "pipeline_under_test", "pipeline_under_test") in _reads(
+        proc.stdout
+    )
+
+
+def test_parsing_and_formatting_given_dates_at_import_reads_no_clock(
+    tmp_path: Path,
+) -> None:
+    # datetime.strptime builds _strptime's LocaleTime on first use, which formats fixed dates through calendar and
+    # time.strftime(fmt, tuple); date.strftime calls time.strftime from C the same way.
+    proc = _run(
+        """
+        import sys
+        assert "_strptime" not in sys.modules, "the first strptime must happen under the tripwire"
+        import calendar
+        from datetime import date, datetime, timezone
+        PARSED = datetime.strptime("2026-01-02T03:04:05Z", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+        NAMES = [calendar.day_abbr[i] for i in range(7)] + [calendar.month_name[i] for i in range(13)]
+        STAMP = date(2001, 1, 1).strftime("%a %b %d")
+        def run():
+            return PARSED, NAMES, STAMP
+    """,
+        tmp_path,
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert _reads(proc.stdout) == [] and "RAISED None" in proc.stdout, proc.stdout
