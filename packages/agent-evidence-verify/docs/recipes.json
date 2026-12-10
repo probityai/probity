@@ -98,7 +98,7 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/_audit_record_reader.py",
-      "bytes": 122371,
+      "bytes": 123469,
       "sha256": "a301a7b028ceae9f36f8a3b51a05e2898a16f86df5373f135f01eed9b1f5aaea"
     },
     {
