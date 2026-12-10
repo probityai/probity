@@ -9,6 +9,14 @@ The lint (``clock_lint``) reads source; this module watches execution. While ins
 * the module attributes themselves (``time.time`` and kin, ``asyncio.sleep``) are replaced by wrappers that raise
   ``WallClockUse`` at the call site, so most reads fail where they happen.
 
+A call is a read only when its result depends on the current time. ``time.strftime(fmt, t)``, ``time.asctime(t)``,
+``time.gmtime(secs)``, ``time.localtime(secs)`` and ``time.ctime(secs)`` format or convert the time they are given and
+read nothing; with that argument left out or None they read the current time (``clock_lint.TIME_ARGUMENT`` names the
+functions and the position of the argument). Both paths judge these calls by their arguments: the wrapper sees them
+all, and the monitor counts them from the calling instruction, judging a call whose arguments it cannot count
+(``f(*args)``) a read. So ``datetime.strptime``, ``calendar.day_abbr`` and ``date.strftime``, which format fixed
+dates through ``time.strftime``, pass, while ``time.strftime(fmt)`` is still refused.
+
 ``SystemClock`` is not exempt: under the tripwire a component runs on a ``FixedClock`` or a simulated clock, and a
 real read anywhere is a finding. Each read is attributed twice: the *reader* is the module whose code called the
 clock function, and the *origin* is the first frame outside the standard library and the clock modules, which is
@@ -28,6 +36,7 @@ from __future__ import annotations
 
 import asyncio
 import datetime as _datetime_module
+import dis
 import fnmatch
 import functools
 import inspect
@@ -45,7 +54,7 @@ from pathlib import Path
 from types import CodeType, FrameType
 from typing import Any
 
-from .clock_lint import FORBIDDEN, FORBIDDEN_METHODS
+from .clock_lint import FORBIDDEN, FORBIDDEN_METHODS, TIME_ARGUMENT
 
 __all__ = ["Exemption", "Read", "Tripwire", "WallClockUse", "installed", "load_exemptions"]
 
@@ -156,6 +165,38 @@ def _forbidden_name(target: Any) -> str | None:
     return None
 
 
+#: The functions that read the clock only when their time is left out, by label, with the time's position.
+_TIME_POSITION = {f"{module}.{name}": position for (module, name), position in TIME_ARGUMENT.items()}
+
+
+def _given_time(label: str, args: tuple[Any, ...]) -> bool:
+    """True when a call of ``label`` with these positional arguments supplies its own time, so it reads no clock."""
+    position = _TIME_POSITION.get(label)
+    return position is not None and len(args) >= position and args[position - 1] is not None
+
+
+@functools.lru_cache(maxsize=4096)
+def _call_counts(code: CodeType) -> dict[int, int]:
+    """The argument count of each call instruction in ``code`` that states one, by offset. ``f(*args)`` states none."""
+    return {i.offset: i.arg for i in dis.get_instructions(code)
+            if i.opname in ("CALL", "CALL_KW") and i.arg is not None}
+
+
+def _monitored_call_gives_time(label: str, code: CodeType, offset: int, arg0: object) -> bool:
+    """The monitor's form of ``_given_time``: it sees the first argument and the instruction that made the call."""
+    position = _TIME_POSITION.get(label)
+    if position is None:
+        return False
+    count = _call_counts(code).get(offset)
+    if count is None or count < position:
+        return False  # the count is unknown or short of the time: judged a read
+    if position == 1:
+        return arg0 is not sys.monitoring.MISSING and arg0 is not None
+    # The time is past the first argument, which is all the monitor sees. A None there makes CPython raise
+    # TypeError for strftime and asctime before any clock is read, so a stated count reaching it is enough.
+    return True
+
+
 _MARK = "__probity_clock_tripwire__"
 _REAL_MODULES = {"datetime": _datetime_module, "time": time, "asyncio": asyncio, "threading": threading,
                  "uuid": uuid}
@@ -212,6 +253,8 @@ class Tripwire:
             return None
         self._local.busy = True
         try:
+            if _monitored_call_gives_time(name, code, offset, arg0):
+                return None
             read = self._attribute(name, sys._getframe(1))
             if read is not None:
                 self._record(read)
@@ -229,7 +272,7 @@ class Tripwire:
         if inspect.iscoroutinefunction(real):
             @functools.wraps(real)
             async def guarded_async(*args: Any, **kwargs: Any) -> Any:
-                tripwire._raise_or_pass(label, sys._getframe(1))
+                tripwire._raise_or_pass(label, sys._getframe(1), args)
                 return await real(*args, **kwargs)
             setattr(guarded_async, _MARK, True)
             setattr(module, attr, guarded_async)
@@ -237,13 +280,16 @@ class Tripwire:
 
         @functools.wraps(real)
         def guarded(*args: Any, **kwargs: Any) -> Any:
-            tripwire._raise_or_pass(label, sys._getframe(1))
+            tripwire._raise_or_pass(label, sys._getframe(1), args)
             return real(*args, **kwargs)
         setattr(guarded, _MARK, True)
         setattr(module, attr, guarded)
 
-    def _raise_or_pass(self, label: str, frame: FrameType) -> None:
+    def _raise_or_pass(self, label: str, frame: FrameType, args: tuple[Any, ...]) -> None:
         if getattr(self._local, "busy", False):
+            return
+        if _given_time(label, args):
+            self._local.passing = True  # a call given its time reads no clock; the monitor skips the real call too
             return
         self._local.busy = True
         try:
