@@ -107,7 +107,7 @@ wheels = [
 
 [[package]]
 name = "agent-evidence-mcp"
-version = "0.2.9"
+version = "0.2.10"
 source = { editable = "packages/agent-evidence-mcp" }
 dependencies = [
     { name = "agent-evidence-admission" },
