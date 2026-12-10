@@ -1,5 +1,15 @@
 # Changelog
 
+## 0.16.2 (2026-12-10)
+
+The 0.16.1 release was refused before any upload, and nothing was published under that version: its ranges for
+`agent-evidence-verify` and `agent-evidence-vectors` excluded their latest releases, which the release's family check
+does not allow. 0.16.2 is 0.16.1 with those two ranges widened and nothing else changed.
+
+- **Dependency ranges.** `agent-evidence-verify` is now `>=0.9.0,<0.14` (was `<0.13`) and `agent-evidence-vectors`
+  `>=0.38.0,<0.42` (was `<0.40`), so 0.13.0 and 0.41.0 install beside this release. The 0.16.1 fix described below is
+  in this release.
+
 ## 0.16.1 (2026-12-10)
 
 A fix to the 0.16 series, released from its maintenance branch; nothing else changes from 0.16.0.
