@@ -26,6 +26,12 @@ under its operator's policy as `not_established`.
 - Bundles written by 0.13.0 and earlier carry no `run_context` and replay as before; their decision must not carry
   one. A bundle of 0.14.0 or later must carry the offline context byte for byte, so a bundle edited to claim a
   self-hosted or hosted run is refused as altered.
+- The dating result of a retained audit record reports more of a key set delegation root. Beside `result` and
+  `algorithm`, `delegationRoot` now carries `binding`, always `not-established` for a key set because it names no
+  party, and `keyThumbprint`, the RFC 7638 thumbprint of the key, for a set of one key. 0.11.0 to 0.13.0 reported the
+  result and the algorithm only, so a consumer scoring a retained record against the corpus of
+  `agent-evidence-vectors` read members R13 and R25 as disagreeing. A root that is no key set, or a set that names no
+  single curve, reports what it reported before. Nothing is refused that was accepted.
 
 ## 0.13.0 (2026-12-06)
 
