@@ -116,6 +116,13 @@ def test_a_set_naming_no_single_curve_is_unreadable_and_reports_nothing(jwks: di
         _root(jwks)
 
 
+@pytest.mark.parametrize("constant", [float("nan"), float("inf"), float("-inf")])
+def test_a_key_set_holding_a_json_constant_is_unreadable(constant: float) -> None:
+    other = {**P256, "x": "gI0GAILBdu7T53akrFmMyGcsF3n5dO7MmwNBHKW5SV0", "ext": constant}
+    with pytest.raises(reader.Malformed, match="entry-delegation-root-unreadable"):
+        _root({"keys": [P256, other]})
+
+
 @pytest.mark.parametrize("member", [{"x": 5}, {"x": None}, {"x": ["a"]}, {"y": 7}])
 def test_a_single_key_whose_hashed_member_is_no_string_is_unreadable(member: dict) -> None:
     with pytest.raises(reader.Malformed, match="entry-delegation-root-unreadable"):

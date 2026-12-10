@@ -2236,13 +2236,18 @@ def _dating_anchor_late(r: _Retained) -> None:
         raise Malformed("entry-anchor-late")
 
 
+def _refuse_json_constant(text: str) -> float:
+    """NaN, Infinity and -Infinity are not JSON; a key set holding one is unreadable."""
+    raise ValueError("a JSON constant is not a number")
+
+
 def _jwk_root(material: bytes) -> dict[str, Any]:
     """What a key set shows of the root: the curve its keys' JWK ``crv`` names, reported as
     written (never ``alg``, a JOSE identifier or a composed name), and, for a set of one key,
     that key's RFC 7638 thumbprint. A set that names no single curve of ``JWK_ALGORITHMS`` is
     unreadable (R26 to R28). A key set names no party, so the binding of the key to one is
     never established by it (R13, R25)."""
-    keys = json.loads(material, object_pairs_hook=_no_duplicates)["keys"]
+    keys = json.loads(material, object_pairs_hook=_no_duplicates, parse_constant=_refuse_json_constant)["keys"]
     algorithms = {JWK_ALGORITHMS.get((k.get("kty"), k.get("crv"))) for k in keys}
     if len(algorithms) != 1 or None in algorithms:
         raise ValueError("no single algorithm")
