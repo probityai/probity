@@ -82,7 +82,8 @@ def test_every_job_is_a_need_of_the_aggregator():
     needs = re.search(r"^  ci-ok:\n    if: \$\{\{ \(.*\) && \(always\(\)\) \}\}\n    needs: \[(.*?)\]\n",
                       workflow, re.MULTILINE | re.DOTALL)
     assert needs, "ci-ok must run with the batch gate and always() and list its needs"
-    assert set(ids) - {"ci-ok"} == {n.strip() for n in needs.group(1).split(",")}
+    # merge-group-fail-fast only watches the run and ends when ci-ok completes, so ci-ok cannot need it
+    assert set(ids) - {"ci-ok", "merge-group-fail-fast"} == {n.strip() for n in needs.group(1).split(",")}
 
 
 def test_every_package_and_node_directory_selects_a_job():
@@ -141,3 +142,35 @@ def test_the_selector_writes_exactly_the_outputs_the_batch_check_reviewed():
     for event in ("merge_group", "push", "pull_request", "schedule", "workflow_dispatch"):
         with mock.patch.object(ci_select, "changed_paths", return_value=["README.md"]):
             assert set(ci_select.select(event, "base", "head")) == reviewed, event
+
+
+def test_a_failed_job_in_the_merge_queue_cancels_the_run():
+    """One watcher job, merge_group only, with actions: write on that job alone.
+
+    The lint job installs only the dev group, which has no YAML reader, so the workflow is read
+    as text, the way scripts/check_ci_batch_only.py reads it.
+    """
+    workflow = (ROOT / ".github/workflows/ci.yml").read_text(encoding="utf-8")
+    block = re.search(
+        r"^  merge-group-fail-fast:\n(.*?)(?=^  [A-Za-z0-9_.-]+:\n)",
+        workflow,
+        re.DOTALL | re.MULTILINE,
+    )
+    assert block, "ci.yml has no merge-group-fail-fast job"
+    job = block.group(1)
+    assert "\n    if: ${{ github.event_name == 'merge_group' }}\n" in "\n" + job
+    assert re.search(
+        r"^    permissions:\n      actions: write\n      contents: read\n",
+        job,
+        re.MULTILINE,
+    )
+    top = re.search(r"^permissions:\n((?:  .*\n)+)", workflow, re.MULTILINE)
+    assert top and top.group(1) == "  contents: read\n", (
+        "the write grant must stay on the watcher job"
+    )
+    ci_ok = re.search(
+        r"^  ci-ok:\n(?:.*\n)*?    needs: \[([^\]]*)\]", workflow, re.MULTILINE
+    )
+    assert ci_ok and "merge-group-fail-fast" not in ci_ok.group(1).split(", ")
+    assert "/cancel" in job and "failure" in job and "timed_out" in job
+    assert '$1 == "ci-ok"' in job, "the watcher must end when the aggregator completes"

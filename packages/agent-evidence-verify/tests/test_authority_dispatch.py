@@ -332,7 +332,8 @@ def test_a_corpus_member_that_cannot_be_judged_is_an_error_line(tmp_path):
 def test_every_published_record_is_tied_to_its_signed_outcome():
     report = _report(SUITE)
     assert report["problems"] == []
-    assert report["counts"] == {"records": 8, "agreeing": 8, "envelopes": 15, "decisionEnvelopes": 10}
+    assert report["counts"] == {"records": 8, "agreeing": 8, "envelopes": 15, "decisionEnvelopes": 10,
+                                "failedEnvelopes": 0}
     for row in report["rows"]:
         assert row["agrees"] and row["envelope"]["status"] == "tied", row
         assert row["envelope"]["signer"] == SIGNER
@@ -475,9 +476,10 @@ BREAKS = [
     ("a record repeats a member", _repeated_member,
      {"binding_veto": "member 'decisionTime' appears more than once"}, [], True),
     ("an envelope's signature is altered", _flip_signature,
-     {"hosted_allow": "no public key recovers from the signature"}, [], True),
+     {"hosted_allow": "no public key recovers from the signature"},
+     ["portable-proofs.json: envelope 1 (0x023012ea"], True),
     ("an envelope is re-signed by an unpinned key", _resigned_by_another,
-     {"hosted_allow": "is not a pinned signer"}, [], True),
+     {"hosted_allow": "is not a pinned signer"}, ["portable-proofs.json: envelope 1 (0x"], True),
     ("a payload is not the signed bytes", _payload_changed,
      {"hosted_allow": "dispatch.payloadFile bytes gives"}, [], True),
     ("trace.jsonl names another delegation", _stale_trace_delegation,
@@ -767,7 +769,9 @@ def test_a_signed_case_is_tied(tmp_path, capsys):
     code = ad.main([str(path), "--envelopes", str(envelopes), "--signer", pb.address(pb.KEY),
                     "--expect", "1"])
     assert code == 0
-    assert capsys.readouterr().out.startswith("1 of 1 records agree; 1 envelopes, 1 of them")
+    assert capsys.readouterr().out.startswith(
+        "1 of 1 records agree; 1 envelopes checked, 0 failed, against the pinned signers; "
+        "1 of the 1 are authority decisions\n")
 
 
 def test_a_step_up_outcome_agrees_with_no_decision(tmp_path):
@@ -910,8 +914,151 @@ def test_envelope_sets_that_cannot_be_read(tmp_path):
     with pytest.raises(ad.SuiteError, match="not a list"):
         ad.read_envelopes(b"{}", PINS)
     found = ad.read_envelopes(b'[{"no": "qHash"}, {"qHash": "0x1", "data": {"content": "["}}]', PINS)
-    assert found.problems == ["envelopes: envelope 0 has no qHash"]
+    assert found.problems[0] == "envelopes: envelope 0 has no qHash"
+    assert found.problems[1].startswith("envelopes: envelope 1 (0x1) fails its checks: ")
+    assert "data.content is not a JSON statement (RecordError)" in found.problems[1]
+    assert len(found.problems) == 2 and found.failed == 2
     assert found.contents["0x1"] is None and not found.verdicts["0x1"]["valid"]
+
+
+# --- every envelope the run reads is judged -------------------------------------------------------
+
+# Envelopes of the vendored suite that no record names: two agent-job statements and one authority
+# decision. Their signatures are checked like every other envelope's, so a failure fails the run.
+UNNAMED = {"agent-job 0": 0, "agent-job 12": 12, "authority decision 5": 5}
+
+
+def _flip_signature_digit(envelope: dict) -> None:
+    raw = bytearray.fromhex(envelope["signature"][2:])
+    raw[5] ^= 0x40
+    envelope["signature"] = "0x" + raw.hex()
+
+
+def _alter_owner(envelope: dict) -> None:
+    owner = envelope["data"]["owner"]
+    envelope["data"]["owner"] = owner[:-1] + ("1" if owner[-1] == "0" else "0")
+
+
+ALTERATIONS = {"signature": _flip_signature_digit, "data": _alter_owner}
+
+
+def _alter(suite: Path, index: int, change) -> str:
+    """Change envelope ``index`` of the suite copy, re-sum every digest, and return its qHash."""
+    envelopes = _envelopes(suite)
+    change(envelopes[index])
+    _write(suite / "portable-proofs.json", envelopes)
+    _resum(suite)
+    return envelopes[index]["qHash"]
+
+
+def _run_suite(suite: Path, capsys) -> tuple[int, str]:
+    code = ad.main(["--suite", str(suite), "--signer", SIGNER, "--expect", "8",
+                    "--freshness-limit", "60"])
+    return code, capsys.readouterr().out
+
+
+def test_the_unaltered_suite_passes_and_counts_every_envelope(capsys):
+    code, out = _run_suite(SUITE, capsys)
+    assert code == 0, out
+    assert out.startswith("8 of 8 records agree; 15 envelopes checked, 0 failed, against the "
+                          "pinned signers; 10 of the 15 are authority decisions\n")
+    assert _report(SUITE)["counts"]["failedEnvelopes"] == 0
+
+
+@pytest.mark.parametrize("alteration", sorted(ALTERATIONS))
+@pytest.mark.parametrize("which", sorted(UNNAMED))
+def test_an_altered_envelope_no_record_names_fails_the_run(suite, capsys, which, alteration):
+    qhash = _alter(suite, UNNAMED[which], ALTERATIONS[alteration])
+    code, out = _run_suite(suite, capsys)
+    assert code == 1, out
+    assert out.startswith("8 of 8 records agree; 15 envelopes checked, 1 failed,")
+    assert f"FAIL portable-proofs.json: envelope {UNNAMED[which]} ({qhash}) fails its checks" in out
+    report = _report(suite)
+    # Every record still agrees: the failure is the envelope's own, reported against its file.
+    assert report["counts"]["agreeing"] == 8
+    assert report["counts"]["failedEnvelopes"] == 1
+    named = [p for p in report["problems"] if qhash in p]
+    assert named and named[0].startswith(
+        f"portable-proofs.json: envelope {UNNAMED[which]} ({qhash}) fails its checks: "), named
+
+
+@pytest.mark.parametrize("alteration", sorted(ALTERATIONS))
+def test_an_altered_envelope_a_record_names_still_fails_the_run(suite, capsys, alteration):
+    qhash = _qhash(suite, "hosted_allow")
+    index = next(i for i, e in enumerate(_envelopes(suite)) if e["qHash"] == qhash)
+    _alter(suite, index, ALTERATIONS[alteration])
+    report = _report(suite)
+    assert set(_failing(report)) == {"hosted_allow"}
+    assert report["counts"]["failedEnvelopes"] == 1
+    assert any(p.startswith(f"portable-proofs.json: envelope {index} ({qhash}) fails its checks")
+               for p in report["problems"]), report["problems"]
+    code, out = _run_suite(suite, capsys)
+    assert code == 1
+    assert out.startswith("7 of 8 records agree; 15 envelopes checked, 1 failed,")
+
+
+def test_the_summary_counts_each_failed_envelope(suite, capsys):
+    for index in UNNAMED.values():
+        _alter(suite, index, _flip_signature_digit)
+    summary = suite.parent / "summary.md"
+    assert ad.main(["--suite", str(suite), "--signer", SIGNER, "--expect", "8",
+                    "--summary", str(summary)]) == 1
+    head = "8 of 8 records agree; 15 envelopes checked, 3 failed, against the pinned signers"
+    assert capsys.readouterr().out.startswith(head)
+    text = summary.read_text(encoding="utf-8")
+    assert text.startswith(head)
+    assert text.count("- FAIL portable-proofs.json: envelope ") == 3
+
+
+def test_a_copy_of_an_envelope_under_its_own_qhash_is_checked_too(suite):
+    # A second entry under a qHash already read is a repeat, and its own signature is still judged.
+    envelopes = _envelopes(suite)
+    copy_ = json.loads(json.dumps(envelopes[0]))
+    _flip_signature_digit(copy_)
+    _write(suite / "portable-proofs.json", [*envelopes, copy_])
+    _resum(suite)
+    report = _report(suite)
+    assert report["counts"]["failedEnvelopes"] == 1
+    assert any(p.startswith(f"portable-proofs.json: envelope 15 ({copy_['qHash']}) fails its checks")
+               for p in report["problems"]), report["problems"]
+
+
+def _with_an_unnamed_envelope(tmp_path: Path, change=None) -> tuple[Path, Path, str]:
+    """A signed case and a second, valid agent-job envelope that no record names."""
+    path, envelopes = _signed_case(tmp_path)
+    job = pb.envelope({"kind": "agent-job", "jobId": "job-1", "action": "ticket.update"},
+                      signed_ms=1_795_395_900_000)
+    if change:
+        change(job)
+    _write(envelopes, [*_json_list(envelopes), job])
+    return path, envelopes, job["qHash"]
+
+
+def _json_list(path: Path) -> list:
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def test_envelopes_given_with_records_are_each_checked(tmp_path, capsys):
+    path, envelopes, _ = _with_an_unnamed_envelope(tmp_path)
+    argv = [str(path), "--envelopes", str(envelopes), "--signer", pb.address(pb.KEY)]
+    assert ad.main(argv) == 0
+    assert capsys.readouterr().out.startswith(
+        "1 of 1 records agree; 2 envelopes checked, 0 failed, against the pinned signers; "
+        "1 of the 2 are authority decisions\n")
+
+
+@pytest.mark.parametrize("alteration", [_flip_signature_digit,
+                                        lambda e: e["data"].update(owner="0x" + "0" * 40)],
+                         ids=["signature", "data"])
+def test_an_altered_envelope_given_with_records_fails_the_run(tmp_path, capsys, alteration):
+    path, envelopes, qhash = _with_an_unnamed_envelope(tmp_path, alteration)
+    argv = [str(path), "--envelopes", str(envelopes), "--signer", pb.address(pb.KEY), "--json"]
+    assert ad.main(argv) == 1
+    report = json.loads(capsys.readouterr().out)
+    assert report["ok"] is False and report["counts"]["agreeing"] == 1
+    assert report["counts"]["failedEnvelopes"] == 1
+    assert any(p.startswith(f"envelopes.json: envelope 1 ({qhash}) fails its checks")
+               for p in report["problems"]), report["problems"]
 
 
 # --- the command line around many records --------------------------------------------------------

@@ -252,7 +252,7 @@ def test_a_witness_quorum_of_none_gives_no_time() -> None:
 def _revocations(root: Signer, key_id: str, revoked_at: str) -> RevocationState:
     entry = {"kind": "key", "id": key_id, "revokedAt": revoked_at}
     signed = sign_revocations(root, list_id="anchors", seq=1, issued_at=revoked_at, entries=[entry])
-    return RevocationState.from_lists([signed], [root.key_id])
+    return RevocationState.from_lists([signed], [root.key_id], list_id="anchors")
 
 
 def test_a_key_revoked_on_the_signed_list_refuses_statements_witnessed_after_it() -> None:

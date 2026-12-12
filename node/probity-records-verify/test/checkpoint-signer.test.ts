@@ -4,9 +4,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { verifyJournal, verifyJournalText } from "../src/verify.ts";
+import { parsePy, verifyJournal, verifyJournalText } from "../src/verify.ts";
 
-const rows = JSON.parse(readFileSync(new URL("fixtures/checkpoint-signer.json", import.meta.url), "utf8"));
+const rows = parsePy(readFileSync(new URL("fixtures/checkpoint-signer.json", import.meta.url), "utf8"));
 
 for (const v of rows) {
   test(`${v.id} ${v.description}: the Python report, field for field`, () => {

@@ -3,11 +3,18 @@
 Each vector is ``{"id", "description", "tokens", "bundle", "at", "transport", "request", "expected"}``. ``tokens`` maps a
 role to a compact JWS; ``transport`` is a canonical identity string or null; ``request`` is null or
 ``{"method", "url", "contentB64", "dpop", "clientCertificateB64", "headers"}`` (absent values null; ``headers`` is the
-list of ``[name, value]`` header lines, where an agent stamp travels). ``expected`` is ``{"refused": code}`` or
+list of ``[name, value]`` header lines, where an agent stamp and a ``pop`` message signature travel). A vector that
+configures the verifier carries ``verifier``: its ``nonce`` member ``{"keysB64", "server", "replica", "lifeS"}`` is the
+server nonce checker the verifier holds (``server_nonce.ReplicaNonce``, its keys in base64), and its ``holderJwk``
+member is the public JWK of the holder key the verifier holds for a ``pop`` signature, and its ``admit`` member lists
+the binding profiles it accepts (``possession.ARGUMENTS_BOUND`` when absent); a vector without ``verifier`` is judged
+with none of them. A ``proof`` names its ``binding`` profile and, for a DPoP proof or a ``pop`` signature, its
+``freshness``; it says which profile bound the request, and a reader holding only the record never derives from it that
+the arguments were bound. ``expected`` is ``{"refused": code}`` or
 ``{"identities": [documents], "proof": proof | null, "stamp": {"nonce", "expires"} | null}``, where ``proof`` is
-``possession_record`` of the proof and, for a DPoP proof, its single-use ``key`` (``proof_key(jkt, jti)``) and the
-last second ``expires`` (the proof's ``replay_exp``) a store must remember it: ``{"method": "dpop", "iat", "jkt",
-"jti", "key", "expires"}`` or ``{"method": "mtls", "x5t#S256"}``. A service that keeps state spends the proof's
+``possession_record`` of the proof and, for a DPoP proof or a ``pop`` signature, its single-use ``key``
+(``proof_key(jkt, jti)``) and the last second ``expires`` (the proof's ``replay_exp``) a store must remember it:
+``{"method": "dpop" | "httpsig", "iat", "jkt", "jti", "key", "expires"}`` or ``{"method": "mtls", "x5t#S256"}``. A service that keeps state spends the proof's
 ``key`` and the stamp's ``nonce`` once, each until its ``expires``. A conforming verifier reports exactly these.
 
 Every key here is derived from a fixed seed and every signature is deterministic (Ed25519, RFC 6979 ECDSA, RSA PKCS #1
@@ -24,7 +31,7 @@ from datetime import UTC, datetime, timedelta
 from functools import cache
 from typing import Any
 
-from agent_evidence_verify import structured_fields as sf
+from agent_evidence_verify import structured_fields as sf  # type: ignore[import-untyped]
 from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import ec, padding, rsa
@@ -37,15 +44,20 @@ from .core import unb64
 from .digests import act_chain_digest
 from .identity import b64url, jwk_thumbprint, unb64url
 from .possession import (
+    ARGUMENTS_BOUND,
+    POP_LABEL,
     CertificateProof,
     DpopProof,
+    MessageSignatureProof,
     cnf_for_certificate,
     cnf_for_jwk,
     possession_record,
     proof_key,
     public_jwk,
     sign_dpop,
+    sign_message_signature,
 )
+from .server_nonce import ReplicaNonce
 from .stamp import (
     ALG,
     CONTENT_DIGEST_HEADER,
@@ -235,8 +247,9 @@ def replace(lines: list[list[str]], name: str, value: str) -> list[list[str]]:
 
 
 @cache
-def certificate() -> bytes:
-    key = _ed(7)
+def certificate(seed: int = 7) -> bytes:
+    """A client certificate: the holder's (seed 7), or another party's, such as an intermediary terminating TLS."""
+    key = _ed(seed)
     name = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, "agent-refunds")])
     start = datetime(2026, 11, 1, tzinfo=UTC)
     cert = (x509.CertificateBuilder().subject_name(name).issuer_name(name).public_key(key.public_key())
@@ -253,12 +266,65 @@ def request(*, dpop: str | None = None, cert: bytes | None = None, content: byte
 
 
 def _proof(access: str, *, key: Ed25519PrivateKey = HOLDER_KEY, url: str = URL, jti: str = "dpop-0001",
-           iat: int = NOW) -> str:
+           iat: int = NOW, nonce: Any = None, content: bytes | None = BODY) -> str:
     """A DPoP proof, re-signed with the claims segment shaped as in ``_segment``."""
-    head, body, _ = sign_dpop(key, "POST", url, iat=iat, jti=jti, access_token=access, content=BODY).split(".")
+    head, body, _ = sign_dpop(key, "POST", url, iat=iat, jti=jti, access_token=access, content=content,
+                              nonce=nonce).split(".")
     claims = json.loads(unb64url(body))
     shaped = _segment(claims, sort_keys=False)
     return f"{head}.{shaped}.{b64url(key.sign(f'{head}.{shaped}'.encode('ascii')))}"
+
+
+#: The deployment's server nonce keys: the current one, the one it replaced, and one the deployment never held.
+NONCE_KEY, OLD_NONCE_KEY, ROGUE_NONCE_KEY = bytes([0x4E]) * 32, bytes([0x4F]) * 32, bytes([0x52]) * 32
+NONCE_SERVER, NONCE_REPLICA = "gw", "gw-a-2"
+
+
+def nonce_verifier(keys: tuple[bytes, ...] = (NONCE_KEY,), server: str = NONCE_SERVER, replica: str = NONCE_REPLICA,
+                   life_s: int = 15) -> dict[str, Any]:  # fmt: skip
+    """The ``verifier`` member of a vector whose verifier holds a server nonce checker."""
+    return {"nonce": {"keysB64": [base64.b64encode(k).decode() for k in keys], "server": server, "replica": replica,
+                      "lifeS": life_s}}  # fmt: skip
+
+
+def replica_nonce(verifier: dict[str, Any] | None) -> ReplicaNonce | None:
+    """The server nonce checker a vector's ``verifier`` describes, None when it describes none."""
+    if not verifier or "nonce" not in verifier:
+        return None
+    n = verifier["nonce"]
+    return ReplicaNonce(tuple(unb64(k) for k in n["keysB64"]), n["server"], n["replica"], n["lifeS"])
+
+
+def issued_nonce(at: int, *, key: bytes = NONCE_KEY, server: str = NONCE_SERVER, replica: str = NONCE_REPLICA) -> str:
+    return ReplicaNonce((key,), server, replica).issue(at)
+
+
+def _respell(nonce: str, part: int, text: str) -> str:
+    parts = nonce.split(".")
+    parts[part] = text
+    return ".".join(parts)
+
+
+#: An EC P-256 holder key, for the ecdsa-p256-sha256 signature rows.
+EC_HOLDER = ec.derive_private_key(0x5EED_0F_EC_4401, ec.SECP256R1())
+POP_NAMES = {"content-digest": "Content-Digest", "authorization": "Authorization", "signature-input": "Signature-Input",
+             "signature": "Signature"}
+
+
+def pop(access: str, *, key: Any = None, method: str = "POST", url: str = URL, body: bytes | None = BODY,
+        created: int = NOW - 2, ttl: int = 10, nonce: str = "pop-client-0001", authorization: str | None = None,
+        params: dict[str, Any] | None = None, covered: tuple[str, ...] | None = None) -> list[list[str]]:
+    """The four header lines of a ``pop`` message signature by ``key`` (the holder key by default) over one request."""
+    extra = {} if covered is None else {"covered": covered}
+    fields = sign_message_signature(HOLDER_KEY if key is None else key, method=method, target_uri=url, body=body,
+                                    authorization=f"Bearer {access}" if authorization is None else authorization,
+                                    created=created, ttl_seconds=ttl, nonce=nonce, params=params, **extra)
+    return [[POP_NAMES[name], value] for name, value in fields.items()]
+
+
+def holder_verifier(key: Any = None, nonce: dict[str, Any] | None = None) -> dict[str, Any]:
+    """The ``verifier`` member of a vector whose verifier holds the holder's public key (and a nonce checker)."""
+    return {**(nonce or {}), "holderJwk": public_jwk(HOLDER_KEY if key is None else key)}
 
 
 TRANSPORT = CanonicalIdentity(kind="transport", service=Ref("service", ENV, "spiffe://mesh.example.org", "billing-gw"))
@@ -277,8 +343,28 @@ def _cases() -> list[tuple[str, str, dict[str, Any]]]:
     sub_act = {"sub": "agent-refunds", "act": {"sub": "orchestrator"}}
 
     def c(tokens: dict, **kw: Any) -> dict[str, Any]:
-        return {"tokens": tokens, "bundle": kw.get("bundle", bundle(kw.get("profile", "basic"))), "at": kw.get("at", AT),
+        case = {"tokens": tokens, "bundle": kw.get("bundle", bundle(kw.get("profile", "basic"))), "at": kw.get("at", AT),
                 "transport": kw.get("transport"), "request": kw.get("request")}  # fmt: skip
+        if "verifier" in kw:
+            case["verifier"] = kw["verifier"]
+        return case
+
+    def nonced(nonce: Any, verifier: dict[str, Any] | None = None) -> dict[str, Any]:
+        """A key-bound agent token and its DPoP proof carrying ``nonce``, judged by a verifier with a nonce checker."""
+        return c({"user": user, "agent": bound}, request=request(dpop=_proof(bound, nonce=nonce)),
+                 verifier=nonce_verifier() if verifier is None else verifier)  # fmt: skip
+
+    fresh = issued_nonce(NOW - 3)
+    ec_bound = token("agent", cnf=cnf_for_jwk(public_jwk(EC_HOLDER)))
+
+    def popped(headers: list[list[str]], *, content: bytes | None = BODY, method: str = "POST",
+               verifier: dict[str, Any] | None = None, agent_token: str = bound,
+               dpop: str | None = None) -> dict[str, Any]:
+        """A key-bound agent token and a request carrying ``headers``, judged by a verifier holding the holder key."""
+        return c({"user": user, "agent": agent_token}, verifier=holder_verifier() if verifier is None else verifier,
+                 request=request(content=content, method=method, headers=headers, dpop=dpop))
+
+    composite = f"{fresh}.pop-client-0000000001"
 
     return [
         ("VI1", "an agent acts for a user: kind agent, the act claim's digest", c({"user": user, "agent": agent})),
@@ -363,6 +449,89 @@ def _cases() -> list[tuple[str, str, dict[str, Any]]]:
                                              request=request(dpop=_proof(bound, key=OTHER_HOLDER)))),
         ("VR25", "a certificate-bound agent token with no certificate",
          c({"user": user, "agent": cert_bound}, request=request())),
+        # --- the server nonce (RFC 9449 section 8): accepted, and refused ---
+        ("VN1", "a DPoP proof carrying a nonce this replica issued 3 s ago: remembered only until the nonce life ends",
+         nonced(fresh)),
+        ("VN2", "a verifier that provides no nonce does not read a proof's nonce claim (RFC 9449 section 4.3)",
+         c({"user": user, "agent": bound}, request=request(dpop=_proof(bound, nonce="anything at all")))),
+        ("VN3", "a verifier that provides a nonce refuses a proof without one", nonced(None)),
+        ("VN4", "a nonce of three parts (no server name) is malformed", nonced(fresh.split(".", 1)[1])),
+        ("VN5", "the issued second spelled with a leading zero is a second spelling of one nonce, refused",
+         nonced(_respell(fresh, 2, "0" + fresh.split(".")[2]))),
+        ("VN6", "a tag in padded base64url is not the one spelling of the tag", nonced(fresh + "==")),
+        ("VN7", "a nonce whose tag verifies under no key the deployment holds is forged",
+         nonced(issued_nonce(NOW - 3, key=ROGUE_NONCE_KEY))),
+        ("VN8", "a nonce the token endpoint issued under the shared key is refused at the resource server",
+         nonced(issued_nonce(NOW - 3, server="sts"))),
+        ("VN9", "a nonce issued by another replica of this server: replay across replicas needs no shared store",
+         nonced(issued_nonce(NOW - 3, replica="gw-b-1"))),
+        ("VN10", "a nonce this replica issued before it restarted names its previous incarnation",
+         nonced(issued_nonce(NOW - 3, replica="gw-a-1"))),
+        ("VN11", "a nonce dated after the verifier's time", nonced(issued_nonce(NOW + 1))),
+        ("VN12", "a nonce exactly its life old is stale", nonced(issued_nonce(NOW - 15))),
+        ("VN13", "during key rotation a nonce issued under the previous key is still accepted",
+         nonced(issued_nonce(NOW - 3, key=OLD_NONCE_KEY), nonce_verifier(keys=(NONCE_KEY, OLD_NONCE_KEY)))),
+        ("VN14", "once rotation ends a nonce issued under the previous key is forged",
+         nonced(issued_nonce(NOW - 3, key=OLD_NONCE_KEY))),
+        ("VN15", "a nonce claim that is a number, not a string, is malformed", nonced(7)),
+        # --- the RFC 9421 possession signature (label pop): accepted, and refused ---
+        ("VH1", "a key-bound agent token with an Ed25519 pop signature over this request", popped(pop(bound))),
+        ("VH2", "an ecdsa-p256-sha256 pop signature by an EC P-256 holder key",
+         popped(pop(ec_bound, key=EC_HOLDER), agent_token=ec_bound, verifier=holder_verifier(EC_HOLDER))),
+        ("VH3", "a body swapped by an intermediary after signing: the content digest is not the body received",
+         popped(pop(bound), content=b'{"jsonrpc":"2.0","method":"tools/call","id":2}')),
+        ("VH4", "a body and its content digest both swapped: the signature does not cover the new digest",
+         popped(replace(pop(bound), "content-digest", content_digest(b"{}")), content=b"{}")),
+        ("VH5", "a pop signature made for another target, replayed on this one", popped(pop(bound, url=PAYOUT))),
+        ("VH6", "a pop signature made for another method", popped(pop(bound, method="PUT"))),
+        ("VH7", "a signature under the pop label carrying the stamp's tag is not a possession signature",
+         popped(pop(bound, params={"tag": TAG}))),
+        ("VH8", ("the Signature field given on two lines: refused by the stamp reader, which reads the signature fields "
+                "first"), popped([*pop(bound), ["Signature", "other=:AAAA:"]])),
+        ("VH9", "a Signature-Input that is not a structured dictionary: refused by the stamp reader first",
+         popped(replace(pop(bound), "signature-input", f'{POP_LABEL}=("@method"'))),
+        ("VH10", "a pop signature that leaves the Authorization field out of what it covers",
+         popped(pop(bound, covered=("@method", "@target-uri", "@authority", "content-digest")))),
+        ("VH11", "a pop signature naming ecdsa-p256-sha256 for an Ed25519 holder key (algorithm downgrade)",
+         popped(pop(bound, params={"alg": "ecdsa-p256-sha256"}))),
+        ("VH12", "a pop signature by another key, naming that key", popped(pop(bound, key=OTHER_HOLDER))),
+        ("VH13", "a content digest that is not one sha-256 Byte Sequence",
+         popped(replace(pop(bound), "content-digest", content_digest(BODY) + ", sha-512=:AAAA:"))),
+        ("VH14", "a pop signature living 16 seconds", popped(pop(bound, ttl=16))),
+        ("VH15", "a pop signature created 6 seconds after the verifier's time", popped(pop(bound, created=NOW + 6))),
+        ("VH16", "an expired pop signature", popped(pop(bound, created=NOW - 20, ttl=10))),
+        ("VH17", "a pop signature whose Authorization field presents another token than the one checked",
+         popped(pop(bound, authorization=f"Bearer {agent}"))),
+        ("VH18", ("a pop signature whose nonce carries a server nonce this replica issued: remembered until the nonce "
+                 "life ends"), popped(pop(bound, nonce=composite), verifier=holder_verifier(nonce=nonce_verifier()))),
+        ("VH19", "a client nonce alone, sent to a verifier that requires a server nonce in it (downgrade)",
+         popped(pop(bound), verifier=holder_verifier(nonce=nonce_verifier()))),
+        ("VH20", "a pop signature whose server nonce another replica issued",
+         popped(pop(bound, nonce=f"{issued_nonce(NOW - 3, replica='gw-b-1')}.pop-client-0000000001"),
+                verifier=holder_verifier(nonce=nonce_verifier()))),
+        ("VH21", "a request carrying both a DPoP proof and a pop signature: exactly one proof form",
+         popped(pop(bound), dpop=_proof(bound))),
+        ("VH22", "a verifier that holds no holder key cannot confirm a pop signature",
+         popped(pop(bound), verifier={})),
+        # --- the binding profile: admitted, and refused ---
+        ("VP1", "plain DPoP (no content digest claim) admitted by a verifier whose admit names dpop: arguments not bound",
+         c({"user": user, "agent": bound}, request=request(dpop=_proof(bound, content=None)),
+           verifier={"admit": ["dpop"]})),
+        ("VP2", "plain DPoP under the default admit is refused", c({"user": user, "agent": bound},
+                                                                   request=request(dpop=_proof(bound, content=None)))),
+        ("VP3", "mutual TLS presented to a verifier that does not admit it",
+         c({"user": user, "agent": cert_bound}, request=request(cert=certificate()),
+           verifier={"admit": ["dpop-content-digest", "httpsig-content-digest"]})),
+        ("VP4", "a pop signature presented to a verifier that admits DPoP with the content digest only",
+         popped(pop(bound), verifier={**holder_verifier(), "admit": ["dpop-content-digest"]})),
+        ("VP5", "the gate, profile (a): a body swapped after the pop signature was made is refused",
+         popped(pop(bound), content=b'{"jsonrpc":"2.0","method":"tools/call","id":2}')),
+        ("VP6", "the gate, profile (c): a body swapped after the DPoP proof was made is refused",
+         c({"user": user, "agent": bound}, request=request(dpop=_proof(bound),
+                                                           content=b'{"jsonrpc":"2.0","method":"tools/call","id":2}'))),
+        ("VP7", ("the gate, profile (b): an intermediary that terminates TLS presents its own certificate, not the "
+                "client's; a swap past a TLS terminator the deployment trusts is outside what any reader of the request "
+                "can see"), c({"user": user, "agent": cert_bound}, request=request(cert=certificate(8)))),
         # --- refused: the stamp ---
         ("VS1", "a stamp beside the tokens it replaces", c({"agent": agent}, request=request(headers=stamp()))),
         ("VS2", "a forged stamp: the signature bytes changed", c({}, request=request(headers=replace(
@@ -457,19 +626,23 @@ def judge(case: dict[str, Any]) -> dict[str, Any]:
         client_certificate=None if raw["clientCertificateB64"] is None else unb64(raw["clientCertificateB64"]),
         headers=tuple((name, value) for name, value in raw["headers"]))
     transport = None if case["transport"] is None else CanonicalIdentity.parse(case["transport"])
+    verifier = case.get("verifier") or {}
+    admit = frozenset(verifier["admit"]) if "admit" in verifier else ARGUMENTS_BOUND
     try:
-        found = verify_request(case["tokens"], case["bundle"], case["at"], transport, request=facts)
+        found = verify_request(case["tokens"], case["bundle"], case["at"], transport, request=facts,
+                               nonce=replica_nonce(verifier), holder_jwk=verifier.get("holderJwk"),
+                               admit=admit)  # fmt: skip
     except VerifiedIdentitiesRefused as exc:
         return {"refused": exc.code}
     return {"identities": [i.document() for i in found.identities], "proof": proof_document(found.proof),
             "stamp": None if found.stamp is None else {"nonce": found.stamp.nonce, "expires": found.stamp.expires}}
 
 
-def proof_document(proof: DpopProof | CertificateProof | None) -> dict[str, Any] | None:
+def proof_document(proof: DpopProof | MessageSignatureProof | CertificateProof | None) -> dict[str, Any] | None:
     """The proof as the vectors write it: what a service that keeps state spends once, and until when."""
     if proof is None:
         return None
-    if isinstance(proof, DpopProof):
+    if isinstance(proof, DpopProof | MessageSignatureProof):
         return {**possession_record(proof), "key": proof_key(proof.jkt, proof.jti), "expires": proof.replay_exp}
     return possession_record(proof)
 
@@ -502,6 +675,20 @@ EXPECTED_REFUSALS = {
     "VS31": "stamp_header_invalid", "VS32": "principal_role_not_configured", "VS33": "stamp_malformed",
     "VS34": "stamp_malformed", "VB1": "trust_bundle_malformed",
     "VB2": "trust_bundle_malformed",
+    "VN3": "possession_nonce_missing", "VN4": "possession_nonce_malformed", "VN5": "possession_nonce_malformed",
+    "VN6": "possession_nonce_malformed", "VN7": "possession_nonce_forged", "VN8": "possession_nonce_other_server",
+    "VN9": "possession_nonce_other_replica", "VN10": "possession_nonce_other_replica",
+    "VN11": "possession_nonce_future", "VN12": "possession_nonce_stale", "VN14": "possession_nonce_forged",
+    "VN15": "possession_nonce_malformed",
+    "VH3": "httpsig_content_mismatch", "VH4": "httpsig_signature_unverified", "VH5": "httpsig_signature_unverified",
+    "VH6": "httpsig_signature_unverified", "VH7": "httpsig_header_invalid", "VH8": "stamp_repeated",
+    "VH9": "stamp_malformed", "VH10": "httpsig_header_invalid", "VH11": "httpsig_alg_key_mismatch",
+    "VH12": "httpsig_key_not_confirmed", "VH13": "httpsig_content_digest_invalid", "VH14": "httpsig_lifetime_too_long",
+    "VH15": "httpsig_not_yet_valid", "VH16": "httpsig_expired", "VH17": "httpsig_token_mismatch",
+    "VH19": "possession_nonce_missing", "VH20": "possession_nonce_other_replica",
+    "VH21": "possession_proof_ambiguous", "VH22": "httpsig_key_not_confirmed",
+    "VP2": "dpop_content_unbound", "VP3": "possession_binding_not_admitted", "VP4": "possession_binding_not_admitted",
+    "VP5": "httpsig_content_mismatch", "VP6": "dpop_content_mismatch", "VP7": "mtls_certificate_not_confirmed",
 }
 
 

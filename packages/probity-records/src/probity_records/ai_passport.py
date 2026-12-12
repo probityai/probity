@@ -5,8 +5,12 @@ answers for it, which identities other systems know it by, and where to ask whet
 in this order, whether the Passport itself holds (``signature``, ``members``, ``validity``), whether it may be used for
 the party in front of it (``bindings``), and whether its subject still stands (``parent``, ``status``, ``revocation``).
 ``verify`` returns the outcome the specification names (``accept``, ``reject``, ``deny`` or ``refetch``) and the step
-that decided it. The revocation step is ``passport_check.decide``, the caller rule of Revocation Check v1, so a
-verifier and a gateway that records a passport-check/v1 receipt apply one rule.
+that decided it. Between ``members`` and ``validity`` it runs one step the specification leaves to the verifier,
+``stake``: the stake the signer has in what it vouches for (``self``, ``partner`` or ``none``, else ``undetermined``),
+derived from the vendor references the signed Passport names and the relying party's own configuration, never from
+a label the Passport gives itself (docs/ai-passport-signer-stake.md). The revocation step is ``passport_check.decide``,
+the caller rule of Revocation Check v1, so a
+verifier and a gateway that records a passport-check/v2 receipt apply one rule.
 
 One owner per fact:
 
@@ -34,7 +38,8 @@ import base64
 import hashlib
 import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
+from types import MappingProxyType
 from typing import Any, Final
 from urllib.parse import quote, urlsplit
 
@@ -56,7 +61,7 @@ REJECT: Final = "reject"
 DENY: Final = "deny"
 REFETCH: Final = "refetch"
 #: The checks in the order they run; ``step`` of a verdict is one of these.
-STEPS: Final = ("signature", "members", "validity", "bindings", "parent", "status", "revocation")
+STEPS: Final = ("signature", "members", "stake", "validity", "bindings", "parent", "status", "revocation")
 
 #: Section 6 and 14: the window is half-open, ``valid_from <= now < valid_to``, on the verifier's clock with no skew.
 #: Section 14 lets a verifier allow up to five minutes; this one allows none, so a Passport is never used outside the
@@ -101,19 +106,50 @@ SUBJECT_TOKEN: Final = "{subject}"
 RESOLVED_BY: Final = frozenset({"authentication", "configured_mapping"})
 UNRESOLVED_IDENTITY: Final = "unresolved_identity"
 
+#: The values of the vocabulary term ``signer_stake`` (agent-evidence-vectors, packages/vocabulary, principal_identity),
+#: closed. A copy: probity-records does not depend on the vocabulary package, and a test holds this set to the term's
+#: block at the vectors commit that landed it (tests/data/signer-stake/vocabulary-term.json).
+SIGNER_STAKES: Final = frozenset({"self", "partner", "none"})
+#: Their strength, the order a policy bound compares them in: self > partner > none.
+_STAKE_STRENGTH: Final = MappingProxyType({"none": 0, "partner": 1, "self": 2})
+#: What the stake step reports when the Passport and the configuration together do not decide a value. It is a verifier
+#: outcome, not a term value: it never satisfies a bound and is never reported as ``none``.
+UNDETERMINED: Final = "undetermined"
+#: The bounds ``verify`` takes as ``max_signer_stake``: the strongest stake a caller admits. ``self`` admits everything a
+#: bound could and is no bound; a caller that requires a decided value asks for ``partner`` or ``none``.
+STAKE_BOUNDS: Final = frozenset({"none", "partner"})
+#: The longest reference (a vendor ``entity``, an issuer's entity, an entry of the stake table) the stake step compares.
+MAX_REFERENCE: Final = 2048
+#: The refusals of the stake step, registered under the check ``passport.stake`` (refusal_codes.json).
+STAKE_MISMATCH: Final = "passport_signer_stake_mismatch"
+STAKE_VALUE_UNKNOWN: Final = "passport_signer_stake_value_unknown"
+STAKE_EXCEEDS_POLICY: Final = "passport_signer_stake_exceeds_policy"
+STAKE_UNDETERMINED: Final = "passport_signer_stake_undetermined"
+
+
+def stake_strength(stake: str) -> int:
+    """The strength of a ``signer_stake`` value (none 0, partner 1, self 2); ``ValueError`` for anything else, the
+    ``undetermined`` outcome included, which has no strength."""
+    if not (isinstance(stake, str) and stake in _STAKE_STRENGTH):
+        raise ValueError(f"{stake!r} is not a signer_stake value")
+    return _STAKE_STRENGTH[stake]
+
 
 @dataclass(frozen=True)
 class Verdict:
     """The outcome, the step that decided it, and a sentence for a person. ``passport`` is the verified object, set
     only on ``accept``: the one policy may read (section 4). ``attributed`` is the presenter's (authority, identifier)
     pair, set only on an ``accept`` that matched it to a binding (section 3.3); an ``accept`` with ``attributed`` None
-    was asked about no presenter and authorizes none."""
+    was asked about no presenter and authorizes none. ``signer_stake`` is the stake the step of that name derived
+    (``self``, ``partner``, ``none`` or ``undetermined``), set on every verdict that reached it and None on one decided
+    at ``signature`` or ``members``."""
 
     outcome: str
     step: str
     why: str = ""
     passport: Mapping[str, Any] | None = field(default=None, compare=False, repr=False)
     attributed: tuple[str, str] | None = None
+    signer_stake: str | None = None
 
 
 class AnchorsInvalid(ValueError):
@@ -142,27 +178,100 @@ class Grant:
 @dataclass(frozen=True)
 class IssuerAnchor:
     """One trusted issuer, compared exactly: its keys, the responders configured for it (origins with an optional path
-    prefix), and the authorities it may bind (None: every authority, every tenant)."""
+    prefix), and the authorities it may bind (None: every authority, every tenant). ``entity`` is the relying party's
+    own reference for the party that runs the issuer, the one the stake step compares with the vendors a Passport names
+    and with the stake table; None derives no stake (``undetermined``)."""
 
     issuer: str
     keys: Mapping[str, Key]
     responders: tuple[str, ...] = ()
     grants: tuple[Grant, ...] | None = None
+    entity: str | None = None
+
+
+def _reference(value: Any) -> bool:
+    """A reference the stake step compares: a string of 1 to ``MAX_REFERENCE`` characters, compared exactly (no case
+    fold, no normalization, no trimming)."""
+    return isinstance(value, str) and 0 < len(value) <= MAX_REFERENCE
+
+
+def _references(value: Any) -> bool:
+    return isinstance(value, frozenset) and all(_reference(ref) for ref in value)
+
+
+@dataclass(frozen=True)
+class StakeTable:
+    """The relying party's own record of who has a stake in what, fixed before any Passport arrives.
+
+    ``own``: entities that issue Passports for subjects they deploy themselves (an organisation's own issuer).
+    ``partners``: entity to the entities it has a commercial stake with (reseller, launch or test partner, paid
+    assessor); a pair listed from either side is the same partnership. ``independent``: entities the relying party has
+    found to have no stake in any subject, the only source of ``none``. ``aliases``: entity to the other references the
+    same party goes by; after it, references compare exactly. A table in which one party could be independent under one
+    reference and staked under another raises ``AnchorsInvalid`` when it is built: an independent entity that is also
+    own, a partner of anything or an alias of another entity; an alias that is its own entity, an entity of the alias
+    table, or the alias of two; any member not a frozenset of references."""
+
+    own: frozenset[str] = frozenset()
+    partners: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    independent: frozenset[str] = frozenset()
+    aliases: Mapping[str, frozenset[str]] = field(default_factory=dict)
+    _entity_by_alias: Mapping[str, str] = field(init=False, repr=False, compare=False)
+    _own_entities: frozenset[str] = field(init=False, repr=False, compare=False)
+    _independent_entities: frozenset[str] = field(init=False, repr=False, compare=False)
+    _partner_links: frozenset[tuple[str, str]] = field(init=False, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if not _references(self.own) or not _references(self.independent):
+            raise AnchorsInvalid("own and independent are frozensets of references of 1 to 2048 characters")
+        for name, table in (("partners", self.partners), ("aliases", self.aliases)):
+            if not isinstance(table, Mapping) or not all(_reference(k) and _references(v) for k, v in table.items()):
+                raise AnchorsInvalid(f"{name} maps references to frozensets of references of 1 to 2048 characters")
+        entity: dict[str, str] = {}
+        for name, others in self.aliases.items():
+            for other in others:
+                if other in self.aliases or other in entity:
+                    raise AnchorsInvalid(f"alias {other!r} is an entity of the alias table (its own included), or the alias of two")
+                entity[other] = name
+        # Frozen copies: the table is read at decision time exactly as it was checked here.
+        object.__setattr__(self, "partners", MappingProxyType(dict(self.partners)))
+        object.__setattr__(self, "aliases", MappingProxyType(dict(self.aliases)))
+        object.__setattr__(self, "_entity_by_alias", MappingProxyType(entity))
+        own = frozenset(self.entity_of(ref) for ref in self.own)
+        independent = frozenset(self.entity_of(ref) for ref in self.independent)
+        links = frozenset(pair for name, others in self.partners.items() for other in others
+                          for pair in ((self.entity_of(name), self.entity_of(other)),
+                                       (self.entity_of(other), self.entity_of(name))))  # fmt: skip
+        if not self.independent.isdisjoint(entity):
+            raise AnchorsInvalid("an independent entity is the alias of another entity")
+        if not independent.isdisjoint(own) or not independent.isdisjoint(party for party, _ in links):
+            raise AnchorsInvalid("an independent entity is also own, or a partner of some entity")
+        object.__setattr__(self, "_own_entities", own)
+        object.__setattr__(self, "_independent_entities", independent)
+        object.__setattr__(self, "_partner_links", links)
+
+    def entity_of(self, ref: str) -> str:
+        """The entity a reference names: the entity it is an alias of, else the reference itself."""
+        return self._entity_by_alias.get(ref, ref)
 
 
 @dataclass(frozen=True)
 class Anchors:
     """The verifier's trust configuration (section 9.1, 9.2): each issuer, and per authority the rank of the issuers
-    that accept it, highest first."""
+    that accept it, highest first. ``stake`` is the relying party's stake table; None reads as an empty one, from which
+    only ``self`` is derived."""
 
     issuers: Mapping[str, IssuerAnchor]
     rank: Mapping[str, tuple[str, ...]] = field(default_factory=dict)
+    stake: StakeTable | None = None
 
     def __post_init__(self) -> None:
         """Every member of its type, checked once: a configuration that would raise or mislead at decision time is
         refused here, so ``verify`` never meets one."""
         if not isinstance(self.issuers, Mapping) or not isinstance(self.rank, Mapping):
             raise AnchorsInvalid("issuers and rank are mappings")
+        if self.stake is not None and not isinstance(self.stake, StakeTable):
+            raise AnchorsInvalid("stake is a StakeTable or None")
         for name, anchor in self.issuers.items():
             if not isinstance(name, str) or not isinstance(anchor, IssuerAnchor) or anchor.issuer != name:
                 raise AnchorsInvalid(f"anchor for {name!r} names another issuer")
@@ -180,6 +289,8 @@ def _check_anchor(anchor: IssuerAnchor) -> None:
     name = anchor.issuer
     if _origin(name) is None:
         raise AnchorsInvalid(f"issuer {name!r} is not an https URL")
+    if anchor.entity is not None and not _reference(anchor.entity):
+        raise AnchorsInvalid(f"entity of {name!r} is not None or a reference of 1 to 2048 characters")
     if not isinstance(anchor.keys, Mapping):
         raise AnchorsInvalid(f"keys of {name!r} is not a mapping")
     for kid, key in anchor.keys.items():
@@ -498,6 +609,107 @@ def members_of(passport: Any) -> str | None:
     return None
 
 
+_NO_STAKE_TABLE: Final = StakeTable()
+
+
+def _vendor_reference(vendor: Any) -> str | None:
+    """The reference a ``vendor`` object (section 8.1, 8.6) names its party by when the verifier can compare it: an
+    ``entity`` that is a reference. None for every other form: a name alone (section 8.3 makes it a reference only inside
+    the issuer's namespace, which the relying party's table does not share), an empty or over-long entity, an object with
+    neither, or a value that is not an object."""
+    if isinstance(vendor, dict):
+        entity = vendor.get("entity")
+        if _reference(entity):
+            return entity
+    return None
+
+
+def _parties(context: dict[str, Any]) -> tuple[frozenset[str], bool, bool]:
+    """The parties a Passport names as building what it describes: the comparable references of
+    ``business_context.vendor`` and of the ``vendor`` of every ``composition`` entry, each entry evaluated (section 3);
+    whether any party is named in a form the verifier cannot compare (a malformed ``composition`` hides its parties);
+    and whether the subject's own vendor is a comparable reference."""
+    named: set[str] = set()
+    hidden = False
+    subject_vendor = False
+    if "vendor" in context:
+        ref = _vendor_reference(context["vendor"])
+        hidden = ref is None
+        if ref is not None:
+            named.add(ref)
+            subject_vendor = True
+    if "composition" in context:
+        composition = context["composition"]
+        found = composition.get("entries") if isinstance(composition, dict) else None
+        if not isinstance(found, list):
+            hidden = True
+            found = []
+        for entry in found:
+            if not isinstance(entry, dict):
+                hidden = True
+            elif "vendor" in entry:
+                ref = _vendor_reference(entry["vendor"])
+                if ref is None:
+                    hidden = True
+                else:
+                    named.add(ref)
+    return frozenset(named), hidden, subject_vendor
+
+
+def _stake_of(passport: dict[str, Any], anchors: Anchors) -> str:
+    """The signer's stake in the Passport it signed, strongest first: ``self`` when the issuer's entity is one of the
+    vendors the Passport names or the table lists it as an organisation's own issuer; ``partner`` when the table links
+    it to a named vendor; ``none`` only when the table lists it as independent, every party the Passport names is a
+    comparable reference, and the host is known (``issuance_class`` owned, or the subject's vendor named by reference:
+    proxy or an unstated class with no such vendor leaves the host unnamed, section 3). Anything else, and every case a
+    name-only or malformed party could change, is ``undetermined``. Nothing in the Passport can lower the result."""
+    table = anchors.stake if anchors.stake is not None else _NO_STAKE_TABLE
+    entity = anchors.issuers[passport["issuer"]].entity
+    if entity is None:
+        return UNDETERMINED
+    signer = table.entity_of(entity)
+    refs, hidden, subject_vendor = _parties(passport["business_context"])
+    named = frozenset(table.entity_of(ref) for ref in refs)
+    if signer in table._own_entities or signer in named:
+        return "self"
+    if hidden:
+        return UNDETERMINED
+    if any((signer, party) in table._partner_links for party in named):
+        return "partner"
+    if signer in table._independent_entities and (subject_vendor or passport.get("issuance_class") == "owned"):
+        return "none"
+    return UNDETERMINED
+
+
+def _declared_stake(context: dict[str, Any]) -> tuple[bool, str | None]:
+    """Whether ``business_context.signer_stake`` is present, and its value when it is a section 8.2 object whose
+    ``value`` is one of ``SIGNER_STAKES`` (None for any other form). Other members of the object are read by no check
+    (section 8.5): the declared value can only restrict."""
+    if "signer_stake" not in context:
+        return False, None
+    declared = context["signer_stake"]
+    value = declared.get("value") if isinstance(declared, dict) else None
+    return True, (value if _one_of(value, SIGNER_STAKES) else None)
+
+
+def _stake_refusal(passport: dict[str, Any], stake: str, bound: str | None) -> str | None:
+    """The refusal code of the stake step, or None. A declared value is judged first (one outside the closed set, then
+    one the derivation does not give, undetermined included); then the caller's bound (undetermined never satisfies
+    one; a stake stronger than the bound exceeds it)."""
+    declared, value = _declared_stake(passport["business_context"])
+    if declared and value is None:
+        return STAKE_VALUE_UNKNOWN
+    if declared and value != stake:
+        return STAKE_MISMATCH
+    if bound is None:
+        return None
+    if stake == UNDETERMINED:
+        return STAKE_UNDETERMINED
+    if _STAKE_STRENGTH[stake] > _STAKE_STRENGTH[bound]:
+        return STAKE_EXCEEDS_POLICY
+    return None
+
+
 def _signature(raw: bytes, anchors: Anchors) -> tuple[dict[str, Any], bytes] | str:
     """Section 4 and 9.1: the verified Passport and its canonical bytes, or why not."""
     try:
@@ -643,6 +855,7 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
            revocation: passport_check.Response | passport_check.Unanswered,
            presenter: Presenter | None = None, refetched: bool = False,
            higher_ranked: Mapping[str, passport_check.Response | passport_check.Unanswered] | None = None,
+           max_signer_stake: str | None = None,
            ) -> Verdict:  # fmt: skip
     """AI Passport v1 section 1 and 11 over the received bytes of one Passport at ``now_us`` (microseconds since the
     epoch). ``revocation`` is what the configured responder answered (section 7, 9.1); ``refetched`` is true when this
@@ -650,9 +863,13 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
     presenter's authenticated pair (section 10 counts that retrieval as the refetch, so a pair then missing from
     bindings denies rather than refetching again); ``higher_ranked`` maps each higher-ranked issuer to
     the answer its responder gave to the presenter's pair (section 9.2). ``presenter`` None skips section 1 step 4: the
-    verdict then attributes no one (``Verdict.attributed`` None), and an ``accept`` is no statement about the caller."""
+    verdict then attributes no one (``Verdict.attributed`` None), and an ``accept`` is no statement about the caller.
+    ``max_signer_stake`` (None, ``"partner"`` or ``"none"``) is the strongest stake of the signer the caller admits:
+    None requires nothing; a bound rejects at ``stake`` a stronger stake and an undetermined one."""
     if not isinstance(anchors, Anchors) or not exact_int(now_us):
         raise TypeError("verify takes Anchors and an integer instant")
+    if max_signer_stake is not None and not _one_of(max_signer_stake, STAKE_BOUNDS):
+        raise TypeError("max_signer_stake is None, 'partner' or 'none'")
     refetched = refetched is True
     signed = _signature(raw, anchors)
     if isinstance(signed, str):
@@ -661,28 +878,33 @@ def verify(raw: bytes, *, anchors: Anchors, now_us: int,
     problem = members_of(passport)
     if problem is not None:
         return Verdict(REJECT, "members", problem)
+    stake = _stake_of(passport, anchors)
+    refusal = _stake_refusal(passport, stake, max_signer_stake)
+    if refusal is not None:
+        return Verdict(REJECT, "stake", refusal, signer_stake=stake)
     if not micros(passport["valid_from"]) <= now_us < micros(passport["valid_to"]):
-        return Verdict(REJECT, "validity", "now is outside valid_from..valid_to")
+        return Verdict(REJECT, "validity", "now is outside valid_from..valid_to", signer_stake=stake)
     anchor = anchors.issuers[passport["issuer"]]
     attributed = _bindings(passport, anchors, anchor, presenter, refetched,
                            higher_ranked if isinstance(higher_ranked, Mapping) else {}, now_us)  # fmt: skip
     if isinstance(attributed, Verdict):
-        return attributed
+        return replace(attributed, signer_stake=stake)
     unresolvable = _parent(passport)
     if unresolvable is not None:
-        return Verdict(DENY, "parent", unresolvable)
+        return Verdict(DENY, "parent", unresolvable, signer_stake=stake)
     check = passport["status"].get("revocation_check")
     uri = check.get("uri") if isinstance(check, dict) else None
     if not isinstance(uri, str) or not _status_allowed(uri, anchor, passport["subject"]):
-        return Verdict(DENY, "status", "no revocation_check uri this verifier may call (section 7, 9.1)")
+        return Verdict(DENY, "status", "no revocation_check uri this verifier may call (section 7, 9.1)",
+                       signer_stake=stake)  # fmt: skip
     held = passport_check.Held(passport["issuer"], passport["subject"], passport["revision"],
                                hashlib.sha256(canon).hexdigest(), refetched)  # fmt: skip
     decision = passport_check.decide(passport_check.Observation(
         asked={"subject": passport["subject"]}, held=held, answered_by=passport["issuer"], received=revocation,
         applied=None, decided_at_us=now_us, reused=False, irreversible=False))  # fmt: skip
     if decision.outcome == passport_check.PROCEED:
-        return Verdict(ACCEPT, "revocation", "", passport, attributed)
-    return Verdict(decision.outcome, "revocation", decision.code)
+        return Verdict(ACCEPT, "revocation", "", passport, attributed, stake)
+    return Verdict(decision.outcome, "revocation", decision.code, signer_stake=stake)
 
 
 def sign(passport: Mapping[str, Any], private_key: ec.EllipticCurvePrivateKey, kid: str,
@@ -705,6 +927,10 @@ def sign(passport: Mapping[str, Any], private_key: ec.EllipticCurvePrivateKey, k
         raise ValueError(problem)
     if micros(body["valid_to"]) <= now_us:
         raise ValueError("valid_to has passed; every verifier would reject this Passport at validity")
+    declared, value = _declared_stake(body["business_context"])
+    if declared and value is None:
+        raise ValueError("business_context.signer_stake is not {value: self, partner or none}; every verifier would "
+                         "reject this Passport at stake")  # fmt: skip
     unresolvable = _parent(body)
     if unresolvable is not None:
         raise ValueError(unresolvable)

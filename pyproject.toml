@@ -22,6 +22,12 @@ package = false
 # qualified on, the inspect extra follows the current one.
 conflicts = [[{ package = "agent-evidence-observer", extra = "inspect" }, { package = "agent-evidence-observer", extra = "inspect-historical" }]]
 
+[tool.hpg-run]
+# The node sync of a HiPerGator run (hpg_run.sh). A bare `uv sync --frozen --all-groups` from a workspace root
+# installs no member, so a test that imports one stops at collection; this installs every member and every
+# dependency group, from the lock only.
+uv-sync = ["--frozen", "--all-packages", "--all-groups"]
+
 [dependency-groups]
 dev = ["pytest>=9.2.0,<10", "hypothesis>=6.170.14,<7", "pyyaml>=6.0.2,<7", "ruff==0.17.3"]
 

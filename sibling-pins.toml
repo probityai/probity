@@ -1,0 +1,16 @@
+# The commit of each sibling repository this repository's CI reads.
+#
+# The lint job of ci.yml runs the identifier gate of agent-evidence-vectors over this tree. Read at
+# the sibling's default-branch head, a change to the vectors listings alone could turn every merge
+# group here red on a change none of its pull requests made; written as a literal ref: in the
+# workflow, the commit went stale on every vectors merge. Every workflow that can gate a merge reads
+# a sibling named here only through the step that runs `python3 scripts/sibling-pins.py outputs`
+# (scripts/sibling-pins.py lint refuses any other form), and the scheduled canary
+# (.github/workflows/sibling-canary.yml) tests the sibling's head with the same gate and opens the
+# pull request that moves its line. A head that fails leaves the pin where it is and main green.
+# agent-evidence-vectors pins this repository in a file of the same name and format.
+repository = "probityai/probity"
+
+[sibling.vectors]
+repository = "probityai/agent-evidence-vectors"
+commit = "f2319448c4a00eaf8be2b70d9ebd64190eebcbf1"

@@ -25,6 +25,7 @@ NOW = "2026-10-15T14:03:11Z"
 T0 = micros(NOW)
 S = 1_000_000
 AUTH = "https://idp.example.net/tenant-42"
+OTHER = "https://other.example.net/tenant-7"
 
 
 def _vectors() -> list[dict[str, Any]]:
@@ -115,6 +116,21 @@ def test_parameters_reads_the_wire_form() -> None:
     assert ar.parameters("a=1&a=2") is None and ar.parameters(5) is None  # type: ignore[arg-type]
 
 
+@pytest.mark.parametrize("query", ["=alice", "a%zz=1", "%ff=1"])
+def test_parameters_refuses_a_member_whose_name_is_empty_or_does_not_decode(query: str) -> None:
+    assert ar.parameters(query) is None
+
+
+def test_every_200_is_json_and_carries_the_default_directive() -> None:
+    reply = ar.answer(_records(), "subject=alice", NOW)
+    assert reply.status == 200 and dict(reply.headers) == {"Cache-Control": "max-age=60", "Content-Type": "application/json"}
+
+
+def test_a_non_ascii_subject_is_written_as_utf8_not_escaped() -> None:
+    reply = ar.answer(_records(), "subject=%C3%A9", NOW)
+    assert reply.status == 200 and '"subject":"\u00e9"'.encode() in reply.body and b"\\u00e9" not in reply.body
+
+
 def test_every_200_carries_its_directive() -> None:
     reply = ar.answer(_records(), "subject=alice", NOW, max_age_s=30)
     assert ("Cache-Control", "max-age=30") in reply.headers and reply.status == 200
@@ -131,6 +147,35 @@ def test_an_identity_resolves_to_one_active_binding(authority: str, identifier: 
                                                     reason: str | None) -> None:  # fmt: skip
     status, got = body_of(f"authority={quote(authority, safe='')}&identifier={identifier}")
     assert status == 200 and got["subject"] == subject and got.get("reason") == reason
+
+
+@pytest.mark.parametrize("identifier", ["a1", "old"], ids=["active", "withdrawn"])
+def test_an_identity_names_its_authority_and_not_the_identifier_alone(identifier: str) -> None:
+    status, got = body_of(f"authority={quote(OTHER, safe='')}&identifier={identifier}")
+    assert (status, got["subject"], got["reason"]) == (200, None, "unresolved_identity")
+
+
+@pytest.mark.parametrize("identifier", ["a1", "old"], ids=["active", "withdrawn"])
+@pytest.mark.parametrize("authority", [AUTH + "-evil", AUTH + "/x", AUTH[:-1]], ids=["longer", "below", "shorter"])
+def test_an_identity_matches_its_authority_whole_not_as_a_prefix(authority: str, identifier: str) -> None:
+    status, got = body_of(f"authority={quote(authority, safe='')}&identifier={identifier}")
+    assert (status, got["subject"], got["reason"]) == (200, None, "unresolved_identity")
+
+
+@pytest.mark.parametrize("identifier", ["a1", "old"], ids=["active", "withdrawn"])
+@pytest.mark.parametrize("authority", ["not-a-uri", "https://idp x", "https://idp.example.net/tenant 42"],
+                         ids=["no-scheme", "space-in-host", "space-in-path"])  # fmt: skip
+def test_an_authority_that_is_not_an_absolute_uri_never_resolves_a_binding(authority: str, identifier: str) -> None:
+    bindings = (ar.Binding(authority, "a1"), ar.Binding(authority, "old", True))
+    records = {"alice": ar.Subject((ar.Issued(3),), 12, bindings=bindings)}
+    _, got = body_of(f"authority={quote(authority, safe='')}&identifier={identifier}", records)
+    assert got["subject"] is None and got["reason"] == "unresolved_identity"
+
+
+def test_a_subject_holding_the_same_active_binding_twice_is_still_that_one_subject() -> None:
+    records = {"alice": ar.Subject((ar.Issued(1),), 1, bindings=(ar.Binding(AUTH, "a1"), ar.Binding(AUTH, "a1")))}
+    status, got = body_of("authority=https%3A%2F%2Fidp.example.net%2Ftenant-42&identifier=a1", records)
+    assert (status, got["subject"], got["revoked"], got["state_version"]) == (200, "alice", False, 1) and "reason" not in got
 
 
 def test_an_identity_bound_to_two_subjects_is_ambiguous() -> None:
@@ -184,9 +229,20 @@ def test_a_raised_floor_names_revision_withdrawn() -> None:
 # --- parents (section 3.2) --------------------------------------------------------------------------------------------
 
 
+class _CountingRecords(dict[str, ar.Subject]):
+    """Records that count each read, so a parent walk that never ends fails as an assertion, not by running out of memory."""
+
+    reads = 0
+
+    def __getitem__(self, key: str) -> ar.Subject:
+        self.reads += 1
+        assert self.reads <= 100, "the parent walk did not end"
+        return super().__getitem__(key)
+
+
 @pytest.mark.parametrize("parent", [ar.UNRESOLVABLE, "missing", "self", ["p"], {"issuer": "x"}])
 def test_a_parent_that_cannot_be_resolved_revokes(parent: Any) -> None:
-    records = {"self": ar.Subject((ar.Issued(1),), 2, parent=parent)}
+    records = _CountingRecords({"self": ar.Subject((ar.Issued(1),), 2, parent=parent)})
     got = body_of("subject=self", records)[1]
     assert got["revoked"] is True and got["reason"] == "parent_revoked"
 
@@ -204,8 +260,15 @@ def test_a_revoked_top_of_a_long_chain_revokes_its_deepest_deployment() -> None:
 
 
 def test_a_parent_cycle_ends_revoked() -> None:
-    records = {"a": ar.Subject((ar.Issued(1),), 1, parent="b"), "b": ar.Subject((ar.Issued(1),), 1, parent="a")}
+    records = _CountingRecords({"a": ar.Subject((ar.Issued(1),), 1, parent="b"), "b": ar.Subject((ar.Issued(1),), 1, parent="a")})
     assert body_of("subject=a", records)[1]["revoked"] is True
+
+
+@pytest.mark.parametrize("parents", [{"a": "b", "b": "a"}, {"self": "self"}], ids=["two-cycle", "self-cycle"])
+def test_a_parent_cycle_ends_after_a_number_of_reads_linear_in_its_length(parents: dict[str, str]) -> None:
+    records = _CountingRecords({name: ar.Subject((ar.Issued(1),), 1, parent=parent) for name, parent in parents.items()})
+    got = body_of(f"subject={next(iter(parents))}", records)[1]
+    assert got["revoked"] is True and got["reason"] == "parent_revoked" and records.reads <= 2 * len(parents) + 2
 
 
 def test_a_clear_parent_adds_its_state_version_and_keeps_the_childs_floor() -> None:

@@ -23,7 +23,8 @@ SRC = PACKAGE / "src" / "probity_records"
 TS_SRC = PACKAGE.parents[1] / "node" / "probity-records-verify" / "src"
 
 #: The Python request readers: no finding of any kind.
-PY_STRICT = ("addresses", "authority_registry", "certificate", "constraints", "passport_check", "possession", "stamp", "trust_bundle", "verified_identities")
+PY_STRICT = ("addresses", "authority_registry", "certificate", "constraints", "httpsig", "passport_check", "possession", "server_nonce", "stamp",
+             "trust_bundle", "verified_identities")  # fmt: skip
 #: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of codes.
 PY_NOT_READERS = ("__init__", "__main__", "authority_fuzz_vectors", "authority_registry_vectors", "authority_vectors", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
                   "delegation_vectors", "digests_vectors", "erasure_vectors", "grant_body_vectors", "identity_vectors", "passport_check_vectors",
@@ -73,7 +74,7 @@ TS_PINNED: dict[str, dict[str, int]] = {
     'identity.ts': {'parseInt()': 1, 'toLowerCase()': 1},
     'revocation.ts': {'Date': 1},
     'sf.ts': {'Number()': 1, 'String()': 1},
-    'verify.ts': {'Date': 1, 'Number()': 3, 'String()': 35},
+    'verify.ts': {'Date': 1, 'Number()': 4, 'String()': 35},  # exactNumber: a bigint second it computed, never text
     'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'net address parser': 1, 'parseInt()': 1,
                       'toLowerCase()': 11, 'trim()': 1},
 }

@@ -1,0 +1,239 @@
+{
+ "cases": [
+  {
+   "file": "approvals.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "approvers.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "authority.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "authority_fuzz.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "authority_registry.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "autonomous.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "c2sp-conformance.json",
+   "path": [
+    "cases"
+   ],
+   "key": "id"
+  },
+  {
+   "file": "c2sp-conformance.json",
+   "path": [
+    "vkeys"
+   ],
+   "key": "id"
+  },
+  {
+   "file": "c2sp-conformance.json",
+   "path": [
+    "checkpoints"
+   ],
+   "key": "id"
+  },
+  {
+   "file": "canonical.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "canonical_identity.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "cel_conformance.json",
+   "path": [
+    "cases"
+   ],
+   "key": "id"
+  },
+  {
+   "file": "constraints.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "delegation.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "effects.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "erasure.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "exceptions.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "grant_bodies.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "grant_calls.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "grants.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "identities.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "identity.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "identity_digests.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "loss.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "mldsa44-xcheck.json",
+   "path": [
+    "ours_checked_by_torchwood"
+   ],
+   "key": "label"
+  },
+  {
+   "file": "passport_check.json",
+   "path": [
+    "vectors"
+   ],
+   "key": "id"
+  },
+  {
+   "file": "quorum.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "receipt-map.json",
+   "path": [
+    "cases"
+   ],
+   "key": "name"
+  },
+  {
+   "file": "received.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "revocation.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "revocation_head.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "revocation_query.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "standing_grants.json",
+   "path": [],
+   "key": "id"
+  },
+  {
+   "file": "verified_identities.json",
+   "path": [],
+   "key": "id"
+  }
+ ],
+ "not_cases": [
+  {
+   "file": "c2sp-conformance.json",
+   "path": [
+    "valid_subtrees",
+    "cases"
+   ]
+  },
+  {
+   "file": "mldsa44-xcheck.json",
+   "path": [
+    "keys"
+   ]
+  },
+  {
+   "file": "mldsa44-xcheck.json",
+   "path": [
+    "torchwood_signed"
+   ]
+  },
+  {
+   "file": "mldsa44-xcheck.json",
+   "path": [
+    "torchwood_refuses_to_sign"
+   ]
+  },
+  {
+   "file": "receipt-map.json",
+   "path": [
+    "badKeys"
+   ]
+  },
+  {
+   "file": "receipt-map.json",
+   "path": [
+    "entries"
+   ]
+  },
+  {
+   "file": "receipt-map.json",
+   "path": [
+    "keys"
+   ]
+  },
+  {
+   "file": "receipt-map.json",
+   "path": [
+    "stages"
+   ]
+  }
+ ]
+}

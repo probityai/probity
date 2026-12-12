@@ -35,6 +35,15 @@ An adapter returns `schema_version: probity-decision/v1`, matching `case_id`
 and `claim_type`, a `decision`, a `reason`, a `scope` object and a `checks` list.
 Decisions are `supported`, `contradicted` or `not_established`. The kernel checks
 the common envelope and adds the SHA-256 binding to the consumer policy.
+
+The kernel also adds `run_context`, `{"deployment_mode": ..., "trust_root_source": ...}`,
+from the `run_context` keyword of `adjudicate` (a `RunContext`; without one, a
+direct call is `offline` with `consumer_file`). An adapter never sets it: an
+envelope that carries a `run_context` member is invalid and raises `CaseError`.
+Under `hosted` with `operator_file` the kernel holds a `supported` verdict as
+`not_established` with reason `trust_root_operator_held` and a `trust_root`
+check, after any witness-scope requirement; see
+[the trust boundary](trust-boundary.md#who-holds-the-pins).
 The adapter must validate its own evidence contract, required checks and policy
 rules. A policy hash does not prove that the adapter applied those rules.
 

@@ -52,7 +52,7 @@ def revoked(at: str) -> dict[str, Any]:
     """The auditor's pinned lists: one list revoking bob's key at ``at``."""
     entry = {"kind": "key", "id": BOB.key_id, "revokedAt": at, "reason": "left"}
     lists = [sign_revocations(ROOT, list_id="rl", seq=1, issued_at="2026-11-11T00:00:00Z", entries=[entry])]
-    return {"rootKeyIds": [ROOT.key_id], "lists": lists}
+    return {"rootKeyIds": [ROOT.key_id], "listId": "rl", "lists": lists}
 
 
 def cases() -> dict[str, dict[str, Any]]:
@@ -81,7 +81,7 @@ def cases() -> dict[str, dict[str, Any]]:
 
 def result(case: dict[str, Any]) -> list[Any]:
     docs = case.get("revocations")
-    state = None if docs is None else RevocationState.from_lists(docs["lists"], docs["rootKeyIds"])
+    state = None if docs is None else RevocationState.from_lists(docs["lists"], docs["rootKeyIds"], list_id=docs["listId"])
     key_revoked = None if state is None else state.key_revoked
     counted, problems = count_bindings(POLICY, case["bindings"], o.DECIDED, key_revoked, oidc_pins=case["pins"])
     return [sorted(counted), problems]

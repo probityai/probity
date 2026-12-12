@@ -1,6 +1,59 @@
 # Changelog
 
-## Unreleased
+## 0.14.0 (2026-12-10)
+
+A minor release: every decision gains the member `run_context`, and a hosted A2A server holds `supported` verdicts
+under its operator's policy as `not_established`.
+
+- Every decision carries `run_context`, `{"deployment_mode": ..., "trust_root_source": ...}`: who ran the verifier
+  (`offline`, `self-host` or `hosted`) and which channel gave it the policy (`consumer_file`, `request` or
+  `operator_file`). Only the calling code sets it, through the new `run_context` keyword of `adjudicate` and
+  `adjudicate_envelope` (a `RunContext`, exported by the package); only five pairs load, and any other spelling or
+  pair raises `CaseError`. A direct library call without the keyword is `offline` with `consumer_file`. An adapter
+  that returns its own `run_context` is refused, and nothing in a case, policy, record or request sets it. 0.13.0
+  decisions named the policy digest but not whether the relying party or an operator chose that policy.
+- Under `hosted` with `operator_file`, a `supported` verdict becomes `not_established` with reason
+  `trust_root_operator_held` and a `trust_root` check that keeps the adapter's verdict and reason. `contradicted`
+  and `not_established` are unchanged. The cap runs after `--require-witness-scope EXTERNAL`, only on a verdict that
+  is still `supported`.
+- `probity-a2a` refuses to start without `--deployment-mode self-host` or `--deployment-mode hosted`, writes
+  `operator_file`, and states both in `/llms.txt`. `create_app` and `VerifyExecutor` take a required keyword
+  `deployment_mode`. The shipped service unit starts with `self-host`.
+- The command line, `probity-bundle` and DSSE envelope decisions write `offline` with `consumer_file`; the decision
+  packet prints a `Run context` line. The verifier service contract compares a service's body with the command
+  line's bytes after removing `run_context` from both, and a conforming service declares its mode and writes
+  `request`.
+- Bundles written by 0.13.0 and earlier carry no `run_context` and replay as before; their decision must not carry
+  one. A bundle of 0.14.0 or later must carry the offline context byte for byte, so a bundle edited to claim a
+  self-hosted or hosted run is refused as altered.
+- The dating result of a retained audit record reports more of a key set delegation root. Beside `result` and
+  `algorithm`, `delegationRoot` now carries `binding`, always `not-established` for a key set because it names no
+  party, and `keyThumbprint`, the RFC 7638 thumbprint of the key, for a set of one key. 0.11.0 to 0.13.0 reported the
+  result and the algorithm only, so a consumer scoring a retained record against the corpus of
+  `agent-evidence-vectors` read members R13 and R25 as disagreeing. A root that is no key set, or a set that names no
+  single curve, reports what it reported before. Nothing is refused that was accepted.
+
+## 0.13.0 (2026-12-06)
+
+A minor release: `authority-at-dispatch` fails a run on any envelope that fails its checks, so a run that passed under
+0.12.0 can now fail.
+
+- `authority-at-dispatch` judges every envelope it reads, with `--suite` and with `--envelopes`. 0.12.0 checked the
+  signature, qHash, identifier and signer of every envelope in the set, but read the result only for the envelopes a
+  record names; an envelope no record names could carry a bad signature or altered data and the run still exited 0.
+  In the 23 November 2026 suite, 7 of the 15 envelopes (5 agent-job statements and 2 authority decisions) are named
+  by no record. Now an envelope without a qHash, one that fails a check, and one whose content is not a JSON statement
+  each fail the run, on a `FAIL` line that gives the envelope's position in the set, its qHash and the checks it
+  failed. A second copy of an envelope under a qHash already read is checked as well.
+- The first output line counts the envelopes checked and failed: `8 of 8 records agree; 15 envelopes checked, 0
+  failed, against the pinned signers; 10 of the 15 are authority decisions`. The JSON report's `counts` carries
+  `failedEnvelopes`.
+- `decision-record` fails `record_statements` when the consumer supplies a decision record that cannot be read or is
+  not a JSON object, so the baseline profile rejects with `record_statements:failed`. 0.12.0 marked such a record
+  `failed` under a `record` member no profile reads and judged `record_statements` as if no record had been
+  supplied, so the baseline profile accepted.
+
+## 0.12.0 (2026-12-04)
 
 - `approval-binding/v1` runs the 22 checks of the published reference reader in its order, where it ran 16.
   0.11.0 allowed four records the published corpus denies (an approval the server never issued, a request answered

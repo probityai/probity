@@ -24,7 +24,7 @@ Each dimension has a `status` of `verified`, `failed`, `not_checked`, `unavailab
 |---|---|
 | `structural_validity` | the document against the published schema, member by member; a member named twice is not read |
 | `specification_digests`, `specification_statements` | each specification's bytes against its digest, and its summary against its bytes |
-| `record_statements` | the stages' statements about the decision record's `drafting_authority`, `review_log` and `affirmation_record`; `not_checked` without the record |
+| `record_statements` | the stages' statements about the decision record's `drafting_authority`, `review_log` and `affirmation_record`; `not_checked` without the record, `failed` when a supplied record cannot be read or is not a JSON object |
 | `action_binding` | shown, approved, requested and attempted digests agree; one outcome per review; request limits; changes; standing-approval bounds |
 | `stage_order`, `authorisation_recheck`, `observed_results`, `rationale_provenance` | order and times as the issuer states them, rechecks before attempts, one result per attempt, rationale timing |
 | `issuer_signature` | the organisation seal copy, with the key taken only from the relying party's trust policy, its certificate and its key state; a key superseded or compromised before it is read signs at a stated earlier time only as `unavailable`, unless an independent timestamp earlier than the retirement covers the seal |

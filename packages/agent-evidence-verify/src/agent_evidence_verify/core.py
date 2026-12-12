@@ -19,6 +19,7 @@ from .adapters import (
     a2a_signed_card,
     acceptance_observed,
     aep_package,
+    agent_credential,
     agent_identity_statement,
     audit_principal,
     audit_record,
@@ -56,9 +57,10 @@ from .adapters import (
     uncertain_effect,
     web_bot_auth,
 )
-from .common import CaseError
+from .common import EVIDENCE_TIERS, CaseError, tier_rank
 from .identifiers import identifier
 from .identity import verifier_reference
+from .run_context import RunContext, checked
 from .vocabulary import ACCEPTED_WITNESS_SCOPES, EXTERNAL, PEER, witness_scope_error
 
 #: Names this verifier in every decision it prints, as ``reference.verifier.id``. A
@@ -114,6 +116,7 @@ ADAPTERS: dict[str, Callable[[Any, Any, Path], dict]] = {
     "web_bot_auth/v1": web_bot_auth.adjudicate,
     "agent_identity_statement/v1": agent_identity_statement.adjudicate,
     "delegation_chain_binding/v1": delegation_chain_binding.adjudicate,
+    "agent_credential/v1": agent_credential.adjudicate,
 }
 _BUILTIN_CLAIM_TYPES = frozenset(ADAPTERS)
 _ADAPTER_NAME = re.compile(r"[A-Za-z][A-Za-z0-9_.-]*/v[1-9][0-9]*")
@@ -162,6 +165,7 @@ def adjudicate(
     *,
     adapters: Mapping[str, Callable[[Any, Any, Path], dict]] | None = None,
     require_witness_scope: str = PEER,
+    run_context: RunContext | None = None,
 ) -> dict:
     """Check one claim using built-in and explicitly selected adapters.
 
@@ -187,12 +191,31 @@ def adjudicate(
     reason is ``witness_scope_unwitnessed`` and the check names each claim.
     A ``contradicted`` verdict stands: a witness reporting failure cannot help
     an agent fake a pass.
+
+    ``run_context`` is the calling code's declaration of who ran the process
+    and which channel brought the policy (:mod:`.run_context`); the decision
+    carries it as ``run_context``. ``None`` means the relying party's own
+    process on a policy file it holds (``offline``, ``consumer_file``). When a
+    hosted service decides under a policy its operator fixed (``hosted``,
+    ``operator_file``), the pins are the operator's, so a ``supported`` verdict
+    becomes ``not_established`` with reason ``trust_root_operator_held``,
+    keeping the adapter's verdict in a ``trust_root`` check. That cap runs
+    after the witness-scope cap and only on a verdict still ``supported``.
+
+    The evidence tier follows the final verdict, for every adapter. An adapter
+    may report ``evidence_tier`` in its scope, a member of
+    :data:`~.common.EVIDENCE_TIERS`; a verdict other than ``supported`` that
+    reports a tier above ``declared``, or a tier outside the set, is an invalid
+    envelope. When a cap holds a ``supported`` verdict as ``not_established``,
+    a tier above ``declared`` becomes ``declared`` and the cap's check keeps the
+    adapter's tier as ``adapter_evidence_tier``; a cap never raises a tier.
     """
     if not isinstance(case, dict) or not isinstance(policy, dict):
         raise CaseError("case and policy must be JSON objects")
     if require_witness_scope not in WITNESS_SCOPES:
         raise CaseError("require_witness_scope must be PEER or EXTERNAL: "
                         + witness_scope_error(require_witness_scope))
+    context = checked(run_context)
     registry = _adapter_registry(adapters)
     case, policy = deepcopy(case), deepcopy(policy)
     control_bytes = _control_bytes(case, policy)
@@ -228,13 +251,38 @@ def adjudicate(
             not isinstance(result.get("checks"), list) or
             result.get("vantage", "independent") not in VANTAGES or
             result.get("witness_scope", PEER) not in WITNESS_SCOPES or
-            not isinstance(result.get("unwitnessed_scope_claims", []), list)):
+            not isinstance(result.get("unwitnessed_scope_claims", []), list) or
+            "run_context" in result):
+        raise CaseError("adapter returned an invalid decision envelope")
+    if _tier_breaks_envelope(result):
         raise CaseError("adapter returned an invalid decision envelope")
     result["policy_sha256"] = policy_sha256
     result["reference"] = {"verifier": dict(verifier_reference(REFERENCE_VERIFIER_ID))}
     if require_witness_scope == EXTERNAL:
         _require_external(result)
+    _hold_operator_trust_root(result, context)
+    return stamp_run_context(result, context)
+
+
+def stamp_run_context(result: dict, run_context: RunContext) -> dict:
+    """Bind the calling code's declared context into a decision the kernel finished."""
+    result["run_context"] = checked(run_context).member()
     return result
+
+
+def _hold_operator_trust_root(result: dict, context: RunContext) -> None:
+    """Hold a supported verdict as unestablished when a hosted service's operator fixed the policy.
+
+    The policy that holds the pins also holds the claim requirements, so under (hosted,
+    operator_file) the whole policy is the operator's, whichever adapter ran. A ``contradicted``
+    verdict stands: pinning keys cannot help a record pass, and dropping a refusal loses evidence.
+    """
+    if (result["decision"] != "supported"
+            or (context.deployment_mode, context.trust_root_source) != ("hosted", "operator_file")):
+        return
+    check = {"id": "trust_root", "status": "unavailable", "deployment_mode": context.deployment_mode,
+             "trust_root_source": context.trust_root_source}
+    _hold_below_supported(result, "trust_root_operator_held", check)
 
 
 def _require_external(result: dict) -> None:
@@ -245,14 +293,39 @@ def _require_external(result: dict) -> None:
         return
     claims = result.get("unwitnessed_scope_claims", [])
     check = {"id": "witness_scope", "status": "unavailable", "required": EXTERNAL,
-             "observed": scope or "unstated", "adapter_decision": result["decision"],
-             "adapter_reason": result["reason"]}
+             "observed": scope or "unstated"}
     if claims:
         check["unwitnessed_claims"] = claims
+    # The reason keeps its own line: scripts/mutation-check-done.py anchors a mutant on it.
+    _hold_below_supported(result, check=check,
+                          reason="witness_scope_unwitnessed" if claims else "witness_scope_below_required")
+
+
+def _tier_breaks_envelope(result: dict) -> bool:
+    """Whether the adapter's ``evidence_tier`` is outside the ordered set, or above ``declared`` on a verdict
+    other than ``supported``."""
+    if "evidence_tier" not in result["scope"]:
+        return False
+    tier = result["scope"]["evidence_tier"]
+    if not isinstance(tier, str) or tier not in EVIDENCE_TIERS:
+        return True
+    return result["decision"] != "supported" and tier_rank(tier) > tier_rank("declared")
+
+
+def _hold_below_supported(result: dict, reason: str, check: dict) -> None:
+    """The one point that lowers a finished verdict: a cap holds ``supported`` as ``not_established``.
+
+    The cap's ``check`` keeps the adapter's verdict and reason, and, when the scope's tier is above ``declared``,
+    the adapter's tier as ``adapter_evidence_tier`` while the scope reports ``declared``. A tier at or below
+    ``declared`` is left as it is: a cap never raises a tier.
+    """
+    check.update(adapter_decision=result["decision"], adapter_reason=result["reason"])
+    scope = result["scope"]
+    if "evidence_tier" in scope and tier_rank(scope["evidence_tier"]) > tier_rank("declared"):
+        check["adapter_evidence_tier"] = scope["evidence_tier"]
+        scope["evidence_tier"] = "declared"
     result["checks"].append(check)
-    result.update(decision="not_established",
-                  reason="witness_scope_unwitnessed" if claims
-                  else "witness_scope_below_required")
+    result.update(decision="not_established", reason=reason)
 
 
 def _qualifiers(result: dict) -> str:
@@ -276,6 +349,8 @@ def render_packet(result: dict) -> str:
         f"Reference verifier: {result['reference']['verifier']['id']}",
         f"Verifier release: {result['reference']['verifier'].get('version', 'not an installed release')}",
         f"Verifier package SHA-256: {result['reference']['verifier']['package_sha256']}",
+        (f"Run context: deployment_mode {result['run_context']['deployment_mode']}, "
+         f"trust_root_source {result['run_context']['trust_root_source']}"),
         "Scope and evidence:",
         json.dumps(result["scope"], indent=2, sort_keys=True, ensure_ascii=True),
         "Checks:",

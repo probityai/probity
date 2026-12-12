@@ -37,7 +37,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import secrets
-from collections.abc import Iterable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -53,14 +53,27 @@ from .canonical_identity import CanonicalIdentity, IdentityStringError
 from .clock import NS_PER_S
 from .core import admitted_loads, ascii_lower, canonical, sha256_hex, unb64
 from .digests import is_digest, stamp_digest
-from .possession import http_uri_parts, uri_authority
+from .httpsig import (
+    CONTENT_DIGEST_HEADER,
+    MAX_NONCE_BYTES,  # noqa: F401 - stamp.MAX_NONCE_BYTES stays importable
+    OWS,  # noqa: F401 - stamp.OWS stays importable
+    PARAMS,  # noqa: F401 - stamp.PARAMS stays importable
+    SIGNATURE_HEADER,
+    SIGNATURE_INPUT_HEADER,
+    Headers,
+    SignatureInputInvalid,
+    authority,  # noqa: F401 - stamp.authority stays importable
+    content_digest,
+    covered_params,
+    field_lines,
+    pairs,
+    params_member,
+)
+from .httpsig import signature_base as _signature_base
 from .signing import verify_delegation
 
 #: The four request fields of a stamp (lower case: field names compare case-insensitively).
 PRINCIPALS_HEADER: Final = "probity-principals"
-CONTENT_DIGEST_HEADER: Final = "content-digest"
-SIGNATURE_INPUT_HEADER: Final = "signature-input"
-SIGNATURE_HEADER: Final = "signature"
 STAMP_HEADERS: Final = (PRINCIPALS_HEADER, CONTENT_DIGEST_HEADER, SIGNATURE_INPUT_HEADER, SIGNATURE_HEADER)
 #: The signature label, its covered components (exactly these, in this order), its algorithm and its tag.
 LABEL: Final = "probity"
@@ -69,14 +82,9 @@ ALG: Final = "ed25519"
 TAG: Final = "probity-principals/v1"
 #: The field carrying the certificate of the window key the stamp was signed with (base64 of its canonical JSON).
 WINDOW_FIELD: Final = "probity-stamp-window"
-PARAMS: Final = ("created", "expires", "nonce", "keyid", "alg", "tag")
 PRINCIPALS_MEMBERS: Final = ("id", "client", "principals")
 #: The longest lifetime a stamp may carry; a stamp names one request, so it is never a standing credential.
 MAX_TTL_SECONDS: Final = 300
-MAX_NONCE_BYTES: Final = 128
-#: The optional whitespace around a field value (RFC 9110 section 5.5): space and tab. Stripping with no argument
-#: also removes U+001C to U+001F and every Unicode space, which JavaScript's ``trim`` does not.
-OWS: Final = " \t"
 
 
 class StampRefused(ValueError):
@@ -198,36 +206,23 @@ def stamp_key_id(public_raw: bytes) -> str:
     return sha256_hex(public_raw)
 
 
-def content_digest(body: bytes | None) -> str:
-    """The RFC 9530 ``Content-Digest`` field value of a body (None for none: the digest of no bytes)."""
-    return sf.serialize_dictionary({"sha-256": sf.Item(hashlib.sha256(body or b"").digest())})
-
-
-def authority(target_uri: str) -> str:
-    """The RFC 9421 ``@authority`` of a target URI: the host in lower case, the port only when it is not the default."""
-    scheme, host, port, _, rest = http_uri_parts(target_uri)  # one reader of a target URI, with the TypeScript twin
-    if "#" in rest:
-        raise ValueError(f"a stamped target carries no fragment: {target_uri[:120]!r}")
-    return uri_authority(scheme, host, port)
-
-
 def _params_member(created: int, expires: int, nonce: str, keyid: str) -> sf.InnerList:
-    return sf.InnerList([sf.Item(c) for c in COVERED],
-                        {"created": created, "expires": expires, "nonce": nonce, "keyid": keyid, "alg": ALG,
-                         "tag": TAG})  # fmt: skip
+    return params_member(COVERED, {"created": created, "expires": expires, "nonce": nonce, "keyid": keyid, "alg": ALG,
+                                   "tag": TAG})  # fmt: skip
 
 
 def signature_base(*, method: str, target_uri: str, content_digest_value: str, principals_value: str,
                    params: sf.InnerList) -> bytes:  # fmt: skip
-    """The RFC 9421 section 2.5 signature base of a stamp over one request."""
-    lines = [f'"@method": {method}', f'"@target-uri": {target_uri}', f'"@authority": {authority(target_uri)}',
-             f'"{CONTENT_DIGEST_HEADER}": {content_digest_value.strip(OWS)}',
-             f'"{PRINCIPALS_HEADER}": {principals_value.strip(OWS)}',
-             f'"@signature-params": {sf.serialize_inner_list(params)}']  # fmt: skip
-    base = "\n".join(lines)
-    if not base.isascii() or any(c in base for c in "\r\0"):
-        raise StampRefused("stamp_malformed", "the signature base is not single-line ASCII per component")
-    return base.encode("ascii")
+    """The RFC 9421 section 2.5 signature base of a stamp over one request (``httpsig.signature_base``)."""
+
+    try:
+        return _signature_base(method=method, target_uri=target_uri,
+                               fields=((CONTENT_DIGEST_HEADER, content_digest_value),
+                                       (PRINCIPALS_HEADER, principals_value)), params=params)  # fmt: skip
+    except ValueError as exc:
+        if str(exc).startswith("the signature base"):
+            raise StampRefused("stamp_malformed", "the signature base is not single-line ASCII per component") from exc
+        raise
 
 
 def sign_stamp(stamp: Stamp, *, seed: bytes, method: str, target_uri: str, body: bytes | None, created: int,
@@ -246,11 +241,7 @@ def sign_stamp(stamp: Stamp, *, seed: bytes, method: str, target_uri: str, body:
             SIGNATURE_HEADER: sf.serialize_dictionary({LABEL: sf.Item(key.sign(base))})}  # fmt: skip
 
 
-Headers = Mapping[str, str] | Iterable[tuple[str, str]]
-
-
-def _pairs(headers: Headers) -> list[tuple[str, str]]:
-    return list(headers.items()) if isinstance(headers, Mapping) else [(n, v) for n, v in headers]
+_pairs = pairs
 
 
 def stamp_fields(headers: Headers) -> dict[str, str] | None:
@@ -259,10 +250,7 @@ def stamp_fields(headers: Headers) -> dict[str, str] | None:
     StampRefused ``stamp_repeated`` when a stamp field is given more than once, in any case; ``stamp_malformed`` when
     some but not all of a stamp's fields are present. A ``Signature`` or ``Signature-Input`` with no ``probity``
     member belongs to another signer and is not a stamp."""
-    found: dict[str, list[str]] = {}
-    for name, value in _pairs(headers):
-        if ascii_lower(name) in STAMP_HEADERS:  # A to Z only: a platform's lower-casing also maps other characters
-            found.setdefault(ascii_lower(name), []).append(value)
+    found = field_lines(headers, STAMP_HEADERS)  # A to Z only: a platform's lower-casing also maps other characters
     repeated = sorted(name for name, values in found.items() if len(values) > 1)
     if repeated:
         raise StampRefused("stamp_repeated", "given more than once: " + ", ".join(repeated))
@@ -286,27 +274,10 @@ def _has_label(value: str) -> bool:
 
 
 def _params(member: Any) -> tuple[int, int, str, str]:
-    if not isinstance(member, sf.InnerList):
-        raise StampRefused("stamp_header_invalid", "the probity signature input is an inner list")
-    covered = [i.value for i in member.items]
-    if covered != list(COVERED) or any(i.params or not isinstance(i.value, str) or isinstance(i.value, sf.Token)
-                                       for i in member.items):  # fmt: skip
-        raise StampRefused("stamp_header_invalid", "the covered components are exactly " + " ".join(COVERED))
-    if set(member.params) != set(PARAMS):
-        raise StampRefused("stamp_header_invalid", "the parameters are exactly " + ", ".join(PARAMS))
-    p = member.params
-    if p["alg"] != ALG or isinstance(p["alg"], sf.Token):
-        raise StampRefused("stamp_header_invalid", f"alg is {ALG!r}")
-    if p["tag"] != TAG or isinstance(p["tag"], sf.Token):
-        raise StampRefused("stamp_header_invalid", f"tag is {TAG!r}")
-    for name in ("created", "expires"):
-        if isinstance(p[name], bool) or not isinstance(p[name], int):
-            raise StampRefused("stamp_header_invalid", f"{name} is an Integer")
-    for name in ("nonce", "keyid"):
-        if not isinstance(p[name], str) or isinstance(p[name], sf.Token) or not p[name]:
-            raise StampRefused("stamp_header_invalid", f"{name} is a non-empty String")
-    if not p["nonce"].isascii() or len(p["nonce"]) > MAX_NONCE_BYTES:
-        raise StampRefused("stamp_header_invalid", f"nonce is at most {MAX_NONCE_BYTES} bytes")
+    try:
+        p = covered_params(member, covered=COVERED, algs=(ALG,), tag=TAG)
+    except SignatureInputInvalid as exc:
+        raise StampRefused("stamp_header_invalid", str(exc)) from exc
     return p["created"], p["expires"], p["nonce"], p["keyid"]
 
 

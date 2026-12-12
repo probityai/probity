@@ -5,9 +5,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { countBindings, verifyJournal } from "../src/verify.ts";
+import { countBindings, parsePy, verifyJournal } from "../src/verify.ts";
 
-const cases = JSON.parse(readFileSync(new URL("fixtures/many-approvers-r7.json", import.meta.url), "utf8"));
+const cases = parsePy(readFileSync(new URL("fixtures/many-approvers-r7.json", import.meta.url), "utf8"));
 
 for (const v of cases) {
   test(`${v.id} the Python report, field for field`, () => {
@@ -17,7 +17,7 @@ for (const v of cases) {
 
 // The OpenID Connect count: quorum.count_bindings' result on a token the pinned provider signed (Python raising is
 // recorded as { raises }; the fixture's own Python test requires it never raises).
-const count = JSON.parse(readFileSync(new URL("fixtures/many-approvers-r7-count.json", import.meta.url), "utf8"));
+const count = parsePy(readFileSync(new URL("fixtures/many-approvers-r7-count.json", import.meta.url), "utf8"));
 for (const c of count.cases) {
   test(`${c.id}: the Python count`, () => {
     let got: unknown;
@@ -30,7 +30,7 @@ for (const c of count.cases) {
 }
 
 // TrustDoc.revocations carries the auditor's lists: the journal reader must refuse what Python refuses with them.
-for (const v of JSON.parse(readFileSync(new URL("fixtures/many-approvers-r7-revoked.json", import.meta.url), "utf8"))) {
+for (const v of parsePy(readFileSync(new URL("fixtures/many-approvers-r7-revoked.json", import.meta.url), "utf8"))) {
   test(`${v.id} the Python report, field for field`, () => {
     assert.deepEqual(verifyJournal(v.journal, v.keys, v.checkpoint, v.trust), v.expected);
   });

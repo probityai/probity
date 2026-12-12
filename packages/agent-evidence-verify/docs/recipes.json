@@ -25,7 +25,7 @@
         "build-backend": "setuptools.build_meta"
       },
       "project.name": "agent-evidence-verify",
-      "project.version": "0.11.0",
+      "project.version": "0.14.0",
       "project.requires-python": ">=3.11",
       "project.dependencies": [
         "cryptography>=50.0.0",
@@ -63,13 +63,13 @@
         }
       }
     },
-    "sha256": "a8f970a34955028df29e20af3c0950471fe9953799e874d88ba3d7672ce66c7c"
+    "sha256": "d19456a44b2c412c1d1d8e7ac689b6a1bbc878952d01e91e01472133d14b9756"
   },
   "implementation": [
     {
       "path": "src/agent_evidence_verify/__init__.py",
-      "bytes": 163,
-      "sha256": "1894f94526dfd5a6701945c5deadcc68af6146cdcffdd59487fc21e602ac91b4"
+      "bytes": 213,
+      "sha256": "ed244de111fb87c5541a9e21226a00bb75f75e016a50001601e4b27580e93843"
     },
     {
       "path": "src/agent_evidence_verify/__main__.py",
@@ -83,8 +83,8 @@
     },
     {
       "path": "src/agent_evidence_verify/a2a_server.py",
-      "bytes": 14758,
-      "sha256": "46c7eba22232d50b7060aec6d92145b9cd105bf4333f69ae6a8a0caffe9d6b85"
+      "bytes": 16095,
+      "sha256": "99ee03acd6adc5424d378c624ca17bb0ab14a42463c30fc6c137e35ec9dd3f7b"
     },
     {
       "path": "src/agent_evidence_verify/actor_marker.py",
@@ -98,8 +98,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/_audit_record_reader.py",
-      "bytes": 122371,
-      "sha256": "cf6c4d0adbbc82a93acc9b21edef956031d23d422c3e244b525391602dbbc920"
+      "bytes": 123469,
+      "sha256": "a301a7b028ceae9f36f8a3b51a05e2898a16f86df5373f135f01eed9b1f5aaea"
     },
     {
       "path": "src/agent_evidence_verify/adapters/a2a_signed_card.py",
@@ -115,6 +115,11 @@
       "path": "src/agent_evidence_verify/adapters/aep_package.py",
       "bytes": 25278,
       "sha256": "e7a0a091a4f61d942a6397dfa8e2ed6730931b6254475084460c32e54bec0897"
+    },
+    {
+      "path": "src/agent_evidence_verify/adapters/agent_credential.py",
+      "bytes": 14827,
+      "sha256": "8dbcae0f695cb88d82f337aa30ca41aeb4bfec50f2ca55d3a2df7bc62c860be1"
     },
     {
       "path": "src/agent_evidence_verify/adapters/agent_identity_statement.py",
@@ -333,8 +338,8 @@
     },
     {
       "path": "src/agent_evidence_verify/authority_dispatch.py",
-      "bytes": 48074,
-      "sha256": "b8ea46e4b4247d0ba0bfb744d2afc76f50d6f72d594963a79e6f8bcd4716763b"
+      "bytes": 49387,
+      "sha256": "c7328d93b2997f774b4f3a67d2e62e0e6e5805d207a9c26d5c7d45fcce9689b5"
     },
     {
       "path": "src/agent_evidence_verify/broker_records.py",
@@ -343,23 +348,23 @@
     },
     {
       "path": "src/agent_evidence_verify/bundle.py",
-      "bytes": 18551,
-      "sha256": "846dec3e04cec24032b18aa1b096cbc526856f9cc33ede347eb7f03d65fdfaf3"
+      "bytes": 19977,
+      "sha256": "a989d484e7b8d31a99001f790997481d46af194371c36884216bfef4d4498b14"
     },
     {
       "path": "src/agent_evidence_verify/cli.py",
-      "bytes": 5637,
-      "sha256": "8022febd202aa52cd9c1d7f43ff375419f5750c8393d2d2d34482064e89de101"
+      "bytes": 5743,
+      "sha256": "e8b8b62e12328ef19b4d8b3712068fe887b79f3cc38da882db3d2a90aa72f77c"
     },
     {
       "path": "src/agent_evidence_verify/common.py",
-      "bytes": 8762,
-      "sha256": "66d375e63bff750d50580ef44a889c83526624ae118b8298c0b5a6e9dfd74c44"
+      "bytes": 9223,
+      "sha256": "ef9daadd169eaca22945718dd836e9e9d7ab4e7f459bfe5034fc2fe77da2278b"
     },
     {
       "path": "src/agent_evidence_verify/core.py",
-      "bytes": 13063,
-      "sha256": "634144cd5fe9000e61037a312c75d712f646e37193718b63088199f141093f32"
+      "bytes": 17318,
+      "sha256": "738b9ead038874147af3fdcafdf117ed528b6bce27aeec83850703be583e8bf6"
     },
     {
       "path": "src/agent_evidence_verify/corpus.py",
@@ -368,8 +373,8 @@
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
-      "bytes": 101191,
-      "sha256": "4b378074460cbbc744f1a31fa17cbd00c5192ddd86a9be4d304c5c3e32e9708a"
+      "bytes": 101784,
+      "sha256": "5b9534565f36a63a0e6b84ef2ded3459ad05d372b1a95973733114857797ac70"
     },
     {
       "path": "src/agent_evidence_verify/dnssec.py",
@@ -378,8 +383,8 @@
     },
     {
       "path": "src/agent_evidence_verify/dsse.py",
-      "bytes": 8199,
-      "sha256": "21c377c84014b9155974c32ece782430096c7944f538313fe7038566da7f8f5d"
+      "bytes": 8662,
+      "sha256": "f6bda9083894a611ebc3a74e95655a2056403345b0414bfe898dc1d11077e4c4"
     },
     {
       "path": "src/agent_evidence_verify/evmsig.py",
@@ -435,6 +440,21 @@
       "path": "src/agent_evidence_verify/portable_proof.py",
       "bytes": 9301,
       "sha256": "d97645746ea54b1a8be77a6e8525f3f7982c32c8fbdbfeffe00f668be2532a91"
+    },
+    {
+      "path": "src/agent_evidence_verify/run_context.py",
+      "bytes": 4018,
+      "sha256": "3b90bdde4d0613b861525391d7d01149b32da092e782cdb83e92a81e94a4865e"
+    },
+    {
+      "path": "src/agent_evidence_verify/sd_jwt.py",
+      "bytes": 17089,
+      "sha256": "322a0d439fbf9262febf87b0c6db4d2a555ec989031e61bc9ae33a7262f43dd9"
+    },
+    {
+      "path": "src/agent_evidence_verify/status_list.py",
+      "bytes": 7887,
+      "sha256": "7135c38e25debc07b7d7164d4fca0ee7a0d03af8aabb76229cea777ad91b1864"
     },
     {
       "path": "src/agent_evidence_verify/strictb64.py",
@@ -2905,6 +2925,47 @@
           "path": "examples/delegation-chain-binding/events.json",
           "bytes": 2965,
           "sha256": "d2173031acaa9270c66fce6364c0ba01a07f03ba4eec63f7c6df670f3edf86a0"
+        }
+      ]
+    },
+    {
+      "task": "Check that an agent credential presented to you was issued by the issuer you pinned, is bound to your request and is not revoked",
+      "claim_type": "agent_credential/v1",
+      "case": "examples/agent-credential/case.json",
+      "policy": "examples/agent-credential/policy.json",
+      "documentation": "docs/agent-credential.md",
+      "expected_decision": "supported",
+      "scope": "Synthetic SD-JWT VC, Key Binding JWT and Token Status List from fixed-seed keys; pinned issuer keys and verifier request; identity only, no authority; no live fetch.",
+      "case_id": "agent-credential-in-force",
+      "expected_reason": "credential_in_force",
+      "exit_code": 0,
+      "argv": [
+        "agent-evidence-verify",
+        "examples/agent-credential/case.json",
+        "--policy",
+        "examples/agent-credential/policy.json",
+        "--json"
+      ],
+      "bindings": [
+        {
+          "path": "examples/agent-credential/case.json",
+          "bytes": 438,
+          "sha256": "92b04cee413e62957e04eeb9e6301d9daffefef7061d096eda49062bbf1c9f2b"
+        },
+        {
+          "path": "examples/agent-credential/policy.json",
+          "bytes": 736,
+          "sha256": "e019b7556629e54b99c2e8c6bb127767366f05c848233f11942ef618fe67e8c6"
+        },
+        {
+          "path": "examples/agent-credential/presentation.txt",
+          "bytes": 1347,
+          "sha256": "747b47bb817a6ae3e145657d44cd2d03b40c755fae534e0e4b8508ff70bb43b9"
+        },
+        {
+          "path": "examples/agent-credential/status-list.txt",
+          "bytes": 305,
+          "sha256": "f0d65d5f066eb9fc2a5efa5413b56c860a8f9a35f2c70b9b959b80d67a79a088"
         }
       ]
     }

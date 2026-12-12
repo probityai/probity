@@ -69,6 +69,24 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/allow_without_approval_binding"
   },
   {
+   "code": "allowance_malformed",
+   "check": "rail.stablecoin",
+   "meaning": "an allowance does not hold exactly the approve arguments, or its pauser is not an address (the zero address names none)",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/allowance_malformed"
+  },
+  {
+   "code": "allowance_not_compiled",
+   "check": "rail.stablecoin",
+   "meaning": "the rail is given a brokered capability result, or one with no allowance document, to install; it installs only a compiled allowance",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/allowance_not_compiled"
+  },
+  {
+   "code": "amount_invalid",
+   "check": "rail.stablecoin",
+   "meaning": "the transfer's amount is not a canonical decimal string of base units (no sign, space or leading zero) within the token's 256-bit range; the rail refuses it before submitting",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/amount_invalid"
+  },
+  {
    "code": "anchor_predicate_not_authorized",
    "check": "key.anchor",
    "meaning": "the anchor that signed the statement may not sign its predicate type",
@@ -171,6 +189,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approval_threshold_not_met"
   },
   {
+   "code": "approval_unavailable",
+   "check": "gateway.admission",
+   "meaning": "the call needs an approval and the gateway has no approver channel configured to ask for one",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approval_unavailable"
+  },
+  {
    "code": "approvals_below_threshold",
    "check": "journal.verify",
    "meaning": "fewer approvals hold than the pinned threshold",
@@ -181,6 +205,12 @@
    "check": "approval.quorum",
    "meaning": "an approver's key is revoked",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approver_key_revoked"
+  },
+  {
+   "code": "approver_not_authenticated",
+   "check": "approval.approver",
+   "meaning": "the one approving is not authenticated as the approver the approval names: not a listed approver, without the passkey or identity-provider principal the approval needs, or signed in or signed for as another",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/approver_not_authenticated"
   },
   {
    "code": "approver_not_in_policy",
@@ -205,6 +235,12 @@
    "check": "grants.call",
    "meaning": "the call's arguments are not a JSON object",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/arguments_not_an_object"
+  },
+  {
+   "code": "arguments_not_bound",
+   "check": "gateway.admission",
+   "meaning": "the request's proof of possession binds its key but not its body, and the tool is not read-only, so the arguments could change in transit",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/arguments_not_bound"
   },
   {
    "code": "attestation_measurement_mismatch",
@@ -233,7 +269,7 @@
   {
    "code": "authority_chain_violation",
    "check": "mesh.route",
-   "meaning": "the delivery's grant chain crosses a data role",
+   "meaning": "the authority-chain guard refuses the chain an action rests on: the router refuses a delivery whose grant chain crosses a data role, and the tool gate refuses a tool call whose chain the guard refuses",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/authority_chain_violation"
   },
   {
@@ -253,6 +289,12 @@
    "check": "authority.record",
    "meaning": "an authority allow is checked with no trust pinned for it",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/authority_trust_not_pinned"
+  },
+  {
+   "code": "binding_not_proven",
+   "check": "gateway.admission",
+   "meaning": "a one-token or strict tenant admits no call that reaches admission without a proven possession binding",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/binding_not_proven"
   },
   {
    "code": "browser_answer_unscrubbable",
@@ -417,6 +459,66 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/bundle_trust_invalid"
   },
   {
+   "code": "call_not_derived",
+   "check": "mesh.provenance",
+   "meaning": "a tool call or message is not the one an accepted action of the agent named",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/call_not_derived"
+  },
+  {
+   "code": "card_amount_invalid",
+   "check": "rail.card",
+   "meaning": "an authorization's amount is not a positive whole number of minor units at most 2^53 - 1",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_amount_invalid"
+  },
+  {
+   "code": "card_capture_not_admitted",
+   "check": "rail.card",
+   "meaning": "a capture is asked of a hold that is not authorized and uncaptured: it is void-pending, voided or already captured",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_capture_not_admitted"
+  },
+  {
+   "code": "card_capture_over_hold",
+   "check": "rail.card",
+   "meaning": "a capture amount is not a positive whole number of minor units at most the hold's amount",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_capture_over_hold"
+  },
+  {
+   "code": "card_currency_mismatch",
+   "check": "rail.card",
+   "meaning": "an authorization's currency is not three upper-case letters, or is not the mandate's currency",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_currency_mismatch"
+  },
+  {
+   "code": "card_network_failed",
+   "check": "rail.card",
+   "meaning": "the card network's authorize or capture call failed; no hold or capture is assumed and nothing changed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_network_failed"
+  },
+  {
+   "code": "card_over_mandate",
+   "check": "rail.card",
+   "meaning": "an authorization's amount is above the mandate's cap",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_over_mandate"
+  },
+  {
+   "code": "card_settled_is_final",
+   "check": "rail.card",
+   "meaning": "the proxy is asked to reverse a settled card payment; a reversal comes only from the network, as a new linked event",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_settled_is_final"
+  },
+  {
+   "code": "card_stamp_missing",
+   "check": "rail.card",
+   "meaning": "an authorization does not carry the actor stamp digest (64 lower-case hex digits) for the network's metadata",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_stamp_missing"
+  },
+  {
+   "code": "card_unknown_authorization",
+   "check": "rail.card",
+   "meaning": "the card proxy holds no hold under the authorization id named",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/card_unknown_authorization"
+  },
+  {
    "code": "cel_expression_empty",
    "check": "grants.constraint",
    "meaning": "a CEL expression is not a string, or holds only whitespace",
@@ -441,6 +543,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/chain_broken"
   },
   {
+   "code": "chain_hash_malformed",
+   "check": "rail.revoke",
+   "meaning": "a block hash the chain answered the revoke adapter (in its view, an ancestor read, a receipt or a transfer) is not 0x and 64 hex digits, so it is read as neither a match nor a reorg",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/chain_hash_malformed"
+  },
+  {
+   "code": "chain_id_malformed",
+   "check": "rail.revoke",
+   "meaning": "the chain id the revoke adapter is given is not one token of visible ASCII",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/chain_id_malformed"
+  },
+  {
    "code": "chain_parent_link_broken",
    "check": "grants.walk",
    "meaning": "a link of the walked chain does not name the link before it",
@@ -451,6 +565,12 @@
    "check": "marker.survival",
    "meaning": "the chain sent lacks the first actors of the owed chain",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/chain_truncated"
+  },
+  {
+   "code": "chain_view_malformed",
+   "check": "rail.revoke",
+   "meaning": "the chain's view names a head or finalized block whose height is not a whole number of zero or more",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/chain_view_malformed"
   },
   {
    "code": "checkpoint_count_mismatch",
@@ -737,7 +857,7 @@
   {
    "code": "credential_header_repeated",
    "check": "gateway.request",
-   "meaning": "a header the gateway reads a credential, proof or stamp from appears more than once in the request",
+   "meaning": "a header the gateway holds back as a credential, proof or stamp appears more than once in the request",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/credential_header_repeated"
   },
   {
@@ -747,10 +867,22 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/credential_names_only_user"
   },
   {
+   "code": "credential_rotated",
+   "check": "mesh.revocation",
+   "meaning": "the credential was issued at or before a rotation of its subject, so it is the replaced one",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/credential_rotated"
+  },
+  {
    "code": "credential_unscrubbable",
    "check": "gateway.hook",
    "meaning": "a credential's value cannot be recognised and scrubbed from an echo, so it is not injected",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/credential_unscrubbable"
+  },
+  {
+   "code": "data_rooted",
+   "check": "mesh.tool",
+   "meaning": "the authority chain of a tool call crosses a data role, so data and not a principal asked for it",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/data_rooted"
   },
   {
    "code": "dcv_validation_expired",
@@ -1347,6 +1479,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/dpop_proof_missing"
   },
   {
+   "code": "dpop_proof_permit_invalid",
+   "check": "possession.proof",
+   "meaning": "a recorded DPoP proof use names a permit id that is neither text nor null, so no reader can compare it with another spend",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/dpop_proof_permit_invalid"
+  },
+  {
    "code": "dpop_proof_replayed",
    "check": "possession.proof",
    "meaning": "a DPoP proof is presented a second time",
@@ -1851,6 +1989,102 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/hop_record_missing"
   },
   {
+   "code": "httpsig_alg_key_mismatch",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's alg names a key type other than the holder key's (RFC 9421 section 7.3.6)",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_alg_key_mismatch"
+  },
+  {
+   "code": "httpsig_content_digest_invalid",
+   "check": "possession.httpsig",
+   "meaning": "the Content-Digest the pop signature covers is not exactly one sha-256 Byte Sequence",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_content_digest_invalid"
+  },
+  {
+   "code": "httpsig_content_mismatch",
+   "check": "possession.httpsig",
+   "meaning": "the Content-Digest the pop signature covers is not the digest of the content bytes received",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_content_mismatch"
+  },
+  {
+   "code": "httpsig_expired",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's expires has passed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_expired"
+  },
+  {
+   "code": "httpsig_header_invalid",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature input does not cover exactly @method, @target-uri, @authority, content-digest and authorization in that order, or its parameters are not exactly created, expires, nonce, keyid, alg and tag with an allowed alg and the probity-possession/v1 tag",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_header_invalid"
+  },
+  {
+   "code": "httpsig_key_not_confirmed",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's keyid, or the thumbprint of the holder key the verifier holds, is not the key the credential's cnf confirms",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_key_not_confirmed"
+  },
+  {
+   "code": "httpsig_lifetime_too_long",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature lives longer than 15 seconds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_lifetime_too_long"
+  },
+  {
+   "code": "httpsig_malformed",
+   "check": "possession.httpsig",
+   "meaning": "a field of the pop message signature is missing, is not its RFC 8941 structured type, carries a character outside visible ASCII, space and tab, or expires is not after created",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_malformed"
+  },
+  {
+   "code": "httpsig_missing",
+   "check": "possession.httpsig",
+   "meaning": "the key-bound credential is presented with a pop message signature check and the request carries no Signature-Input or Signature labelled pop",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_missing"
+  },
+  {
+   "code": "httpsig_not_yet_valid",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature's created is more than 5 seconds after the verifier's time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_not_yet_valid"
+  },
+  {
+   "code": "httpsig_proof_permit_invalid",
+   "check": "possession.proof",
+   "meaning": "a recorded pop message signature use names a permit id that is neither text nor null, so no reader can compare it with another spend",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_proof_permit_invalid"
+  },
+  {
+   "code": "httpsig_proof_replayed",
+   "check": "possession.proof",
+   "meaning": "a pop message signature is presented a second time inside its lifetime",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_proof_replayed"
+  },
+  {
+   "code": "httpsig_proof_use_time_invalid",
+   "check": "possession.proof",
+   "meaning": "a recorded pop message signature use carries an invalid time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_proof_use_time_invalid"
+  },
+  {
+   "code": "httpsig_repeated",
+   "check": "possession.httpsig",
+   "meaning": "a field of the pop message signature (Signature-Input, Signature, Content-Digest or Authorization) is given on more than one line",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_repeated"
+  },
+  {
+   "code": "httpsig_signature_unverified",
+   "check": "possession.httpsig",
+   "meaning": "the pop signature does not verify under the confirmed key over the request the verifier received",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_signature_unverified"
+  },
+  {
+   "code": "httpsig_token_mismatch",
+   "check": "possession.httpsig",
+   "meaning": "the Authorization field the pop signature covers does not present the access token the verifier checked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/httpsig_token_mismatch"
+  },
+  {
    "code": "identity_act_malformed",
    "check": "identity.digest",
    "meaning": "the act claim is not a chain of actors with a subject, at most 32 long",
@@ -2091,10 +2325,52 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/inclusion_proof_unavailable"
   },
   {
+   "code": "instance_certificate_malformed",
+   "check": "identity.principals",
+   "meaning": "the instance certificate header is not base64url JSON within the size bound, or the certificate it carries is malformed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_certificate_malformed"
+  },
+  {
+   "code": "instance_certificate_untrusted",
+   "check": "identity.principals",
+   "meaning": "the instance certificate is not signed by a lifecycle authority the tenant pins, or the tenant pins none",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_certificate_untrusted"
+  },
+  {
    "code": "instance_draining",
    "check": "lifecycle.authority",
    "meaning": "the instance is being decommissioned",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_draining"
+  },
+  {
+   "code": "instance_key_not_confirmed",
+   "check": "identity.principals",
+   "meaning": "the agent token does not confirm the key the instance certificate certifies",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_key_not_confirmed"
+  },
+  {
+   "code": "instance_malformed",
+   "check": "identity.principals",
+   "meaning": "a decision record's instance member is not exactly the instance format",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_malformed"
+  },
+  {
+   "code": "instance_missing",
+   "check": "identity.principals",
+   "meaning": "a decision record names no instance where the tenant pins a lifecycle authority or the block names a standing grant",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_missing"
+  },
+  {
+   "code": "instance_not_this_agent",
+   "check": "identity.principals",
+   "meaning": "the instance certificate certifies another agent than the one the request authenticates as",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_not_this_agent"
+  },
+  {
+   "code": "instance_outside_window",
+   "check": "identity.principals",
+   "meaning": "the call's instant is outside the instance certificate's validity window",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/instance_outside_window"
   },
   {
    "code": "instance_revoked",
@@ -2205,6 +2481,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/jws_type_mismatch"
   },
   {
+   "code": "key_ambiguous",
+   "check": "mesh.write",
+   "meaning": "the run's key binding binds the written key to two agents",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_ambiguous"
+  },
+  {
+   "code": "key_bound_to_other_writer",
+   "check": "mesh.write",
+   "meaning": "the run's key binding binds the written key to another agent than the writer",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_bound_to_other_writer"
+  },
+  {
    "code": "key_custody_checkpoint_missing",
    "check": "journal.verify",
    "meaning": "a key custody is pinned but no checkpoint states the signing key's custody",
@@ -2299,6 +2587,12 @@
    "check": "key.binding",
    "meaning": "the key's binding was revoked at or before the record's time",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_revoked"
+  },
+  {
+   "code": "key_unbound",
+   "check": "mesh.write",
+   "meaning": "the run's key binding binds the written key to no agent of the mesh",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/key_unbound"
   },
   {
    "code": "listing_key_not_in_trust_root",
@@ -2551,6 +2845,12 @@
    "check": "witness.note",
    "meaning": "no signature line comes from a known key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/note_unverified"
+  },
+  {
+   "code": "oidc_code_rejected",
+   "check": "approval.oidc",
+   "meaning": "the identity provider's token endpoint refused the approver's authorization code or answered without an identity token",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/oidc_code_rejected"
   },
   {
    "code": "open_intent_no_effect_record",
@@ -2807,7 +3107,7 @@
   {
    "check": "passport.receipt",
    "code": "passport_receipt_malformed",
-   "meaning": "the passport-check receipt is not in the exact shape of passport-check/v1",
+   "meaning": "the passport-check receipt is not in the exact shape of passport-check/v2",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_malformed"
   },
   {
@@ -2825,7 +3125,7 @@
   {
    "check": "passport.receipt",
    "code": "passport_receipt_type_unexpected",
-   "meaning": "the receipt is not a passport-check/v1 in-toto statement",
+   "meaning": "the receipt is not a passport-check/v2 in-toto statement",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_receipt_type_unexpected"
   },
   {
@@ -2833,6 +3133,30 @@
    "check": "registry.passport",
    "meaning": "the passport names a disclosure digest algorithm other than sha-256",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_sd_alg_unsupported"
+  },
+  {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_exceeds_policy",
+   "meaning": "the signer of an AI Passport has a stronger stake in its subject than the caller's bound admits",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_exceeds_policy"
+  },
+  {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_mismatch",
+   "meaning": "an AI Passport declares a signer_stake other than the one the verifier derives from the Passport and its own stake table, or declares one where it derives none",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_mismatch"
+  },
+  {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_undetermined",
+   "meaning": "the caller bounds the signer's stake, and the Passport and the verifier's stake table do not decide it",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_undetermined"
+  },
+  {
+   "check": "passport.stake",
+   "code": "passport_signer_stake_value_unknown",
+   "meaning": "an AI Passport declares a signer_stake that is not an object whose value is self, partner or none",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/passport_signer_stake_value_unknown"
   },
   {
    "code": "peer_bundle_not_scoped_for_role",
@@ -2885,7 +3209,7 @@
   {
    "code": "peer_forwarded_wrong_credentials",
    "check": "peer.forwarded",
-   "meaning": "the forwarded certificate header was signed for other credential header lines than the request carries",
+   "meaning": "the forwarded certificate header was signed for other credential header lines than the request carries, including a line outside printable ASCII and HTAB, which no signer signs",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/peer_forwarded_wrong_credentials"
   },
   {
@@ -2919,6 +3243,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_args_mismatch"
   },
   {
+   "code": "permit_authority_mismatch",
+   "check": "mesh.permit",
+   "meaning": "the permit names another authority root than the one that certified its window key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_authority_mismatch"
+  },
+  {
    "code": "permit_body_mismatch",
    "check": "mesh.permit",
    "meaning": "the message body differs from the one the permit binds",
@@ -2935,6 +3265,24 @@
    "check": "mesh.permit",
    "meaning": "the permit binds another delegation chain than the one checked",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_delegation_mismatch"
+  },
+  {
+   "code": "permit_effect_binding_malformed",
+   "check": "mesh.permit",
+   "meaning": "an effect permit's effect binding is not exactly the format",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_effect_binding_malformed"
+  },
+  {
+   "code": "permit_effect_binding_missing",
+   "check": "mesh.permit",
+   "meaning": "an effect is presented with a permit that binds no effect",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_effect_binding_missing"
+  },
+  {
+   "code": "permit_epoch_unavailable",
+   "check": "mesh.permit",
+   "meaning": "the current revocation epoch of the effect's subjects cannot be read",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_epoch_unavailable"
   },
   {
    "code": "permit_expired",
@@ -2967,10 +3315,22 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_list_stale"
   },
   {
+   "code": "permit_malformed",
+   "check": "mesh.permit",
+   "meaning": "the permit is not an object with claims",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_malformed"
+  },
+  {
    "code": "permit_missing",
    "check": "mesh.permit",
    "meaning": "a message, tool call or write arrives without a permit",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_missing"
+  },
+  {
+   "code": "permit_no_window_key",
+   "check": "mesh.permit",
+   "meaning": "no window key covers the instant a permit would be issued",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_no_window_key"
   },
   {
    "code": "permit_replayed",
@@ -3021,10 +3381,22 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_store_failed"
   },
   {
+   "code": "permit_store_full",
+   "check": "mesh.permit",
+   "meaning": "the permit store holds only live spends and cannot record the permit",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_store_full"
+  },
+  {
    "code": "permit_store_mismatch",
    "check": "mesh.permit",
    "meaning": "the permit is for another store",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_store_mismatch"
+  },
+  {
+   "code": "permit_store_rolled_back",
+   "check": "mesh.permit",
+   "meaning": "the permit store is behind its anchor, so the permit's spend cannot be trusted",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_store_rolled_back"
   },
   {
    "code": "permit_superseded",
@@ -3043,6 +3415,12 @@
    "check": "mesh.permit",
    "meaning": "the write's value differs from the one the permit binds",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_value_mismatch"
+  },
+  {
+   "code": "permit_window_refused",
+   "check": "mesh.permit",
+   "meaning": "the permit's window certificate does not verify under a pinned authority root at its issue instant",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/permit_window_refused"
   },
   {
    "code": "permit_wrong_receiver",
@@ -3129,16 +3507,76 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/policy_quorum_undefined"
   },
   {
+   "code": "possession_binding_invalid",
+   "check": "possession.proof",
+   "meaning": "the possession record names a binding profile its method cannot carry",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_binding_invalid"
+  },
+  {
+   "code": "possession_binding_not_admitted",
+   "check": "possession.proof",
+   "meaning": "the proof's binding profile is not one the verifier admits",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_binding_not_admitted"
+  },
+  {
    "code": "possession_iat_outside_skew",
    "check": "authority.record",
-   "meaning": "the DPoP proof's iat is further from the record's own time than the possession skew the auditor pinned",
+   "meaning": "the DPoP proof's iat, or the pop message signature's created, is further from the record's own time than the possession skew the auditor pinned",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_iat_outside_skew"
+  },
+  {
+   "code": "possession_nonce_forged",
+   "check": "possession.nonce",
+   "meaning": "the server nonce's tag verifies under no key the deployment holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_forged"
+  },
+  {
+   "code": "possession_nonce_future",
+   "check": "possession.nonce",
+   "meaning": "the server nonce is dated after the verifier's time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_future"
+  },
+  {
+   "code": "possession_nonce_malformed",
+   "check": "possession.nonce",
+   "meaning": "the proof's server nonce is not the one spelling of a nonce: four dot-separated parts, two names, the issued second with no leading zero, and the canonical base64url of a 16-byte tag",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_malformed"
+  },
+  {
+   "code": "possession_nonce_missing",
+   "check": "possession.nonce",
+   "meaning": "the verifier provides a server nonce and the proof carries none",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_missing"
+  },
+  {
+   "code": "possession_nonce_other_replica",
+   "check": "possession.nonce",
+   "meaning": "the server nonce was issued by another replica, or by this replica before it restarted",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_other_replica"
+  },
+  {
+   "code": "possession_nonce_other_server",
+   "check": "possession.nonce",
+   "meaning": "the server nonce was issued by another server, which RFC 9449 section 9 says it is accepted only by",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_other_server"
+  },
+  {
+   "code": "possession_nonce_stale",
+   "check": "possession.nonce",
+   "meaning": "the server nonce is older than its life",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_nonce_stale"
   },
   {
    "code": "possession_not_the_grant_key",
    "check": "possession.proof",
    "meaning": "the recorded proof of possession is by a key other than the grant's",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_not_the_grant_key"
+  },
+  {
+   "code": "possession_proof_ambiguous",
+   "check": "possession.proof",
+   "meaning": "a request offers both a DPoP proof and a pop message signature; exactly one proof form is admitted",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_proof_ambiguous"
   },
   {
    "code": "possession_record_malformed",
@@ -3163,6 +3601,30 @@
    "check": "identity.principals",
    "meaning": "the user's act claim names an agent other than the one acting",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_act_names_another_agent"
+  },
+  {
+   "code": "principal_agent_not_active",
+   "check": "identity.principals",
+   "meaning": "the agent's registry entry is not active",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_agent_not_active"
+  },
+  {
+   "code": "principal_agent_not_autonomous",
+   "check": "identity.principals",
+   "meaning": "an autonomous request names an agent the registry does not allow to run autonomously",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_agent_not_autonomous"
+  },
+  {
+   "code": "principal_agent_not_registered",
+   "check": "identity.principals",
+   "meaning": "the agent the credential names is not in the agent registry",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_agent_not_registered"
+  },
+  {
+   "code": "principal_agent_revoked",
+   "check": "identity.principals",
+   "meaning": "the agent is revoked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_agent_revoked"
   },
   {
    "code": "principal_approver_duplicate",
@@ -3207,16 +3669,40 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_credential_missing"
   },
   {
+   "code": "principal_credential_unexpected",
+   "check": "identity.principals",
+   "meaning": "a request carries a sponsor credential where the sponsor comes from the registry",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_credential_unexpected"
+  },
+  {
    "code": "principal_expired",
    "check": "identity.principals",
    "meaning": "the principal's credential has expired",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_expired"
   },
   {
+   "code": "principal_instance_missing",
+   "check": "identity.principals",
+   "meaning": "a request presents no instance certificate where the tenant pins a lifecycle authority or the request names a session",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_instance_missing"
+  },
+  {
+   "code": "principal_instance_revoked",
+   "check": "identity.principals",
+   "meaning": "the key of the instance that sent the request is revoked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_instance_revoked"
+  },
+  {
    "code": "principal_issuer_invalid",
    "check": "identity.principals",
    "meaning": "the principal's issuer member is not a valid issuer",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_issuer_invalid"
+  },
+  {
+   "code": "principal_issuer_not_delegation",
+   "check": "identity.principals",
+   "meaning": "a one-token request presents a token from an issuer the tenant does not pin as a delegation issuer",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_issuer_not_delegation"
   },
   {
    "code": "principal_issuer_not_scoped_for_role",
@@ -3297,10 +3783,22 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_role_not_configured"
   },
   {
+   "code": "principal_sponsor_departed",
+   "check": "identity.principals",
+   "meaning": "the sponsor the call answers to has departed or is revoked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_sponsor_departed"
+  },
+  {
    "code": "principal_sponsor_not_registered",
    "check": "identity.principals",
    "meaning": "the sponsor is not registered for this agent",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_sponsor_not_registered"
+  },
+  {
+   "code": "principal_standing_grant_revoked",
+   "check": "identity.principals",
+   "meaning": "the agent's standing grant, or the grant root that signed it, is revoked",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principal_standing_grant_revoked"
   },
   {
    "code": "principal_thumbprint_mismatch",
@@ -3341,7 +3839,7 @@
   {
    "code": "principals_differ_from_permit",
    "check": "journal.verify",
-   "meaning": "a later record of a permit names other parties than the allow it rests on",
+   "meaning": "a later record of a permit names other parties than the allow it rests on; the mesh write gate refuses with it a write whose verified principals are another agent's, or whose permit binds other principals than the ones verified for the write",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_differ_from_permit"
   },
   {
@@ -3359,8 +3857,14 @@
   {
    "code": "principals_missing",
    "check": "identity.principals",
-   "meaning": "a decision record carries no principals block where the identity profile requires one",
+   "meaning": "principals are missing where a reader requires them: the decision record writer refuses to sign, and the decision record reader refuses to read, a decision record that carries no principals block where the identity profile requires one; the gateway's call stage refuses, on a tenant that checks identity, a call that carries no verified principals; the deferred-work dispatch refuses, on a worker that pins a principals gate, deferred work that carries no principals; and the mesh write gate refuses, on a run that checks delegation, an agent's write that names no verified principals",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_missing"
+  },
+  {
+   "code": "principals_need_act_chain",
+   "check": "identity.principals",
+   "meaning": "under the strict profile, the user token carries no act claim, the RFC 8693 delegation chain",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_need_act_chain"
   },
   {
    "code": "principals_need_agent",
@@ -3405,6 +3909,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_need_user_and_agent"
   },
   {
+   "code": "principals_one_token_under_two_token",
+   "check": "identity.principals",
+   "meaning": "under two-token presentation the user and the agent present the same token",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_one_token_under_two_token"
+  },
+  {
    "code": "principals_session_malformed",
    "check": "identity.principals",
    "meaning": "the session is not an id of printable ASCII and a start time",
@@ -3415,6 +3925,12 @@
    "check": "identity.principals",
    "meaning": "the session starts after the record's time",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_session_not_started"
+  },
+  {
+   "code": "principals_session_not_the_instance_session",
+   "check": "identity.principals",
+   "meaning": "the session the request names is not the session its instance certificate certifies",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_session_not_the_instance_session"
   },
   {
    "code": "principals_sponsor_not_the_grant_sponsor",
@@ -3493,6 +4009,12 @@
    "check": "identity.principals",
    "meaning": "the record's time is at or after the standing grant's review date",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_standing_grant_unreviewed"
+  },
+  {
+   "code": "principals_two_tokens",
+   "check": "identity.principals",
+   "meaning": "a one-token request also carries a separate agent token",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/principals_two_tokens"
   },
   {
    "code": "proof_inclusion_invalid",
@@ -3609,6 +4131,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/quorum_vote_invalid"
   },
   {
+   "code": "rail_fenced",
+   "check": "rail.stablecoin",
+   "meaning": "a revoke of the mandate was requested, so the rail submits no new transfer",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rail_fenced"
+  },
+  {
+   "code": "reader_not_bound",
+   "check": "mesh.read",
+   "meaning": "on a run whose writes are bound, an agent of the run reads a store the read binding does not name it for, so the value is withheld",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/reader_not_bound"
+  },
+  {
    "code": "reason_out_of_scope",
    "check": "authority.record",
    "meaning": "the record's reason names no authority check (grant, quorum or exception), so none runs and nothing is allowed",
@@ -3679,6 +4213,12 @@
    "check": "receiver.request",
    "meaning": "a streamed request body cannot be checked before the handler reads it",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/receiver_streaming_unsupported"
+  },
+  {
+   "code": "recipient_not_allowed",
+   "check": "rail.stablecoin",
+   "meaning": "the transfer's recipient is not one the allowance names; the rail refuses it before submitting",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/recipient_not_allowed"
   },
   {
    "code": "reconciled_retry_without_final_absent_answer",
@@ -4107,6 +4647,60 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_handle_invalid"
   },
   {
+   "code": "revocation_head_behind",
+   "check": "revocation.head",
+   "meaning": "a revocation head names a later list than the state holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_behind"
+  },
+  {
+   "code": "revocation_head_expired",
+   "check": "revocation.head",
+   "meaning": "the reader's time plus the clock skew is at or past the end of the revocation head's window",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_expired"
+  },
+  {
+   "code": "revocation_head_fork",
+   "check": "revocation.head",
+   "meaning": "a revocation head names the state's seq with another digest",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_fork"
+  },
+  {
+   "code": "revocation_head_from_future",
+   "check": "revocation.head",
+   "meaning": "a revocation head was issued more than the clock skew after the reader's time",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_from_future"
+  },
+  {
+   "code": "revocation_head_other_chain",
+   "check": "revocation.head",
+   "meaning": "a revocation head names another chain of lists than the one the reader pins",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_other_chain"
+  },
+  {
+   "code": "revocation_head_shape",
+   "check": "revocation.head",
+   "meaning": "a revocation head is not exactly the format",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_shape"
+  },
+  {
+   "code": "revocation_head_signature_unverified",
+   "check": "revocation.head",
+   "meaning": "a revocation head's signature does not verify under its issuer key and the head domain",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_signature_unverified"
+  },
+  {
+   "code": "revocation_head_signer_not_a_root",
+   "check": "revocation.head",
+   "meaning": "a revocation head is signed by a key that is not a root of the state it is judged against",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_signer_not_a_root"
+  },
+  {
+   "code": "revocation_head_stale",
+   "check": "revocation.head",
+   "meaning": "a revocation head names an earlier list than the state holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_head_stale"
+  },
+  {
    "code": "revocation_list_digest_mismatch",
    "check": "mesh.revocation",
    "meaning": "a cited list digest is not the list in force",
@@ -4215,6 +4809,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_subject_revoked"
   },
   {
+   "code": "revocation_unevaluable",
+   "check": "mesh.revocation",
+   "meaning": "no revocation list has been proved in force recently enough to judge the work",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_unevaluable"
+  },
+  {
    "code": "revocation_view_gate_owned",
    "check": "mesh.revocation",
    "meaning": "a list is installed into the view instead of through its gate",
@@ -4227,10 +4827,82 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revocation_view_moved"
   },
   {
+   "code": "revoke_already_tracked",
+   "check": "rail.revoke",
+   "meaning": "the revoke adapter already tracks another revoke of its mandate, and that revoke is included or has not reverted in a block the chain's head holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revoke_already_tracked"
+  },
+  {
+   "code": "revoke_not_for_mandate",
+   "check": "rail.revoke",
+   "meaning": "the transaction handed to the revoke adapter is not a revoke of the one mandate the adapter tracks",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/revoke_not_for_mandate"
+  },
+  {
+   "code": "rotation_chain_fork",
+   "check": "revocation.rotation",
+   "meaning": "a served rotation chain holds another notice at the sequence the reader already holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_chain_fork"
+  },
+  {
+   "code": "rotation_chain_gap",
+   "check": "revocation.rotation",
+   "meaning": "a served rotation chain skips a sequence number, or a notice does not name its predecessor's digest",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_chain_gap"
+  },
+  {
+   "code": "rotation_chain_malformed",
+   "check": "revocation.rotation",
+   "meaning": "the served rotations are not an array of signed notices",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_chain_malformed"
+  },
+  {
+   "code": "rotation_chain_rollback",
+   "check": "revocation.rotation",
+   "meaning": "a served rotation chain ends before the notice the reader already holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_chain_rollback"
+  },
+  {
+   "code": "rotation_chain_unverified",
+   "check": "revocation.rotation",
+   "meaning": "a notice of a served rotation chain is refused, so the whole chain is",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_chain_unverified"
+  },
+  {
    "code": "rotation_key_reused",
    "check": "lifecycle.authority",
    "meaning": "the successor key is a key the instance already held",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_key_reused"
+  },
+  {
+   "code": "rotation_notice_malformed",
+   "check": "revocation.rotation",
+   "meaning": "a rotation notice is not exactly the format",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_notice_malformed"
+  },
+  {
+   "code": "rotation_notice_past_hold",
+   "check": "revocation.rotation",
+   "meaning": "a rotation notice arrives after its hold has passed, so the fence does not take it",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_notice_past_hold"
+  },
+  {
+   "code": "rotation_notice_signer_not_a_root",
+   "check": "revocation.rotation",
+   "meaning": "a rotation notice is not signed by a pinned root",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_notice_signer_not_a_root"
+  },
+  {
+   "code": "rotation_notice_unverified",
+   "check": "revocation.rotation",
+   "meaning": "a rotation notice's signature does not verify",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_notice_unverified"
+  },
+  {
+   "code": "rotation_notice_wrong_list",
+   "check": "revocation.rotation",
+   "meaning": "a rotation notice names another revocation list than the one the reader holds",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_notice_wrong_list"
   },
   {
    "code": "rotation_pending",
@@ -4245,6 +4917,24 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/rotation_too_early"
   },
   {
+   "code": "route_malformed",
+   "check": "rail.revoke",
+   "meaning": "a revoke's submission route is not exactly \"public\" or \"private:<relay>\" with one lower-case relay token",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/route_malformed"
+  },
+  {
+   "code": "route_not_private",
+   "check": "rail.revoke",
+   "meaning": "the revoke adapter is set to send the revoke through the public pool, where it can be front-run, and the public route was not allowed explicitly",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/route_not_private"
+  },
+  {
+   "code": "screen_held",
+   "check": "mesh.tool",
+   "meaning": "a result screen held the tool's output, so it is not delivered",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/screen_held"
+  },
+  {
    "code": "sender_not_executing",
    "check": "mesh.permit",
    "meaning": "a message claims a sender that is not the agent executing",
@@ -4257,6 +4947,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/seq_mismatch"
   },
   {
+   "code": "session_changed",
+   "check": "identity.principals",
+   "meaning": "an MCP session already bound to one certified session presents another",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/session_changed"
+  },
+  {
    "code": "session_key_delegation_invalid",
    "check": "journal.verify",
    "meaning": "a session key certificate in the journal is refused: not signed by a pinned root, not a record-hierarchy certificate, or one of two that differ for one session key",
@@ -4267,6 +4963,12 @@
    "check": "journal.verify",
    "meaning": "a session key signs outside its certified window",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/session_key_used_outside_its_certified_window"
+  },
+  {
+   "code": "session_model_changed",
+   "check": "identity.principals",
+   "meaning": "a certified session presents another model than the one it first ran; the gateway's identity gate refuses the call, and the lifecycle authority refuses to certify the session",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/session_model_changed"
   },
   {
    "code": "signer_key_revoked",
@@ -4371,16 +5073,34 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_malformed"
   },
   {
+   "code": "stamp_missing",
+   "check": "rail.stablecoin",
+   "meaning": "a transfer does not carry the actor stamp digest (64 lower-case hex digits) for its calldata",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_missing"
+  },
+  {
    "code": "stamp_no_agent",
    "check": "gateway.stamp",
    "meaning": "the stamp names no agent",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_no_agent"
   },
   {
+   "code": "stamp_no_sponsor",
+   "check": "gateway.stamp",
+   "meaning": "an autonomous stamp or release names no sponsor the agent answers to",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_no_sponsor"
+  },
+  {
    "code": "stamp_no_user",
    "check": "gateway.stamp",
    "meaning": "the stamp names no user",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_no_user"
+  },
+  {
+   "code": "stamp_no_window_key",
+   "check": "gateway.stamp",
+   "meaning": "no window key covers the instant the release would be stamped, so nothing is stamped or released",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_no_window_key"
   },
   {
    "code": "stamp_not_yet_valid",
@@ -4425,6 +5145,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_signer_missing"
   },
   {
+   "code": "stamp_sponsor_replaced",
+   "check": "gateway.stamp",
+   "meaning": "the stamp names another sponsor than the one the request arrived for",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_sponsor_replaced"
+  },
+  {
    "code": "stamp_user_replaced",
    "check": "gateway.stamp",
    "meaning": "the stamp names another user than the one that sent the request",
@@ -4465,6 +5191,12 @@
    "check": "gateway.stamp",
    "meaning": "the stamp's issuer is not the gateway",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_wrong_issuer"
+  },
+  {
+   "code": "standing_grant_refused",
+   "check": "gateway.admission",
+   "meaning": "an autonomous call is outside the agent's standing grant: the grant does not name the tool or does not admit its arguments; the detail is the grant rule's reason",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/standing_grant_refused"
   },
   {
    "code": "standing_revoked",
@@ -4521,6 +5253,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/step_quorum_failed"
   },
   {
+   "code": "store_name_not_canonical",
+   "check": "mesh.write",
+   "meaning": "a write or read names a store the journal cannot state exactly: the name is empty, holds a character outside printable ASCII, or is longer than 300 characters",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/store_name_not_canonical"
+  },
+  {
    "code": "stream_admission_error",
    "check": "mesh.revocation",
    "meaning": "a stream's admission failed with an error that is not a refusal of the permit",
@@ -4551,10 +5289,40 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/threshold_not_pinned"
   },
   {
+   "code": "token_act_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's act claim is not a chain of actors that each name a sub, or its current actor is not the token's client",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_act_invalid"
+  },
+  {
+   "code": "token_authorization_details_invalid",
+   "check": "identity.principals",
+   "meaning": "the token's authorization_details claim is not exactly one probity_tools entry whose tools are a valid grant tool map, or a delegated token carries no such entry",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_authorization_details_invalid"
+  },
+  {
+   "code": "token_chain_mismatch",
+   "check": "identity.principals",
+   "meaning": "the delegated token's chain digest does not recompute from its claims or is not its last epoch, or its parent is not the epoch before it",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_chain_mismatch"
+  },
+  {
    "code": "token_claim_mismatch",
    "check": "identity.principals",
    "meaning": "a token claim differs from the principal block that cites it",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_claim_mismatch"
+  },
+  {
+   "code": "token_claims_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's aud claim is not a list or its client_id claim is not a string",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_claims_invalid"
+  },
+  {
+   "code": "token_cnf_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's cnf claim does not name a jkt key thumbprint",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_cnf_invalid"
   },
   {
    "code": "token_critical_unsupported",
@@ -4567,6 +5335,12 @@
    "check": "identity.principals",
    "meaning": "the token's digest differs from the digest the record names",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_digest_mismatch"
+  },
+  {
+   "code": "token_dlg_invalid",
+   "check": "identity.principals",
+   "meaning": "the delegated token's dlg claim is not exactly parent, depth, max_depth, chain and epochs, with one epoch more than its depth",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_dlg_invalid"
   },
   {
    "code": "token_header_names_a_key",
@@ -4599,10 +5373,34 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_not_yet_valid"
   },
   {
+   "code": "token_outside_validity",
+   "check": "approval.oidc",
+   "meaning": "the approver's identity token is outside its validity window, from iat to exp, by more than the clock allowance",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_outside_validity"
+  },
+  {
    "code": "token_signature_unverified",
    "check": "identity.principals",
    "meaning": "the token's signature does not verify under the pinned key",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_signature_unverified"
+  },
+  {
+   "code": "token_tools_not_read",
+   "check": "gateway.admission",
+   "meaning": "on a tenant that checks identity, a call reaches the token tools stage with the tool bounds of its tokens never read",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_tools_not_read"
+  },
+  {
+   "code": "token_tools_refused",
+   "check": "gateway.admission",
+   "meaning": "a tool bound that a token of the request carries does not admit the call, or does not admit the arguments an evaluator rewrote; the detail is the grant rule's reason",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_tools_refused"
+  },
+  {
+   "code": "token_tools_unevaluable",
+   "check": "gateway.admission",
+   "meaning": "checking the call against a token's tool bound raised an error, so the call is refused and never admitted",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/token_tools_unevaluable"
   },
   {
    "code": "token_typ_not_id_jag",
@@ -4657,6 +5455,24 @@
    "check": "marker.chain",
    "meaning": "a token carries a critical attribute the hop ignored",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/unknown_critical_attribute_ignored"
+  },
+  {
+   "code": "unknown_revocation_kind",
+   "check": "revocation.query",
+   "meaning": "a revocation query names a subject kind the list format does not define",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/unknown_revocation_kind"
+  },
+  {
+   "code": "value_not_last_written",
+   "check": "mesh.read",
+   "meaning": "the value read back is not the one last written to that store key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/value_not_last_written"
+  },
+  {
+   "code": "value_unwritten",
+   "check": "mesh.read",
+   "meaning": "a value is read back from a store key no write ran to",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/value_unwritten"
   },
   {
    "code": "vkey_curve_unsupported",
@@ -4945,6 +5761,18 @@
    "check": "journal.verify",
    "meaning": "the witnessed checkpoint's root is not the root of the journal's records",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/witnessed_checkpoint_root_mismatch"
+  },
+  {
+   "code": "writer_unattributed",
+   "check": "mesh.read",
+   "meaning": "on a run that checks delegation, the value read back was written by an agent whose write named no principals",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/writer_unattributed"
+  },
+  {
+   "code": "writer_without_rule",
+   "check": "mesh.read",
+   "meaning": "the value read back was written by an agent the reader has no rule for",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/writer_without_rule"
   }
  ]
 }

@@ -60,6 +60,7 @@ All examples are authored synthetic records. They do not establish independent o
 | [Check which parties a co-signed tool-call receipt binds and that both keys may speak for them](co-signed-receipt.md) | `co_signed_receipt/v1` | `supported` | The valid-co-signed receipt of tests/data/co-signed-receipt; the consumer pins the agent's and the caller's Ed25519 keys, so the verdict says both parties signed the same bytes, not that the receipt is true or that the parties are independent. |
 | [Check that the key a past decision was signed with was in force, and the agent active, in the issuer's signed history](agent-identity-statement.md) | `agent_identity_statement/v1` | `supported` | Synthetic issuer history with a key rotation and fixture keys; pinned issuer keys and head; no revocation list, no live fetch. |
 | [Check that the delegation an OCSF audit record carries is bound, hop by hop, to parents it narrows, up to a root issuer you pin](delegation-chain-binding.md) | `delegation_chain_binding/v1` | `supported` | Synthetic OCSF event export with a three-hop delegation chain; pinned root issuer; the events' own integrity protection is not checked. |
+| [Check that an agent credential presented to you was issued by the issuer you pinned, is bound to your request and is not revoked](agent-credential.md) | `agent_credential/v1` | `supported` | Synthetic SD-JWT VC, Key Binding JWT and Token Status List from fixed-seed keys; pinned issuer keys and verifier request; identity only, no authority; no live fetch. |
 
 ## Retrieve a command
 
@@ -71,7 +72,7 @@ The JSON `distribution.status` describes package-name availability: `agent-evide
 It does not assert that the source candidate bound by `package_metadata` has been uploaded.
 The separate `fixture_scope` describes where the indexed case and policy files live.
 
-The [pinned registry recipe](install.md#install-the-published-package) pairs version 0.11.0 with the sample inputs its wheel carries.
+The [pinned registry recipe](install.md#install-the-published-package) pairs version 0.14.0 with the sample inputs its wheel carries.
 For this index, install its own checkout, then use the index's `argv` from that checkout root.
 Replace its first argument with your installed executable's path when the environment is separate.
 The index binds its inputs and implementation to exact bytes.

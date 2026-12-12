@@ -1793,12 +1793,21 @@ def read(data: bytes, *, record: bytes | None = None, trust_policy: Any = None,
     out["structural_validity"] = structural_validity(doc)
     if out["structural_validity"]["status"] != VERIFIED:
         return _unread(out, "the attachment does not have the format's shape")
-    record_doc = None
+    record_doc: Any = None
+    unread_record = None
     if record is not None:
         try:
             record_doc = read_document(record)
         except NotRead as exc:
-            out["record"] = dim(FAILED, str(exc))
+            unread_record = str(exc)
+        else:
+            if not isinstance(record_doc, dict):
+                unread_record = (f"the decision record is a JSON {type(record_doc).__name__}, "
+                                 "not an object")
+        if unread_record is not None:
+            # A record the consumer supplied and the reader could not read fails the dimension
+            # that reads it; it is never read as a record that was not supplied.
+            out["record"] = dim(FAILED, unread_record)
     att = Attachment.from_doc(doc)
     spec_digests, spec_statements, per_spec = specification_dimensions(att)
     binding = Binding(att)
@@ -1811,7 +1820,8 @@ def read(data: bytes, *, record: bytes | None = None, trust_policy: Any = None,
         "standing_approvals": binding.standing,
         "specification_digests": spec_digests,
         "specification_statements": spec_statements,
-        "record_statements": record_statements(att, record_doc if isinstance(record_doc, dict) else None),
+        "record_statements": (dim(FAILED, f"the supplied decision record is not read: {unread_record}")
+                              if unread_record is not None else record_statements(att, record_doc)),
         "action_binding": action,
         "stage_order": stage_order(att),
         "authorisation_recheck": authorisation_recheck(att),

@@ -1,0 +1,148 @@
+name: sibling-canary
+
+# Tests the head of agent-evidence-vectors main with the identifier gate the lint job of ci.yml runs
+# at the pin, and opens the pull request that moves the pin in sibling-pins.toml when it passes.
+#
+# ci.yml reads the vectors repository only at the commit sibling-pins.toml pins (scripts/sibling-pins.py
+# lint refuses any other form in a workflow that can gate a merge), so a vectors change cannot turn a
+# merge group here red on a change none of its pull requests made. The head still has to be tested,
+# and that happens here, off the merge path: this workflow has no pull request, merge queue or push
+# trigger and no ruleset requires it.
+#
+# scripts/sibling-pins.py plan decides each run:
+#   none  the pin is the head; nothing to do.
+#   wait  the pin is held by an open vectors pull request, the other half of a change whose first half
+#         landed here; moving to main now would put the pin back behind it. The run ends green with a
+#         notice, and the gating check (sibling-pins.py reach) turns red if that pull request is closed
+#         without merging.
+#   skip  the head differs from the pin only in the vectors sibling-pins.toml: that is the vectors
+#         canary's roll of this repository, and following it would start the two canaries rolling each
+#         other in turn. The run ends green with a notice; the next vectors change is tested as usual.
+#   test  the gate runs on the head. A red gate leaves the pin where it is, main green and this run red
+#         with the gate's own findings; the fix lands in whichever repository the failure belongs to,
+#         never as an edit to a listing made to pass, and the next run moves the pin. A green gate
+#         becomes a pull request; it lands through the merge train, whose merge group runs ci.yml on it.
+
+on:
+  schedule:
+    - cron: "7 */6 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: sibling-canary
+  cancel-in-progress: false
+
+jobs:
+  vectors:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    outputs:
+      pinned: ${{ steps.heads.outputs.pinned }}
+      head: ${{ steps.heads.outputs.head }}
+      action: ${{ steps.plan.outputs.action }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: the pinned commit and the head
+        id: heads
+        run: |
+          set -euo pipefail
+          pinned=$(python3 scripts/sibling-pins.py get vectors)
+          head=$(git ls-remote https://github.com/probityai/agent-evidence-vectors.git refs/heads/main | cut -f1)
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]] || { echo "could not read agent-evidence-vectors main: '$head'" >&2; exit 2; }
+          echo "pinned=$pinned" >> "$GITHUB_OUTPUT"
+          echo "head=$head" >> "$GITHUB_OUTPUT"
+          echo "vectors pinned at $pinned, head $head"
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        if: steps.heads.outputs.head != steps.heads.outputs.pinned
+        with:
+          repository: probityai/agent-evidence-vectors
+          ref: ${{ steps.heads.outputs.head }}
+          path: .vectors-site
+          persist-credentials: false
+      - name: what the roll does with the head
+        id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_COMMIT: ${{ steps.heads.outputs.head }}
+          PINNED: ${{ steps.heads.outputs.pinned }}
+        run: |
+          set -euo pipefail
+          if [ "$HEAD_COMMIT" != "$PINNED" ]; then
+            git -C .vectors-site fetch -q --depth=1 origin "$PINNED"
+          fi
+          python3 scripts/sibling-pins.py plan vectors "$HEAD_COMMIT" .vectors-site | tee plan.txt
+          case "$(cut -d: -f1 plan.txt)" in
+            wait|skip) echo "::notice title=no roll::$(cat plan.txt)" ;;
+          esac
+      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+        if: steps.plan.outputs.action == 'test'
+      # The same gate the lint job of ci.yml runs at the pin, here at the head.
+      - name: every identifier this tree names has a page at the vectors head
+        if: steps.plan.outputs.action == 'test'
+        working-directory: .vectors-site
+        run: |
+          uv sync --locked --extra dev
+          uv run python scripts/identifier-pages-gate.py --also ..
+
+  # Runs no code from the sibling: it rewrites one line of sibling-pins.toml on a fresh checkout of
+  # main and opens the pull request, so the App token never shares a job with the sibling's tree.
+  roll:
+    needs: vectors
+    if: needs.vectors.outputs.action == 'test'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        id: app
+        with:
+          client-id: ${{ vars.PIN_REFRESH_APP_CLIENT_ID }}
+          private-key: ${{ secrets.PIN_REFRESH_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: main
+          persist-credentials: false
+      - name: open the pull request that moves the vectors pin
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          HEAD_COMMIT: ${{ needs.vectors.outputs.head }}
+          PINNED: ${{ needs.vectors.outputs.pinned }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          short=${HEAD_COMMIT:0:12}
+          branch="sibling-pin/vectors-$short"
+          basic=$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)
+          echo "::add-mask::$basic"
+          auth=(-c http.https://github.com/.extraheader= -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $basic")
+          if [ -n "$(git "${auth[@]}" ls-remote --heads "https://github.com/$REPO.git" "$branch")" ]; then
+            echo "$branch is already open; nothing to do"
+            exit 0
+          fi
+          python3 scripts/sibling-pins.py set vectors "$HEAD_COMMIT"
+          git checkout -q -b "$branch"
+          git -c user.name='github-actions[bot]' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' \
+            commit -a -s -q -m "ci: move the vectors pin to $short" \
+            -m "The sibling canary ran the identifier gate on probityai/agent-evidence-vectors at $HEAD_COMMIT and it passed. The pin was $PINNED."
+          git "${auth[@]}" push -q "https://github.com/$REPO.git" "HEAD:refs/heads/$branch"
+          url=$(gh pr create -R "$REPO" --base main --head "$branch" --title "ci: move the vectors pin to $short" \
+            --body "The sibling canary passed on probityai/agent-evidence-vectors at $HEAD_COMMIT (run $GITHUB_SERVER_URL/$REPO/actions/runs/$GITHUB_RUN_ID). This moves the one vectors commit the lint job of ci.yml reads from $PINNED. The merge group runs ci.yml on it.")
+          number=${url##*/}
+          # Only roll pull requests this workflow pushed to this repository; a fork's branch of the same name is not ours to close.
+          gh pr list -R "$REPO" --state open --json number,headRefName,isCrossRepository \
+            --jq ".[] | select(.isCrossRepository | not) | select(.headRefName | startswith(\"sibling-pin/vectors-\")) | select(.number != $number) | .number" |
+            while read -r old; do
+              gh pr close "$old" -R "$REPO" --delete-branch --comment "Superseded by #$number, which moves the vectors pin to a newer commit."
+            done
+          echo "opened $url"

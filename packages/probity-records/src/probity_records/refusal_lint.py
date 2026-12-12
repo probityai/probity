@@ -381,9 +381,11 @@ PACKAGE_CONFIG = Config(
     located_lists=frozenset({"problems", "found", "ignored", "failures"}),
     assigned=frozenset({"result", "problem", "verdict", "outcome"}))
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.
-PACKAGE_MODULES = ("authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints",
+#: ``ai_passport`` returns the specification's outcome and step, and at its own ``stake`` step a registered code.
+PACKAGE_MODULES = ("ai_passport", "authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints", "httpsig",
                    "digests", "governance", "grants", "identity", "journal", "oidc_approval", "passport_check", "possession",
-                   "quorum", "registry", "renewal", "revocation", "stamp", "trust_bundle", "verified_identities", "walk",
+                   "quorum", "registry", "renewal", "revocation", "server_nonce", "stamp", "trust_bundle", "verified_identities",
+                   "walk",
                    "witness")
 #: Every other module of the package, with the reason it holds no identity or authority refusal. A module named in
 #: neither tuple fails ``test_every_module_is_linted_or_excluded_with_a_reason``, so a new check cannot escape the lint
@@ -394,7 +396,6 @@ NOT_LINTED = {
     "certificate": "the DER outline of a certificate; its callers report dpop_x5c_invalid or mtls_certificate_invalid",
     "__init__": "re-exports only",
     "__main__": "the command line; it prints what the checks return",
-    "ai_passport": "the AI Passport v1 verifier; it returns the specification's outcome and deciding step (accept, reject, deny, refetch), not a registered refusal code",
     "ai_passport_responder": "the Revocation Check v1 responder; it answers revoked or not from the issuer's records and raises no registered refusal code",
     "authority_registry_vectors": "generates vectors from the checks",
     "authority_vectors": "generates vectors from the checks",

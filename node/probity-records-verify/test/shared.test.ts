@@ -9,6 +9,8 @@ import { bodyProblem, callArgsOf, canonicalBytes, canonicalOfReceived, chainDige
 
 const dir = new URL("../../../packages/probity-records/vectors/shared/", import.meta.url);
 const load = (name: string) => JSON.parse(readFileSync(new URL(name, dir), "utf8"));
+// parsePy keeps 1.0 a float, as Python does: every row whose reader refuses a float is loaded with it.
+const loadPy = (name: string) => parsePy(readFileSync(new URL(name, dir), "utf8"));
 
 const JOURNAL_FAMILIES = ["grants", "autonomous", "quorum", "constraints", "approvals", "identities", "approvers", "effects", "received", "loss"];
 for (const family of JOURNAL_FAMILIES) {
@@ -40,7 +42,6 @@ for (const v of load("standing_grants.json")) {
 }
 
 // The grant body grammar: the code grants.validate_body names, or null. parsePy keeps 1.0 a float, as Python does.
-const loadPy = (name: string) => parsePy(readFileSync(new URL(name, dir), "utf8"));
 for (const v of loadPy("grant_bodies.json")) {
   test(`${v.id} ${v.description}`, () => assert.equal(bodyProblem(v.body), v.expected));
 }
@@ -88,11 +89,13 @@ for (const v of load("identity_digests.json")) {
 }
 
 // The verified identities of a request: the same identities and spend values, or the same refusal code.
-for (const v of load("verified_identities.json")) {
+for (const v of loadPy("verified_identities.json")) {
   test(`${v.id} ${v.description}`, () => {
     assert.deepEqual(judgeVerified(v), v.expected);
   });
 }
+
+// Every case list names its cases by a unique key: test/case-lists.test.ts, against vectors/case_lists.json.
 
 test("every family is non-empty", () => {
   for (const f of [...JOURNAL_FAMILIES.map((n) => `${n}.json`), "identity.json", "standing_grants.json", "grant_bodies.json", "grant_calls.json", "canonical.json", "canonical_identity.json", "identity_digests.json", "verified_identities.json"]) assert.ok(load(f).length > 0, f);

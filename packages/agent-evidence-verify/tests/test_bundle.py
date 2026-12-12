@@ -255,7 +255,11 @@ class TestReleaseSkew(TestBundle):
         bundle = self.create(tmp_path)
         record = _producer(bundle)
         record["verifier"]["version"] = "0.2.9"
-        _rewrite_bundle(bundle, {"bundle.json": canonical_json(record)})
+        # 0.2.9 wrote no run_context, so its decision carries none.
+        decision = _decision_of(bundle)
+        del decision["run_context"]
+        _rewrite_bundle(bundle, {"bundle.json": canonical_json(record),
+                                 "decision.json": canonical_json(decision)})
         assert replay_bundle(bundle)["decision"] == "contradicted"
         _forge_decision(bundle)
         with pytest.raises(CaseError, match="written by agent-evidence-verify 0.2.9 and this is "):
@@ -266,10 +270,62 @@ class TestReleaseSkew(TestBundle):
         with zipfile.ZipFile(bundle) as archive:
             members = {name: archive.read(name) for name in archive.namelist()
                        if name != "bundle.json"}
+        # The releases that wrote no bundle.json wrote no run_context either.
+        carried = members["decision.json"]
+        decision = json.loads(carried)
+        del decision["run_context"]
+        members["decision.json"] = canonical_json(decision)
         with zipfile.ZipFile(bundle, "w") as archive:
             for name, data in members.items():
                 archive.writestr(name, data, compress_type=zipfile.ZIP_STORED)
         assert replay_bundle(bundle)["decision"] == "contradicted"
+        _rewrite_bundle(bundle, {"decision.json": carried})
+        with pytest.raises(CaseError, match="the bundle names no verifier release"):
+            replay_bundle(bundle)
+
+    @pytest.mark.parametrize("claimed", [
+        {"deployment_mode": "self-host", "trust_root_source": "operator_file"},
+        {"deployment_mode": "hosted", "trust_root_source": "request"},
+        {"deployment_mode": "hosted", "trust_root_source": "operator_file"},
+        {"deployment_mode": "offline", "trust_root_source": "consumer_file", "extra": "member"},
+        None,
+    ])
+    def test_a_bundle_forged_to_claim_another_mode_is_altered(self, tmp_path: Path, claimed) -> None:
+        bundle = self.create(tmp_path)
+        decision = _decision_of(bundle)
+        assert decision["run_context"] == {"deployment_mode": "offline", "trust_root_source": "consumer_file"}
+        if claimed is None:
+            del decision["run_context"]
+        else:
+            decision["run_context"] = claimed
+        _rewrite_bundle(bundle, {"decision.json": canonical_json(decision)})
+        with pytest.raises(CaseError, match=r"^bundled decision differs from replay$"):
+            replay_bundle(bundle)
+        assert main(["replay", str(bundle)]) == 2
+
+    @pytest.mark.parametrize("name", [name for name, _ in RELEASED_BUNDLES])
+    def test_a_published_bundle_given_a_run_context_is_altered(self, tmp_path: Path, name: str) -> None:
+        bundle = _copy_released(tmp_path, name)
+        decision = _decision_of(bundle)
+        assert "run_context" not in decision
+        decision["run_context"] = {"deployment_mode": "offline", "trust_root_source": "consumer_file"}
+        _rewrite_bundle(bundle, {"decision.json": canonical_json(decision)})
+        with pytest.raises(CaseError, match="bundled decision differs from replay"):
+            replay_bundle(bundle)
+
+    def test_this_source_writes_its_run_context_into_its_bundles(self) -> None:
+        """The source's release is newer than the last one that wrote no run_context.
+
+        Otherwise a bundle this tree writes would name a release whose bundles must carry none, and
+        create_bundle would refuse its own replay.
+        """
+        from agent_evidence_verify import bundle as module
+
+        source = tomllib.loads((EXAMPLES.parent / "pyproject.toml").read_text())["project"]["version"]
+        released = json.loads((EXAMPLES.parent / "docs" / "release.json").read_text())["version"]
+        assert module._writes_run_context(source)
+        assert not module._writes_run_context(None)
+        assert module._release_tuple(released) >= module._LAST_RELEASE_WITHOUT_RUN_CONTEXT
 
     @pytest.mark.parametrize("change,message", [
         (lambda r: r["verifier"].update(id="https://example.invalid/other"), "written by another verifier"),

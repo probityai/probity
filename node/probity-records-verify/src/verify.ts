@@ -18,7 +18,7 @@ import { admit, JcsError } from "jcs-admit";
 import { matches as iregexpMatches, problem as iregexpProblem } from "./iregexp.ts";
 import { inNetwork, networkWithin, parseAddress, parseNetwork } from "./addresses.ts";
 import { canonicalIdentifier, identifier, sameIdentifier } from "./identifiers.ts";
-import { applyRevocationList, newRevocationState, revoked, revokedAt, type RevocationState } from "./revocation.ts";
+import { applyRevocationList, checkListId, newRevocationState, revoked, revokedAt, type RevocationState } from "./revocation.ts";
 
 export { CanonicalIdentity, Evidence, IdentityStringError, Ref, judgeIdentity } from "./identity.ts";
 
@@ -266,6 +266,12 @@ export function ts(text: J): bigint {
 export function asciiLower(text: string): string { return text.replace(/[A-Z]/g, (c) => String.fromCharCode(c.charCodeAt(0) + 32)); }
 /** Floor of a / b for b > 0 (bigint division truncates toward zero). */
 export function floorDiv(a: bigint, b: bigint): bigint { const q = a / b; return a % b < 0n ? q - 1n : q; }
+/** A bigint these readers computed (a whole second of the verifier's own clock, never received text) as a number;
+ *  RangeError beyond 2**53 - 1 either side of zero, where a number would no longer hold it exactly. */
+export function exactNumber(n: bigint): number {
+  if (n > BigInt(MAX_EXACT_INT) || n < -BigInt(MAX_EXACT_INT)) throw new RangeError("not an exact number");
+  return Number(n);
+}
 /** An instant as a double, for the older record readers that subtract and sort instants; exact within about 285 years
  *  of 1970. The request readers compare the bigint. */
 export function microsNumber(text: J): number { const us = ts(text); return Number(us); }
@@ -454,8 +460,14 @@ function cidrOk(net: J, v: J): boolean | null {
   const address = parseAddress(v), network = parseNetwork(net);
   return address === null || network === null ? null : inNetwork(address, network);
 }
-function subpathOk(c: J, v: J): boolean {
-  if (typeof v !== "string" || v.includes("\x00") || !v.startsWith("/")) return false;
+// grammar/subpath.json: a slash and then no C0 or C1 control, DEL, or character a platform's trim or split reads as
+// white space, written out as code points (never \s, whose set is not Python's isspace), with the Python twin
+// constraints.SUBPATH.
+export const SUBPATH = "/[^\\x00-\\x20\\x7f-\\xa0\\u1680\\u2000-\\u200a\\u2028\\u2029\\u202f\\u205f\\u3000\\ufeff]*";
+const SUBPATH_RE = new RegExp(`^(?:${SUBPATH})$`);
+/** constraints._check_subpath: a path the grammar accepts whose normal form is the root or under it. */
+export function subpathOk(c: J, v: J): boolean {
+  if (typeof v !== "string" || !SUBPATH_RE.test(v)) return false;
   const root = c.root.replace(/\/+$/, "") || "/";
   const n = normpath(v);
   return n === root || n.startsWith(root === "/" ? root : root + "/");
@@ -1132,43 +1144,128 @@ export function strictShortfall(block: J, approvers: Set<string> | null, counted
 
 /** The signed revocation lists an auditor pinned and the root keys that may sign them (Trust.revocations,
  *  RevocationState.from_lists). */
-export interface RevocationsDoc { rootKeyIds: string[]; lists: J[] }
+export interface RevocationsDoc { rootKeyIds: string[]; listId: string; lists: J[] }
 export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
 
-// The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms.
-const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
+// The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms. A
+// DPoP or pop record names `checked`, the whole second of the verifier's clock its online check read.
+const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["binding", "checked", "freshness", "iat", "jkt", "jti", "method"], httpsig: ["binding", "checked", "freshness", "iat", "jkt", "jti", "method"], mtls: ["binding", "method", "x5t#S256"] };
+// A record written before records named their profile: read, labelled "binding not recorded"; httpsig has no such form.
+// The earlier DPoP form carries no `checked`: its call-site check alone still reads the journal's at (iatProblem).
+const UNRECORDED_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
+/** possession.BINDING_PROFILES, FRESHNESS and the printed labels, word for word. */
+export const BINDING_PROFILES: Record<string, string | null> = { "dpop-content-digest": "dpop", "httpsig-content-digest": "httpsig", mtls: "mtls", dpop: "dpop", bearer: null };
+const FRESHNESS = ["server-nonce", "clock"];
+export const BINDING_LABELS: Record<string, string> = {
+  "dpop-content-digest": "holder-bound, arguments bound (DPoP and the content digest claim)",
+  "httpsig-content-digest": "holder-bound, arguments bound (RFC 9421 signature over content-digest, RFC 9530)",
+  mtls: "holder-bound, arguments bound to the TLS channel (mutual TLS, RFC 8705); not bound past the TLS terminator",
+  dpop: "holder-bound, arguments not bound",
+  bearer: "not holder-bound",
+};
+const FRESHNESS_LABELS: Record<string, string> = { "server-nonce": "fresh by server nonce, at most 15 s", clock: "no freshness challenge" };
+// possession.SPENT_METHODS: a record of a single-use proof by a jkt key; possession.POP_MAX_LIFETIME, POP_CREATED_AHEAD.
+const SPENT_METHODS = ["dpop", "httpsig"], POP_MAX_LIFETIME = 15, POP_CREATED_AHEAD = 5;
 const MAX_JTI_BYTES = 128, DEFAULT_SKEW = 120, REPLAY_GRACE = 5;
+
+/** possession.skew_problem: TypeError unless skew is a whole number of seconds both readers hold exactly, 0 to
+ * 2**53 - 1 (never a boolean, a fraction or text). A negative skew would invert every window and blind the memory. */
+export function skewProblem(skew: unknown): void {
+  if (typeof skew !== "number" || !Number.isSafeInteger(skew) || skew < 0) throw new TypeError("possession_skew_seconds is a whole number of seconds, 0 to 2**53 - 1");
+}
+/** The auditor's DPoP skew from a trust document (Trust.possession_skew_seconds): absent is DEFAULT_SKEW; any other
+ * value skewProblem refuses, a float spelling read by parsePy included, is TypeError, as Python's Trust refuses it. */
+export function possessionSkew(trust: TrustDoc | null): number {
+  if (trust === null || trust === undefined || !Object.hasOwn(trust, "possessionSkewSeconds")) return DEFAULT_SKEW;
+  const skew = trust.possessionSkewSeconds;
+  skewProblem(skew);
+  if (!exactInt(trust, "possessionSkewSeconds")) throw new TypeError("possession_skew_seconds is a whole number of seconds, 0 to 2**53 - 1");
+  return skew as number;
+}
+/** possession.admit_window: the first and last whole second of the verifier's clock at which the online check of a
+ * `method` proof whose own time is `iat` admits it, exactly the online comparison. httpsig: created - POP_CREATED_AHEAD
+ * to created + POP_MAX_LIFETIME - 1 (created <= now + 5, now < expires <= created + 15; the record carries no expires,
+ * so this is the widest window, and a short-lived signature checked after its own expires is not refused offline),
+ * whatever the auditor's skew. dpop: iat - skew to iat + skew. BigInt, so a skew of 2**53 - 1 loses nothing. Read by
+ * iatProblem (against the record's checked) and by duplicateProofs (each spend plus REPLAY_GRACE). */
+export function admitWindow(method: string, iat: number, skew: number): [bigint, bigint] {
+  skewProblem(skew);
+  const t = BigInt(iat);
+  if (method === "httpsig") return [t - BigInt(POP_CREATED_AHEAD), t + BigInt(POP_MAX_LIFETIME - 1)];
+  return [t - BigInt(skew), t + BigInt(skew)];
+}
 /** possession.possession_record_problem. */
 export function possessionRecordProblem(record: J, cnf: J): string | null {
   if (!isObj(record) || typeof record.method !== "string" || !Object.hasOwn(POSSESSION_MEMBERS, record.method)) return "possession_record_malformed";
-  const want = POSSESSION_MEMBERS[record.method], keys = Object.keys(record).sort();
-  if (keys.length !== want.length || keys.some((k, i) => k !== want[i])) return "possession_record_malformed";
-  if (record.method === "dpop" && (!exactInt(record, "iat") || typeof record.jti !== "string"
-      || !record.jti || Buffer.byteLength(record.jti, "utf8") > MAX_JTI_BYTES)) return "possession_record_malformed";
-  const member = record.method === "dpop" ? "jkt" : "x5t#S256";
+  const keys = Object.keys(record).sort().join("\0");
+  if (keys !== POSSESSION_MEMBERS[record.method].join("\0") && keys !== (UNRECORDED_MEMBERS[record.method] ?? []).join("\0")) return "possession_record_malformed";
+  const spent = SPENT_METHODS.includes(record.method);
+  if (spent && (!exactInt(record, "iat") || typeof record.jti !== "string"
+      || !record.jti || Buffer.byteLength(record.jti, "utf8") > MAX_JTI_BYTES
+      || ("checked" in record && !exactInt(record, "checked")))) return "possession_record_malformed";
+  if ("binding" in record && (typeof record.binding !== "string" || !Object.hasOwn(BINDING_PROFILES, record.binding) || BINDING_PROFILES[record.binding] !== record.method)) return "possession_binding_invalid";
+  if ("freshness" in record && !FRESHNESS.includes(record.freshness)) return "possession_record_malformed";
+  const member = spent ? "jkt" : "x5t#S256";
   if (!isObj(cnf) || !Object.hasOwn(cnf, member) || typeof record[member] !== "string" || typeof cnf[member] !== "string" || record[member] !== cnf[member]) return "possession_not_the_grant_key";
   return null;
 }
 
-// A DPoP proof spent by two permits inside its lifetime (possession.duplicate_proofs): a replay.
-/** possession.duplicate_proofs, each finding spelled line_<n>:<code>. */
+/** possession.possession_label: the printed label of a possession record (null: no record). Throws for a record no
+ * reader admits. */
+export function possessionLabel(record: J): string {
+  if (record === null || record === undefined) return BINDING_LABELS.bearer;
+  if (possessionRecordProblem(record, isObj(record) ? { jkt: record.jkt, "x5t#S256": record["x5t#S256"] } : null) !== null) throw new Error("possession_record_malformed");
+  if (!("binding" in record)) return "holder-bound, binding not recorded";
+  const label = BINDING_LABELS[record.binding];
+  return "freshness" in record ? `${label}; ${FRESHNESS_LABELS[record.freshness]}` : label;
+}
+
+// A DPoP proof or pop signature spent by two permits (possession.duplicate_proofs): a replay.
+/** possession.duplicate_proofs, each finding spelled line_<n>:<code>, named by the method of the later record. No clock
+ * is read, neither the journal's at nor the record's checked. Both methods spend one key, jkt.jti; each spent record
+ * occupies the seconds [lo, hi + REPLAY_GRACE] of its own admitWindow(method, iat, skew), read from the signed iat
+ * alone. Record n is a replay when the earliest earlier spend of the same proof (key, method and iat) names another
+ * permit; when the proof was never spent before, when the earliest earlier record of the same key whose seconds meet
+ * its own names another permit. A retry under one permit spends the proof once; an older spend of the same nonce under
+ * another iat never hides a later spend of one proof. A permitId that is neither text nor absent (or null) is
+ * <method>_proof_permit_invalid and spends nothing; a skew skewProblem refuses is TypeError. A captured proof replayed carries the same iat, so it always
+ * meets the first spend. A named bound: one nonce or jti reused with a new iat whose seconds meet the first's is a
+ * replay. The memory finds every second spend of one proof by itself; iatProblem audits each record's checked. */
 export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SKEW): string[] {
-  const found: string[] = [], first = new Map<string, [number, number, J]>();
+  skewProblem(skew);
+  const found: string[] = [], spentBy = new Map<string, [number, bigint, bigint, J, string, number][]>();  // key -> [record, first second, last second, permit, method, iat][]
   for (const [n, body] of bodies) {
     const pred = body.predicate;
     if (!isObj(pred) || pred.phase !== "authorize" || !isObj(pred.authority)) continue;
     const rec = pred.authority.possession;
-    if (!isObj(rec) || rec.method !== "dpop" || typeof rec.jkt !== "string" || typeof rec.jti !== "string"
+    if (!isObj(rec) || !SPENT_METHODS.includes(rec.method) || typeof rec.jkt !== "string" || typeof rec.jti !== "string"
         || !exactInt(rec, "iat")) continue;
-    const key = `${rec.jkt}.${rec.jti}`, permit = pred.permitId ?? null;
-    let used: bigint;  // microseconds
-    try { used = ts(pred.at); } catch { found.push(`line_${n}:dpop_proof_use_time_invalid`); continue; }
-    const earlier = first.get(key);
-    const live = earlier !== undefined && used <= BigInt(earlier[1] + skew + REPLAY_GRACE) * MICROS;
-    if (live && earlier![2] !== permit) { found.push(`line_${n}:dpop_proof_replayed:${earlier![0]}`); continue; }
-    if (!live) first.set(key, [n, rec.iat, permit]);
+    const key = `${rec.jkt}.${rec.jti}`, permit = pred.permitId ?? null, method: string = rec.method;
+    if (permit !== null && typeof permit !== "string") { found.push(`line_${n}:${method}_proof_permit_invalid`); continue; }
+    const [lo, top] = admitWindow(method, rec.iat, skew), hi = top + BigInt(REPLAY_GRACE);
+    let earlier = spentBy.get(key);
+    if (earlier === undefined) spentBy.set(key, (earlier = []));
+    const match = earlier.find((e) => e[4] === method && e[5] === rec.iat) ?? earlier.find((e) => e[1] <= hi && lo <= e[2]);
+    if (match !== undefined && match[3] !== permit) found.push(`line_${n}:${method}_proof_replayed:${match[0]}`);
+    earlier.push([n, lo, hi, permit, method, rec.iat]);
   }
   return found;
+}
+
+/** authority._iat_problem: a record that names its profile carries checked, the whole second its online check read,
+ * and is admitted iff lo <= checked <= hi for admitWindow(method, iat, skew), exactly the online bounds. The journal's
+ * at is not read, so a held write, a second writer whose clock runs ahead or a wall-clock step never refuses an honest
+ * record. The named residual: the earlier DPoP form {iat, jkt, jti, method} carries no checked and keeps the base rule
+ * |iat - at| <= skew against the record's own at, so an honest record of that form held more than skew seconds past
+ * its check is still refused. Read only once possessionRecordProblem accepted the record. */
+export function iatProblem(record: J, at: string, skew: number): string | null {
+  if (!SPENT_METHODS.includes(record.method)) return null;
+  if (Object.hasOwn(record, "checked")) {
+    const [lo, hi] = admitWindow(record.method, record.iat, skew), checked = BigInt(record.checked);
+    return lo <= checked && checked <= hi ? null : "possession_iat_outside_skew";
+  }
+  const apart = BigInt(record.iat) * MICROS - ts(at);
+  return (apart < 0n ? -apart : apart) > BigInt(skew) * MICROS ? "possession_iat_outside_skew" : null;
 }
 
 function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], where: string): boolean {
@@ -1200,7 +1297,8 @@ function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], whe
     // out is a bearer presentation, never a clean one (authority._check_grant).
     if (!Object.hasOwn(ev, "possession")) problems.push(`${where}:possession_record_missing`);
     else {
-      const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf);
+      const p = possessionRecordProblem(ev.possession, ev.chain[ev.chain.length - 1].body.cnf)
+        ?? iatProblem(ev.possession, at, possessionSkew(trust));
       if (p) problems.push(`${where}:${p}`);
     }
   }
@@ -1640,6 +1738,17 @@ function verifyOidcApproval(embedded: J, pinned: J, pins: Record<string, string[
 }
 
 const revocationStates = new WeakMap<RevocationsDoc, RevocationState>();
+/** The listId the trust document pins for its revocation chain: required whenever it carries revocations. */
+export function revocationPin(trust: TrustDoc | null): string | null {
+  const doc = trust?.revocations;
+  if (doc === undefined || doc === null) return null;
+  try {
+    return checkListId((doc as J).listId);
+  } catch {
+    throw new TypeError("revocations.listId is required: the listId of the one chain the audit follows");
+  }
+}
+
 /** The list in force from the auditor's pinned revocation lists (Trust.revocations), or null when none are pinned. */
 function revocationState(trust: TrustDoc | null): RevocationState | null {
   const doc = trust?.revocations;
@@ -1647,9 +1756,9 @@ function revocationState(trust: TrustDoc | null): RevocationState | null {
   let state = revocationStates.get(doc);
   if (state === undefined) {
     // RevocationState.from_lists: the whole chain from seq 1, in seq order
-    const seqOf = (signed: J): number => (Number.isInteger(signed?.body?.seq) ? signed.body.seq : 0);
+    const seqOf = (signed: J): number => (Number.isInteger(signed?.body?.seq) && !isFloat(signed.body, "seq", signed.body.seq) ? signed.body.seq : 0);
     state = [...doc.lists].sort((a: J, b: J) => seqOf(a) - seqOf(b))
-      .reduce((st: RevocationState, signed: J) => applyRevocationList(st, signed), newRevocationState(doc.rootKeyIds));
+      .reduce((st: RevocationState, signed: J) => applyRevocationList(st, signed), newRevocationState(doc.rootKeyIds, doc.listId));
     revocationStates.set(doc, state);
   }
   return state;
@@ -1997,6 +2106,8 @@ const BLANK_LINE = /^[ \t\n\r\x0b\x0c]*$/;
 export function verifyJournal(lines: string[], publicPems: string[], checkpointEnv: J | null, trust: TrustDoc | null): Report {
   const keys = publicPems.map((p) => createPublicKey(p));
   if (!keys.length) throw new Error("verify_journal needs at least one trusted public key");
+  const skew = possessionSkew(trust);  // refused before any line is judged, as Python's Trust refuses it
+  revocationPin(trust);  // likewise: no default chain, so a document that names none is refused before any line
   let prev = GENESIS, verified = 0;
   const failures: string[] = [], bodies: [number, J][] = [];
   lines = lines.filter((l) => !BLANK_LINE.test(l));
@@ -2016,7 +2127,7 @@ export function verifyJournal(lines: string[], publicPems: string[], checkpointE
     if (!problems.length) verified++;
     if (pinned && !revocationCurrent(trust, (body.predicate ?? {}).at)) stale = true;
   });
-  failures.push(...crossChecks(bodies, trust?.possessionSkewSeconds ?? DEFAULT_SKEW));
+  failures.push(...crossChecks(bodies, skew));
   let checkpoint = "not_supplied";
   if (checkpointEnv !== null) {
     try {

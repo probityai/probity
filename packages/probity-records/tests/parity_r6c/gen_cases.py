@@ -3,11 +3,14 @@
 Every shared vector row is copied with one token segment or one DPoP segment replaced by hostile bytes or a hostile
 spelling, or with one bundle key member respelled (key_spellings.py), or with a token or proof edited and signed again
 (signed_edits.py), or generated from the grammar files (grammar_cases.py: every production of grammar/*.json at every
-place it is read), and judged by probity_records.verified_identities_vectors.judge. Cases of kind possession, record and
-spent judge the possession checks a request does not reach alone (check_possession, possession_record_problem,
-duplicate_proofs). The TypeScript twin judges the same cases (judge_ts.ts); compare.py prints every case where the two
-disagree and every registered refusal code of verified_identities.py and possession.py that no case reaches in either
-language. Each case is judged after a JSON round trip, so both readers see the same values. A raise is RAISED:<type>.
+place it is read), and judged by probity_records.verified_identities_vectors.judge. Cases of kind possession, message-
+signature, record and spent judge the possession checks a request does not reach alone (check_possession,
+check_message_signature, possession_record_problem, duplicate_proofs); message-signature calls check_message_signature
+itself, because check_possession calls it only for a request that carries the pop label, so the two httpsig_missing
+branches are reached from nowhere else. The TypeScript twin judges the same cases (judge_ts.ts); compare.py prints every
+case where the two disagree and every registered refusal code of verified_identities.py and possession.py that no case
+reaches in either language. Each case is judged after a JSON round trip, so both readers see the same values. A raise is
+RAISED:<type>.
 Usage: gen_cases.py <shared verified_identities.json> <out cases.json>
 """
 
@@ -24,6 +27,7 @@ from agent_evidence_verify import structured_fields as sf
 from probity_records.certificate import CertificateRefused, certificate_facts, spki_key
 from probity_records.grants import micros
 from probity_records.possession import (
+    check_message_signature,
     check_possession,
     duplicate_proofs,
     http_uri_parts,
@@ -34,7 +38,13 @@ from probity_records.verified_identities_vectors import judge, proof_document
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # tests/: the shared key respellings
 from grammar_cases import grammar_cases
 from key_spellings import key_edits
-from signed_edits import possession_cases, record_cases, request_edits, spent_cases
+from signed_edits import (
+    message_signature_cases,
+    possession_cases,
+    record_cases,
+    request_edits,
+    spent_cases,
+)
 
 
 def b64u(raw: bytes) -> str:
@@ -102,7 +112,16 @@ def _possession(c: dict[str, Any]) -> Any:
     content = None if r["contentB64"] is None else base64.b64decode(r["contentB64"])
     cert = None if r["clientCertificateB64"] is None else base64.b64decode(r["clientCertificateB64"])
     proof, reason = check_possession(c["cnf"], method=r["method"], url=r["url"], at=c["at"], access_token=c["accessToken"],
-                                     dpop=r["dpop"], client_certificate=cert, content=content or b"")  # fmt: skip
+                                     dpop=r["dpop"], client_certificate=cert, content=content or b"",
+                                     signature_headers=tuple((n, v) for n, v in r["headers"]))  # fmt: skip
+    return {"refused": reason} if proof is None else {"proof": proof_document(proof)}
+
+
+def _message_signature(c: dict[str, Any]) -> Any:
+    content = None if c["contentB64"] is None else base64.b64decode(c["contentB64"])
+    proof, reason = check_message_signature(tuple((n, v) for n, v in c["headers"]), method=c["method"], target_uri=c["url"],
+                                            body=content, cnf=c["cnf"], jwk=c["jwk"], at=c["at"],
+                                            access_token=c["accessToken"])  # fmt: skip
     return {"refused": reason} if proof is None else {"proof": proof_document(proof)}
 
 
@@ -149,8 +168,8 @@ def _sf_bytes(c: dict[str, Any]) -> Any:
     return {"hex": value.hex()} if isinstance(value, bytes) and len(getattr(member, "params", {})) == 0 else {"other": True}
 
 
-JUDGES = {"request": judge, "possession": _possession, "record": _record, "spent": _spent, "timestamp": _timestamp,
-          "uri": _uri, "certificate": _certificate, "sf-bytes": _sf_bytes}
+JUDGES = {"request": judge, "possession": _possession, "message-signature": _message_signature, "record": _record,
+          "spent": _spent, "timestamp": _timestamp, "uri": _uri, "certificate": _certificate, "sf-bytes": _sf_bytes}
 
 
 def verdict(kind: str, row: dict[str, Any]) -> Any:
@@ -198,7 +217,8 @@ def main() -> None:
                         cases.append({"case": f"{row['id']}/dpop/{seg_i}/{name}", "row": r})
         cases.extend({"case": name, "row": r} for name, r in key_edits(row))  # one bundle key respelled
         cases.extend({"case": name, "row": r} for name, r in request_edits(row))  # edited and signed again
-    for kind, family in (("possession", possession_cases), ("record", record_cases), ("spent", spent_cases)):
+    for kind, family in (("possession", possession_cases), ("message-signature", message_signature_cases),
+                         ("record", record_cases), ("spent", spent_cases)):
         cases.extend({"case": name, "kind": kind, "row": c} for name, c in family(rows))
     cases.extend(grammar_cases(rows))  # every production of grammar/*.json, at every place it is read
     for c in cases:

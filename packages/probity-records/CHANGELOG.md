@@ -2,6 +2,137 @@
 
 ## Unreleased
 
+- **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
+  whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
+  commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
+  relying party's configuration (`IssuerAnchor.entity`, `Anchors.stake`, a `StakeTable`); anything else is
+  `undetermined`. `Verdict.signer_stake` carries it. A declared `business_context.signer_stake` the derivation does not
+  give, and a stake above `verify(..., max_signer_stake=...)`, are rejected with four `passport_signer_stake_*` codes.
+  With no bound and no declared value every verdict is unchanged. See `docs/ai-passport-signer-stake.md`.
+- **The clock tripwire judges a time function by the time it is given.** `time.strftime(fmt, t)`, `time.asctime(t)`,
+  `time.gmtime(secs)`, `time.localtime(secs)` and `time.ctime(secs)` format or convert the time they are handed and
+  read no clock, so the tripwire no longer refuses them; with the time left out, passed as None, or spread through
+  `f(*args)` where the count cannot be read, they are still a read. This ends a false `WallClockUse` from
+  `datetime.strptime`, `calendar.day_abbr` and `date.strftime`, which format fixed dates through `time.strftime`
+  (on Python 3.14 the first `strptime` of a process tripped it). The lint and the tripwire share one table,
+  `clock_lint.TIME_ARGUMENT`, and the lint now also refuses a literal None or a spread argument in the time position.
+- **A revocation reader follows one pinned chain and judges a signed head of it.** This breaks 0.x callers on purpose:
+  a reader that was never told which chain it follows fails at start instead of following whichever chain it meets
+  first.
+  - `RevocationState` is keyword-only and takes `list_id` with no default (`TypeError` when absent or not a str,
+    `ValueError` outside the listId form); `from_lists(lists, roots, *, list_id)`. A list of any other chain, the first
+    one included, is `revocation_list_other_chain`, compared byte for byte. The audit's trust document carries the pin
+    as `revocations.listId`, and a document without one is refused, by the TypeScript `verifyJournal` too.
+  - `predicate/v2/revocation-head`: `sign_revocation_head`, `parse_revocation_head`, `verify_revocation_head`,
+    `head_digest`, `RevocationState.currency(head, HighWater)` and `currency_at(head, now_ns)` returning a
+    `HeadCurrency` of current, behind, stale, fork, expired, other_chain or unverified, in one order of checks
+    (`docs/revocation-head.md`). Nine `revocation_head_*` codes under `revocation.head`, and `unknown_revocation_kind`
+    under `revocation.query`. The TypeScript twin verifies heads (`revocationCurrencyAt`) and signs none.
+  - A `seq` whose received bytes spell a float (`2.0`, `2e0`) is shape in a head and in a list, in both readers, and a
+    head signed for less than the reader window expires at its own `nextUpdate`.
+  - Shared vectors: `listId` on every `revocation.json` row, RL53 to RL56, `revocation_head.json` (RH01 to RH64, each row
+    with the head digest the Python reader computes) and `revocation_query.json` (RQ01 to RQ07).
+- **Two refusal meanings read more exactly.** `credential_header_repeated` now says the gateway holds the repeated
+  header back as a credential, proof or stamp, which is what the guard checks (it also covers `Cookie`, `X-Api-Key`
+  and the client's stamp fields, from which the gateway reads no credential). `peer_forwarded_wrong_credentials`
+  now says it also covers a credential line outside printable ASCII and HTAB, which no signer signs, so a header
+  presented with one was signed over other lines. Only the `meaning` text changes; no code, check or URI changes.
+
+## 0.18.0 (2026-12-08)
+
+This is a minor release: a caller that declared one of the codes below unregistered now finds it registered, and a
+subpath constraint refuses paths it admitted before.
+
+- **Seventeen refusal codes of the gateway's token authority, admission stages and approver sign-in are registered.**
+  Under `identity.principals`: `principal_issuer_not_delegation` (a one-token request presents a token from an issuer
+  the tenant does not pin as a delegation issuer), `token_authorization_details_invalid` (the token's
+  `authorization_details` is not exactly one `probity_tools` entry over a valid tool map, or a delegated token carries
+  none), and the five refusals of a delegated token's own claims, `token_dlg_invalid`, `token_chain_mismatch`,
+  `token_claims_invalid`, `token_cnf_invalid` and `token_act_invalid`. Under a new check, `gateway.admission`, the
+  refusals of the gateway's admission stages: `token_tools_refused`, `token_tools_not_read` and
+  `token_tools_unevaluable` (the tool bound a token carries), `binding_not_proven` and `arguments_not_bound` (the
+  possession binding), `standing_grant_refused` and `approval_unavailable`. Under a new check, `approval.approver`,
+  `approver_not_authenticated`; under `approval.oidc`, `oidc_code_rejected` and `token_outside_validity`. A gateway
+  already answered each of them; each is now registered, and the tests pin every meaning word for word. No code that
+  0.17.0 registered changes.
+- **A subpath constraint refuses a path holding a control character or white space, in both languages.**
+  `constraints._check_subpath` and the TypeScript twin's `subpathOk` refused only a NUL byte, so a path with a
+  trailing space, a tab, a line break or a no-break space was judged by its normal form and admitted under the root,
+  though a tool that trims, splits or prints the path may read another path. A path is now a slash followed by no C0
+  or C1 control, DEL, or character a platform's trim or split reads as white space (Unicode White_Space and U+FEFF),
+  stated by the new `grammar/subpath.json` as code points (`constraints.SUBPATH`, TypeScript `SUBPATH`), never by
+  `str.isspace` or `\s`, which each draw the set differently. Such a path no longer satisfies the constraint, and a
+  child subpath constraint whose root holds one no longer narrows its parent; no path refused before is now admitted.
+  `tests/test_constraint_subpath.py` checks every code point after the slash, inside a segment and at the end, a
+  property over generated paths, and both readers on more than 50,000 generated values and every narrowing pair. The
+  TypeScript verifier `@probityai/records-verify` 0.3.0 carries the same rule.
+- **The possession change below ships in this release.** It was listed under 0.17.0, but the 0.17.0 release was built
+  before it landed, so 0.18.0 is the first release that carries it.
+
+- **Possession proofs name their binding profile; RFC 9421 signatures and a replica-bound server nonce join DPoP.**
+  This is a minor release: readers older than it refuse the new possession records (`possession_record_malformed`),
+  so readers ship before any producer writes them.
+  - `server_nonce.ReplicaNonce`: a server nonce bound to the issuing server and replica (RFC 9449 sections 8 and 9),
+    checked with no shared state; `check_dpop`, `check_possession` and `verify_request` take `nonce=`. Seven
+    `possession_nonce_*` codes.
+  - `possession.check_message_signature`: an RFC 9421 message signature labelled `pop` over the method, target URI,
+    authority, RFC 9530 content digest and Authorization field, Ed25519 or ECDSA P-256, at most 15 seconds, checked
+    with the holder key the verifier holds. `check_possession` takes `signature_headers=` and `signature_jwk=`,
+    `verify_request` takes `holder_jwk=`, and a request with both proof forms is `possession_proof_ambiguous`.
+    Sixteen codes.
+  - One clock per verdict. A DPoP or signature possession record now carries `checked`, the whole second of the
+    verifier's clock its online check compared the proof with (a record contract change: a profile-named record
+    without an exact integer `checked` is `possession_record_malformed`). `possession.admit_window` (TypeScript
+    `admitWindow`) gives the exact online bounds: `created - 5` to `created + 14` for a `pop` signature, whatever
+    skew the auditor pins, and `iat - skew` to `iat + skew` for DPoP. The call-site check admits a record iff its
+    `checked` lies inside that window; it no longer reads the journal's `at`, which orders the chain and dates
+    nothing about a proof, so a held write, a second writer whose clock runs ahead or a wall-clock step back never
+    refuses an honest record. `duplicate_proofs` reads no clock: each spend occupies its own window plus
+    `REPLAY_GRACE`, read from the signed `iat`, and a record is a replay when the earliest earlier spend of the same
+    proof (key, method and `iat`) names another permit, or, for a proof never spent before, when the earliest earlier
+    spend of the same key whose window meets its own does, on any reason or decision path. The memory finds every
+    second spend of one proof by itself; the window audits each record. `*_proof_use_time_invalid` is no longer
+    emitted. Two bounds are named: a short-lived signature checked after its own `expires` is not refused offline (the
+    record carries no `expires`), and a nonce or `jti` reused with a new `iat` whose window meets the first is reported
+    as a replay. A spend whose `permitId` is neither text nor null is `dpop_proof_permit_invalid` or
+    `httpsig_proof_permit_invalid` (new codes): the two readers compare no other JSON type alike. The auditor's skew
+    (`Trust.possession_skew_seconds`, TypeScript `possessionSkewSeconds`) is a whole number of seconds from 0 to
+    2**53 - 1 at every entry (`possession.skew_problem`, TypeScript `skewProblem`); a negative skew, which would invert
+    every window and blind the memory, a boolean, a fraction or a larger number is `TypeError`, and the TypeScript
+    `verifyJournal` now refuses such a trust document before it reads a line. The one residual: a record in the earlier DPoP form `{iat, jkt, jti, method}` carries no `checked` and
+    keeps the rule `|iat - at| <= skew`, so an honest record of that form held more than the skew is still refused;
+    a later release retires the form.
+  - Every possession record names its `binding` (`BINDING_PROFILES`) and a DPoP or signature record its `freshness`;
+    `possession_label` prints them. `admit=` (default `ARGUMENTS_BOUND`) replaces `require_content_binding` on
+    `check_dpop`, `check_possession` and `verify_request`; `possession_binding_invalid` and
+    `possession_binding_not_admitted` are new. Records written before this release are read as "holder-bound,
+    binding not recorded".
+  - The TypeScript verifier gives the same answers, and now applies the call-site freshness check to a possession
+    record. The shared vectors gain VN1 to VN15, VH1 to VH22, VP1 to VP7 and GV31 to GV52 (GV43 removed: its case
+    is GV46). Every grants.json row gains `possessionLabels`, the printed label of each authorize line's record by
+    line number (null for a record no reader admits), derived and compared by both readers.
+
+## 0.17.0 (2026-12-06)
+
+- **Eighty refusal codes of the runtime's gates are registered.** The gateway's identity gate (twenty-two codes
+  under `identity.principals`: the instance certificate and its session, the agent's registry entry, the sponsor and
+  the standing grant, the strict profile's act chain, the one-token and two-token presentations), its window permits
+  and their store (nine under `mesh.permit`), its stamp (`stamp_no_sponsor`, `stamp_no_window_key`,
+  `stamp_sponsor_replaced`) and its revocation gate (`credential_rotated`, `revocation_unevaluable` under
+  `mesh.revocation`). Eight new checks: `revocation.rotation` holds the ten refusals of a signed rotation notice and
+  of a served rotation chain; `mesh.tool` holds `data_rooted` and `screen_held`; `mesh.provenance` holds
+  `call_not_derived`; `mesh.write` holds the three refusals of a write whose key the run's key binding does not bind
+  to the writer, and `store_name_not_canonical` for a store name the journal cannot state exactly; `mesh.read` holds
+  the five refusals of a value read back from a shared store; `rail.revoke` holds the seven refusals of the adapter
+  that carries an on-chain revoke and labels it; `rail.stablecoin` holds the six refusals of the spend side of an
+  on-chain allowance; `rail.card` holds the nine refusals of the card authorization and capture proxy.
+  `session_model_changed` names both readers that refuse it: the identity gate and the lifecycle authority. Three
+  registered codes gain more refusing readers and keep their check, with a meaning that names every reader:
+  `principals_missing` names five (the decision record writer and reader, the gateway's call stage, the
+  deferred-work dispatch and the mesh write gate), `principals_differ_from_permit` gains the mesh write gate and
+  `authority_chain_violation` the tool gate. A reason a chain's contract writes in a transaction receipt is not a
+  refusal code and is not registered, so `amount_invalid` and `recipient_not_allowed` state only the rail's refusal
+  before it submits. The tests pin the meanings of the eighty codes and of the three widened ones word for word.
 - **Instance renewal requests and grants are version 2, and the authority's refusal is a published record.** A
   request (`instance-renewal/v2`) and a grant (`instance-renewal-grant/v2`) now carry the acknowledgement `epoch`, and
   sign under new domain tags. Version 1, written by 0.13.0 to 0.16.0, had no `epoch`; it is not read by this release,
@@ -87,10 +218,31 @@
   can verify.** `decide` takes one observation (the revocation responder's answer, the answer already applied, the
   held Passport, the action and the organisation's limit for an irreversible one) and returns proceed, refetch or
   deny with a registered reason, applying sections 5.1 to 5.4 of the specification: the answer's body and status,
-  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time held),
+  its subject and issuer, its freshness (`Cache-Control` read by the RFC 9110 list grammar, `Age` plus the time from
+  sending the request, per RFC 9111 section 4.2.3),
   the reuse of an earlier answer, and the minimum revision. `sign_receipt` and `verify_receipt` record the observation
   with the decision, and the reader recomputes the decision from the record and refuses one that does not follow.
-  Pinned by 51 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+  Pinned by 68 shared vectors (`vectors/shared/passport_check.json`) and by the ServiceNow suite's 74 caller cases.
+- **The receipt is `passport-check/v2`, which replaces v1; a v1 receipt is refused as another type**
+  (`passport_receipt_type_unexpected`). v1 never shipped in a release, and a wire form is never changed in place: the
+  same recorded inputs get another verdict under v2, so a v1 receipt re-judged in place would blame a signer who
+  followed the rule of its day. What v2 changes:
+  - The retained answer records the issuer whose responder gave it (`applied.issuer`), and a retained answer from
+    another issuer than the one that answered is ignored, as one for another subject is: section 5.1 makes a subject
+    the issuer's opaque identifier, and section 5.4 orders `state_version` per subject at one responder. Before, a
+    higher not-revoked answer from another issuer replaced a lower revoked one and the caller proceeded.
+  - A retained answer is admitted only if the rule could have applied it when it arrived: judged as a first use at its
+    own receipt. One that was stale, unreadable, single-use with an `Age`, or more than 300 s ahead of the caller's
+    clock on arrival is an impossible observation (`passport_check_observation_invalid`; a receipt recording it is
+    malformed). Before, an equal-version revoked retained answer dated 301 s ahead of its receipt was ignored and the
+    caller proceeded.
+  - `evaluated_at` is held to the 300 s skew against the instant the answer arrived, not the decision, so holding an
+    answer that was beyond the skew on arrival no longer brings it within.
+  - `received` and `applied` record `requestedAt`, and the current age is RFC 9111's `corrected_age_value` (`Age` plus
+    the response delay) plus the time since receipt. An answer with `Age: 50` under `max-age=60` whose request left
+    10 s before it arrived is now stale. The first-use limit of an irreversible action still reads `Age` alone, so a
+    limit of 0 stays reachable through a slow responder. A request recorded after its response is impossible.
+  - `Response` and `Applied` take keywords only: each holds two instants of one type.
 - **An irreversible action denies a first use of an answer whose `Age` exceeds the organisation's limit**
   (`passport_check_irreversible_reuse`): section 5.3 computes freshness "including `Age`", so an answer a cache
   served with `Age: 599` does not pass a limit of 0, while one with `Age: 0` or no `Age` does.
@@ -104,6 +256,9 @@
   - `passport.receipt`: `passport_receipt_action_mismatch`, `passport_receipt_decision_mismatch`,
     `passport_receipt_malformed`, `passport_receipt_proceed_unsupported`, `passport_receipt_signature_unverified` and
     `passport_receipt_type_unexpected`.
+- **Changed: dependency ranges.** `agent-evidence-verify` is admitted below 0.15 (0.16.0 required below 0.13, so it
+  refused verify 0.13.0) and `agent-evidence-vectors` below 0.41 (0.16.0 required below 0.40, so it refused vectors
+  0.40.0). The suite runs against vectors 0.40.0, which the package lock now holds.
 
 ## 0.16.0 (2026-12-01)
 
