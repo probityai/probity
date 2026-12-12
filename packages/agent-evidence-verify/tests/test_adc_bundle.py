@@ -162,7 +162,7 @@ def test_duplicates_and_order(bundle: Path, tmp_path: Path) -> None:
 
 
 def _mutate(bundle: Path, tmp_path: Path, name: str) -> tuple[Path, str]:
-    dst = tmp_path / f"mut_{name}"
+    dst = tmp_path / f"mut_{name}_{sum(1 for _ in tmp_path.iterdir())}"
     label = mutated(bundle, dst, name)
     return dst, label
 
