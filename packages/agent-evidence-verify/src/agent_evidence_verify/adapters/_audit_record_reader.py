@@ -2236,18 +2236,36 @@ def _dating_anchor_late(r: _Retained) -> None:
         raise Malformed("entry-anchor-late")
 
 
-def _jwk_algorithm(material: bytes) -> str:
-    keys = json.loads(material, object_pairs_hook=_no_duplicates)["keys"]
+def _refuse_json_constant(text: str) -> float:
+    """NaN, Infinity and -Infinity are not JSON; a key set holding one is unreadable."""
+    raise ValueError("a JSON constant is not a number")
+
+
+def _jwk_root(material: bytes) -> dict[str, Any]:
+    """What a key set shows of the root: the curve its keys' JWK ``crv`` names, reported as
+    written (never ``alg``, a JOSE identifier or a composed name), and, for a set of one key,
+    that key's RFC 7638 thumbprint. A set that names no single curve of ``JWK_ALGORITHMS`` is
+    unreadable (R26 to R28). A key set names no party, so the binding of the key to one is
+    never established by it (R13, R25)."""
+    keys = json.loads(material, object_pairs_hook=_no_duplicates, parse_constant=_refuse_json_constant)["keys"]
     algorithms = {JWK_ALGORITHMS.get((k.get("kty"), k.get("crv"))) for k in keys}
     if len(algorithms) != 1 or None in algorithms:
         raise ValueError("no single algorithm")
-    return str(algorithms.pop())
+    out: dict[str, Any] = {"result": "established", "algorithm": str(algorithms.pop())}
+    if len(keys) == 1:
+        if not all(isinstance(keys[0].get(name), str) for name in THUMBPRINT_MEMBERS[keys[0]["kty"]]):
+            raise ValueError("a required key member is not a string")
+        out["keyThumbprint"] = jwk_thumbprint(keys[0])
+    out["binding"] = "not-established"
+    return out
 
 
 def _dating_delegation_root(r: _Retained) -> None:
     """A delegation-root element whose digest equals delegation.rootDigest
     establishes the root and names its algorithm (R13); none leaves it not
-    established, never a pass (R14); an unequal digest is malformed (R15)."""
+    established, never a pass (R14); an unequal digest is malformed (R15). The element records
+    the key the chain verifier held, and a key set names no party, so the key's binding to a
+    party stays not established (R13, R25)."""
     data = r.entry.get("validationData") or []
     if not isinstance(data, list | dict | str):
         raise Malformed("entry-shape-malformed")
@@ -2263,10 +2281,9 @@ def _dating_delegation_root(r: _Retained) -> None:
     if hashlib.sha256(material).hexdigest() != r.root_digest:
         raise Malformed("entry-delegation-root-mismatch")
     try:
-        algorithm = _jwk_algorithm(material)
+        r.delegation_root = _jwk_root(material)
     except (Malformed, *UNHANDLED) as exc:
         raise Malformed("entry-delegation-root-unreadable") from exc
-    r.delegation_root = {"result": "established", "algorithm": algorithm}
 
 
 DATING_RULES: list[tuple[str, Callable[[_Retained], None]]] = [
