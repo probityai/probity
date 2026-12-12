@@ -193,7 +193,7 @@ const REAL_TABLE = loadJson(TABLE) as { cases: Array<{ file: string; key: string
 
 test("an empty directory reports every table file absent", () => {
   const files = [...new Set([...REAL_TABLE.cases, ...REAL_TABLE.not_cases].map((e) => e.file))].sort();
-  assert.equal(files.length, 32);
+  assert.equal(files.length, 33);
   assert.deepEqual(checkCorpus(loadDocuments(directory({})), REAL_TABLE), files.map((f) => `${f} absent`));
 });
 test("a directory whose list lost every id fails end to end", () => {
@@ -208,10 +208,10 @@ test("every list of the real corpus is classified and checked", () => {
 
 test("the real corpus census is the recorded one", () => {
   // The counts are literals: a file or list that disappears changes them, and so does a new one.
-  assert.equal(REAL.size, 32);
-  assert.equal(REAL_TABLE.cases.length, 34);
-  assert.equal(REAL_TABLE.not_cases.length, 8);
-  assert.equal([...REAL.values()].reduce<number>((n, d) => n + walkLists(d).length, 0), 42);
+  assert.equal(REAL.size, 33);
+  assert.equal(REAL_TABLE.cases.length, 35);
+  assert.equal(REAL_TABLE.not_cases.length, 9);
+  assert.equal([...REAL.values()].reduce<number>((n, d) => n + walkLists(d).length, 0), 44);
   assert.deepEqual([...new Set(REAL_TABLE.cases.map((e) => e.key))].sort(), ["id", "label", "name"]);
 });
 

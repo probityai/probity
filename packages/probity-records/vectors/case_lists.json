@@ -160,6 +160,13 @@
    "key": "id"
   },
   {
+   "file": "regex.json",
+   "path": [
+    "cases"
+   ],
+   "key": "id"
+  },
+  {
    "file": "revocation.json",
    "path": [],
    "key": "id"
@@ -233,6 +240,13 @@
    "file": "receipt-map.json",
    "path": [
     "stages"
+   ]
+  },
+  {
+   "file": "regex.json",
+   "path": [
+    "header",
+    "names"
    ]
   }
  ]
