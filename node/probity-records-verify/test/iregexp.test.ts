@@ -157,6 +157,48 @@ test("the compiler refuses past the state limit even when the parse gate is skip
   assert.equal(new Compiled(["seq", parts], MAX_STATES).kinds.length, MAX_STATES + 1);
 });
 
+test("the emit counter alone refuses a tree under the visit limit", () => {
+  // x{8193} over a literal makes 8194 visits, far under the visit limit, and emits one state per copy, so only the
+  // emit counter stops it; x{8192} is exactly MAX_STATES plus the accept state.
+  const lit: Node = ["m", [97, 97]];
+  assert.throws(() => new Compiled(["rep", lit, MAX_STATES + 1, MAX_STATES + 1], 0), Refused);
+  const at = new Compiled(["rep", lit, MAX_STATES, MAX_STATES], MAX_STATES);
+  assert.equal(at.kinds.length, MAX_STATES + 1);
+  assert.equal(at.calls, MAX_STATES + 1);  // under 4 * MAX_STATES + 1: the visit backstop never fires here
+  assert.equal(at.run(Array(MAX_STATES).fill(97)), true);
+  assert.equal(at.run(Array(MAX_STATES - 1).fill(97)), false);
+});
+
+// Empty-group shapes with an outer quantifier past MAX_QUANT, and their in-limit siblings: a 0-state operand never
+// lifts the quantifier limit, because the parser refuses the number before it counts a state.
+const OVER_QUANT_EMPTY = ["((){1000,}){8191}", "((){1000}){1001}", "(a" + "()".repeat(500) + "){4000}", "((){0,1000}){0,1001}",
+  "(){1001,}"];
+const AT_QUANT_EMPTY: [string, number][] = [["((){1000,}){1000}", 0], ["((){1000}){1000}", 0],
+  ["(a" + "()".repeat(500) + "){1000}", 1000], ["((){0,1000}){0,1000}", 0], ["(){1000,}", 0]];
+
+test("a quantifier past MAX_QUANT is refused even over an empty operand", () => {
+  for (const p of OVER_QUANT_EMPTY) {
+    const t = performance.now();
+    assert.throws(() => parse(p), Refused, p);
+    assert.equal(problem(p), "constraint_regex_invalid", p);
+    assert.equal(constraintProblem({ type: "regex", regex: p }), "constraint_regex_invalid", p);
+    assert.ok(performance.now() - t < 100, p);
+  }
+});
+
+test("the same shapes at MAX_QUANT are admitted in milliseconds", () => {
+  for (const [p, n] of AT_QUANT_EMPTY) {
+    const t = performance.now();
+    assert.equal(problem(p), null, p);
+    const c = compile(p);
+    assert.equal(c.states, n, p);
+    assert.equal(c.kinds.length - 1, n, p);
+    assert.ok(c.calls <= 4 * c.states + 1, p);
+    assert.equal(matches(p, ""), n === 0, p);
+    assert.ok(performance.now() - t < 100, p);
+  }
+});
+
 test("the compiler refuses past the visit limit on work that emits nothing", () => {
   const t = performance.now();
   assert.throws(() => new Compiled(["rep", ["rep", ["seq", []], 1000, 1000], 1000, 1000], 0), Refused);

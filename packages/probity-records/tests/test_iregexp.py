@@ -192,6 +192,49 @@ def test_the_compiler_refuses_past_the_state_limit_even_when_the_parse_gate_is_s
     assert len(iregexp._Compiled(edge, iregexp.MAX_STATES).kinds) == iregexp.MAX_STATES + 1
 
 
+def test_the_emit_counter_alone_refuses_a_tree_under_the_visit_limit() -> None:
+    """The first backstop on its own: x{8193} over a literal makes 8194 visits, far under the visit limit, and emits
+    one state per copy, so only the emit counter stops it; x{8192} is exactly MAX_STATES plus the accept state."""
+    lit: Any = ("m", (97, 97))
+    over = ("rep", lit, iregexp.MAX_STATES + 1, iregexp.MAX_STATES + 1)
+    with pytest.raises(iregexp._Refused):
+        iregexp._Compiled(over, 0)
+    at = iregexp._Compiled(("rep", lit, iregexp.MAX_STATES, iregexp.MAX_STATES), iregexp.MAX_STATES)
+    assert len(at.kinds) == iregexp.MAX_STATES + 1
+    assert at.calls == iregexp.MAX_STATES + 1 < 4 * iregexp.MAX_STATES + 1  # the visit backstop never fires here
+    assert at.run("a" * iregexp.MAX_STATES) is True
+    assert at.run("a" * (iregexp.MAX_STATES - 1)) is False
+
+
+# Empty-group shapes with an outer quantifier past MAX_QUANT, and their in-limit siblings: a 0-state operand never
+# lifts the quantifier limit, because the parser refuses the number before it counts a state.
+OVER_QUANT_EMPTY = ["((){1000,}){8191}", "((){1000}){1001}", "(a" + "()" * 500 + "){4000}", "((){0,1000}){0,1001}",
+                    "(){1001,}"]
+AT_QUANT_EMPTY = [("((){1000,}){1000}", 0), ("((){1000}){1000}", 0), ("(a" + "()" * 500 + "){1000}", 1000),
+                  ("((){0,1000}){0,1000}", 0), ("(){1000,}", 0)]
+
+
+@pytest.mark.parametrize("pattern", OVER_QUANT_EMPTY)
+def test_a_quantifier_past_max_quant_is_refused_even_over_an_empty_operand(pattern: str) -> None:
+    started = time.perf_counter()
+    with pytest.raises(iregexp._Refused):
+        iregexp._parse(pattern)
+    assert iregexp.problem(pattern) == "constraint_regex_invalid"
+    assert constraints.problem({"type": "regex", "regex": pattern}) == "constraint_regex_invalid"
+    assert time.perf_counter() - started < 0.1
+
+
+@pytest.mark.parametrize(("pattern", "states"), AT_QUANT_EMPTY)
+def test_the_same_shapes_at_max_quant_are_admitted_in_milliseconds(pattern: str, states: int) -> None:
+    started = time.perf_counter()
+    assert iregexp.problem(pattern) is None
+    compiled = iregexp._compile(pattern)
+    assert compiled.states == states == len(compiled.kinds) - 1
+    assert compiled.calls <= 4 * compiled.states + 1
+    assert iregexp.matches(pattern, "") is (states == 0)
+    assert time.perf_counter() - started < 0.1
+
+
 def test_the_compiler_refuses_past_the_visit_limit_on_work_that_emits_nothing() -> None:
     """The second backstop: exact repeats of the empty sequence emit no state, so only a count of visits sees them."""
     tree: Any = ("rep", ("rep", ("seq", []), 1000, 1000), 1000, 1000)

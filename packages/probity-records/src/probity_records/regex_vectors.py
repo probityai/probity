@@ -39,7 +39,12 @@ EMPTY_ONLY = [
     "((((){1000}){1000}){1000}){1000}", "((((a){0}){1000}){1000}){1000}", "((((){1}){1000}){1000}){1000}",
     "((){1000,}){1000}", "(" * 31 + "(){1000}" + "){1000}" * 31,
 ]
-BAD = "constraint_regex_invalid"
+# The same empty-group shapes with an outer quantifier past MAX_QUANT: the parser refuses the number before it counts
+# a state, so a 0-state operand never lifts the quantifier limit.
+OVER_QUANT_EMPTY = ["((){1000,}){8191}", "((){1000}){1001}", "(a" + "()" * 500 + "){4000}"]
+# Its in-limit sibling: 500 empty groups drop out of the sequence, leaving 1000 states and 1000 positions.
+EMPTY_DROP_AT_QUANT = "(a" + "()" * 500 + "){1000}"
+BAD ="constraint_regex_invalid"
 UNDECIDED = "undecided"
 NAMES = ["L", "Lu", "Ll", "Lt", "Lm", "Lo", "M", "Mn", "Mc", "Me", "N", "Nd", "Nl", "No", "P", "Pc", "Pd", "Ps", "Pe", "Pi", "Pf", "Po", "S", "Sm", "Sc", "Sk", "So", "Z", "Zs", "Zl", "Zp", "C", "Cc", "Cf", "Cn", "Co"]
 _UNION = {
@@ -68,7 +73,7 @@ def _refused() -> list[tuple[str, str | list[list[Any]]]]:
     quant = [
         "a{2,1}", "a{1001}", "a{0,1001}", "a{,3}", "a{}", "a{x}", "a**", "a+?", "a*+", "*a", "+", "?", "{1}",
         "(a{1000}){5}", "a{1000}b{1000}c{1000}d{1000}e{1000}", "a{00001}", "a{99999999999999999999}",
-        "a{1,99999999999999999999}",
+        "a{1,99999999999999999999}", *OVER_QUANT_EMPTY,
     ]
     classes = [
         r"[\--\/]", "[^]", "[]", "[a-b-c]", "[--a]", "[z-a]", r"[a-\p{L}]", r"[\p{L}-z]", "[a-[b]]", "[[a]]", "[a",
@@ -227,6 +232,9 @@ def _check_cases() -> list[dict[str, Any]]:
     add("(((){0,1000}){0,1000}a)*", None, True, value_rep=[[a, b // 2]])  # the empty part drops: (a)*, 2 states
     add("a(){0,1000}b", "ab", True)
     add("(a" + "()" * 100 + "){10}", "a" * 10, True)  # 10 states: the empty groups drop out of the sequence
+    add(EMPTY_DROP_AT_QUANT, "", False)  # 1000 states, so a full match of 1000 code points is over the budget
+    add(EMPTY_DROP_AT_QUANT, None, False, value_rep=[[a, b // 1000]])
+    add(EMPTY_DROP_AT_QUANT, None, UNDECIDED, value_rep=[[a, b // 1000 + 1]])
     add("((((((((a)))))))){200}", None, True, value_rep=[[a, 200]])  # 200 states: one-branch groups are their item
     # Visit-bound edges: exact repeats emit no state of their own, so their copies must number two or more.
     add("((|){2}){2}", "", True)  # 4 states

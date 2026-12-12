@@ -22,7 +22,7 @@ import shutil
 import subprocess
 import time
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
@@ -211,12 +211,20 @@ def r2_runs(old: tuple[int, int, int] | None) -> bool:
     return old is not None and old[1] <= R2_STATES and old[2] <= R2_STATES
 
 
+class Mover(NamedTuple):
+    """A drawn pattern round 2 refused only by its state count and admitted now, with the value it is checked on."""
+
+    regex: str
+    value: str
+    small: bool  # round 2's engine compiles it in well under a second
+
+
 @settings(max_examples=25, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
 @given(st.lists(st.tuples(patterns(), values()), min_size=20, max_size=60))
 def test_round_4_moves_only_refusals_and_each_mover_keeps_its_language(batch: list[tuple[str, str]]) -> None:
     """Against round 2's count: no pattern round 2 admitted is refused now; a pattern round 2 refused only by its state
     count and admitted now is checked in both twins, and against Python's re where re reads it the same way."""
-    movers = []
+    movers: list[Mover] = []
     for regex, value in batch:
         old = r2_count(regex)
         now = iregexp.problem(regex)
@@ -226,15 +234,15 @@ def test_round_4_moves_only_refusals_and_each_mover_keeps_its_language(batch: li
         if r2_admits:
             assert now is None, regex
         elif now is None:
-            movers.append({"regex": regex, "value": value, "small": r2_runs(old)})
+            movers.append(Mover(regex, value, r2_runs(old)))
     if not movers:
         return
-    theirs = run_node(CHILD, [{"regex": m["regex"], "value": m["value"]} for m in movers])
+    theirs = run_node(CHILD, [{"regex": m.regex, "value": m.value} for m in movers])
     for m, other in zip(movers, theirs, strict=True):
-        ours = python_answer(m["regex"], m["value"])
+        ours = python_answer(m.regex, m.value)
         assert ours == other, (m, ours, other)
-        if m["small"] and ours["matches"] is not None:  # round 2's engine, every part compiled as written
-            assert ours["matches"] is R2.matches(m["regex"], m["value"]), m
+        if m.small and ours["matches"] is not None:  # round 2's engine, every part compiled as written
+            assert ours["matches"] is R2.matches(m.regex, m.value), m
 
 
 @settings(max_examples=10, deadline=None, suppress_health_check=[HealthCheck.too_slow, HealthCheck.data_too_large])
