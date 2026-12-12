@@ -102,6 +102,11 @@ def main(argv: list[str] | None = None) -> int:
         from .ocsf_decision import main as ocsf_decision_main
 
         return ocsf_decision_main(args[1:])
+    if args[:1] == ["adc-verify"]:
+        # One Agentic-Datacenter evidence bundle named by an adc-verify-request/1 on standard input.
+        from .adapters.adc_bundle import main as adc_main
+
+        return adc_main(args[1:])
     parser = argparse.ArgumentParser(prog="agent-evidence-verify", description=SUMMARY)
     add_arguments(parser)
     return run(parser.parse_args(args), "agent-evidence-verify")
