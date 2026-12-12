@@ -354,7 +354,9 @@ def m_change_log_row_twice(root: Path) -> str:
 
 def m_seq_gap(root: Path) -> str:
     log = load_rows(root / "change_log.jsonl")
-    log[_first_accepted(root)]["seq"] += 1000
+    start = _first_accepted(root)
+    for row in log[start:]:
+        row["seq"] += 5  # rows before the gap were taken out; the rest keep their order
     dump_rows(root / "change_log.jsonl", log)
     rehash(root)
     return CANNOT_TELL

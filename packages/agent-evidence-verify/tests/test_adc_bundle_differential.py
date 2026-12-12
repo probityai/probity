@@ -10,7 +10,6 @@ import random
 from pathlib import Path
 
 from adc_bundle_gen import CONSISTENT, MUTATIONS, make_bundle, mutated
-
 from agent_evidence_verify.adapters.adc_bundle import check
 
 DRAWS = 400

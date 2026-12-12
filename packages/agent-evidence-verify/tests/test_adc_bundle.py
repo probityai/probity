@@ -27,7 +27,6 @@ from adc_bundle_gen import (
     mutated,
     rehash,
 )
-
 from agent_evidence_verify.adapters import adc_bundle
 from agent_evidence_verify.adapters.adc_bundle import OUTSIDE, check
 

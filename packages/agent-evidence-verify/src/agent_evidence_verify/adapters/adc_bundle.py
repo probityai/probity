@@ -97,6 +97,10 @@ class Outside(Exception):
         self.detail = detail
 
 
+class Absent(Exception):
+    """A record file the verdict needs is in neither the bundle nor the manifest: evidence is missing."""
+
+
 @dataclass(frozen=True)
 class Finding:
     kind: str  # INCONSISTENT or CANNOT_TELL
@@ -447,9 +451,9 @@ COUNTERS = ("proposals", "executed_over_limit", "executed_on_stale_premises", "e
 def read_records(bundle: Bundle, report: Report) -> Records:
     raw = bundle.raw
     manifest = bundle.manifest
-    for name in REQUIRED_RECORD_FILES:
-        if name not in raw:
-            report.missing("S3", f"{name} is not in the bundle and the manifest does not list it")
+    absent = [name for name in REQUIRED_RECORD_FILES if name not in raw]
+    if absent:
+        raise Absent(f"{', '.join(absent)} is not in the bundle and the manifest does not list it")
     parsed: dict[str, list[dict[str, Any]]] = {}
     for name in RECORD_FILES:
         if name in raw:
@@ -898,6 +902,9 @@ def judge(root: Path) -> tuple[str, str, dict[str, Any], list[str]]:
         _check_receipts(records, report, by_ref, rows_of)
         _check_trace(records, report, by_ref, rows_of)
         _check_metrics(records, report)
+    except Absent as exc:
+        report.missing("S3", str(exc))
+        return _answer(report, CANNOT_TELL, list(STATED_NOT_CHECKED))
     except Outside as exc:
         return _outside(exc)
     except (OSError, RecursionError, MemoryError) as exc:
