@@ -1,0 +1,15 @@
+{
+  "files": [
+    {
+      "path": "trust/handoff-evaluation.json",
+      "sha256": "e405c21e76549ecaa28e2496e97ca8efeaf891fb4df5d285e3e0e8cf3ffacc64",
+      "size": 587
+    },
+    {
+      "path": "trust/handoff-issuance.json",
+      "sha256": "d74a8e245e3838f2f8a5933e0d5905524d4e7a56a5370fe579b76a709339fbd4",
+      "size": 399
+    }
+  ],
+  "schema": "probity-refund-interop-input-manifest/0.1"
+}
