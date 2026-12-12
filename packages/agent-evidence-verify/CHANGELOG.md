@@ -1,5 +1,13 @@
 # Changelog
 
+## Unreleased
+
+- `agent-evidence-verify adc-verify` reads one Agentic-Datacenter evidence bundle (schema 1) named by an
+  `adc-verify-request/1` object on standard input and answers `consistent`, `inconsistent` or `cannot_tell`, with
+  what it did not check in `not_checked`. A bundle with a deleted manifest, a word outside the vocabulary the
+  evidence model names, a repeated member, a NaN, a gap in the records or a file the manifest does not list is
+  never `consistent`. The same reader is `agent_evidence_verify.adapters.adc_bundle.check`. See `docs/adc-bundle.md`.
+
 ## 0.14.0 (2026-12-10)
 
 A minor release: every decision gains the member `run_context`, and a hosted A2A server holds `supported` verdicts
