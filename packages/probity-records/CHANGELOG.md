@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
+  whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
+  commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
+  relying party's configuration (`IssuerAnchor.entity`, `Anchors.stake`, a `StakeTable`); anything else is
+  `undetermined`. `Verdict.signer_stake` carries it. A declared `business_context.signer_stake` the derivation does not
+  give, and a stake above `verify(..., max_signer_stake=...)`, are rejected with four `passport_signer_stake_*` codes.
+  With no bound and no declared value every verdict is unchanged. See `docs/ai-passport-signer-stake.md`.
 - **The clock tripwire judges a time function by the time it is given.** `time.strftime(fmt, t)`, `time.asctime(t)`,
   `time.gmtime(secs)`, `time.localtime(secs)` and `time.ctime(secs)` format or convert the time they are handed and
   read no clock, so the tripwire no longer refuses them; with the time left out, passed as None, or spread through
