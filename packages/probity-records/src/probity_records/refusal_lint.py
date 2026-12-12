@@ -383,7 +383,7 @@ PACKAGE_CONFIG = Config(
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.
 #: ``ai_passport`` returns the specification's outcome and step, and at its own ``stake`` step a registered code.
 PACKAGE_MODULES = ("ai_passport", "authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints", "httpsig",
-                   "digests", "governance", "grants", "identity", "journal", "oidc_approval", "passport_check", "possession",
+                   "digests", "governance", "grants", "identity", "iregexp", "journal", "oidc_approval", "passport_check", "possession",
                    "quorum", "registry", "renewal", "revocation", "server_nonce", "stamp", "trust_bundle", "verified_identities",
                    "walk",
                    "witness")
@@ -419,6 +419,7 @@ NOT_LINTED = {
     "records": "record builders; the readers they call are linted where they live",
     "refusal_codes": "the registry itself",
     "refusal_lint": "this lint",
+    "regex_vectors": "writes expected results for shared I-Regexp tests and makes no record decisions",
     "verified_identities_vectors": "generates vectors from the checks",
     "signing": "signing backends; a session-key delegation refusal reaches a record only as the detail of "
                "session_key_delegation_invalid",
