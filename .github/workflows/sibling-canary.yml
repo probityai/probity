@@ -82,7 +82,7 @@ jobs:
           case "$(cut -d: -f1 plan.txt)" in
             wait|skip) echo "::notice title=no roll::$(cat plan.txt)" ;;
           esac
-      - uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
         if: steps.plan.outputs.action == 'test'
       # The same gate the lint job of ci.yml runs at the pin, here at the head.
       - name: every identifier this tree names has a page at the vectors head
