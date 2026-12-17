@@ -194,7 +194,7 @@ def test_generated_expectations_split_into_appended_and_refused_by_shape(tmp_pat
     meets ``JournalHeadMismatch`` when it does not; anything else is the caller's mistake, refused with the registered
     code before the lock file is opened, so nothing of the journal changes and no lock file comes into being."""
     signer = Signer.generate()
-    seen = {"member": 0, "outside": 0}
+    seen = {"member": 0, "outside": 0, "outside_on_empty": 0}
     runs = iter(range(10**6))
 
     @settings(max_examples=150, deadline=None, derandomize=True, suppress_health_check=[HealthCheck.too_slow])
@@ -210,6 +210,7 @@ def test_generated_expectations_split_into_appended_and_refused_by_shape(tmp_pat
         before = (directory / JOURNAL_FILE).read_bytes() if lines else None
         if not _is_expectation(value):
             seen["outside"] += 1
+            seen["outside_on_empty"] += not lines
             with pytest.raises((TypeError, ValueError)) as raised:
                 _note(Journal(directory, signer, clock=CLOCK), lines, expect_head=value)
             assert not isinstance(raised.value, JournalHeadMismatch)
@@ -232,4 +233,4 @@ def test_generated_expectations_split_into_appended_and_refused_by_shape(tmp_pat
             assert ((directory / JOURNAL_FILE).read_bytes() if lines else None) == before
 
     check()
-    assert seen["member"] and seen["outside"], seen
+    assert seen["member"] and seen["outside"] and seen["outside_on_empty"], seen
