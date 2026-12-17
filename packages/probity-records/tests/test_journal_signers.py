@@ -9,14 +9,19 @@ say why it is refused.
 
 from __future__ import annotations
 
+import base64
+import itertools
 import json
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from probity_records import Journal, Signer, verify_journal
+import pytest
+from probity_records import Journal, Signer, authority, verify_journal
+from probity_records import authority_vectors as vectors
 from probity_records.authority import Trust, check_signed_record, signer_report
 from probity_records.clock import FixedClock, from_datetime
+from probity_records.core import pae, sign_envelope
 from probity_records.journal import JOURNAL_FILE, KEYS_FILE
 from probity_records.signing import DelegationScope, delegate
 
@@ -97,8 +102,6 @@ def test_a_line_no_accepted_key_verifies_names_no_signer_and_the_list_stays_alig
 
 def test_a_line_whose_payload_is_no_statement_still_names_the_key_that_signed_it(tmp_path: Path) -> None:
     root = Signer.generate()
-    from probity_records.core import sign_envelope
-
     envelope = sign_envelope(root, b"[1, 2]")
     (tmp_path / JOURNAL_FILE).write_text(json.dumps(envelope) + "\n")
     report = verify_journal(tmp_path, [root.public_pem()], trust=WAIVED)
@@ -165,3 +168,119 @@ def test_signer_report_is_plain_json() -> None:
     assert json.loads(json.dumps(report)) == report
     assert report == {"delegation": _certified(root, key), "keyId": key.key_id, "rootKeyId": root.key_id}
     assert signer_report(root.key_id, None) == {"delegation": None, "keyId": root.key_id, "rootKeyId": root.key_id}
+
+
+# -- the two readers name one signer whatever the signed payload holds -------------------------------------------------
+
+
+@pytest.mark.parametrize(("payload", "refusal"), [
+    (b"\xff\xfe{}", "jcs_refused:Syntax"),  # not UTF-8
+    (b'{"predicate":{},"predicate":{}}', "jcs_refused:DuplicateMember"),
+    (b'{"predicate":{"n":1e400}}', "jcs_refused:NonFiniteNumber"),
+])
+def test_a_signed_payload_that_is_not_admissible_json_names_one_signer_in_both_readers(
+        tmp_path: Path, payload: bytes, refusal: str) -> None:
+    root = Signer.generate()
+    line = json.dumps(sign_envelope(root, payload))
+    (tmp_path / JOURNAL_FILE).write_text(line + "\n")
+    report = verify_journal(tmp_path, [root.public_pem()], trust=WAIVED)
+    verdict = check_signed_record(line, [root.public_pem()], [], WAIVED)
+    own = {"delegation": None, "keyId": root.key_id, "rootKeyId": root.key_id}
+    assert report["failures"] == [f"line_1:{refusal}"]
+    assert report["signers"] == [{"line": 1, "signer": own}]
+    assert (verdict["decision"], verdict["problems"], verdict["signer"]) == ("deny", [refusal], own)
+
+
+def test_a_check_that_raises_after_the_signature_verified_names_one_signer_in_both_readers(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    line = vectors.line(vectors.grant_predicate(vectors.one_grant(), vectors.AT), vectors.AT)
+    (tmp_path / JOURNAL_FILE).write_text(line + "\n")
+
+    def raises(*args: Any) -> None:
+        raise RuntimeError("a check that raised")
+
+    monkeypatch.setitem(authority.CHECKS, authority.GRANT_ALLOW, raises)
+    pinned = [vectors.GATE.public_pem()]
+    report = verify_journal(tmp_path, pinned, trust=WAIVED)
+    verdict = check_signed_record(line, pinned, [], WAIVED)
+    own = {"delegation": None, "keyId": vectors.GATE.key_id, "rootKeyId": vectors.GATE.key_id}
+    assert "line_1:record_check_raised:RuntimeError" in report["failures"]
+    assert report["signers"] == [{"line": 1, "signer": own}]
+    assert (verdict["decision"], verdict["reason"], verdict["signer"]) == (
+        "deny", "record_check_raised:RuntimeError", own)
+
+
+def test_a_refused_certificate_beside_the_record_does_not_hide_its_signer(tmp_path: Path) -> None:
+    """A certificate the readers refuse adds no key and is reported, and the key an accepted certificate or a pin
+    vouches for is still named: a pinned root, or a session key whose own certificate is valid."""
+    root, stranger = Signer.generate(), Signer.generate()
+    session = delegate(root, RECORD, now=START)
+    refused = {"stranger": delegate(stranger, RECORD, now=START).certificate,  # no pinned root signed it
+               "identity": delegate(root, DelegationScope("identity", "ours", "tenant-a", 600), now=START).certificate}
+    for signer in (root, session):
+        for what, bad in refused.items():
+            directory = tmp_path / f"{'root' if signer is root else 'session'}-{what}"
+            journal = Journal(directory, signer, clock=CLOCK)
+            _note(journal, 0)
+            with (directory / KEYS_FILE).open("a") as fh:
+                fh.write(json.dumps(bad) + "\n")
+            report = verify_journal(directory, [root.public_pem()], trust=WAIVED)
+            verdict = check_signed_record(_lines(directory)[0], [root.public_pem()], _certificates(directory), WAIVED)
+            named = report["signers"][0]["signer"]
+            assert named is not None and named["keyId"] == signer.key_id and named["rootKeyId"] == root.key_id
+            assert [f for f in report["failures"] if ":session_key_delegation_invalid:" in f], report["failures"]
+            assert (verdict["decision"], verdict["problems"], verdict["signer"]) == (
+                "deny", ["record_delegation_invalid"], named)
+
+
+def test_two_accepted_signatures_name_the_first_key_in_reader_order(tmp_path: Path) -> None:
+    """Reader order is the pinned keys in the order given, then the session keys they certify; the order of the
+    envelope's signatures never decides, and both readers name the same key."""
+    first, second = Signer.generate(), Signer.generate()
+    session = delegate(first, RECORD, now=START)
+    journal = Journal(tmp_path, session, clock=CLOCK)
+    _note(journal, 0)
+    signed = json.loads(_lines(tmp_path)[0])
+    statement = base64.b64decode(signed["payload"])
+    by = {k.key_id: {"keyid": k.key_id, "sig": base64.b64encode(k.sign(pae(signed["payloadType"], statement))).decode()}
+          for k in (first, second)}
+    by[session.key_id] = signed["signatures"][0]
+    certificates = _certificates(tmp_path)
+
+    def both(envelope: dict[str, Any], pinned: list[Signer]) -> dict[str, Any]:
+        (tmp_path / JOURNAL_FILE).write_text(json.dumps(envelope) + "\n")
+        pems = [k.public_pem() for k in pinned]
+        named = verify_journal(tmp_path, pems, trust=WAIVED)["signers"][0]["signer"]
+        assert check_signed_record(json.dumps(envelope), pems, certificates, WAIVED)["signer"] == named
+        return named
+
+    for order in itertools.permutations(by):
+        envelope = {**signed, "signatures": [by[k] for k in order]}
+        assert both(envelope, [first, second]) == signer_report(first.key_id, None)
+        assert both(envelope, [second, first]) == signer_report(second.key_id, None)
+    for order in itertools.permutations((session.key_id, second.key_id)):
+        named = both({**signed, "signatures": [by[k] for k in order]}, [first])  # second is pinned by nobody here
+        assert (named["keyId"], named["rootKeyId"]) == (session.key_id, first.key_id)
+
+
+# -- the census of the shared vectors ----------------------------------------------------------------------------------
+
+SHARED = Path(__file__).resolve().parents[1] / "vectors" / "shared"
+CENSUS_FILES = ("authority.json", "exceptions.json", "authority_fuzz.json")
+CENSUS_MIN_INPUTS = 600
+UNNAMED_MAX_SHARE = 0.05
+
+
+def test_census_of_the_shared_vectors_bounds_the_unnamed_signer_share() -> None:
+    """Every committed case names the signer this reader names, an unnamed signer always comes with a refusal, and
+    the share of cases no accepted key signed stays small: the files exercise the signer, not its absence."""
+    cases = [c for name in CENSUS_FILES for c in json.loads((SHARED / name).read_text(encoding="utf-8"))]
+    assert len(cases) >= CENSUS_MIN_INPUTS
+    unnamed = 0
+    for c in cases:
+        found = vectors.judge(c["record"], c["delegations"], c["trust"])
+        assert found["signer"] == c["expected"]["signer"], c["id"]
+        if found["signer"] is None:
+            unnamed += 1
+            assert found["problems"], c["id"]
+    assert unnamed / len(cases) <= UNNAMED_MAX_SHARE, (unnamed, len(cases))

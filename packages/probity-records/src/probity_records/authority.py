@@ -346,8 +346,11 @@ def check_signed_record(line: Any, keys: Iterable[bytes], delegations: Iterable[
     the deny codes in the order the checks append them (the journal's own order), ``reason`` is the first, or the reason
     the verdict is not established. ``signer`` is the key whose signature verified (``signer_report``: its key id, the
     pinned root it rests on and the certificate that chains a session key to that root), None when no accepted key
-    verified the envelope; a caller compares it with the actor the record claims. Never raises on any record: a check
-    that raises fails the record closed (``record_check_raised``)."""
+    verified the envelope; a caller compares it with the actor the record claims. Once a key verified the envelope it
+    is named on every verdict, as ``verify_journal`` names it for the line: a payload that is not admitted JSON
+    (``jcs_refused:<defect>``), a refused certificate beside the record (``record_delegation_invalid``) and a check that
+    raised all keep it. Never raises on any record: a check that raises fails the record closed
+    (``record_check_raised``)."""
     if not isinstance(trust, Trust):
         raise TypeError("check_signed_record needs the Trust the auditor pins")
     roots = [load_public(pem) for pem in keys]
@@ -369,20 +372,40 @@ def check_signed_record(line: Any, keys: Iterable[bytes], delegations: Iterable[
 
 def _judge_signed(line: Any, roots: list[Any], delegations: Iterable[Any], trust: Trust,
                   verdict: Callable[..., dict[str, Any]], deny: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+    # Every certificate is read before any is judged: whether a session key is ambiguous depends on the whole list, and
+    # a refused certificate adds no key but hides no signer another accepted key verifies (the journal reads keys.jsonl
+    # the same way).
     keys = SessionKeys(roots)
+    refused = False
     for certificate in delegations:
         try:
             keys.add(certificate)
         except (ValueError, TypeError):
-            return deny(["record_delegation_invalid"])
+            refused = True
     certified = keys.found
     try:
         envelope = admitted_loads(line) if isinstance(line, (str, bytes)) else line
         payload, signer_id = open_envelope(envelope, [*roots, *(d.session for d in certified.values())])
-        statement = admitted_loads(payload)
     except (ValueError, KeyError, TypeError):
-        return deny(["record_signature_unverified"])
+        return deny(["record_delegation_invalid" if refused else "record_signature_unverified"])
+    # From here an accepted key verified the envelope, so every verdict names it, whatever the payload holds.
     signer = signer_report(signer_id, certified.get(signer_id))
+    if refused:
+        return deny(["record_delegation_invalid"], signer)
+    try:
+        return _judge_statement(payload, signer_id, signer, certified, trust, verdict, deny)
+    except Exception as exc:  # noqa: BLE001 - a check that raised refuses the record, and the signer stays named
+        return deny([f"record_check_raised:{type(exc).__name__}"], signer)
+
+
+def _judge_statement(payload: bytes, signer_id: str, signer: dict[str, Any], certified: Mapping[str, Delegation],
+                     trust: Trust, verdict: Callable[..., dict[str, Any]],
+                     deny: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+    """The verdict on a statement whose envelope an accepted key verified: each refusal names that key."""
+    try:
+        statement = admitted_loads(payload)
+    except ValueError as exc:  # JsonRefused: the journal reports the same ``jcs_refused:<defect>`` for the line
+        return deny([str(exc)], signer)
     pred = statement.get("predicate") if isinstance(statement, dict) else None
     if not isinstance(pred, dict):
         return deny(["record_statement_malformed"], signer)
