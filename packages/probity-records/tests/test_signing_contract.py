@@ -77,10 +77,30 @@ def _gcp_service() -> tuple[SigningKey, Callable[[], None]]:
     )
 
 
+def _ssh_agent_service() -> tuple[SigningKey, Callable[[], None]]:
+    """A fake ssh-agent on a private socket; the misroute answers with a key the backend never pinned."""
+    import weakref
+
+    from fake_ssh_agent import FakeAgent, parse_sign_request, sign_answer
+    from probity_records.signing import SshAgentKey
+
+    held = Ed25519PrivateKey.generate()
+    agent = FakeAgent([held])
+    key = SshAgentKey(held.public_key(), socket=agent.path)
+    weakref.finalize(key, agent.close)
+    stranger = Ed25519PrivateKey.generate()
+
+    def misroute() -> None:
+        agent.on_sign = lambda body: sign_answer(stranger.sign(parse_sign_request(body)[1]))
+
+    return key, misroute
+
+
 SERVICES = {
     "vault-transit": _vault_service,
     "aws-kms": _aws_service,
     "gcp-kms": _gcp_service,
+    "ssh-agent": _ssh_agent_service,
 }
 
 
