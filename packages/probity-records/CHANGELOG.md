@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 (2026-12-17)
 
 - **A journal append can require the head it expects.** `Journal.append(..., expect_head=)` takes a line digest or a
   `seq` and appends only when the journal's head equals it, compared under the journal's file lock after the head is
