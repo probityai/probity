@@ -153,7 +153,8 @@ def test_the_signer_checks_of_the_journal_and_the_record_are_one_function() -> N
     from probity_records import journal
 
     assert "signer_problems(" in inspect.getsource(journal._line_problems)
-    assert "signer_problems(" in inspect.getsource(sys.modules["probity_records.authority"]._judge_signed)
+    # The per-record check judges the statement, once its envelope verified, in _judge_statement.
+    assert "signer_problems(" in inspect.getsource(sys.modules["probity_records.authority"]._judge_statement)
 
 
 def test_a_record_the_journal_verifies_gets_the_same_signer_verdict(tmp_path) -> None:  # type: ignore[no-untyped-def]
