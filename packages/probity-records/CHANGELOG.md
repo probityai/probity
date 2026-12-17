@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A signing key held in ssh-agent.** `SshAgentKey(public, socket=None, timeout=10.0, clock=SystemClock())` signs
+  through an ssh-agent (RFC 9987) with a plain `ssh-ed25519` key the caller pins, as an `Ed25519PublicKey` or one
+  OpenSSH public key line; the signature is the key's RFC 8032 Ed25519 signature, so every verifier accepts it
+  unchanged. Every other key type is refused before anything is sent, each answer is checked in a fixed order and
+  verified under the pin, one deadline from the injected clock bounds each call, and provenance names only the key's
+  SHA256 fingerprint. Every refusal is `SshAgentRefused` (a `SigningError`, code `SSH_AGENT_REFUSED`) naming one of
+  eight reasons. `vectors/ssh_agent/` holds a sign request vector and a real OpenSSH agent's answers for every record
+  of the shared authority and exception vectors. See the ssh-agent section of `docs/key-custody.md`. This ships in the
+  next minor release.
+
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

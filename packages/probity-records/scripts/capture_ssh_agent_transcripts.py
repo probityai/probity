@@ -25,8 +25,8 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "tests"))  # the real agent's start and stop live with the tests that also use them
 
-from fake_ssh_agent import LOCK, SIGN_REQUEST, RealAgent, blob, sstr  # noqa: E402
-from probity_records.core import pae, unb64  # noqa: E402
+from fake_ssh_agent import LOCK, SIGN_REQUEST, RealAgent, blob, sstr
+from probity_records.core import pae, unb64
 
 SEED = bytes.fromhex("9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60")  # RFC 8032 7.1 TEST 1
 OUT = ROOT / "vectors" / "ssh_agent"

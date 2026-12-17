@@ -415,7 +415,7 @@ def test_census_of_real_agent_transcripts_bounds_the_refused_share(agent: FakeAg
     for case in cases:
         request, response = base64.b64decode(case["request"]), base64.b64decode(case["response"])
         assert case["agent"].startswith("OpenSSH_")
-        key_blob, data, flags = parse_sign_request(request)
+        _key_blob, data, flags = parse_sign_request(request)
         assert flags == 0
         agent.on_sign = lambda _b, response=response: response
         before = len(agent.sign_requests)
