@@ -581,8 +581,12 @@ def test_caller_arguments_of_another_type_or_range_are_refused_before_any_connec
                 SEED_KEY, 7, [LINE]):
         refused("key_not_ed25519", lambda pin=pin: key(agent, pin))
     assert agent.connections == 0
-    for timeout in (600, 600.0, 0.001, 1):
+    for timeout in (600, 600.0, 1):
         key(agent, timeout=timeout)
+    try:  # a deadline this short is a valid argument; the agent may not answer within it, which is not argument_invalid
+        key(agent, timeout=1e-9)
+    except signing.SshAgentRefused as exc:
+        assert exc.reason == "agent_unreachable"
     k = key(agent)
     before = agent.connections
     for data in (bytearray(b"m"), memoryview(b"m"), "m", None, 7, [b"m"]):
