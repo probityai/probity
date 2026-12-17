@@ -22,7 +22,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .authority import GRANT_ALLOW, SessionKeys, Trust, check_authority, signer_problems
+from .authority import (
+    GRANT_ALLOW,
+    SessionKeys,
+    Trust,
+    check_authority,
+    signer_problems,
+    signer_report,
+)
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
     admitted_loads,
@@ -488,21 +495,26 @@ def _remember_standing(pred: Mapping[str, Any], trust: Trust | None, seen: dict[
 
 def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | None,
                 delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
-                counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, list[str]]:  # fmt: skip
-    """One line's verdict. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out
-    of the verifier: whoever holds a signing key writes any JSON into a record."""
+                counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, str | None, list[str]]:  # fmt: skip
+    """One line's verdict: its statement, the id of the key whose signature verified (None when none did) and its
+    problems. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out of the
+    verifier: whoever holds a signing key writes any JSON into a record."""
     where = f"line_{i}"
     try:
-        payload, signer_id = open_envelope(admitted_loads(line), keys)
+        envelope = admitted_loads(line)
+        payload, signer_id = open_envelope(envelope, keys)
+    except (ValueError, KeyError, TypeError) as exc:
+        return None, None, [f"{where}:{exc}"]
+    try:
         body = admitted_loads(payload)
     except (ValueError, KeyError, TypeError) as exc:
-        return None, [f"{where}:{exc}"]
+        return None, signer_id, [f"{where}:{exc}"]
     if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict):
-        return None, [f"{where}:record_statement_malformed"]
+        return None, signer_id, [f"{where}:record_statement_malformed"]
     try:
-        return body, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
+        return body, signer_id, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
     except Exception as exc:  # noqa: BLE001 - fail closed: the line is refused, and the run reports it
-        return body, [f"{where}:record_check_raised:{type(exc).__name__}"]
+        return body, signer_id, [f"{where}:record_check_raised:{type(exc).__name__}"]
 
 
 def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trust: Trust | None,
@@ -841,6 +853,13 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     checkpoint is ``invalid``. With a chain pinned, a checkpoint whose ``at`` is later than the chain head's ``issuedAt``
     is listed in ``notEstablished`` as ``checkpoint:revocation_not_current`` and keeps the verdict from ``PASS``.
 
+    ``signers`` names, for every line in order, the key whose signature verified it: ``{"line": n, "signer": ...}``,
+    the signer as ``authority.signer_report`` states it (its ``keyId``, the pinned ``rootKeyId`` it rests on, and the
+    ``delegation`` certificate that chains a session key to that root, None for a pinned key), or None when no accepted
+    key verified the line. The key id comes from the signature check, never from the envelope's unsigned ``keyid``. A
+    caller checks the actor a record claims against it; a reported signer is not acceptance, so a line with problems
+    (a revoked key, a session key outside its window) still names its signer, and ``failures`` say why it fails.
+
     Nothing a record holds makes this raise: a line that is not UTF-8, a checkpoint or note of any shape, a certificate
     of any content, a check that raises (its line, or the run when the stage is not a line, is refused as
     ``record_check_raised``). Only the auditor's own mistakes raise: no key pinned, a ``trust`` of the wrong type.
@@ -859,6 +878,7 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     keys = [*roots, *(d.session for d in delegations.values())]
     prev, bodies, verified = GENESIS, [], 0
     signer_ids: set[str] = set()
+    signers: list[dict[str, Any]] = []
     outcomes: dict[str, int] = {}
     policy_allows = 0
     seen: dict[str, dict[str, Any]] = {}  # grant bodies of the authority chains verified so far, by digest
@@ -866,9 +886,11 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     not_established: list[str] = []
     revocation = trust.revocation_status if trust is not None else "not_pinned"
     for i, line in enumerate(lines, 1):
-        body, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
+        body, signer_id, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
         prev = _line_hash(line)
         failures.extend(problems)
+        signers.append({"line": i, "signer": None if signer_id is None
+                        else signer_report(signer_id, delegations.get(signer_id))})
         if body is None:
             continue
         bodies.append((i, body))
@@ -939,4 +961,4 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
             "dropped": sum(g["dropped"] for g in gaps), "gaps": gaps, "tornTails": torn_lines, "tornTail": torn_tail,
             "tornTailBytes": torn, "statements": [body for _, body in bodies], "revocation": revocation,
             "revocationHead": trust.revocation_head() if trust is not None else None,
-            "notEstablished": not_established}
+            "notEstablished": not_established, "signers": signers}

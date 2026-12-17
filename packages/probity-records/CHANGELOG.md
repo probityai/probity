@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **The verify report names who signed each line.** `verify_journal` returns `signers`, one entry per line in order,
+  `{"line": n, "signer": {"keyId", "rootKeyId", "delegation"}}`: the key whose signature verified the line (found by
+  the signature check, never read from the envelope's unsigned `keyid`), the pinned root it rests on, and for a session
+  key the certificate's root, scope and half-open window. A line no accepted key verifies has `"signer": null`.
+  `check_signed_record` returns the same `signer` member (null when the envelope was refused before a key verified
+  it), from one function, `authority.signer_report`. A caller can now compare the actor a record claims with the key
+  that signed it. Shared vectors: every case of `authority.json`, `exceptions.json` and `authority_fuzz.json` carries
+  `expected.signer`; a second reader that reports a signer must name the same one, and one that does not still
+  compares decision, reason and problems as before.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

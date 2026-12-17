@@ -31,6 +31,16 @@ Each tool-call record carries two published contracts, and their published reade
 `approval-binding/v1` by `agent_evidence_vectors.approvalbinding`, and `uncertain_effect/v1` by
 `agent-evidence-verify`.
 
+## Who signed each line
+
+`verify_journal` reports `signers`, one entry per line in order: `{"line": n, "signer": {"keyId", "rootKeyId",
+"delegation"}}`. `keyId` is the key whose signature verified the line, found by trying every accepted key, never read
+from the envelope's unsigned `keyid`. `rootKeyId` is the pinned key the signature rests on: the key itself, or the root
+that certified a session key, whose certificate (scope and half-open window) is `delegation`. A line that no accepted
+key verifies has `"signer": null`. `check_signed_record` reports the same `signer` for one record. A caller that
+receives a record claiming an actor compares that claim with the signer; a named signer is not acceptance, so read the
+line's failures too (a revoked key or a session key used outside its window is still named).
+
 ## Key custody and the customer-held witness key
 
 The signing key can live in Vault transit, AWS KMS or Cloud KMS, and the customer runs the witness key. [Key custody and the witness](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-custody.md) has the details. A root certifies short-lived session keys for one hierarchy, custody, tenant and half-open window; [the certificate format](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-delegation.md) is `probity-key-delegation/v2`.
