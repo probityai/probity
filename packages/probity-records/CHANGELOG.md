@@ -8,13 +8,18 @@
   `head` names the head found, and writes nothing. Of several writers in several processes that expect one head,
   exactly one appends. `Journal.head()` returns that head as `JournalHead(seq, digest)`. A torn tail is cut and
   recorded first, as on every append, so a conditional append that meets one is refused with the new head. An
-  expectation that is neither 64 lower-case hex nor an int of at least 0 is refused before the lock is taken.
+  expectation that is neither 64 lower-case hex nor an int of at least 0 (never a bool) is refused with the registered
+  code `journal_expect_head_invalid` (a `ValueError` or `TypeError` whose message starts with it) before the lock file
+  is opened, so it creates no journal file and no lock file.
 - **The verify report names who signed each line.** `verify_journal` returns `signers`, one entry per line in order,
   `{"line": n, "signer": {"keyId", "rootKeyId", "delegation"}}`: the key whose signature verified the line (found by
   the signature check, never read from the envelope's unsigned `keyid`), the pinned root it rests on, and for a session
   key the certificate's root, scope and half-open window. A line no accepted key verifies has `"signer": null`.
-  `check_signed_record` returns the same `signer` member (null when the envelope was refused before a key verified
-  it), from one function, `authority.signer_report`. A caller can now compare the actor a record claims with the key
+  `check_signed_record` returns the same `signer` member (null when no accepted key verified the envelope), from one
+  function, `authority.signer_report`. Once a key verified the signature both readers name it, whatever follows: a
+  payload that is not admitted JSON (`jcs_refused:<defect>` in both), a check that raised (`record_check_raised`), or a
+  refused certificate beside the record, which adds no key and is reported (`record_delegation_invalid`) but hides no
+  signer that a pinned root or an accepted certificate vouches for. A caller can now compare the actor a record claims with the key
   that signed it. Shared vectors: every case of `authority.json`, `exceptions.json` and `authority_fuzz.json` carries
   `expected.signer`; a second reader that reports a signer must name the same one, and one that does not still
   compares decision, reason and problems as before.

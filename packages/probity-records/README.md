@@ -37,9 +37,11 @@ Each tool-call record carries two published contracts, and their published reade
 "delegation"}}`. `keyId` is the key whose signature verified the line, found by trying every accepted key, never read
 from the envelope's unsigned `keyid`. `rootKeyId` is the pinned key the signature rests on: the key itself, or the root
 that certified a session key, whose certificate (scope and half-open window) is `delegation`. A line that no accepted
-key verifies has `"signer": null`. `check_signed_record` reports the same `signer` for one record. A caller that
-receives a record claiming an actor compares that claim with the signer; a named signer is not acceptance, so read the
-line's failures too (a revoked key or a session key used outside its window is still named).
+key verifies has `"signer": null`. `check_signed_record` reports the same `signer` for one record. Once a key verified
+the signature, both readers name it whatever follows: a payload that is not admitted JSON, a check that raised, or a
+refused certificate beside the record (reported, and adding no key) never hides it. A caller that receives a record
+claiming an actor compares that claim with the signer; a named signer is not acceptance, so read the line's failures
+too (a revoked key or a session key used outside its window is still named).
 
 ## Conditional append
 
@@ -50,7 +52,10 @@ under the journal's file lock after the head is refreshed from disk, so of sever
 that expect the same head exactly one appends, and each other one gets `JournalHeadMismatch` (code
 `journal_head_mismatch`) whose `head` names the head it found; nothing of a refused append is written. A torn tail left
 by a crashed writer is cut and recorded first, as on every append, which moves the head, so a conditional append that
-meets one is refused with the new head and can retry against it.
+meets one is refused with the new head and can retry against it. An `expect_head` that is neither a line digest (64
+lower-case hex characters) nor a `seq` (an int of 0 or more, never a bool) is the caller's mistake: a `ValueError` or
+`TypeError` whose message starts with the code `journal_expect_head_invalid`, raised before the journal or its lock file
+is opened, so nothing is created or written.
 
 ## Key custody and the customer-held witness key
 

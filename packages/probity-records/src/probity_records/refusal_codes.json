@@ -2391,6 +2391,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/jcs_refused"
   },
   {
+   "code": "journal_expect_head_invalid",
+   "check": "journal.append",
+   "meaning": "a conditional append's expected head is neither a line digest (64 lower-case hex characters) nor a line count (an integer of 0 or more, never a bool); refused before the journal is opened, and nothing was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_expect_head_invalid"
+  },
+  {
    "code": "journal_gap_invalid",
    "check": "journal.verify",
    "meaning": "a gap line is not exactly its members: a dropped count of at least one, a reason, and a position before itself",

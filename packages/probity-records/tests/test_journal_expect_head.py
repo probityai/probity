@@ -15,11 +15,14 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import HealthCheck, given, settings
+from hypothesis import strategies as st
 from probity_records import (
     Journal,
     JournalHead,
     JournalHeadMismatch,
     Signer,
+    refusal_codes,
     verify_journal,
 )
 from probity_records.authority import Trust
@@ -30,6 +33,9 @@ CLOCK = FixedClock(from_datetime(datetime(2026, 11, 26, 12, 0, tzinfo=UTC)))
 TYPE = "https://example.test/t"
 WAIVED = Trust(waive_revocation=True)
 ROUNDS = 12
+INVALID = "journal_expect_head_invalid"
+LOCK_FILE = JOURNAL_FILE + ".lock"
+HEX = frozenset("0123456789abcdef")
 
 
 def _note(journal: Journal, i: int, **kwargs: Any) -> dict[str, Any]:
@@ -86,7 +92,10 @@ def test_an_expectation_that_is_neither_a_digest_nor_a_seq_is_the_callers_mistak
     with pytest.raises((TypeError, ValueError)) as raised:
         _note(journal, 0, expect_head=bad)
     assert not isinstance(raised.value, JournalHeadMismatch)
+    assert str(raised.value).startswith(f"{INVALID}: ")
+    assert refusal_codes.is_registered(INVALID)
     assert not (tmp_path / JOURNAL_FILE).exists()
+    assert not (tmp_path / LOCK_FILE).exists()
 
 
 def test_a_torn_tail_is_removed_and_the_conditional_append_is_refused_with_the_new_head(tmp_path: Path) -> None:
@@ -153,3 +162,74 @@ def test_two_writers_in_two_processes_that_expect_one_head_exactly_one_appends(t
         assert last["predicate"]["writer"] == winner and last["predicate"]["prev"] == expect.digest
     report = verify_journal(tmp_path, [signer.public_pem()], journal.checkpoint(), trust=WAIVED)
     assert (report["verdict"], report["records"]) == ("PASS", ROUNDS + 1), report["failures"]
+
+
+def _is_expectation(value: Any) -> bool:
+    """The accepted set, written here and never read from the journal: None, a str of exactly 64 characters each in
+    0-9a-f, or an int of 0 or more that is not a bool."""
+    if value is None:
+        return True
+    if type(value) is str:
+        return len(value) == 64 and all(c in HEX for c in value)
+    return type(value) is int and value >= 0
+
+
+_ANY_SHAPE = st.one_of(
+    st.none(),
+    st.text(alphabet="0123456789abcdefABCDEFgx \n", min_size=0, max_size=70),
+    st.text(alphabet="0123456789abcdef", min_size=64, max_size=64),
+    st.text(min_size=64, max_size=64),
+    st.integers(min_value=-(2**70), max_value=2**70),
+    st.integers(min_value=-2, max_value=4),
+    st.booleans(),
+    st.floats(allow_nan=True),
+    st.binary(min_size=0, max_size=70),
+    st.lists(st.integers(), max_size=2),
+    st.sampled_from(["0" * 64, "f" * 64]),
+)
+
+
+def test_generated_expectations_split_into_appended_and_refused_by_shape(tmp_path: Path) -> None:
+    """Expectations of every Python shape against a head this test built: a member appends when the head meets it and
+    meets ``JournalHeadMismatch`` when it does not; anything else is the caller's mistake, refused with the registered
+    code before the lock file is opened, so nothing of the journal changes and no lock file comes into being."""
+    signer = Signer.generate()
+    seen = {"member": 0, "outside": 0}
+    runs = iter(range(10**6))
+
+    @settings(max_examples=150, deadline=None, derandomize=True, suppress_health_check=[HealthCheck.too_slow])
+    @given(lines=st.integers(min_value=0, max_value=2), data=st.data())
+    def check(lines: int, data: st.DataObject) -> None:
+        directory = tmp_path / str(next(runs))
+        journal = Journal(directory, signer, clock=CLOCK)
+        for i in range(lines):
+            _note(journal, i)
+        (directory / LOCK_FILE).unlink(missing_ok=True)  # an unheld lock file is a sentinel; it comes back on use
+        head = JournalHead(lines, _last_digest(directory) if lines else GENESIS)
+        value = data.draw(st.one_of(_ANY_SHAPE, st.sampled_from([head.digest, head.seq])), label="expect_head")
+        before = (directory / JOURNAL_FILE).read_bytes() if lines else None
+        if not _is_expectation(value):
+            seen["outside"] += 1
+            with pytest.raises((TypeError, ValueError)) as raised:
+                _note(Journal(directory, signer, clock=CLOCK), lines, expect_head=value)
+            assert not isinstance(raised.value, JournalHeadMismatch)
+            assert str(raised.value).startswith(f"{INVALID}: ")
+            assert not (directory / LOCK_FILE).exists()
+            assert ((directory / JOURNAL_FILE).read_bytes() if lines else None) == before
+            assert lines or not (directory / JOURNAL_FILE).exists()
+            return
+        seen["member"] += 1
+        meets = value is None or value == (head.digest if isinstance(value, str) else head.seq)
+        writer = Journal(directory, signer, clock=CLOCK)
+        if meets:
+            envelope = _note(writer, lines, expect_head=value)
+            assert json.loads(base64.b64decode(envelope["payload"]))["predicate"]["prev"] == head.digest
+            assert writer.head().seq == lines + 1
+        else:
+            with pytest.raises(JournalHeadMismatch) as refused:
+                _note(writer, lines, expect_head=value)
+            assert (refused.value.expected, refused.value.head) == (value, head)
+            assert ((directory / JOURNAL_FILE).read_bytes() if lines else None) == before
+
+    check()
+    assert seen["member"] and seen["outside"], seen

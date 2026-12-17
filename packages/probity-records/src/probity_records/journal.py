@@ -126,15 +126,17 @@ class JournalHeadMismatch(Exception):
 
 def _expectation(expect_head: int | str | None) -> int | str | None:
     """``expect_head`` as ``Journal.append`` reads it: a line digest (64 lower-case hex), a ``seq`` (an int >= 0, never a
-    bool), or None for no precondition. Anything else is the caller's mistake, refused before the lock is taken."""
+    bool), or None for no precondition. Anything else is the caller's mistake (``journal_expect_head_invalid``, a
+    ``ValueError`` for a str of the wrong form, a ``TypeError`` otherwise, never ``JournalHeadMismatch``), refused before
+    the lock file is opened, so a refused expectation creates neither the journal file nor its lock file."""
     if expect_head is None:
         return None
     if isinstance(expect_head, str):
         if len(expect_head) != 64 or any(c not in "0123456789abcdef" for c in expect_head):
-            raise ValueError("expect_head is a line digest: 64 lower-case hex characters")
+            raise ValueError("journal_expect_head_invalid: a line digest is 64 lower-case hex characters")
         return expect_head
     if isinstance(expect_head, bool) or not isinstance(expect_head, int) or expect_head < 0:
-        raise TypeError("expect_head is a line digest (str) or a seq (int >= 0)")
+        raise TypeError("journal_expect_head_invalid: expect_head is a line digest (str) or a seq (int >= 0)")
     return expect_head
 
 
