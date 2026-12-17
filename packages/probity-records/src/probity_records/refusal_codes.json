@@ -2397,6 +2397,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_gap_invalid"
   },
   {
+   "code": "journal_head_mismatch",
+   "check": "journal.append",
+   "meaning": "a conditional append expected a head the journal no longer has: another line was appended first, and nothing of this append was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_head_mismatch"
+  },
+  {
    "code": "journal_torn_tail_invalid",
    "check": "journal.verify",
    "meaning": "a torn-tail line is not exactly its members: a byte count of at least one, the removed bytes' SHA-256, and a position before itself",

@@ -20,7 +20,7 @@ from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
 from .authority import (
     GRANT_ALLOW,
@@ -105,6 +105,46 @@ def _cut_torn_tail(fd: int, end: int) -> None:
         os.fsync(fd)
 
 
+class JournalHead(NamedTuple):
+    """Where a journal ends: ``seq`` of its last line (0 when it has none) and ``digest``, the SHA-256 of that line's
+    bytes (``GENESIS``, 64 zeros, when it has none), the ``prev`` the next line will carry."""
+
+    seq: int
+    digest: str
+
+
+class JournalHeadMismatch(Exception):
+    """``journal_head_mismatch``: an append whose ``expect_head`` is not the journal's head, refused under the lock with
+    nothing of the caller's written. ``expected`` is what the caller expected; ``head`` is the journal's head."""
+
+    def __init__(self, expected: int | str, head: JournalHead) -> None:
+        super().__init__(f"journal_head_mismatch: expected {expected!r}, the head is line {head.seq} "
+                         f"with digest {head.digest}")
+        self.expected = expected
+        self.head = head
+
+
+def _expectation(expect_head: int | str | None) -> int | str | None:
+    """``expect_head`` as ``Journal.append`` reads it: a line digest (64 lower-case hex), a ``seq`` (an int >= 0, never a
+    bool), or None for no precondition. Anything else is the caller's mistake, refused before the lock is taken."""
+    if expect_head is None:
+        return None
+    if isinstance(expect_head, str):
+        if len(expect_head) != 64 or any(c not in "0123456789abcdef" for c in expect_head):
+            raise ValueError("expect_head is a line digest: 64 lower-case hex characters")
+        return expect_head
+    if isinstance(expect_head, bool) or not isinstance(expect_head, int) or expect_head < 0:
+        raise TypeError("expect_head is a line digest (str) or a seq (int >= 0)")
+    return expect_head
+
+
+def _hold(expected: int | str | None, head: JournalHead) -> None:
+    """Refuse an append whose expectation the head does not meet: a digest is compared with the head's digest, a seq
+    with its seq."""
+    if expected is not None and expected != (head.digest if isinstance(expected, str) else head.seq):
+        raise JournalHeadMismatch(expected, head)
+
+
 class Journal:
     """Append-only signed journal in ``directory``.
 
@@ -186,6 +226,14 @@ class Journal:
     def _tail(self) -> tuple[int, str]:
         return self._refresh()
 
+    def head(self) -> JournalHead:
+        """The journal's head as of now, read under the journal's lock from the whole lines on disk (a torn tail a
+        crashed writer left is not a line). Pass its ``digest`` (or its ``seq``) as ``append(..., expect_head=)`` to
+        append only if no line was added since."""
+        with (self.directory / (JOURNAL_FILE + ".lock")).open("a") as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            return JournalHead(*self._refresh())
+
     def _stamp(self) -> str:
         """Now, held at the latest ``at`` already in the file (call after a refresh).
 
@@ -205,18 +253,31 @@ class Journal:
             self._synced = end
 
     def append(self, predicate_type: str, subject_name: str, subject_digest: str,
-               predicate: Mapping[str, Any]) -> dict[str, Any]:
-        """Sign and append one statement; returns the envelope written, durable on return."""
+               predicate: Mapping[str, Any], *, expect_head: int | str | None = None) -> dict[str, Any]:
+        """Sign and append one statement; returns the envelope written, durable on return.
+
+        ``expect_head`` makes the append conditional: a line digest (``JournalHead.digest``) or a ``seq``
+        (``JournalHead.seq``) the journal's head must equal. It is compared under the journal's lock, after the head is
+        refreshed from the file, so of several writers in any number of processes that expect one head exactly one
+        appends; every other gets ``JournalHeadMismatch`` naming the head it found, and nothing of its own is written.
+        The digest pins the head exactly; a ``seq`` pins only the line count. When the expectation holds, the new
+        line's ``prev`` is that head. A torn tail a crashed writer left is removed first (the signed torn-tail line,
+        as on every append), which moves the head, so a conditional append that finds one is refused with the new
+        head and the caller retries against it."""
+        expected = _expectation(expect_head)
         lock = self.directory / (JOURNAL_FILE + ".lock")
         # "a", never "w": O_TRUNC dirties the lock file's inode on every append, and the journal fsync
         # then commits that metadata too (measured on ext4 burst boxes as part of the p95 cost).
         with lock.open("a") as guard:
             fcntl.flock(guard, fcntl.LOCK_EX)
             seq, head = self._refresh()
+            if self._torn is None:
+                _hold(expected, JournalHead(seq, head))  # refused before the file is opened: nothing written
             fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
             try:
                 if self._torn is not None:
                     seq, head = self._remove_torn_tail(fd, seq)
+                    _hold(expected, JournalHead(seq, head))
                 envelope, line = self._line(predicate_type, subject_name, subject_digest, predicate, seq, head)
                 os.write(fd, line)
                 self._offset += len(line)

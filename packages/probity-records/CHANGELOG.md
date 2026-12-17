@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **A journal append can require the head it expects.** `Journal.append(..., expect_head=)` takes a line digest or a
+  `seq` and appends only when the journal's head equals it, compared under the journal's file lock after the head is
+  refreshed from disk; otherwise it raises `JournalHeadMismatch` (registered code `journal_head_mismatch`), whose
+  `head` names the head found, and writes nothing. Of several writers in several processes that expect one head,
+  exactly one appends. `Journal.head()` returns that head as `JournalHead(seq, digest)`. A torn tail is cut and
+  recorded first, as on every append, so a conditional append that meets one is refused with the new head. An
+  expectation that is neither 64 lower-case hex nor an int of at least 0 is refused before the lock is taken.
 - **The verify report names who signed each line.** `verify_journal` returns `signers`, one entry per line in order,
   `{"line": n, "signer": {"keyId", "rootKeyId", "delegation"}}`: the key whose signature verified the line (found by
   the signature check, never read from the envelope's unsigned `keyid`), the pinned root it rests on, and for a session

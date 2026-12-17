@@ -41,6 +41,17 @@ key verifies has `"signer": null`. `check_signed_record` reports the same `signe
 receives a record claiming an actor compares that claim with the signer; a named signer is not acceptance, so read the
 line's failures too (a revoked key or a session key used outside its window is still named).
 
+## Conditional append
+
+`Journal.head()` returns the journal's head, `JournalHead(seq, digest)`: the last line's `seq` and the SHA-256 of its
+bytes (0 and 64 zeros for an empty journal). `journal.append(..., expect_head=head.digest)` appends only if the head is
+still that one; `expect_head` also takes a `seq`, which pins the line count but not the line. The comparison runs
+under the journal's file lock after the head is refreshed from disk, so of several writers in any number of processes
+that expect the same head exactly one appends, and each other one gets `JournalHeadMismatch` (code
+`journal_head_mismatch`) whose `head` names the head it found; nothing of a refused append is written. A torn tail left
+by a crashed writer is cut and recorded first, as on every append, which moves the head, so a conditional append that
+meets one is refused with the new head and can retry against it.
+
 ## Key custody and the customer-held witness key
 
 The signing key can live in Vault transit, AWS KMS or Cloud KMS, and the customer runs the witness key. [Key custody and the witness](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-custody.md) has the details. A root certifies short-lived session keys for one hierarchy, custody, tenant and half-open window; [the certificate format](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-delegation.md) is `probity-key-delegation/v2`.
