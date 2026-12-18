@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.14.0 (unreleased)
+## 0.14.0 (2026-12-10)
 
 A minor release: every decision gains the member `run_context`, and a hosted A2A server holds `supported` verdicts
 under its operator's policy as `not_established`.

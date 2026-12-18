@@ -953,6 +953,8 @@ _PASSPORT_CODES = {
     "passport.receipt": ("passport_receipt_action_mismatch", "passport_receipt_decision_mismatch",
                          "passport_receipt_malformed", "passport_receipt_proceed_unsupported",
                          "passport_receipt_signature_unverified", "passport_receipt_type_unexpected"),
+    "passport.stake": ("passport_signer_stake_exceeds_policy", "passport_signer_stake_mismatch",
+                       "passport_signer_stake_undetermined", "passport_signer_stake_value_unknown"),
 }  # fmt: skip
 
 

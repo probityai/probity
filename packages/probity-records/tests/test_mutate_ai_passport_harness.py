@@ -861,12 +861,12 @@ def test_a_target_that_is_in_its_module_twice_is_a_bad_anchor(
 
 
 def test_every_mutant_of_the_real_corpus_compiles() -> None:
-    """The census of the real 344: none of them may be invalid, or the closing run would carry a mutant that can never be
+    """The census of the real 388: none of them may be invalid, or the closing run would carry a mutant that can never be
     killed by a test."""
     module = _load()
     package = SCRIPT.parents[1]
-    assert len(module.MUTANTS) == 344, (
-        "the closing run's lander pins 344; a mutant deleted here must fail a test as well"
+    assert len(module.MUTANTS) == 388, (
+        "the closing run's lander pins 388; a mutant deleted here must fail a test as well"
     )
     bad = []
     for number, (path, old, new) in enumerate(module.MUTANTS, 1):
@@ -1602,12 +1602,13 @@ def test_the_real_registry_is_the_reviewed_set() -> None:
     assert module.TESTS == (
         "tests/test_ai_passport.py",
         "tests/test_ai_passport_responder.py",
+        "tests/test_ai_passport_signer_stake.py",
     ), "a witness is never a test"
 
 
 def test_every_real_mutant_has_a_unique_identity_and_none_is_a_no_op() -> None:
     module, _, ids = _real()
-    assert len(ids) == len(module.MUTANTS) == 344
+    assert len(ids) == len(module.MUTANTS) == 388
     assert module.identity_problems(ids) == []
     assert len({entry[:4] for entry in ids}) == len(ids)
 
@@ -2629,9 +2630,9 @@ def test_the_summary_keeps_the_prefix_a_lander_reads(
 ) -> None:
     module, project = harness
     lander = re.compile(
-        r"^MUTANTS total=344 not_killed=0 survived=17 equivalent=17 stale=0 error=0 timeout=0 killed_memory=0 invalid=0$"
+        r"^MUTANTS total=388 not_killed=0 survived=17 equivalent=17 stale=0 error=0 timeout=0 killed_memory=0 invalid=0$"
     )
-    assert lander.match(module.summary_line(344, 0, 17, 17, 0, 0, 0, 0, 0)), (
+    assert lander.match(module.summary_line(388, 0, 17, 17, 0, 0, 0, 0, 0)), (
         "the proof's expected line is the line printed"
     )
     _only(monkeypatch, module, TWO_SURVIVORS)
@@ -3076,11 +3077,11 @@ def test_an_empty_string_in_an_f_string_is_no_part_of_its_text(
 
 
 def test_the_identity_of_every_real_mutant_is_pinned() -> None:
-    """I6: one sha256 over (path, scope, before, after, holder) of the real 344 equals the pinned value on every supported
+    """I6: one sha256 over (path, scope, before, after, holder) of the real 388 equals the pinned value on every supported
     interpreter. A change of a mutated module changes it on purpose; re-pin it in the change that edits the module."""
     _, _, ids = _real()
     whole = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
-    assert whole == "305d08135d7c5e1bcb3495ecfcbf575d8ea05a4ca8e1368114013bf50b61111b"
+    assert whole == "e810e3b46cd917635f0e3ed1e6abe697be88ed67b302215324fd5d63a55027fc"
 
 
 # ---- round 5: the closing read (VERDICT r4, F1 to F3 and F6), each under the name the verdict gives it ----------------------
@@ -3650,7 +3651,7 @@ def test_a_reviewed_entry_whose_reviewed_content_is_weakened_stops_the_run(
     )
     _refused_for(
         module, capsys, reason, (["anchors"], ["--jobs", "1"])
-    )  # anchors first: a pass there would not run 344
+    )  # anchors first: a pass there would not run 388
 
 
 def test_a_registry_whose_entries_share_a_witness_is_refused(

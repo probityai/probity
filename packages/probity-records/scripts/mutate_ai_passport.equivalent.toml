@@ -156,8 +156,8 @@ reason = "Without the test for an equals sign, the query 'subject' reaches perce
 premises = [
   { path = "src/probity_records/ai_passport.py", scope = "_status_form", digest = "68e10ca3285d470eda35ed84871ee64664aac94fe83f6157961e399afa7ebbbd" },
   { path = "src/probity_records/ai_passport.py", scope = "_status_allowed", digest = "5a0d173e35ca61070f2ef9c0e05001ab26d8aabfb8548edc8aded69b777167ae" },
-  { path = "src/probity_records/ai_passport.py", scope = "verify", digest = "1bdb967766cd56b75ca21ec80fc02f2622d3305b08738734df77bc0ad688e845" },
-  { path = "src/probity_records/ai_passport.py", scope = "sign", digest = "8b55df0e12b8e70d292c9fb9fbb11b61a9ff37b3f72a1858e40605cff54fe63e" },
+  { path = "src/probity_records/ai_passport.py", scope = "verify", digest = "1ca77609ec912f6ad91d394b7c60715589713d77c93adf1f6acc402c560fa791" },
+  { path = "src/probity_records/ai_passport.py", scope = "sign", digest = "1cdd9470d5bd365bf41e0a6e22d57ae954fe1e4b125a86aa90985025261240d2" },
   { path = "src/probity_records/ai_passport.py", scope = "members_of", digest = "203416bb5e6404bad3b2677bb39d826d70496788fd066c72ff6c82911440b3aa" },
   { path = "src/probity_records/ai_passport.py", scope = "_bounded", digest = "8e01e67cbaec24ff02b8c97bfa01f9cad5bc1fc256b830e17037489611d1c335" },
   { path = "src/probity_records/ai_passport.py", scope = "_text", digest = "ec6e7b8fb515d958ab6528ac3abb34bed52ce731ea3360806a3be07739410138" },
