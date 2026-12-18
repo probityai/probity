@@ -27,11 +27,12 @@ from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fake_ssh_agent import (
     ED25519,
     FAILURE,
+    LOCK,
     SIGN_REQUEST,
     FakeAgent,
     RealAgent,
@@ -592,6 +593,88 @@ def test_caller_arguments_of_another_type_or_range_are_refused_before_any_connec
     for data in (bytearray(b"m"), memoryview(b"m"), "m", None, 7, [b"m"]):
         refused("argument_invalid", lambda data=data: k.sign(data))
     assert agent.connections == before
+
+
+def test_an_int_timeout_too_large_for_a_float_is_argument_invalid(agent: FakeAgent) -> None:
+    """Verify r1 F1: math.isfinite converts an int to a float, so an int past the float range escaped the constructor
+    as OverflowError. Every such value is the one refusal, before any connection."""
+    for timeout in (10**400, -(10**400), 2**1024, 2**1023 * 4, 10**309, 601, -1, 2**64):
+        refused("argument_invalid", lambda timeout=timeout: key(agent, timeout=timeout))
+    assert agent.connections == 0
+    assert agent.requests == []
+
+
+SMALL_ORDER_Y = [  # y of every point of order 1, 2, 4 and 8 on edwards25519, little-endian, sign bit clear
+    (1).to_bytes(32, "little"),
+    ((1 << 255) - 20).to_bytes(32, "little"),
+    bytes(32),
+    bytes.fromhex("c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"),
+    bytes.fromhex("26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"),
+]
+
+
+def _small_order_encodings() -> list[bytes]:
+    out = []
+    for y in SMALL_ORDER_Y:
+        out += [y, y[:31] + bytes([y[31] | 0x80])]  # both signs of x
+    p = (1 << 255) - 19
+    for y in (p, p + 1):  # non-canonical: y is not below p (it reduces to 0 and 1)
+        out.append(y.to_bytes(32, "little"))
+    return out
+
+
+SMALL_ORDER_PINS = _small_order_encodings()
+
+
+@pytest.mark.parametrize("raw", SMALL_ORDER_PINS, ids=[r.hex()[:12] + "-" + r.hex()[-2:] for r in SMALL_ORDER_PINS])
+def test_a_small_order_point_pin_is_refused_at_construction(agent: FakeAgent, raw: bytes) -> None:
+    """Verify r1 F3: under the identity point, a fixed 64-byte answer verifies over every message. A small-order point
+    (or a non-canonical y) as a pin, as an OpenSSH line or an Ed25519PublicKey, is key_not_ed25519 before any send."""
+    line = "ssh-ed25519 " + _b64(sstr(ED25519) + sstr(raw))
+    refused("key_not_ed25519", lambda: key(agent, line))
+    refused("key_not_ed25519", lambda: key(agent, line + " c\n"))
+    refused("key_not_ed25519", lambda: key(agent, Ed25519PublicKey.from_public_bytes(raw)))
+    assert agent.connections == 0
+    assert agent.requests == []
+
+
+def test_a_forged_fixed_answer_never_verifies_under_an_accepted_pin(agent: FakeAgent) -> None:
+    identity = SMALL_ORDER_Y[0]
+    forged = sign_answer(identity + bytes(31))
+    with FakeAgent([], listed=[sstr(ED25519) + sstr(identity)]) as hostile:
+        hostile.on_sign = lambda _b: frame(forged)
+        refused("key_not_ed25519", lambda: signing.SshAgentKey(
+            "ssh-ed25519 " + _b64(sstr(ED25519) + sstr(identity)), socket=hostile.path))
+        assert hostile.connections == 0
+    k = key(agent)
+    agent.on_sign = lambda _b: frame(forged)
+    for data in (b"message one", b"another message"):
+        refused("signature_unverified", lambda data=data: k.sign(data))
+
+
+def test_a_locked_agent_is_key_absent_at_construction_and_agent_refused_at_sign(agent: FakeAgent) -> None:
+    """Verify r1 F2: a locked OpenSSH agent lists no keys and refuses a sign request. The first is key_absent, as for
+    an agent that holds nothing, since nothing on the wire tells locked from empty; the second is the agent's refusal."""
+    k = key(agent)
+    agent.keys.clear()  # locked: no identities
+    agent.on_sign = lambda _b: frame(bytes([FAILURE]))
+    refused("key_absent", lambda: key(agent))
+    refused("agent_refused", lambda: k.sign(b"m"))
+
+
+def test_a_real_locked_openssh_agent_gives_the_same_two_reasons() -> None:
+    try:
+        holds, detail = _openssh_probe()
+    except FileNotFoundError as exc:
+        pytest.skip(f"B-openssh-agent-signs-raw-ed25519 not measured: {exc.args[0]} is not installed")
+    if not holds:
+        pytest.skip(f"B-openssh-agent-signs-raw-ed25519 absent on {detail}")
+    with RealAgent() as real:
+        real.add(SEED_KEY)
+        k = signing.SshAgentKey(LINE, socket=real.path)
+        assert real.call(bytes([LOCK]) + sstr(b"pw"))[4] == 6  # SSH_AGENT_SUCCESS
+        refused("key_absent", lambda: signing.SshAgentKey(LINE, socket=real.path))
+        refused("agent_refused", lambda: k.sign(b"m"))
 
 
 # -- x-members-sign -----------------------------------------------------------------------------------------------
