@@ -35,7 +35,9 @@ journal = Journal("records", key, clock=SystemClock())
   exact key blob is listed; a security key (`sk-ssh-ed25519@openssh.com`) or a certificate of the same key never
   stands in for it.
 - **Other key types are refused before anything is sent.** An agent signs with RSA, ECDSA and the rest when asked,
-  so the backend itself refuses every pin that is not a plain `ssh-ed25519` key, at construction.
+  so the backend itself refuses every pin that is not a plain `ssh-ed25519` key, at construction. A small-order point
+  (the identity point and the seven other low-order points) or a non-canonical encoding is refused too, because a fixed
+  64-byte answer verifies under such a pin over every message.
 - **Every answer is checked.** The answer must be one SSH_AGENT_SIGN_RESPONSE holding exactly `ssh-ed25519` and a
   64-byte signature, with nothing before or after, and the signature must verify over the data under the pin. A
   signature from another key, or over other data, never leaves `sign`.
@@ -47,8 +49,10 @@ journal = Journal("records", key, clock=SystemClock())
 - **One refusal.** Every pin, argument or answer outside the above raises `SshAgentRefused`, a `SigningError`, whose
   `code` is `SSH_AGENT_REFUSED` and whose `reason` is one of `key_not_ed25519`, `argument_invalid`,
   `agent_unreachable`, `key_absent`, `agent_refused`, `message_too_large`, `response_malformed` and
-  `signature_unverified`. The message starts `ssh_agent_refused: <reason>: `. A locked agent, a key removed after
-  construction and a destination-constrained key all meet the agent's own refusal (`agent_refused`). These are
+  `signature_unverified`. The message starts `ssh_agent_refused: <reason>: `. A key removed after construction, a
+  destination-constrained key and a locked agent at sign time all meet the agent's own refusal (`agent_refused`). A
+  locked agent lists no keys, so at construction it reads as an agent that holds none (`key_absent`): nothing on the
+  wire tells locked from empty. These are
   signing refusals, never written into a record, so they are not in the refusal-code registry.
 - **Provenance names the key and nothing else.** It is `{"backend": "ssh-agent", "key": "SHA256:<fingerprint>"}`,
   the OpenSSH fingerprint of the key blob. It never carries the socket path, the agent's comment for the key, or a

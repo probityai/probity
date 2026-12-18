@@ -27,7 +27,10 @@ from typing import Any
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric import ec, rsa
-from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey, Ed25519PublicKey
+from cryptography.hazmat.primitives.asymmetric.ed25519 import (
+    Ed25519PrivateKey,
+    Ed25519PublicKey,
+)
 from cryptography.hazmat.primitives.serialization import Encoding, PublicFormat
 from fake_ssh_agent import (
     ED25519,
@@ -640,14 +643,14 @@ def test_a_small_order_point_pin_is_refused_at_construction(agent: FakeAgent, ra
 
 def test_a_forged_fixed_answer_never_verifies_under_an_accepted_pin(agent: FakeAgent) -> None:
     identity = SMALL_ORDER_Y[0]
-    forged = sign_answer(identity + bytes(31))
+    forged = sign_answer(identity + bytes(32))
     with FakeAgent([], listed=[sstr(ED25519) + sstr(identity)]) as hostile:
-        hostile.on_sign = lambda _b: frame(forged)
+        hostile.on_sign = lambda _b: forged
         refused("key_not_ed25519", lambda: signing.SshAgentKey(
             "ssh-ed25519 " + _b64(sstr(ED25519) + sstr(identity)), socket=hostile.path))
         assert hostile.connections == 0
     k = key(agent)
-    agent.on_sign = lambda _b: frame(forged)
+    agent.on_sign = lambda _b: forged
     for data in (b"message one", b"another message"):
         refused("signature_unverified", lambda data=data: k.sign(data))
 

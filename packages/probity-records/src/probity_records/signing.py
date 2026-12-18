@@ -348,10 +348,43 @@ def _printable_comment(text: str) -> bool:
     return bool(text) and text[0] != " " and text[-1] != " " and all(" " <= c <= "~" for c in text)
 
 
+def _timeout_ok(timeout: Any) -> bool:
+    """A number of seconds above 0 and at most SSH_AGENT_TIMEOUT_MAX_S. An int is compared as an int: math.isfinite
+    converts to float first, and an int past the float range would raise OverflowError."""
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        return False
+    if isinstance(timeout, float) and not math.isfinite(timeout):
+        return False
+    return 0 < timeout <= SSH_AGENT_TIMEOUT_MAX_S
+
+
+_ED25519_P = (1 << 255) - 19
+# The y coordinate of every point of order 1, 2, 4 and 8 on edwards25519 (either sign of x). A key at one of them
+# has a signature that verifies over every message, so no pin may be one.
+_SMALL_ORDER_Y = frozenset({
+    0, 1, _ED25519_P - 1,
+    int.from_bytes(bytes.fromhex("c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"), "little"),
+    int.from_bytes(bytes.fromhex("26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"), "little"),
+})
+
+
+def _weak_ed25519_point(raw: bytes) -> bool:
+    """True for a non-canonical y (not below p) or a small-order point."""
+    y = int.from_bytes(raw, "little") & ((1 << 255) - 1)
+    return y >= _ED25519_P or y in _SMALL_ORDER_Y
+
+
 def _ssh_pin(public: Any) -> bytes:
     """The 32 raw bytes of the pinned key: an ``Ed25519PublicKey``, or one OpenSSH line ``ssh-ed25519 SP base64
-    [SP comment] [LF]`` whose blob is exactly string ssh-ed25519 || string(32 bytes). Anything else is
-    ``key_not_ed25519``."""
+    [SP comment] [LF]`` whose blob is exactly string ssh-ed25519 || string(32 bytes). Anything else, and a small-order
+    or non-canonical point, is ``key_not_ed25519``."""
+    raw = _ssh_pin_bytes(public)
+    if _weak_ed25519_point(raw):
+        raise SshAgentRefused("key_not_ed25519", "the pin is a small-order or non-canonical Ed25519 point")
+    return raw
+
+
+def _ssh_pin_bytes(public: Any) -> bytes:
     if isinstance(public, Ed25519PublicKey):
         return public.public_bytes(Encoding.Raw, PublicFormat.Raw)
     if not isinstance(public, str):
@@ -397,8 +430,7 @@ class SshAgentKey(_PinnedKey):
         raw = _ssh_pin(public)
         if socket is not None and (not isinstance(socket, str) or not socket):
             raise SshAgentRefused("argument_invalid", "socket is a non-empty str, or None for SSH_AUTH_SOCK")
-        if isinstance(timeout, bool) or not isinstance(timeout, (int, float)) or not math.isfinite(timeout) \
-                or not 0 < timeout <= SSH_AGENT_TIMEOUT_MAX_S:
+        if not _timeout_ok(timeout):
             raise SshAgentRefused("argument_invalid", f"timeout is a number of seconds above 0 and at most "
                                                       f"{SSH_AGENT_TIMEOUT_MAX_S}")
         if not isinstance(clock, Clock):
