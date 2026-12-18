@@ -2387,7 +2387,7 @@
   {
    "code": "jcs_refused",
    "check": "journal.verify",
-   "meaning": "the record's bytes are not admitted as canonical JSON (the detail names the defect)",
+   "meaning": "the record's bytes are not admitted as canonical JSON (the detail names the defect); verify_journal refuses a journal line and check_signed_record refuses one record",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/jcs_refused"
   },
   {
