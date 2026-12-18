@@ -8,6 +8,7 @@ that read the same head and append against it, exactly one appends and the other
 from __future__ import annotations
 
 import base64
+import enum
 import json
 import multiprocessing
 from datetime import UTC, datetime
@@ -174,7 +175,38 @@ def _is_expectation(value: Any) -> bool:
     return type(value) is int and value >= 0
 
 
+class _DigestStr(str):
+    pass
+
+
+class _LyingStr(str):
+    __hash__ = str.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+
+class _Seq(enum.IntEnum):
+    ONE = 1
+
+
+class _LyingInt(int):
+    __hash__ = int.__hash__
+
+    def __eq__(self, other: object) -> bool:
+        return True
+
+    def __ne__(self, other: object) -> bool:
+        return False
+
+
+_SUBCLASSES = [_DigestStr("0" * 64), _DigestStr("f" * 64), _LyingStr("0" * 64), _Seq.ONE, _LyingInt(0), _LyingInt(7)]
+
 _ANY_SHAPE = st.one_of(
+    st.sampled_from(_SUBCLASSES),
     st.none(),
     st.text(alphabet="0123456789abcdefABCDEFgx \n", min_size=0, max_size=70),
     st.text(alphabet="0123456789abcdef", min_size=64, max_size=64),
@@ -187,6 +219,25 @@ _ANY_SHAPE = st.one_of(
     st.lists(st.integers(), max_size=2),
     st.sampled_from(["0" * 64, "f" * 64]),
 )
+
+
+@pytest.mark.parametrize("value", _SUBCLASSES, ids=[type(v).__name__ + str(i) for i, v in enumerate(_SUBCLASSES)])
+@pytest.mark.parametrize("lines", [0, 2])
+def test_a_subclass_of_str_or_int_is_refused_before_the_lock(tmp_path: Path, value: Any, lines: int) -> None:
+    """A str or int subclass (an IntEnum member, a str-derived digest, a class with a lying __eq__) is outside the
+    accepted set: it is refused with the registered code before the lock, and a stale append never lands."""
+    signer = Signer.generate()
+    journal = Journal(tmp_path, signer, clock=CLOCK)
+    for i in range(lines):
+        _note(journal, i)
+    (tmp_path / LOCK_FILE).unlink(missing_ok=True)
+    before = (tmp_path / JOURNAL_FILE).read_bytes() if lines else None
+    with pytest.raises((TypeError, ValueError)) as raised:
+        _note(Journal(tmp_path, signer, clock=CLOCK), lines, expect_head=value)
+    assert not isinstance(raised.value, JournalHeadMismatch)
+    assert str(raised.value).startswith(f"{INVALID}: ")
+    assert not (tmp_path / LOCK_FILE).exists()
+    assert ((tmp_path / JOURNAL_FILE).read_bytes() if lines else None) == before
 
 
 def test_generated_expectations_split_into_appended_and_refused_by_shape(tmp_path: Path) -> None:
