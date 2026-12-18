@@ -33,7 +33,7 @@ Each tool-call record carries two published contracts, and their published reade
 
 ## Key custody and the customer-held witness key
 
-The signing key can live in Vault transit, AWS KMS, Cloud KMS or an ssh-agent holding a plain `ssh-ed25519` key (`SshAgentKey`), and the customer runs the witness key. [Key custody and the witness](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-custody.md) has the details. A root certifies short-lived session keys for one hierarchy, custody, tenant and half-open window; [the certificate format](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-delegation.md) is `probity-key-delegation/v2`.
+The signing key can live in Vault transit, AWS KMS, Cloud KMS or ssh-agent, and the customer runs the witness key. [Key custody and the witness](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-custody.md) has the details. A root certifies short-lived session keys for one hierarchy, custody, tenant and half-open window; [the certificate format](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-delegation.md) is `probity-key-delegation/v2`.
 
 ## Authority beyond one approval
 
@@ -48,7 +48,7 @@ The signing key can live in Vault transit, AWS KMS, Cloud KMS or an ssh-agent ho
 
 `verify_journal(path, keys, checkpoint, trust=Trust(...))` re-runs the grant, quorum, revocation and
 governance checks from the records and the trust the auditor pins, and re-counts every human approval
-(M of N) under the approver keys and threshold the auditor pinned, re-verifying each approver's own
+(M of N) under the approver keys and threshold the auditor pinned, re-verifying each approver's
 signature. An export seal is re-checked with `verify_export_seal` or `python -m probity_records
 verify-export`.
 
