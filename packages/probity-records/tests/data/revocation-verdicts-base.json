@@ -450,11 +450,9 @@
     "reason": null
    },
    "RT13": {
-    "decision": "deny",
-    "problems": [
-     "possession_iat_outside_skew"
-    ],
-    "reason": "possession_iat_outside_skew"
+    "decision": "allow",
+    "problems": [],
+    "reason": null
    },
    "RT14": {
     "decision": "allow",
@@ -1002,8 +1000,7 @@
    "AF0072": {
     "decision": "deny",
     "problems": [
-     "grant_approval_failed:quorum_policy_differs_from_pinned",
-     "possession_iat_outside_skew"
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
     ],
     "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
    },
@@ -4171,8 +4168,7 @@
    "AF0528": {
     "decision": "deny",
     "problems": [
-     "grant_approval_failed:quorum_policy_differs_from_pinned",
-     "possession_iat_outside_skew"
+     "grant_approval_failed:quorum_policy_differs_from_pinned"
     ],
     "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
    },

@@ -5576,11 +5576,9 @@
     "delegations": [],
     "description": "the DPoP iat is -121 s from at (skew 120)",
     "expected": {
-      "decision": "deny",
-      "problems": [
-        "possession_iat_outside_skew"
-      ],
-      "reason": "possession_iat_outside_skew",
+      "decision": "allow",
+      "problems": [],
+      "reason": null,
       "revocation": "checked",
       "revocationHead": {
         "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",

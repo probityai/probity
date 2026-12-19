@@ -184,9 +184,10 @@ class Journal:
 
         The held ``at`` orders the chain and dates nothing about a possession proof: the lock, fsync, another writer's
         clock or a wall-clock step can move it any distance from the check that admitted the proof. So no offline reader
-        judges a proof against it: the record carries ``checked``, the clock its online check read
-        (``possession.admit_window``, ``authority._iat_problem``), and the replay memory reads no clock at all
-        (``possession.duplicate_proofs``)."""
+        judges a proof that names its profile against it: such a record carries ``checked``, the clock its online check
+        read (``possession.admit_window``, ``authority._iat_problem``), and the replay memory reads no clock at all
+        (``possession.duplicate_proofs``). The one exception is the earlier DPoP form, which carries no ``checked``: it
+        is refused only when its ``iat`` lies more than the skew after this ``at`` (``authority._iat_problem``)."""
         self._last_at = max(self.clock.now(), self._last_at)
         return timestamp(self._last_at)
 

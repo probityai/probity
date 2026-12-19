@@ -145,9 +145,15 @@ def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
     record no online check could have written is refused, whatever the journal did. The replay memory
     (``duplicate_proofs``) finds every second spend of one proof by itself; this window audits each record.
 
-    The one named residual is the earlier DPoP form ``{iat, jkt, jti, method}``, which carries no ``checked``: it keeps
-    the base rule ``|iat - at| <= skew`` against the record's own ``at``, so an honest record of that form whose write
-    was held more than ``skew`` seconds past its check is still refused. A later release retires the form.
+    The earlier DPoP form ``{iat, jkt, jti, method}`` carries no ``checked``, so only the record's own ``at`` is left,
+    and it bounds the check from one side: the journal stamps a line at ``max(now, latest at in the file)``, so a held
+    write or a second writer whose clock runs ahead puts ``at`` at or after the check. A check at or before ``at``
+    admits only ``iat <= at + skew``, so that form is refused iff ``iat - at > skew``. How far ``at`` lies past ``iat``
+    is no evidence (an honest write held an hour looks like an hour-old proof), so it refuses nothing; a captured proof
+    spent again is found by ``duplicate_proofs``, which reads no clock. One false refusal remains, and it fails closed:
+    a wall clock stepped back between the check and the write past every ``at`` in the file (or a journal clock that
+    lags the check's) puts ``at`` before the check, and an honest proof whose ``iat`` the check admitted ahead of it is
+    refused once ``iat - at > skew``.
 
     Called only once ``verify_grant_allow`` returned a ``grantDigest``, which it never does for an ``at`` outside the
     timestamp grammar (``grant_use_time_invalid``), and once ``possession_record_problem`` accepted the record, so
@@ -158,8 +164,8 @@ def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
     if "checked" in record:
         lo, hi = admit_window(method, record["iat"], skew)
         return None if lo <= record["checked"] <= hi else "possession_iat_outside_skew"
-    apart = abs(record["iat"] * 1_000_000 - micros(at))
-    return "possession_iat_outside_skew" if apart > skew * 1_000_000 else None
+    ahead = record["iat"] * 1_000_000 - micros(at)
+    return "possession_iat_outside_skew" if ahead > skew * 1_000_000 else None
 
 
 def _check_grant(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust: Trust, at: str,
