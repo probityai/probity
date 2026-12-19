@@ -161,3 +161,14 @@ def test_the_ci_job_requires_a_tampered_copy_to_be_refused() -> None:
     assert "continue-on-error" not in control
     assert 'test "$status" -eq 1' in control["run"]
     assert control["env"]["PROBITY_PYTHON"] == "${{ steps.identity.outputs.python }}"
+
+
+def test_the_ci_job_tampers_an_input_and_empties_the_file_too() -> None:
+    """A check that read only ``expected`` passed a copy with a weakened input, and an empty file: the control
+    alters an input member with ``expected`` kept, and checks ``[]``, and requires both to be refused."""
+    [control] = [s for s in _job()["steps"] if "tampered" in s.get("name", "")]
+    run = control["run"]
+    assert 'v[0]["at"]' in run and "identity-input.json" in run
+    assert "identity-empty.json" in run and "printf '[]'" in run
+    assert run.count('test "$status" -eq 1') == 3
+    assert '"$RUNNER_TEMP/identity-empty.out" "$PROBITY_VECTORS"' in run  # the empty file's output, not only its status

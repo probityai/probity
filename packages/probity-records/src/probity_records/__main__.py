@@ -45,7 +45,13 @@ def main(argv: list[str] | None = None) -> int:
         if args.check is None:
             print(json.dumps(vectors(), indent=2, sort_keys=True))
             return 0
-        bad = check(admitted_loads(args.check.read_bytes()))
+        try:
+            held = admitted_loads(args.check.read_bytes())
+        except (OSError, ValueError) as exc:  # a missing or unreadable file is a failed check, not a traceback
+            detail = str(exc) if isinstance(exc, ValueError) else type(exc).__name__
+            print(json.dumps({"differ": check([]), "error": f"vectors_unreadable:{detail}"}))
+            return 1
+        bad = check(held)
         print(json.dumps({"differ": bad}))
         return 1 if bad else 0
     if args.cmd == "seal-export":
