@@ -2,6 +2,19 @@
 
 ## Unreleased
 
+- **A window key no longer mints accepted stamps after its window ends.** `stamp.verify_stamp_in_window` checked only
+  the stamp's own `created` against the window certificate's [notBefore, notAfter). The signer picks `created`, so a
+  key kept past its window could backdate a stamp to the window's last second with a 300 s lifetime, and that stamp
+  was accepted for up to 300 s after notAfter. The verifier's own time is the one time it knows the stamp existed at,
+  so the check now also requires that time to fall in the window: a stamp read at or after notAfter is refused with
+  `stamp_window_outside`, whatever its `created` and `expires` say, and a stamp read before notBefore is refused with
+  the same code rather than `stamp_not_yet_valid`. Verdicts change for existing stamps: one signed in a window whose
+  `expires` runs past notAfter was accepted until `expires` and is now refused from notAfter on. The registered
+  meaning of `stamp_window_outside` now covers both times. The window checks run before the signature and lifetime
+  checks, so a stamp read after its window now answers `stamp_window_outside` where it used to answer
+  `stamp_expired`, `stamp_forged` or another later check, and counts of those codes move. A `now` that is not an
+  `int` (a float such as `time.time() * 1e9`, or a bool) now raises `TypeError` instead of being compared. The
+  TypeScript reader has no window reader, so it is unchanged.
 - **A `cidr` constraint judges an IPv6 address that carries an IPv4 address as that IPv4 address.** An address in
   `::ffff:0:0/96` (IPv4-mapped), `::/96` (IPv4-compatible, `::` and `::1` excepted) or `64:ff9b::/96` (NAT64) names
   the IPv4 host in its last 32 bits, and a dual-stack or translating consumer connects to that host. It was judged
