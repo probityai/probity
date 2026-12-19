@@ -205,7 +205,8 @@ def verify_anchored(envelope: Any, bundle: Any, *, revocations: RevocationState 
     except JsonRefused as exc:
         raise AnchorRefused("anchor_statement_malformed", f"the signed payload is not admissible JSON: {exc.variant}") \
             from exc
-    if not isinstance(statement, Mapping) or statement.get("predicateType") not in anchor.predicate_types:
+    predicate_type = statement.get("predicateType") if isinstance(statement, Mapping) else None
+    if not isinstance(predicate_type, str) or predicate_type not in anchor.predicate_types:
         raise AnchorRefused("anchor_predicate_not_authorized", f"anchor {anchor.role} may not sign this type")
     revoked_at = None
     if revocations is not None and revocations.revoked("key", anchor.key_id):

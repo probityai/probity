@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+- **`verify_anchored` refuses a statement whose `predicateType` is not a string.** A list or an object raised
+  `TypeError` from the set lookup instead of a refusal; it is now `anchor_predicate_not_authorized`, as any other type
+  the anchor may not sign is.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

@@ -170,6 +170,16 @@ def test_a_predicate_type_the_anchor_may_not_sign_is_refused() -> None:
     _refused("anchor_predicate_not_authorized", _envelope(signer, LAUNCH), bundle)
 
 
+@pytest.mark.parametrize("predicate_type", [[KERNEL], {"type": KERNEL}, [[KERNEL]]])
+def test_a_predicate_type_that_is_no_string_is_refused_not_raised(predicate_type: Any) -> None:
+    """A list or object is not hashable, so a set lookup raised ``TypeError`` instead of refusing."""
+    signer = Signer.generate()
+    bundle = TrustBundle.parse(_bundle(_anchor(signer)))
+    body = {**statement("kernel", "ab" * 32, KERNEL, {"build": "1"}), "predicateType": predicate_type}
+    env = sign_envelope(signer, json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+    _refused("anchor_predicate_not_authorized", env, bundle)
+
+
 def test_a_revoked_anchor_verifies_nothing_even_inside_its_window() -> None:
     signer = Signer.generate()
     bundle = TrustBundle.parse(_bundle(_anchor(signer, status="revoked", notAfter=NOT_AFTER)))
