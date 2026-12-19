@@ -92,6 +92,14 @@
   `datetime.strptime`, `calendar.day_abbr` and `date.strftime`, which format fixed dates through `time.strftime`
   (on Python 3.14 the first `strptime` of a process tripped it). The lint and the tripwire share one table,
   `clock_lint.TIME_ARGUMENT`, and the lint now also refuses a literal None or a spread argument in the time position.
+- **The `records-identity` action installs only hash-pinned files.** It installed the package with a plain
+  `pip install`, so the build backend and every dependency (`cryptography`, `jcs-admit`, `agent-evidence-verify`,
+  `agent-evidence-vectors`, `cel-expr-python`) resolved at run time to whatever the index served inside the declared
+  ranges. It now installs wheels from `actions/records-identity/requirements.txt`, exported from this package's
+  `uv.lock`, and `setuptools` from `build-requirements.txt`, both with `--require-hashes`, then builds the shipped
+  source with `--no-deps --no-build-isolation --no-index`. pip runs `--isolated` with no inherited `PYTHONPATH`, and
+  `pip check` then holds the installed set to the package metadata. The docs example pins `actions/checkout` and
+  `actions/setup-python` by commit.
 - **A revocation reader follows one pinned chain and judges a signed head of it.** This breaks 0.x callers on purpose:
   a reader that was never told which chain it follows fails at start instead of following whichever chain it meets
   first.
