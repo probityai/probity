@@ -52,5 +52,5 @@ def canonical_identifier(value):
 
 
 def same_identifier(a, b) -> bool:
-    """Whether ``a`` and ``b`` name the same identifier under the recognised hosts."""
-    return canonical_identifier(a) == canonical_identifier(b)
+    """Whether ``a`` and ``b`` are both text and name the same identifier under the recognised hosts."""
+    return isinstance(a, str) and isinstance(b, str) and canonical_identifier(a) == canonical_identifier(b)
