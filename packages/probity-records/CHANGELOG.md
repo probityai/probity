@@ -21,6 +21,34 @@
   same verdict. Verdicts change: `check_signed_record` allowed a grant record whose permit id was a list or a number,
   and now denies it. Shared vectors: RV6 to RV12 in `received.json` are new; AF0272, AF0303 and AF0408 in
   `authority_fuzz.json` now deny with `record_member_invalid:permitId`.
+- **A `cidr` constraint judges an IPv6 address that carries an IPv4 address as that IPv4 address.** An address in
+  `::ffff:0:0/96` (IPv4-mapped), `::/96` (IPv4-compatible, `::` and `::1` excepted) or `64:ff9b::/96` (NAT64) names
+  the IPv4 host in its last 32 bits, and a dual-stack or translating consumer connects to that host. It was judged
+  only as an IPv6 address, so `not cidr 10.0.0.0/8` admitted `::ffff:10.1.2.3`, `::10.1.2.3` and `64:ff9b::a01:203`.
+  An address is now inside a network when any spelling of its host is (`addresses.in_network`, and `inNetwork` in
+  the TypeScript twin), for `cidr` and `not cidr` alike: `::ffff:10.1.2.3` is inside `10.0.0.0/8`, and `10.1.2.3` is
+  inside `::ffff:a00:0/104`. Narrowing compares what each network admits, so `::ffff:a00:0/104` now narrows
+  `10.0.0.0/8` and the reverse, and a network that holds an IPv6-only address never narrows an IPv4 one. Shared
+  vector CV3 changes with it: `::ffff:10.1.2.3` is inside `10.0.0.0/8`; CV17 and CV18 pin `not cidr` over each
+  embedded form and an IPv4 value inside an IPv6 network. Any other form is still judged as plain IPv6:
+  `64:ff9b:1::/48` and other operator NAT64 prefixes, 6to4, Teredo and `::ffff:0:0:0/96`. A grant on a network that
+  translates under its own prefix must refuse that prefix by name (`not cidr <prefix>`). Verdicts on existing
+  journals change: a line under `not cidr` that passed with an embedded form, or with an IPv4 value against an IPv6
+  network that carries it, now fails, and a `cidr` line that failed with one now passes: `not cidr ::/0` and
+  `not cidr ::ffff:0:0/96` now refuse `10.1.2.3`, and `cidr ::ffff:a00:0/104` now admits it.
+- **The offline renewal check binds each request to the key current at its counter.** `verify_chain` and
+  `fork_proven` checked a request under every certified key whose window covered the request's own `issuedAt`, so a
+  key retired by a rotation could keep extending the chain, and a successor could sign a request from before its own
+  rotation, with no fork reported. Request n now verifies only under the key certified at the greatest counter below
+  n, and on the chain only under the successor the last rotation request named; a retired key is refused even when
+  the successor's certificate is withheld (`renewal_signature_unverified`). A successor certified at a counter whose
+  request on the chain named another successor, or none, is reported as a `Fork` of that request and that certificate.
+  One successor key certified twice at its counter verifies whichever certificate comes first. A request whose counter
+  is not one more than its predecessor's is `renewal_counter_gap` even when its `previous` has another child, where it
+  was reported as a `Fork`, and `fork_proven` raises `renewal_counter_gap` for two requests on one `previous` with
+  different counters. Such an error from `verify_chain` does not mean no fork exists: `fork_proven` on the real pair
+  still reports it. `fork_proven` binds a request only to the certificates it is given, so its caller passes every
+  certificate of the instance.
 - **An honest DPoP record of the earlier form is no longer refused after a held journal write.** A possession record
   `{iat, jkt, jti, method}` carries no `checked`, so the call-site check (`authority._iat_problem`, TypeScript
   `iatProblem`) judged it by `|iat - at| <= skew`, and a write held past the skew by the lock or a second writer whose
