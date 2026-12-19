@@ -49,6 +49,7 @@ refusal. The codes an authority signs in a refusal are registered under ``lifecy
 from __future__ import annotations
 
 import base64
+import copy
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -190,7 +191,9 @@ def _parts(signed: Any) -> tuple[dict[str, Any], bytes]:
     ):
         raise RenewalError("renewal_record_malformed", "a signed record is {body, sig}")
     _string_names(signed["body"])
-    return dict(signed["body"]), unb64(signed["sig"])
+    # A deep copy: the body checked, signed over and returned shares no object with the caller's input, so a later
+    # change to that input cannot change what a reader returned as signed.
+    return copy.deepcopy(dict(signed["body"])), unb64(signed["sig"])
 
 
 def open_signed(signed: Any, domain: bytes, public: Ed25519PublicKey) -> dict[str, Any]:
@@ -504,29 +507,36 @@ def open_grant(signed: Any, roots: Sequence[Ed25519PublicKey]) -> dict[str, Any]
     )
 
 
-def granted_successor(grant_body: Mapping[str, Any], req: Request,
-                      roots: Sequence[Ed25519PublicKey]) -> Certificate | None:  # fmt: skip
-    """The successor certificate a grant carries for ``req``, opened under ``roots``, or ``None`` for a plain renewal.
+def granted_successor(signed_grant: Any, req: Request,
+                      roots: Sequence[Ed25519PublicKey]) -> tuple[dict[str, Any], Certificate | None]:  # fmt: skip
+    """The grant body a pinned root signed for ``req``, and the successor certificate it carries (``None`` for a plain
+    renewal), both opened under ``roots``.
+
+    The grant is opened here, as ``open_grant`` opens it, so its binding to the request is the authority's signed
+    word: a bare body is ``renewal_record_malformed``, and a grant no pinned root signed, or edited since, is
+    ``renewal_signature_unverified``; one a pinned root signed whose ``authority`` names another key is
+    ``renewal_authority_mismatch``. The holder reads the lease and epoch from the body returned, a copy that shares
+    nothing with ``signed_grant``.
 
     A grant answers a rotation with the certificate of exactly the key the request names, at the request's counter
     and for its instance, and answers a plain renewal with none. A grant that answers another request (its
     ``requestDigest``, ``instance`` or ``counter`` is not the request's), a certificate where none was asked, none
     where one was, or one for another key, counter or instance is ``renewal_grant_successor_mismatch``: the holder
     never takes up a key it did not ask for, and never keeps renewing a key it asked to retire."""
-    body = check_grant_body(grant_body)
+    body = open_grant(signed_grant, roots)
     if (body["requestDigest"], body["instance"], body["counter"]) != (req.digest, req.instance, req.counter):
         raise RenewalError("renewal_grant_successor_mismatch", "the grant answers another request")
     signed = body["certificate"]
     if signed is None:
         if req.successor is not None:
             raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant none")
-        return None
+        return body, None
     cert = open_certificate(signed, roots)
     if req.successor is None or raw_public(cert.key) != req.successor:
         raise RenewalError("renewal_grant_successor_mismatch", "the grant certifies a key the request did not name")
     if cert.counter != req.counter or cert.instance != req.instance:
         raise RenewalError("renewal_grant_successor_mismatch", "the successor's certificate is for another renewal")
-    return cert
+    return body, cert
 
 
 # ---------- refusal ----------

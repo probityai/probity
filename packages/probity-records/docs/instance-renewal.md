@@ -82,11 +82,17 @@ before siblings are compared: its holder built another in its place, and the two
 root signed is a refusal of the whole check, never ignored. A refusal with a stop code, or for another instance, sets
 nothing aside. A request that continues a dead request is orphaned (`renewal_request_orphaned`).
 
-`granted_successor(grant_body, request, roots)` opens the certificate a grant carries for a request: none for a plain
-renewal, and for a rotation exactly the key the request names, at its counter and for its instance. The grant is
-bound to the request first: its `requestDigest`, `instance` and `counter` must be the request's. Anything else,
-including a rotation answered with no certificate, is `renewal_grant_successor_mismatch`. The certificate is opened
-under the roots, so a certificate that no root signed is `renewal_signature_unverified`.
+`granted_successor(signed_grant, request, roots)` opens a signed grant `{body, sig}` under the roots and returns its
+body with the certificate it carries for the request: none for a plain renewal, and for a rotation exactly the key
+the request names, at its counter and for its instance. The grant is opened as `open_grant` opens it, so a bare body
+is `renewal_record_malformed`, a grant no pinned root signed, or one edited after signing, is
+`renewal_signature_unverified`, and one a pinned root signed whose `authority` names another key is
+`renewal_authority_mismatch`. The opened grant is then bound to the request: its `requestDigest`, `instance` and
+`counter` must be the request's. Anything else, including a rotation answered with no certificate, is
+`renewal_grant_successor_mismatch`. The certificate is opened under the roots too, so a certificate that no root
+signed is `renewal_signature_unverified`. The binding is the authority's signed word, checked here, so a holder reads
+the lease and the next epoch from the body this call returns, never from a body it checked some other way. That
+body is a copy, so changing `signed_grant` after the call does not change it.
 
 ### Log facts are a trust input
 

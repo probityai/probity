@@ -181,6 +181,14 @@ MUTANTS = {
         ),
     ),
     # the successor a grant certifies
+    "successor-grant-unsigned": (
+        "    body = open_grant(signed_grant, roots)\n",
+        "    body = check_grant_body(_parts(signed_grant)[0])\n",
+    ),
+    "body-shared-with-input": (
+        '    return copy.deepcopy(dict(signed["body"])), unb64(signed["sig"])',
+        '    return dict(signed["body"]), unb64(signed["sig"])',
+    ),
     "successor-request-unbound": (
         '    if (body["requestDigest"], body["instance"], body["counter"]) != (req.digest, req.instance, req.counter):',
         "    if False:",
