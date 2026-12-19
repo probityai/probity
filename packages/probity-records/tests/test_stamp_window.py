@@ -1,4 +1,5 @@
-"""A stamp signed by a window key: the certificate travels in the stamp, and the stamp's own time must fall in it."""
+"""A stamp signed by a window key: the certificate travels in the stamp, and both the stamp's own time and the verifier's
+clock must fall in it."""
 
 from __future__ import annotations
 
@@ -34,9 +35,10 @@ def seed_of(key: DelegatedKey) -> bytes:
     return key._key.private_bytes_raw()
 
 
-def stamped(key: DelegatedKey, created: int = CREATED, certificate: Any = None, **over: Any) -> dict[str, str]:
+def stamped(key: DelegatedKey, created: int = CREATED, certificate: Any = None, ttl: int = 60,
+            **over: Any) -> dict[str, str]:
     fields = sign_stamp(STAMP, seed=seed_of(key), method="POST", target_uri=URL, body=BODY, created=created,
-                        ttl_seconds=60, nonce="n-1")
+                        ttl_seconds=ttl, nonce="n-1")
     return {**fields, WINDOW_FIELD: window_field(key.certificate if certificate is None else certificate), **over}
 
 
@@ -67,6 +69,23 @@ def test_a_stamp_created_outside_the_window_its_certificate_covers_is_refused() 
     assert code(stamped(key, created=end), root, now=(end + 5) * 10**9) == "stamp_window_outside"
     assert verify(stamped(key, created=start), root, now=(start + 5) * 10**9).expires == start + 60
     assert code(stamped(key, created=10**14), root) == "stamp_window_outside"
+
+
+def test_a_stamp_is_accepted_only_while_the_verifier_clock_is_inside_the_window() -> None:
+    """``created`` is the signer's claim; the verifier's own ``now`` is the one time it knows the stamp existed at, so
+    a window that ends at E accepts no stamp at or after E, whatever ``created`` and ``expires`` say."""
+    root = Signer.generate()
+    key = delegate(root, SCOPE, now=START)
+    start, end = int(START.timestamp()), int((START + timedelta(seconds=600)).timestamp())
+    late = stamped(key, created=end - 1, ttl=300)  # expires at end + 299
+    assert code(late, root, now=(end + 200) * 10**9) == "stamp_window_outside"
+    assert code(late, root, now=end * 10**9) == "stamp_window_outside"
+    assert verify(late, root, now=end * 10**9 - 1).expires == end + 299
+    assert verify(late, root, now=(end - 1) * 10**9).expires == end + 299
+    early = stamped(key, created=end - 100, ttl=300)  # made well inside the window, read after it ends
+    assert code(early, root, now=(end + 50) * 10**9) == "stamp_window_outside"
+    assert verify(early, root, now=(end - 50) * 10**9).nonce == "n-1"
+    assert code(stamped(key, created=start), root, now=start * 10**9 - 1) == "stamp_window_outside"
 
 
 def test_a_certificate_no_pinned_root_signed_or_of_the_retired_format_is_refused() -> None:

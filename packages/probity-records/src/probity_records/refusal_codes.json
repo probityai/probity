@@ -5171,7 +5171,7 @@
   {
    "code": "stamp_window_outside",
    "check": "gateway.stamp",
-   "meaning": "the stamp was created outside the half-open window its certificate covers",
+   "meaning": "the stamp was created, or is presented to the verifier, outside the half-open window its certificate covers",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_window_outside"
   },
   {

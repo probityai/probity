@@ -2,6 +2,16 @@
 
 ## Unreleased
 
+- **A window key no longer mints accepted stamps after its window ends.** `stamp.verify_stamp_in_window` checked only
+  the stamp's own `created` against the window certificate's [notBefore, notAfter). The signer picks `created`, so a
+  key kept past its window could backdate a stamp to the window's last second with a 300 s lifetime, and that stamp
+  was accepted for up to 300 s after notAfter. The verifier's own time is the one time it knows the stamp existed at,
+  so the check now also requires that time to fall in the window: a stamp read at or after notAfter is refused with
+  `stamp_window_outside`, whatever its `created` and `expires` say, and a stamp read before notBefore is refused with
+  the same code rather than `stamp_not_yet_valid`. Verdicts change for existing stamps: one signed in a window whose
+  `expires` runs past notAfter was accepted until `expires` and is now refused from notAfter on. The registered
+  meaning of `stamp_window_outside` now covers both times. The TypeScript reader has no window reader, so it is
+  unchanged.
 - **An honest DPoP record of the earlier form is no longer refused after a held journal write.** A possession record
   `{iat, jkt, jti, method}` carries no `checked`, so the call-site check (`authority._iat_problem`, TypeScript
   `iatProblem`) judged it by `|iat - at| <= skew`, and a write held past the skew by the lock or a second writer whose
