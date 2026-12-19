@@ -30,6 +30,8 @@ WITNESS = "customer.example/witness-0"
 NOT_BEFORE, NOT_AFTER = "2026-06-10T00:00:00Z", "2026-09-01T00:00:00Z"
 #: cosignature times in seconds: 2026-08-17T20:53:20Z, 2026-09-21T14:13:20Z, 2026-02-02T02:40:00Z
 T_INSIDE, T_AFTER, T_BEFORE = 1_787_000_000, 1_790_000_000, 1_770_000_000
+#: the verifier's clock: 2026-12-10T08:00:00Z, after every time above
+NOW = 1_796_889_600
 
 
 def _jwk(signer: Signer) -> dict[str, Any]:
@@ -145,6 +147,7 @@ def test_an_anchor_listed_twice_is_refused() -> None:
 
 
 def _refused(code: str, *args: Any, **kwargs: Any) -> None:
+    kwargs.setdefault("now", NOW)
     with pytest.raises(AnchorRefused) as caught:
         verify_anchored(*args, **kwargs)
     assert caught.value.code == code, caught.value
@@ -153,7 +156,7 @@ def _refused(code: str, *args: Any, **kwargs: Any) -> None:
 def test_an_active_unbounded_anchor_verifies_its_predicate_without_a_time() -> None:
     signer = Signer.generate()
     bundle = TrustBundle.parse(_bundle(_anchor(signer)))
-    verdict = verify_anchored(_envelope(signer), bundle)
+    verdict = verify_anchored(_envelope(signer), bundle, now=NOW)
     assert verdict.anchor.key_id == signer.key_id
     assert verdict.statement["predicateType"] == KERNEL
     assert verdict.signed_no_later_than is None
@@ -211,7 +214,7 @@ def test_a_retired_anchor_verifies_a_signature_witnessed_inside_its_window() -> 
     signer = Signer.generate()
     bundle = TrustBundle.parse(_bundle(_anchor(signer, status="retired", notAfter=NOT_AFTER)))
     env = _envelope(signer)
-    verdict = verify_anchored(env, bundle, witnessed=_witnessed(env, T_INSIDE))
+    verdict = verify_anchored(env, bundle, now=NOW, witnessed=_witnessed(env, T_INSIDE))
     assert verdict.signed_no_later_than == "2026-08-17T20:53:20Z"
 
 
@@ -220,6 +223,45 @@ def test_a_witnessed_time_before_the_window_is_refused() -> None:
     bundle = TrustBundle.parse(_bundle(_anchor(signer, status="retired", notAfter=NOT_AFTER)))
     env = _envelope(signer)
     _refused("anchor_signed_outside_window", env, bundle, witnessed=_witnessed(env, T_BEFORE))
+
+
+def test_an_open_ended_active_anchor_refuses_a_statement_before_its_window_opens() -> None:
+    """No bound is needed for an active anchor with no ``notAfter``, but the verifier's clock is one: a statement
+    that exists before ``notBefore`` was signed before it. A pre-staged key verifies nothing until its window opens."""
+    signer = Signer.generate()
+    bundle = TrustBundle.parse(_bundle(_anchor(signer)))
+    _refused("anchor_signed_outside_window", _envelope(signer), bundle, now=T_BEFORE)
+    assert verify_anchored(_envelope(signer), bundle, now=T_INSIDE).signed_no_later_than is None
+
+
+@pytest.mark.parametrize("now", [T_BEFORE * 10**9, T_BEFORE * 1000, 1.787e9, True, None, -1, "1", 253_402_300_800],
+                         ids=["ns", "ms", "float", "bool", "none", "negative", "text", "past-9999"])
+def test_a_verifier_clock_not_in_whole_seconds_is_refused_before_anything_is_read(now: Any) -> None:
+    """A clock read in nanoseconds or milliseconds is always far past ``notBefore`` and would turn the window check
+    off; it, a float, a bool and None are refused as malformed input rather than read as an instant."""
+    signer = Signer.generate()
+    bundle = TrustBundle.parse(_bundle(_anchor(signer)))
+    with pytest.raises(ValueError, match="whole seconds since the Unix epoch"):
+        verify_anchored(_envelope(signer), bundle, now=now)
+    assert verify_anchored(_envelope(signer), bundle, now=253_402_300_799).signed_no_later_than is None
+
+
+def test_a_witnessed_bound_inside_the_window_does_not_outrun_the_verifier_clock() -> None:
+    signer = Signer.generate()
+    bundle = TrustBundle.parse(_bundle(_anchor(signer, status="retired", notAfter=NOT_AFTER)))
+    env = _envelope(signer)
+    _refused("anchor_signed_outside_window", env, bundle, now=T_BEFORE, witnessed=_witnessed(env, T_INSIDE))
+
+
+def test_a_bound_inside_the_window_bounds_the_signing_time_from_above_only() -> None:
+    """The same statement under an early head is refused and under a later head of the same log verifies: a bound
+    at or after ``notBefore`` cannot show the statement was signed after it, so the verdict claims only the bound."""
+    signer = Signer.generate()
+    bundle = TrustBundle.parse(_bundle(_anchor(signer, status="retired", notAfter=NOT_AFTER)))
+    env = _envelope(signer)
+    _refused("anchor_signed_outside_window", env, bundle, witnessed=_witnessed(env, T_BEFORE))
+    verdict = verify_anchored(env, bundle, now=NOW, witnessed=_witnessed(env, T_INSIDE))
+    assert verdict.signed_no_later_than == "2026-08-17T20:53:20Z"
 
 
 def test_a_witnessed_head_that_does_not_include_the_statement_is_refused() -> None:
@@ -240,7 +282,7 @@ def test_an_inclusion_proof_for_another_index_gives_no_time() -> None:
     for index in (0, 2, 3, 4, -1):
         moved = WitnessedTime(note=held.note, policy=held.policy, index=index, proof=held.proof)
         _refused("anchor_signing_time_unbound", env, bundle, witnessed=moved)
-    assert verify_anchored(env, bundle, witnessed=held).signed_no_later_than
+    assert verify_anchored(env, bundle, now=NOW, witnessed=held).signed_no_later_than
 
 
 def test_a_truncated_or_padded_inclusion_proof_gives_no_time() -> None:
@@ -262,7 +304,7 @@ def test_an_inclusion_proof_that_is_no_list_of_hashes_gives_no_time_not_an_error
     retired = TrustBundle.parse(_bundle(_anchor(signer, status="retired", notAfter=NOT_AFTER)))
     _refused("anchor_signing_time_unbound", env, retired, witnessed=bent)
     active = TrustBundle.parse(_bundle(_anchor(signer)))
-    assert verify_anchored(env, active, witnessed=bent).signed_no_later_than is None
+    assert verify_anchored(env, active, now=NOW, witnessed=bent).signed_no_later_than is None
 
 
 def test_a_witness_quorum_of_none_gives_no_time() -> None:
@@ -292,7 +334,7 @@ def test_a_key_revoked_on_the_signed_list_keeps_statements_witnessed_before_it()
     bundle = TrustBundle.parse(_bundle(_anchor(signer)))
     env = _envelope(signer)
     state = _revocations(root, signer.key_id, "2026-08-30T00:00:00Z")
-    assert verify_anchored(env, bundle, revocations=state, witnessed=_witnessed(env, T_INSIDE)).anchor
+    assert verify_anchored(env, bundle, now=NOW, revocations=state, witnessed=_witnessed(env, T_INSIDE)).anchor
 
 
 # --- RFC 9162 inclusion -------------------------------------------------------------------------------------------

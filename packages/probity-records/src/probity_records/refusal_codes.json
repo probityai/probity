@@ -95,7 +95,7 @@
   {
    "code": "anchor_signed_outside_window",
    "check": "key.anchor",
-   "meaning": "a witnessed tree head shows the statement was signed outside the anchor's window",
+   "meaning": "a witnessed tree head shows the statement was signed outside the anchor's window, or the verifier's clock is before the window opens (the statement exists, so it was signed before notBefore)",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/anchor_signed_outside_window"
   },
   {

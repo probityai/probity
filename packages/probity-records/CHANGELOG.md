@@ -30,6 +30,21 @@
   journals change: a line under `not cidr` that passed with an embedded form, or with an IPv4 value against an IPv6
   network that carries it, now fails, and a `cidr` line that failed with one now passes: `not cidr ::/0` and
   `not cidr ::ffff:0:0/96` now refuse `10.1.2.3`, and `cidr ::ffff:a00:0/104` now admits it.
+- **Breaking: `verify_anchored` takes a required keyword `now`; an anchor verifies nothing before its window opens,
+  and `notBefore` is no longer read as proven.** Existing calls raise `TypeError` until they pass `now=` (whole
+  seconds since the Unix epoch, for example `clock.now() // NS_PER_S`); a `now` that is not an `int` from 0 to
+  253402300799 (a float, a bool, None, or a clock read in milliseconds or nanoseconds) raises `ValueError`.
+  `trust_bundle.verify_anchored` compared `notBefore` with the witnessed bound, which bounds the signing time from
+  above only, so a bound at or after `notBefore` was read as proof the statement was signed inside the window, and an
+  `active` anchor with no `notAfter` and no bound skipped `notBefore` entirely. Nothing the verifier holds bounds the
+  signing time from below, so `notBefore` now only refuses: a `now` before `notBefore` is refused as
+  `anchor_signed_outside_window`, as a witnessed bound before it already was, whatever the anchor's status or
+  `notAfter`, with no skew allowance. Verdicts change: a statement under a pinned anchor whose window has not opened
+  was accepted and is now refused. An accepted statement is still
+  never shown to have been signed at or after `notBefore`: one signed before the window and presented with a later
+  head of the same log verifies, and the docs and the verdict now say so. The registered meaning of
+  `anchor_signed_outside_window` now covers the verifier's clock. No shared vector covers anchors. See
+  `docs/trust-bundle.md`.
 - **The offline renewal check binds each request to the key current at its counter.** `verify_chain` and
   `fork_proven` checked a request under every certified key whose window covered the request's own `issuedAt`, so a
   key retired by a rotation could keep extending the chain, and a successor could sign a request from before its own
