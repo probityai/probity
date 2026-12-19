@@ -55,10 +55,17 @@ test("cidr: the grammar decides validity, membership and narrowing", () => {
   const cidr = (network: string): J => ({ type: "cidr", network });
   assert.equal(check(cidr("fe80::/10"), "fe80::1"), true);
   assert.equal(check(cidr("fe80::/10"), "fe80::1%eth0"), false);
-  assert.equal(check(cidr("10.0.0.0/8"), "::ffff:10.1.2.3"), false);
+  for (const v of ["::ffff:10.1.2.3", "::ffff:a01:203", "::10.1.2.3", "64:ff9b::a01:203"]) {
+    assert.equal(check(cidr("10.0.0.0/8"), v), true, v);
+    assert.equal(check({ type: "not", of: cidr("10.0.0.0/8") }, v), false, v);
+  }
+  assert.equal(check(cidr("::ffff:a00:0/104"), "10.1.2.3"), true);
+  for (const v of ["::", "::1", "::fffe:a01:203"]) assert.equal(check(cidr("0.0.0.0/0"), v), false, v);
   const cases: [string, string, boolean][] = [
     ["10.1.0.0/16", "10.0.0.0/8", true], ["10.0.0.0/8", "10.1.0.0/16", false], ["2001:db8::7", "2001:db8::/32", true],
-    ["2001:db8::/48", "2001:db8::7", false], ["::ffff:a00:0/104", "10.0.0.0/8", false], ["11.0.0.0/8", "10.0.0.0/7", true],
+    ["2001:db8::/48", "2001:db8::7", false], ["::ffff:a00:0/104", "10.0.0.0/8", true], ["11.0.0.0/8", "10.0.0.0/7", true],
+    ["10.1.0.0/16", "::ffff:a00:0/104", true], ["10.0.0.0/8", "::/0", true], ["::/96", "0.0.0.0/0", false],
+    ["::fffe:0:0/95", "0.0.0.0/0", false],
     ["12.0.0.0/8", "10.0.0.0/7", false], ["0.0.0.0/0", "0.0.0.0/0", true],
   ];
   for (const [child, parent, want] of cases) assert.equal(narrows(cidr(child), cidr(parent)), want, `${child} under ${parent}`);
