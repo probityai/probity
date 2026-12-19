@@ -391,7 +391,8 @@ def _listing_problem(s: Mapping[str, Any]) -> str | None:
     if set(s) != _LISTING:
         return "the listing members"
     sub, imp, conf = s["subject"], s["implementation"], s["conformance"]
-    if not isinstance(sub, dict) or set(sub) != _SUBJECT or sub["component_kind"] not in COMPONENT_KINDS \
+    if not isinstance(sub, dict) or set(sub) != _SUBJECT or not _str(sub["component_kind"]) \
+            or sub["component_kind"] not in COMPONENT_KINDS \
             or not _str(sub["component_id"]) or not _hex(sub["key_id"]):
         return "subject"
     raw = _b64(sub["public_key_b64"])
@@ -417,8 +418,8 @@ def _listing_problem(s: Mapping[str, Any]) -> str | None:
 def _withdrawal_problem(s: Mapping[str, Any]) -> str | None:
     if set(s) != _WITHDRAWAL:
         return "the withdrawal members"
-    if not _hex(s["target"]) or s["reason"] not in REASONS or _time(s["effective_from"]) is None \
-            or not _str(s["registry"]):
+    if not _hex(s["target"]) or not _str(s["reason"]) or s["reason"] not in REASONS \
+            or _time(s["effective_from"]) is None or not _str(s["registry"]):
         return "target, reason, effective_from or registry"
     return None
 

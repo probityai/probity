@@ -170,7 +170,8 @@ def test_a_predicate_type_the_anchor_may_not_sign_is_refused() -> None:
     _refused("anchor_predicate_not_authorized", _envelope(signer, LAUNCH), bundle)
 
 
-@pytest.mark.parametrize("predicate_type", [[KERNEL], {"type": KERNEL}, [[KERNEL]]])
+@pytest.mark.parametrize("predicate_type", [[KERNEL], {"type": KERNEL}, [[KERNEL]], None, 1, True, 1.5],
+                         ids=["list", "object", "nested-list", "null", "int", "bool", "float"])
 def test_a_predicate_type_that_is_no_string_is_refused_not_raised(predicate_type: Any) -> None:
     """A list or object is not hashable, so a set lookup raised ``TypeError`` instead of refusing."""
     signer = Signer.generate()
@@ -250,6 +251,18 @@ def test_a_truncated_or_padded_inclusion_proof_gives_no_time() -> None:
     for proof in (held.proof[:-1], (*held.proof, held.proof[-1]), ()):
         bent = WitnessedTime(note=held.note, policy=held.policy, index=held.index, proof=proof)
         _refused("anchor_signing_time_unbound", env, bundle, witnessed=bent)
+
+
+@pytest.mark.parametrize("proof", [None, "ab" * 32, [None], ["ab" * 32]], ids=["null", "str", "list-null", "list-str"])
+def test_an_inclusion_proof_that_is_no_list_of_hashes_gives_no_time_not_an_error(proof: Any) -> None:
+    signer = Signer.generate()
+    env = _envelope(signer)
+    held = _witnessed(env, T_INSIDE)
+    bent = WitnessedTime(note=held.note, policy=held.policy, index=held.index, proof=proof)
+    retired = TrustBundle.parse(_bundle(_anchor(signer, status="retired", notAfter=NOT_AFTER)))
+    _refused("anchor_signing_time_unbound", env, retired, witnessed=bent)
+    active = TrustBundle.parse(_bundle(_anchor(signer)))
+    assert verify_anchored(env, active, witnessed=bent).signed_no_later_than is None
 
 
 def test_a_witness_quorum_of_none_gives_no_time() -> None:

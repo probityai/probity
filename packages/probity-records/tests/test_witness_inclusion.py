@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+from typing import Any
+
+import pytest
 from probity_records.witness import inclusion_proof, leaf_hash, root, verify_inclusion
 
 
@@ -27,3 +30,11 @@ def test_a_proof_for_another_index_size_leaf_or_root_fails() -> None:
     assert not verify_inclusion(3, 7, leaves[3], proof[:-1], root(leaves))
     assert not verify_inclusion(7, 7, leaves[3], proof, root(leaves))
     assert not verify_inclusion(-1, 7, leaves[3], proof, root(leaves))
+
+
+@pytest.mark.parametrize("bent", [None, "ab" * 32, b"\x00" * 32, 7, [None], ["x" * 32], [bytes(31)], [[bytes(32)]]],
+                         ids=["null", "str", "bytes", "int", "list-null", "list-str", "list-short", "list-list"])
+def test_a_proof_that_is_no_list_of_32_byte_hashes_fails_not_raises(bent: Any) -> None:
+    """None, a str or a list of str raised ``TypeError`` from the hashing instead of failing."""
+    leaves = _leaves(2)
+    assert not verify_inclusion(0, 2, leaves[0], bent, root(leaves))

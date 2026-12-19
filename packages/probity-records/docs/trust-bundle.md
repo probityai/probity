@@ -46,7 +46,7 @@ Each listed anchor key is tried against the envelope; its unsigned `keyid` is ne
 **The witnessed bound.** `WitnessedTime` carries a C2SP checkpoint note, the c2sp.org/tlog-policy the verifier pins,
 and the RFC 9162 inclusion proof of the envelope at `index`. The leaf is the envelope as one journal line (JSON, sorted
 keys, no spaces). The note must verify under the policy and meet its quorum (`quorum none` gives no bound), and the
-leaf must be in the cosigned tree. The bound is the latest cosignature time of the counted witnesses: an honest counted
+leaf must be in the cosigned tree; a proof that is not a list or tuple of 32-byte hashes gives no bound. The bound is the latest cosignature time of the counted witnesses: an honest counted
 witness saw the statement no later than that. It is an upper bound only, so it can prove a signature came too late or
 before a revocation, never that it came after `notBefore`; a bound before `notBefore` proves the statement predates the
 window.

@@ -2,9 +2,14 @@
 
 ## Unreleased
 
-- **`verify_anchored` refuses a statement whose `predicateType` is not a string.** A list or an object raised
-  `TypeError` from the set lookup instead of a refusal; it is now `anchor_predicate_not_authorized`, as any other type
-  the anchor may not sign is.
+- **A received value that is not a string is refused, never looked up in a set.** A list or an object is unhashable,
+  so a set lookup raised `TypeError` instead of a refusal. `verify_anchored` refuses a `predicateType` that is not a
+  string as `anchor_predicate_not_authorized`, as any other type the anchor may not sign is. In the authority registry
+  a listing whose `component_kind`, or a withdrawal whose `reason`, is not a string is `registry_statement_malformed`
+  and has no effect; before, one such leaf, by any key and checked before any signature, made `read_listing`, `replay`
+  and `verify` raise for every listing in the log (vectors REG-38 and REG-39). `witness.verify_inclusion` returns
+  False for a proof that is not a list or tuple of 32-byte hashes, so a `WitnessedTime` whose `proof` is None, a str
+  or a list of str gives no witnessed bound instead of raising out of `verify_anchored`.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
