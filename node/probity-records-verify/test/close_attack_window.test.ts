@@ -17,10 +17,17 @@ test("an honest profile record keeps its verdict under every journal move, in bo
   }
 });
 
-test("the earlier DPoP form keeps the named residual and nothing more", () => {
+test("an honest earlier DPoP record keeps its verdict under every journal move", () => {
   const legacy = { iat: CHECKED, jkt: JKT, jti: "close-0001", method: "dpop" };
+  for (const [move, by] of Object.entries(MOVES)) assert.equal(iatProblem(legacy, iso(CHECKED + by), 120), null, move);
+});
+
+test("an earlier DPoP record made more than the skew after its at is refused under every move", () => {
   for (const [move, by] of Object.entries(MOVES)) {
-    assert.equal(iatProblem(legacy, iso(CHECKED + by), 120), by > 120 ? "possession_iat_outside_skew" : null, move);
+    const at = CHECKED + by;
+    for (const [ahead, want] of [[121, "possession_iat_outside_skew"], [120, null]] as const) {
+      assert.equal(iatProblem({ iat: at + ahead, jkt: JKT, jti: "close-0001", method: "dpop" }, iso(at), 120), want, `${move} ${ahead}`);
+    }
   }
 });
 

@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **An honest DPoP record of the earlier form is no longer refused after a held journal write.** A possession record
+  `{iat, jkt, jti, method}` carries no `checked`, so the call-site check (`authority._iat_problem`, TypeScript
+  `iatProblem`) judged it by `|iat - at| <= skew`, and a write held past the skew by the lock, a second writer whose
+  clock runs ahead or a wall-clock step back refused an honest record. Every such move puts `at` at or after the
+  check, so `at` bounds the check from above only: the form is now refused iff `iat - at > skew`. A replayed proof is
+  still found by `duplicate_proofs`, which reads no clock. Shared vectors: GV35 is now an earlier-form proof made 121 s
+  after its record's `at` (refused) and GV53 an honest earlier-form record held an hour (held); RT13 (iat 121 s before
+  `at`) is now allowed and AF0072 and AF0528 lose their `possession_iat_outside_skew` problem; RT16 (121 s after) is
+  still refused.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

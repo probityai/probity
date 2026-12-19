@@ -1,8 +1,9 @@
 """Attacks on the call-site window through real Journal writers: a held write, a second writer ahead, a step back.
 
 An honest profile-named record is checked at ``RECORDED_AT`` and written with an ``at`` the journal moved: its verdict
-never moves (the record carries ``checked``). The earlier DPoP form carries no ``checked`` and keeps the named residual
-``|iat - at| <= skew``: a hold past the skew refuses it (row ID-LEGACY-DPOP-FRESHNESS-RULING-1206).
+never moves (the record carries ``checked``). The earlier DPoP form carries no ``checked``: every journal move only puts
+``at`` later than its check, so it is refused only when its ``iat`` lies past ``at + skew``, which no check at or before
+the write admits. A replayed proof of any form is found under every move (the replay memory reads no clock).
 """
 
 from __future__ import annotations
@@ -10,6 +11,7 @@ from __future__ import annotations
 import base64
 import importlib.util
 import json
+from datetime import datetime
 from pathlib import Path
 from typing import Any
 
@@ -53,10 +55,13 @@ def honest(form: str) -> dict[str, Any]:
     return {**legacy, "binding": "dpop-content-digest", "checked": gsv.CHECKED, "freshness": "clock"}
 
 
-def journal_with_move(tmp_path: Path, move: str, record: dict[str, Any]) -> Journal:
-    """Line 3 carries ``record``, checked at RECORDED_AT, written after the journal moved its ``at`` by ``move``."""
+def journal_with_move(tmp_path: Path, move: str, record: dict[str, Any], *,
+                      first: dict[str, Any] | None = None) -> Journal:
+    """Line 3 carries ``record``, checked at RECORDED_AT, written after the journal moved its ``at`` by ``move``; line 1
+    carries ``first`` (another call's proof by default)."""
     start = from_datetime(gsv.RECORDED_AT)
-    other = gsv.dpop_use("other-call")
+    other = first if first is not None else gsv.dpop_use("other-call")
+    ahead = other if first is not None else {**other, "iat": gsv.CHECKED + 30}  # the other call checked 30 s later
     if move.startswith("hold-"):
         clock = FixedClock(start)
         j = Journal(tmp_path, gsv.GATE, clock=clock)
@@ -65,14 +70,13 @@ def journal_with_move(tmp_path: Path, move: str, record: dict[str, Any]) -> Jour
         append_call(j, 1, EUR, record)
         return j
     if move == "writer-ahead-30s":
-        append_call(Journal(tmp_path, gsv.GATE, clock=FixedClock(start + 30 * SEC_NS)), 0, USD,
-                    {**other, "iat": gsv.CHECKED + 30})
+        append_call(Journal(tmp_path, gsv.GATE, clock=FixedClock(start + 30 * SEC_NS)), 0, USD, ahead)
         j = Journal(tmp_path, gsv.GATE, clock=FixedClock(start))
         append_call(j, 1, EUR, record)
         return j
     clock = FixedClock(start + 30 * SEC_NS)  # step-back-30s: a wall clock stepped back 30 s between the two calls
     j = Journal(tmp_path, gsv.GATE, clock=clock)
-    append_call(j, 0, USD, {**other, "iat": gsv.CHECKED + 30})
+    append_call(j, 0, USD, ahead)
     clock.step_wall(-30 * SEC_NS)
     append_call(j, 1, EUR, record)
     return j
@@ -102,11 +106,35 @@ def test_an_honest_profile_record_keeps_its_verdict_under_every_journal_move(tmp
 
 
 @pytest.mark.parametrize("move", MOVES)
-def test_the_earlier_dpop_form_keeps_the_named_residual_and_nothing_more(tmp_path: Path, move: str) -> None:
-    """The legacy form is judged against its ``at``: refused exactly when the move puts ``at`` past the skew (120 s)."""
+def test_an_honest_earlier_dpop_record_keeps_its_verdict_under_every_journal_move(tmp_path: Path, move: str) -> None:
+    """The legacy form checked at its ``iat`` and written after a held write, a second writer ahead or a step back is
+    admitted: the move put ``at`` later than the check, never earlier, so ``at`` bounds the check from above only."""
     j = journal_with_move(tmp_path, move, honest("legacy-dpop"))
-    want = ["line_3:possession_iat_outside_skew"] if move in ("hold-121s", "hold-3600s") else []
-    assert possession_failures(tmp_path, j) == want
+    assert line_at(j, 3) > gsv.RECORDED_AT.isoformat().replace("+00:00", "Z")
+    assert possession_failures(tmp_path, j) == []
+
+
+@pytest.mark.parametrize("move", MOVES)
+def test_an_earlier_dpop_record_made_past_its_write_and_the_skew_is_refused(tmp_path: Path, move: str) -> None:
+    """A legacy proof whose ``iat`` lies more than the skew past the line's ``at`` was admitted by no check at or before
+    the write; one second less is the last such ``iat`` a check could have admitted."""
+    for ahead, want in ((121, ["line_3:possession_iat_outside_skew"]), (120, [])):
+        path = tmp_path / str(ahead)
+        j = journal_with_move(path, move, honest("legacy-dpop"))
+        at = int(datetime.fromisoformat(line_at(j, 3)).timestamp())
+        late = journal_with_move(tmp_path / f"{ahead}-late", move, {**honest("legacy-dpop"), "iat": at + ahead})
+        assert possession_failures(tmp_path / f"{ahead}-late", late) == want, (move, ahead)
+        assert possession_failures(path, j) == []
+
+
+@pytest.mark.parametrize("move", MOVES)
+@pytest.mark.parametrize("form", ["httpsig", "dpop", "legacy-dpop"])
+def test_a_replayed_proof_is_found_under_every_journal_move(tmp_path: Path, form: str, move: str) -> None:
+    """One honest proof spent by a second permit after the journal moved: the replay memory reads no clock, so the
+    second spend is found in every form, and the call-site window refuses nothing else."""
+    j = journal_with_move(tmp_path, move, honest(form), first=honest(form))
+    method = "httpsig" if form == "httpsig" else "dpop"
+    assert possession_failures(tmp_path, j) == [f"line_3:{method}_proof_replayed:1"]
 
 
 @pytest.mark.parametrize("form", ["httpsig", "dpop"])

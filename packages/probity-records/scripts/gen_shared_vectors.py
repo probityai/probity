@@ -4,7 +4,7 @@ Each journal case is ``{"id", "description", "journal": [line, ...], "checkpoint
 "trust": {...}, "expected": {"verdict", "records", "verified", "failures", "checkpoint"}}``; the
 expected block is this package's own ``verify_journal`` result. A ``grants.json`` case also carries
 ``possessionLabels``: the printed label of each authorize line's possession record (``possession_labels``). The
-possession record rows live in ``grants.json`` (GV31 to GV52), where a record is read in the journal that carries
+possession record rows live in ``grants.json`` (GV31 to GV53), where a record is read in the journal that carries
 it, rather than in ``identity.json``, whose rows are principal blocks with no journal. ``identity.json`` holds the
 principal-level vectors of ``identity_vectors`` (autonomous blocks included), ``standing_grants.json`` its standing
 grant chains, ``identities.json`` journals whose records name the parties to a call (the strict profile, the parties
@@ -3738,9 +3738,10 @@ def main(out: Path) -> None:
             ),
             (
                 "GV35",
-                "a DPoP proof made an hour before the record's own time, past the possession skew",
+                ("a DPoP proof of the earlier form made more than the possession skew after the record's own time: no "
+                 "check at or before the write admits it"),
                 lambda d: grant_case(
-                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "iat": int(RECORDED_AT.timestamp()) - 3600}]
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "iat": int(RECORDED_AT.timestamp()) + 121}]
                 ),
             ),
             (
@@ -3859,6 +3860,12 @@ def main(out: Path) -> None:
                 lambda d: grant_case(
                     d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "mtls", "freshness": "clock"}]
                 ),
+            ),
+            (
+                "GV53",
+                ("an honest DPoP record of the earlier form whose journal at is held an hour past its check (iat = the "
+                 "check): held, since a held write only moves at later than the check"),
+                lambda d: grant_case(d, chain(), [usd], possession=[dpop_use("proof-1")], after_us=[3_600_000_000]),
             ),
         ],
         "quorum": [

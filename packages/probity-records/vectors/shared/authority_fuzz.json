@@ -5910,8 +5910,7 @@
     "expected": {
       "decision": "deny",
       "problems": [
-        "grant_approval_failed:quorum_policy_differs_from_pinned",
-        "possession_iat_outside_skew"
+        "grant_approval_failed:quorum_policy_differs_from_pinned"
       ],
       "reason": "grant_approval_failed:quorum_policy_differs_from_pinned",
       "revocation": "checked",
@@ -43279,8 +43278,7 @@
     "expected": {
       "decision": "deny",
       "problems": [
-        "grant_approval_failed:quorum_policy_differs_from_pinned",
-        "possession_iat_outside_skew"
+        "grant_approval_failed:quorum_policy_differs_from_pinned"
       ],
       "reason": "grant_approval_failed:quorum_policy_differs_from_pinned",
       "revocation": "checked",
