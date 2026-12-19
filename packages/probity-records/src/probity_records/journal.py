@@ -50,7 +50,7 @@ from .identity import AUTONOMOUS, check_principals, sponsor_id, strict_shortfall
 from .possession import DEFAULT_SKEW, duplicate_proofs
 from .quorum import count_bindings
 from .records import TOOL_CALL_RECORD, judge_approval_binding, judge_uncertain_effect
-from .sealed import SealedValueRefused, SubjectKeyReader, SubjectKeys
+from .sealed import ErasureRefused, SealedValueRefused, SubjectKeyReader, SubjectKeys
 from .signing import Delegation, SigningError
 
 GENESIS = "0" * 64
@@ -183,6 +183,17 @@ def _hold(expected: int | str | None, head: JournalHead) -> None:
     with its seq."""
     if expected is not None and expected != (head.digest if isinstance(expected, str) else head.seq):
         raise JournalHeadMismatch(expected, head)
+
+
+class Erasure(NamedTuple):
+    """What ``Journal.erase`` or ``Journal.finish_erasures`` did: the erase line's ``envelope`` and its ``line`` (seq),
+    None for ``finish_erasures``; the handles whose keys were ``destroyed``; and ``incomplete``, each (handle, reason) a
+    destruction failed for, which ``finish_erasures`` retries. An erase line is durable before any key is destroyed."""
+
+    envelope: dict[str, Any] | None
+    line: int | None
+    destroyed: list[str]
+    incomplete: list[tuple[str, str]]
 
 
 class Journal:
@@ -348,6 +359,109 @@ class Journal:
             finally:
                 os.close(fd)
         return envelope
+
+    def erase(self, predicate_type: str, subject_name: str, subject_digest: str, predicate: Mapping[str, Any],
+              handles: Iterable[str], *, expect_head: int | str | None = None) -> Erasure:
+        """Append the caller's signed statement as an erase line naming ``handles``, then destroy their keys.
+
+        Refused before the lock file is opened, in this order: ``expect_head`` (``journal_expect_head_invalid``), a
+        reserved member, ``handles`` that are not one or more distinct handles in a list or tuple
+        (``ErasureRefused handles_malformed``), a type verify_journal re-checks in clear (``checked_type``), the sealed
+        values the predicate carries (as ``append``), no key store (``subject_keys_absent``). Under the lock, after the
+        refresh, the torn-tail cut and the head check (``JournalHeadMismatch``): a handle an earlier erase line names
+        (``subject_already_erased``), a handle whose key the store does not give (its key state), then the predicate's
+        values as ``append`` judges them, a value under a handle this call erases meeting ``subject_erased``. The line,
+        with ``erases = {"handles": [sorted], "keyStore": provenance}``, is written and fsynced before the lock is
+        released: the commit point. Each key is then destroyed in order; a failure is recorded in ``incomplete``, never
+        raised, and ``finish_erasures`` destroys it later. A value under these handles is refused from the commit point
+        on, whether or not its key is destroyed yet."""
+        expected = _expectation(expect_head)
+        for name in sealed.RESERVED:
+            if name in predicate:
+                raise ValueError(f"journal_predicate_reserved_member: {name}")
+        if (type(handles) not in (list, tuple) or not handles or not all(sealed.is_handle(h) for h in handles)
+                or len(set(handles)) != len(handles)):  # type: ignore[arg-type]  # fmt: skip
+            raise ErasureRefused("handles_malformed")
+        if _checked(predicate_type):
+            raise ErasureRefused("checked_type")
+        body, docs = self._check_call(predicate_type, predicate)
+        keys = self.subject_keys
+        if keys is None:
+            raise ErasureRefused("subject_keys_absent")
+        erasing = sorted(handles)
+
+        def judge() -> None:
+            for h in erasing:
+                if h in self._erased:
+                    raise ErasureRefused("subject_already_erased", h)
+            for h in erasing:
+                key = sealed.read_key(keys, h)
+                if not isinstance(key, bytes):
+                    raise ErasureRefused(key, h)
+            self._open_values(docs, frozenset(erasing))
+
+        with (self.directory / (JOURNAL_FILE + ".lock")).open("a") as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            seq, head = self._refresh()
+            if self._torn is None:
+                _hold(expected, JournalHead(seq, head))
+                judge()
+            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+            try:
+                if self._torn is not None:
+                    seq, head = self._remove_torn_tail(fd, seq)
+                    _hold(expected, JournalHead(seq, head))
+                    judge()
+                block = {"handles": erasing, "keyStore": {str(k): str(v) for k, v in keys.provenance.items()}}
+                envelope, line = self._line(predicate_type, subject_name, subject_digest,
+                                            {**body, sealed.ERASES: block}, seq, head)
+                os.write(fd, line)
+                os.fsync(fd)  # no group commit for an erase: durable before any key is destroyed
+                self._offset += len(line)
+                self._synced = max(self._synced, self._offset)
+                self._seq, self._head = seq + 1, _line_hash(line.rstrip(b"\n"))
+                for h in erasing:
+                    self._erased[h] = seq + 1
+            finally:
+                os.close(fd)
+            destroyed, incomplete = self._destroy(erasing)
+        return Erasure(envelope, seq + 1, destroyed, incomplete)
+
+    def finish_erasures(self) -> Erasure:
+        """The roll-forward after a crash or a failed destroy: under the lock, after the refresh, destroy every key an
+        erase line names that the store still gives. A handle the store cannot answer for stays in ``incomplete``."""
+        keys = self.subject_keys
+        if keys is None:
+            raise ErasureRefused("subject_keys_absent")
+        with (self.directory / (JOURNAL_FILE + ".lock")).open("a") as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            self._refresh()
+            pending, unanswered = [], []
+            for h in sorted(self._erased):
+                answer = sealed.read_key(keys, h)
+                if isinstance(answer, bytes):
+                    pending.append(h)
+                elif answer != sealed.DESTROYED:
+                    unanswered.append((h, answer))
+            destroyed, incomplete = self._destroy(pending)
+        return Erasure(None, None, destroyed, sorted([*incomplete, *unanswered]))
+
+    def _destroy(self, handles: list[str]) -> tuple[list[str], list[tuple[str, str]]]:
+        """Destroy each key in order after the commit point; a failure is recorded, never raised."""
+        destroyed: list[str] = []
+        incomplete: list[tuple[str, str]] = []
+        for h in handles:
+            try:
+                self.subject_keys.destroy(h)  # type: ignore[union-attr]
+            except sealed.SubjectKeyError as exc:
+                incomplete.append((h, exc.reason if exc.reason in (sealed.UNKNOWN, sealed.UNAVAILABLE)
+                                   else sealed.UNAVAILABLE))
+                continue
+            except Exception:  # noqa: BLE001 - after the commit point nothing raises; the roll-forward retries
+                incomplete.append((h, sealed.UNAVAILABLE))
+                continue
+            destroyed.append(h)
+        return destroyed, incomplete
 
     def _check_call(self, predicate_type: str,
                     predicate: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str, Any]]]:  # fmt: skip
