@@ -150,6 +150,10 @@
     head signed for less than the reader window expires at its own `nextUpdate`.
   - Shared vectors: `listId` on every `revocation.json` row, RL53 to RL56, `revocation_head.json` (RH01 to RH64, each row
     with the head digest the Python reader computes) and `revocation_query.json` (RQ01 to RQ07).
+- **`same_identifier` is false unless both sides are text.** The Python helper, here and in its byte-identical copies
+  in agent-evidence-verify, agent-evidence-observer and probity-effects, called two equal non-strings such as `None`
+  and `None`, or `7` and `7`, the same identifier; the TypeScript `sameIdentifier` now refuses them, and this keeps
+  the twins in step. Every caller compares text with text, so no verdict moves.
 - **Two refusal meanings read more exactly.** `credential_header_repeated` now says the gateway holds the repeated
   header back as a credential, proof or stamp, which is what the guard checks (it also covers `Cookie`, `X-Api-Key`
   and the client's stamp fields, from which the gateway reads no credential). `peer_forwarded_wrong_credentials`

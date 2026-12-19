@@ -398,8 +398,8 @@
     },
     {
       "path": "src/agent_evidence_verify/identifiers.py",
-      "bytes": 2937,
-      "sha256": "18f67826544a0b483621d8fd2a4a336ae6447556bd66c781610782d6c8e2bb32"
+      "bytes": 3001,
+      "sha256": "867923147d2e7381650342926de153b513378032f7ff294900274d6251957a23"
     },
     {
       "path": "src/agent_evidence_verify/identity.py",
