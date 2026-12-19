@@ -16,7 +16,7 @@ It's for auditors, incident reviewers and relying parties who need a decision th
 
 Install the released verifier: `uv add agent-evidence-verify`, or `pip install agent-evidence-verify`.
 
-Verified by Probity (github.com/probityai/probity). The `probityai` command line is released: `uv add probityai`, or `pip install probityai`.
+The `probityai` command line is released: `uv add probityai`, or `pip install probityai`.
 
 ## Quick start
 
