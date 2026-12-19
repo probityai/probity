@@ -10,7 +10,9 @@
   recorded first, as on every append, so a conditional append that meets one is refused with the new head. An
   expectation that is neither 64 lower-case hex nor an int of at least 0 (never a bool) is refused with the registered
   code `journal_expect_head_invalid` (a `ValueError` or `TypeError` whose message starts with it) before the lock file
-  is opened, so it creates no journal file and no lock file.
+  is opened, so it creates no journal file and no lock file. A seq of any length is refused as `JournalHeadMismatch`:
+  its message shows a long int by its first digits and digit count, never converting past Python's int-to-str limit,
+  and the exception survives pickle and copy, so a refusal raised in a process pool reaches its caller as itself.
 - **The verify report names who signed each line.** `verify_journal` returns `signers`, one entry per line in order,
   `{"line": n, "signer": {"keyId", "rootKeyId", "delegation"}}`: the key whose signature verified the line (found by
   the signature check, never read from the envelope's unsigned `keyid`), the pinned root it rests on, and for a session

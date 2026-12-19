@@ -8,9 +8,13 @@ that read the same head and append against it, exactly one appends and the other
 from __future__ import annotations
 
 import base64
+import copy
 import enum
 import json
 import multiprocessing
+import pickle
+import sys
+from concurrent.futures import ProcessPoolExecutor
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
@@ -28,7 +32,13 @@ from probity_records import (
 )
 from probity_records.authority import Trust
 from probity_records.clock import FixedClock, from_datetime
-from probity_records.journal import GENESIS, JOURNAL_FILE, TORN_TAIL_TYPE, _line_hash
+from probity_records.journal import (
+    GENESIS,
+    JOURNAL_FILE,
+    TORN_TAIL_TYPE,
+    _line_hash,
+    _shown,
+)
 
 CLOCK = FixedClock(from_datetime(datetime(2026, 11, 26, 12, 0, tzinfo=UTC)))
 TYPE = "https://example.test/t"
@@ -78,6 +88,70 @@ def test_a_stale_expectation_is_refused_naming_the_head_and_writes_nothing(tmp_p
         assert refused.value.head == JournalHead(1, _last_digest(tmp_path))
         assert str(refused.value).startswith("journal_head_mismatch: ")
     assert (tmp_path / JOURNAL_FILE).read_bytes() == before
+
+
+@pytest.mark.parametrize("digits", [40, 41, 4300, 4301, 10_000])  # digit counts: pytest ids str() each value
+def test_a_seq_expectation_of_any_length_is_refused_as_a_head_mismatch(tmp_path: Path, digits: int) -> None:
+    """Any int >= 0 is a seq expectation, so a long one the head does not meet is a ``JournalHeadMismatch`` like any
+    other. Its message shows the int by its first 16 digits and its digit count past 40 digits: CPython refuses
+    int-to-str past ``sys.get_int_max_str_digits()`` digits (4300 by default), which would replace the refusal."""
+    journal = Journal(tmp_path, Signer.generate(), clock=CLOCK)
+    _note(journal, 0)
+    before = (tmp_path / JOURNAL_FILE).read_bytes()
+    for value, lead in ((10 ** (digits - 1), "1" + "0" * 15), (10**digits - 1, "9" * 16)):  # both ends of the count
+        with pytest.raises(JournalHeadMismatch) as refused:
+            _note(journal, 1, expect_head=value)
+        assert refused.value.expected == value and refused.value.head == JournalHead(1, _last_digest(tmp_path))
+        shown = str(value) if digits <= 40 else f"{lead}... ({digits} digits)"
+        assert str(refused.value).startswith(f"journal_head_mismatch: expected {shown}, the head is line 1 with ")
+        assert len(repr(refused.value)) < 256
+    assert (tmp_path / JOURNAL_FILE).read_bytes() == before
+
+
+def test_a_long_int_is_shown_by_its_first_digits_and_its_exact_digit_count() -> None:
+    cases = [n for d in range(1, 4400, 7) for n in (10**d - 1, 10**d)] + [10**4300 - 1, 10**4300, 10**4300 + 1]
+    cases += [n for b in range(1, 14700, 11) for n in (2**b - 1, 2**b)]
+    limit = sys.get_int_max_str_digits()
+    sys.set_int_max_str_digits(0)  # the oracle converts the whole int; the code under test never does
+    try:
+        texts = {n: str(n) for n in cases}
+    finally:
+        sys.set_int_max_str_digits(limit)
+    for lowest in (limit, sys.int_info.str_digits_check_threshold):
+        sys.set_int_max_str_digits(lowest)
+        try:
+            for n, text in texts.items():
+                want = text if len(text) <= 40 else f"{text[:16]}... ({len(text)} digits)"
+                assert (_shown(n), _shown(-n)) == (want, f"-{want}" if n else want), len(text)
+        finally:
+            sys.set_int_max_str_digits(limit)
+
+
+def _refused_in_a_worker(directory: str, pem: bytes, expect: Any) -> None:
+    _note(Journal(directory, Signer.from_pem(pem), clock=CLOCK), 9, expect_head=expect)
+
+
+@pytest.mark.parametrize("digits", [0, 4301])  # 0: a stale digest; 4301: a seq past CPython's int-to-str limit
+def test_a_head_mismatch_crosses_pickle_copy_and_a_process_pool_as_itself(tmp_path: Path, digits: int) -> None:
+    """pickle and copy rebuild an exception from its reduce; a caller that appends in a process pool receives the
+    refusal rebuilt that way, so it must arrive as the same ``JournalHeadMismatch``, never a rebuild error."""
+    signer = Signer.generate()
+    journal = Journal(tmp_path, signer, clock=CLOCK)
+    _note(journal, 0)
+    expect = 10 ** (digits - 1) if digits else GENESIS
+    with pytest.raises(JournalHeadMismatch) as raised:
+        _note(journal, 1, expect_head=expect)
+    sent = raised.value
+    sent.add_note("a note travels with the refusal")
+    copies = [copy.copy(sent), copy.deepcopy(sent)]
+    copies += [pickle.loads(pickle.dumps(sent, protocol=p)) for p in range(pickle.HIGHEST_PROTOCOL + 1)]
+    for got in copies:
+        assert type(got) is JournalHeadMismatch and got.__notes__ == sent.__notes__
+        assert (got.expected, got.head, got.args) == (expect, journal.head(), sent.args)
+    pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+    with pool, pytest.raises(JournalHeadMismatch) as remote:
+        pool.submit(_refused_in_a_worker, str(tmp_path), signer.private_pem(), expect).result(timeout=120)
+    assert (remote.value.expected, remote.value.head, remote.value.args) == (expect, journal.head(), sent.args)
 
 
 def test_a_refused_append_to_an_empty_directory_creates_no_journal_file(tmp_path: Path) -> None:
@@ -212,6 +286,7 @@ _ANY_SHAPE = st.one_of(
     st.text(alphabet="0123456789abcdef", min_size=64, max_size=64),
     st.text(min_size=64, max_size=64),
     st.integers(min_value=-(2**70), max_value=2**70),
+    st.integers(min_value=10**4299, max_value=10**4301),  # across CPython's default int-to-str limit of 4300 digits
     st.integers(min_value=-2, max_value=4),
     st.booleans(),
     st.floats(allow_nan=True),

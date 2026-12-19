@@ -113,15 +113,44 @@ class JournalHead(NamedTuple):
     digest: str
 
 
+#: An int of more digits than this is shown in a message by its leading digits and its digit count. Far under 640
+#: (sys.int_info.str_digits_check_threshold), the lowest int-to-str limit a process can set, so it holds under any.
+_SHOWN_DIGITS = 40
+_SHOWN_LEAD = 16
+_LOG10_2 = 0.3010299956639812  # math.log10(2)
+
+
+def _shown(value: object) -> str:
+    """``value`` as a refusal message shows it, never raising and never long. A long int (any ``seq`` >= 0 is a member
+    of ``expect_head``) is shown as its first digits and its exact digit count: ``repr`` of an int past
+    ``sys.get_int_max_str_digits()`` digits raises ``ValueError``, which would replace the refusal it describes. The
+    count is exact: ``number // 10**k`` has exactly ``digits - k`` digits for any ``k`` below ``digits``, and the bit
+    length puts ``k`` a few digits short of the end, so only a short quotient is ever converted."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        return repr(value)
+    exact = int.__int__(value)  # an exact int, read without calling a subclass's own methods
+    number = abs(exact)
+    if number < 10**_SHOWN_DIGITS:
+        return repr(exact)
+    k = max(int((number.bit_length() - 1) * _LOG10_2) - _SHOWN_LEAD, 0)
+    top = str(number // 10**k)
+    return f"{'-' if exact < 0 else ''}{top[:_SHOWN_LEAD]}... ({k + len(top)} digits)"
+
+
 class JournalHeadMismatch(Exception):
     """``journal_head_mismatch``: an append whose ``expect_head`` is not the journal's head, refused under the lock with
     nothing of the caller's written. ``expected`` is what the caller expected; ``head`` is the journal's head."""
 
     def __init__(self, expected: int | str, head: JournalHead) -> None:
-        super().__init__(f"journal_head_mismatch: expected {expected!r}, the head is line {head.seq} "
+        super().__init__(f"journal_head_mismatch: expected {_shown(expected)}, the head is line {_shown(head.seq)} "
                          f"with digest {head.digest}")
         self.expected = expected
         self.head = head
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        # pickle and copy rebuild an exception as cls(*self.args), and args holds the one message: rebuild from the
+        # constructor's own arguments instead, so the refusal crosses a process pool as itself
+        return type(self), (self.expected, self.head), self.__dict__
 
 
 def _expectation(expect_head: int | str | None) -> int | str | None:
