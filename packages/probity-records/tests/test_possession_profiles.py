@@ -144,9 +144,9 @@ def _possession_records(journal: list[str]) -> dict[str, Any]:
 
 def test_every_record_row_prints_its_label_word_for_word() -> None:
     """A second reader derives the printed label of each record-level row from the record alone (design section 4);
-    a record no reader admits has no label. The record rows are GV31 to GV53 of grants.json, GV43 removed."""
+    a record no reader admits has no label. The record rows are GV31 to GV54 of grants.json, GV43 removed."""
     rows = json.loads(GRANTS.read_text())
-    assert {f"GV{n}" for n in range(31, 53)} - {"GV43"} <= {r["id"] for r in rows}  # GV43 was folded into GV46
+    assert {f"GV{n}" for n in range(31, 55)} - {"GV43"} <= {r["id"] for r in rows}  # GV43 was folded into GV46
     for row in rows:
         records = _possession_records(row["journal"])
         assert sorted(row["possessionLabels"]) == sorted(records), row["id"]

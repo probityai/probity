@@ -31,6 +31,13 @@ test("an earlier DPoP record made more than the skew after its at is refused und
   }
 });
 
+test("a step back past every at still refuses an honest earlier DPoP record admitted ahead of its check", () => {
+  // The remaining false refusal, fail-closed: at lands 30 s before the check, so a proof 91 s ahead is 121 s past it.
+  for (const [ahead, want] of [[91, "possession_iat_outside_skew"], [90, null]] as const) {
+    assert.equal(iatProblem({ iat: CHECKED + ahead, jkt: JKT, jti: "close-0001", method: "dpop" }, iso(CHECKED - 30), 120), want, `${ahead}`);
+  }
+});
+
 test("a record no online check could have written is refused under every move", () => {
   for (const [method, past] of [["httpsig", 15], ["dpop", 121]] as const) {
     for (const [move, by] of Object.entries(MOVES)) {

@@ -1257,15 +1257,17 @@ export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SK
  * at is not read, so a held write, a second writer whose clock runs ahead or a wall-clock step never refuses an honest
  * record. The earlier DPoP form {iat, jkt, jti, method} carries no checked, and its own at bounds the check from above
  * only (the journal stamps the later of now and the latest at in the file): it is refused iff iat - at > skew, a proof
- * no check at or before the write admits; at far past iat refuses nothing. Read only once possessionRecordProblem
- * accepted the record. */
+ * no check at or before the write admits; at far past iat refuses nothing. One false refusal remains, fail-closed: a
+ * wall clock stepped back between the check and the write past every at in the file (or a journal clock that lags the
+ * check's) puts at before the check, so an honest proof admitted with iat ahead of the check is refused once
+ * iat - at > skew. Read only once possessionRecordProblem accepted the record. */
 export function iatProblem(record: J, at: string, skew: number): string | null {
   if (!SPENT_METHODS.includes(record.method)) return null;
   if (Object.hasOwn(record, "checked")) {
     const [lo, hi] = admitWindow(record.method, record.iat, skew), checked = BigInt(record.checked);
     return lo <= checked && checked <= hi ? null : "possession_iat_outside_skew";
   }
-  // The earlier DPoP form: every journal move puts at at or after the check, so at bounds it from above only.
+  // The earlier DPoP form: a held write or a writer ahead puts at at or after the check, so at bounds it from above.
   return BigInt(record.iat) * MICROS - ts(at) > BigInt(skew) * MICROS ? "possession_iat_outside_skew" : null;
 }
 

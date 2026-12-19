@@ -1,9 +1,11 @@
 """Attacks on the call-site window through real Journal writers: a held write, a second writer ahead, a step back.
 
 An honest profile-named record is checked at ``RECORDED_AT`` and written with an ``at`` the journal moved: its verdict
-never moves (the record carries ``checked``). The earlier DPoP form carries no ``checked``: every journal move only puts
-``at`` later than its check, so it is refused only when its ``iat`` lies past ``at + skew``, which no check at or before
-the write admits. A replayed proof of any form is found under every move (the replay memory reads no clock).
+never moves (the record carries ``checked``). The earlier DPoP form carries no ``checked``: a held write or a writer
+ahead puts ``at`` at or after its check, so it is refused only when its ``iat`` lies past ``at + skew``, which no check
+at or before the write admits. A step back past every ``at`` in the file puts ``at`` before the check: the remaining
+false refusal of that form, pinned below. A replayed proof of any form is found under every move (the replay memory
+reads no clock).
 """
 
 from __future__ import annotations
@@ -107,8 +109,8 @@ def test_an_honest_profile_record_keeps_its_verdict_under_every_journal_move(tmp
 
 @pytest.mark.parametrize("move", MOVES)
 def test_an_honest_earlier_dpop_record_keeps_its_verdict_under_every_journal_move(tmp_path: Path, move: str) -> None:
-    """The legacy form checked at its ``iat`` and written after a held write, a second writer ahead or a step back is
-    admitted: the move put ``at`` later than the check, never earlier, so ``at`` bounds the check from above only."""
+    """The legacy form checked at its ``iat`` and written after a held write, a second writer ahead or a step back
+    behind a later line is admitted: here the move put ``at`` later than the check."""
     j = journal_with_move(tmp_path, move, honest("legacy-dpop"))
     assert line_at(j, 3) > gsv.RECORDED_AT.isoformat().replace("+00:00", "Z")
     assert possession_failures(tmp_path, j) == []
@@ -125,6 +127,19 @@ def test_an_earlier_dpop_record_made_past_its_write_and_the_skew_is_refused(tmp_
         late = journal_with_move(tmp_path / f"{ahead}-late", move, {**honest("legacy-dpop"), "iat": at + ahead})
         assert possession_failures(tmp_path / f"{ahead}-late", late) == want, (move, ahead)
         assert possession_failures(path, j) == []
+
+
+@pytest.mark.parametrize(("ahead", "want"), [(91, ["line_1:possession_iat_outside_skew"]), (90, [])])
+def test_a_step_back_past_every_at_still_refuses_an_honest_earlier_dpop_record(tmp_path: Path, ahead: int,
+                                                                               want: list[str]) -> None:
+    """The remaining false refusal of the legacy form, fail-closed: the wall clock steps back 30 s between the check
+    and the first line, so ``at`` lands before the check, and a proof the check admitted 91 s ahead is 121 s past it."""
+    clock = FixedClock(from_datetime(gsv.RECORDED_AT))
+    j = Journal(tmp_path, gsv.GATE, clock=clock)
+    clock.step_wall(-30 * SEC_NS)
+    append_call(j, 0, USD, {**honest("legacy-dpop"), "iat": gsv.CHECKED + ahead})
+    assert line_at(j, 1) == "2026-08-31T23:59:30.000000Z"  # before the check
+    assert possession_failures(tmp_path, j) == want
 
 
 @pytest.mark.parametrize("move", MOVES)
