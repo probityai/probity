@@ -934,7 +934,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV3",
-            "IPv4 CIDR spellings: a leading zero, three octets and a mapped address are outside",
+            "IPv4 CIDR spellings: a leading zero and three octets are outside; a mapped address is inside",
             {"type": "cidr", "network": "10.0.0.0/8"},
             ["10.1.2.3", "11.0.0.1", "010.1.2.3", "10.1.2", "::ffff:10.1.2.3"],
         ),
@@ -1052,6 +1052,19 @@ def constraint_rows() -> list[tuple[str, str, object]]:
                 {"a": True, "b": True},
                 {"a": 1, "b": 1},
             ],
+        ),
+        row(
+            "CV17",
+            "not cidr 10.0.0.0/8 refuses a mapped, compatible or NAT64 well-known address of 10.1.2.3; 64:ff9b:1:: is "
+            "plain IPv6",
+            {"type": "not", "of": {"type": "cidr", "network": "10.0.0.0/8"}},
+            ["11.0.0.1", "::ffff:10.1.2.3", "::10.1.2.3", "64:ff9b::a01:203", "64:ff9b:1::a01:203"],
+        ),
+        row(
+            "CV18",
+            "an IPv6 network of mapped addresses holds the IPv4 hosts they carry; ::1 is outside",
+            {"type": "cidr", "network": "::ffff:a00:0/104"},
+            ["10.1.2.3", "11.0.0.1", "::1"],
         ),
     ]
 
