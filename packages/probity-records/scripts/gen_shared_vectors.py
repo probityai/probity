@@ -934,7 +934,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV3",
-            "IPv4 CIDR spellings: a leading zero, three octets and a mapped address are outside",
+            "IPv4 CIDR spellings: a leading zero and three octets are outside; a mapped address is inside",
             {"type": "cidr", "network": "10.0.0.0/8"},
             ["10.1.2.3", "11.0.0.1", "010.1.2.3", "10.1.2", "::ffff:10.1.2.3"],
         ),

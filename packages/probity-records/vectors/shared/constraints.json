@@ -177,18 +177,17 @@
         }
       ]
     },
-    "description": "IPv4 CIDR spellings: a leading zero, three octets and a mapped address are outside",
+    "description": "IPv4 CIDR spellings: a leading zero and three octets are outside; a mapped address is inside",
     "expected": {
       "checkpoint": "matches",
       "failures": [
         "line_2:grant_deny:constraint_violation:x",
         "line_3:grant_deny:constraint_violation:x",
-        "line_4:grant_deny:constraint_violation:x",
-        "line_5:grant_deny:constraint_violation:x"
+        "line_4:grant_deny:constraint_violation:x"
       ],
       "records": 5,
       "verdict": "FAIL",
-      "verified": 1
+      "verified": 2
     },
     "id": "CV3",
     "journal": [

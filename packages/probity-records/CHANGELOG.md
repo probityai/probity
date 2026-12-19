@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+- **A `cidr` constraint judges an IPv6 address that carries an IPv4 address as that IPv4 address.** An address in
+  `::ffff:0:0/96` (IPv4-mapped), `::/96` (IPv4-compatible, `::` and `::1` excepted) or `64:ff9b::/96` (NAT64) names
+  the IPv4 host in its last 32 bits, and a dual-stack or translating consumer connects to that host. It was judged
+  only as an IPv6 address, so `not cidr 10.0.0.0/8` admitted `::ffff:10.1.2.3`, `::10.1.2.3` and `64:ff9b::a01:203`.
+  An address is now inside a network when any spelling of its host is (`addresses.in_network`, and `inNetwork` in
+  the TypeScript twin), for `cidr` and `not cidr` alike: `::ffff:10.1.2.3` is inside `10.0.0.0/8`, and `10.1.2.3` is
+  inside `::ffff:a00:0/104`. Narrowing compares what each network admits, so `::ffff:a00:0/104` now narrows
+  `10.0.0.0/8` and the reverse, and a network that holds an IPv6-only address never narrows an IPv4 one. Shared
+  vector CV3 changes with it: `::ffff:10.1.2.3` is inside `10.0.0.0/8`.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
