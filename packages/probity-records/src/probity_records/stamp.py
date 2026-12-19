@@ -380,9 +380,9 @@ def verify_stamp_in_window(headers: Headers, *, method: str, target_uri: str, bo
     ``created`` is a time the signer chose, so it bounds nothing: the one time the verifier knows the stamp existed at
     is its own ``now``. A window that ends at notAfter therefore accepts no stamp at or after notAfter, whatever its
     ``created`` and ``expires`` say. ``now`` is in nanoseconds, an ``int``; any other type (a float, a bool) raises
-    ``ValueError`` rather than being read as an instant."""
+    ``TypeError`` rather than being read as an instant."""
     if type(now) is not int:
-        raise ValueError("now is an exact integer number of nanoseconds since the Unix epoch")
+        raise TypeError("now is an exact integer number of nanoseconds since the Unix epoch")
     fields = stamp_fields(headers)
     if fields is None:
         raise StampRefused("stamp_dropped", "the request carries no stamp")

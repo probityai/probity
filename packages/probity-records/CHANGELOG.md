@@ -13,7 +13,7 @@
   meaning of `stamp_window_outside` now covers both times. The window checks run before the signature and lifetime
   checks, so a stamp read after its window now answers `stamp_window_outside` where it used to answer
   `stamp_expired`, `stamp_forged` or another later check, and counts of those codes move. A `now` that is not an
-  `int` (a float such as `time.time() * 1e9`, or a bool) now raises `ValueError` instead of being compared. The
+  `int` (a float such as `time.time() * 1e9`, or a bool) now raises `TypeError` instead of being compared. The
   TypeScript reader has no window reader, so it is unchanged.
 - **An honest DPoP record of the earlier form is no longer refused after a held journal write.** A possession record
   `{iat, jkt, jti, method}` carries no `checked`, so the call-site check (`authority._iat_problem`, TypeScript

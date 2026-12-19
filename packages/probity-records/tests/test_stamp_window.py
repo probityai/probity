@@ -109,7 +109,7 @@ def test_a_successor_window_that_overlaps_its_predecessor_carries_stamps_across_
 def test_a_verifier_time_that_is_not_an_integer_is_refused_as_malformed_input(now: Any) -> None:
     root = Signer.generate()
     key = delegate(root, SCOPE, now=START)
-    with pytest.raises(ValueError, match="exact integer number of nanoseconds"):
+    with pytest.raises(TypeError, match="exact integer number of nanoseconds"):
         verify(stamped(key), root, now=now)
 
 
