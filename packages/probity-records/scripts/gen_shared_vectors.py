@@ -15,7 +15,7 @@ strings of ``canonical_identity_vectors``, ``identity_digests.json`` the identit
 ``authority_registry_vectors``, ``grant_bodies.json`` and
 ``grant_calls.json`` the grant body grammar and per-call cases of ``grant_body_vectors``. ``canonical.json`` holds bytes and the canonical
 bytes or typed refusal both twins must report for them; ``received.json`` holds journals whose
-signed bytes have no canonical form, or whose permit id or reason is neither text nor null. Run from the package: ``uv run python
+signed bytes have no canonical form, or whose permit id, reason, predicate or predicateType is malformed. Run from the package: ``uv run python
 scripts/gen_shared_vectors.py vectors/shared``.
 """
 
@@ -2014,8 +2014,8 @@ def received_line(payload: bytes) -> str:
 
 def received_rows() -> list[dict]:
     """Journals whose signed bytes have no canonical form: both twins refuse them at the parse. RV6 to RV9 are records
-    whose permit id or reason is neither text nor null, and RV10 one whose predicate is no object, which both twins
-    refuse as they read the line."""
+    whose permit id or reason is neither text nor null, RV10 and RV11 tool-call records whose predicate is no object or
+    absent, which both twins refuse as they read the line, and RV12 a statement whose predicateType is not text."""
     head = (
         b'{"_type":"'
         + STATEMENT_TYPE.encode()
@@ -2086,6 +2086,16 @@ def received_rows() -> list[dict]:
             "RV10",
             "a tool-call statement whose predicate is a list, not an object",
             [received_line(head + b'"predicate":[1]}')],
+        ),
+        (
+            "RV11",
+            "a tool-call statement with no predicate member",
+            [received_line(head[:-1] + b"}")],
+        ),
+        (
+            "RV12",
+            "a statement whose predicateType is a number, not text",
+            [received_line(b'{"_type":"' + STATEMENT_TYPE.encode() + b'","predicateType":7,' + pred + b"}}")],
         ),
     ]
     out = []

@@ -207,5 +207,45 @@
       "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
     ],
     "trust": null
+  },
+  {
+    "checkpoint": null,
+    "description": "a tool-call statement with no predicate member",
+    "expected": {
+      "checkpoint": "not_supplied",
+      "failures": [
+        "line_1:record_statement_malformed"
+      ],
+      "records": 1,
+      "verdict": "FAIL",
+      "verified": 0
+    },
+    "id": "RV11",
+    "journal": [
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGVUeXBlIjoiaHR0cHM6Ly9wcm9iaXR5YWkuZ2l0aHViLmlvL2FnZW50LWV2aWRlbmNlLXZlY3RvcnMvcHJlZGljYXRlL3YxL3Rvb2wtY2FsbC1yZWNvcmQifQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"fJoSBJSPynjhjkTP3zC3m/HJb/kwGOyCggnUP5dTRUU+tZpaqJIYMUR4zgNkgUZlLtVjTAdaXr6Zzj/YOyonAA==\"}]}"
+    ],
+    "keys": [
+      "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
+    ],
+    "trust": null
+  },
+  {
+    "checkpoint": null,
+    "description": "a statement whose predicateType is a number, not text",
+    "expected": {
+      "checkpoint": "not_supplied",
+      "failures": [],
+      "records": 1,
+      "verdict": "NOT_ESTABLISHED",
+      "verified": 1
+    },
+    "id": "RV12",
+    "journal": [
+      "{\"payload\":\"eyJfdHlwZSI6Imh0dHBzOi8vaW4tdG90by5pby9TdGF0ZW1lbnQvdjEiLCJwcmVkaWNhdGVUeXBlIjo3LCJwcmVkaWNhdGUiOnsicHJldiI6IjAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAiLCJzZXEiOjF9fQ==\",\"payloadType\":\"application/vnd.in-toto+json\",\"signatures\":[{\"keyid\":\"a5910fc872589aad5c56f6f78b662c4f9ab05e76e0fa4c06bdf8e06af998c18a\",\"sig\":\"0wUn2qPGcgW2aR4DkNjNJbV9rI+PFA+IaLAcClTY9qzAVFrE+c+SkmEoTmaPlb628vD9AB/Y0Ptaj4uZSdzZBA==\"}]}"
+    ],
+    "keys": [
+      "-----BEGIN PUBLIC KEY-----\nMCowBQYDK2VwAyEAGpUt+U8FEKmZla0N8WsKO1BknasmsEgjLyEiyOTcl48=\n-----END PUBLIC KEY-----\n"
+    ],
+    "trust": null
   }
 ]

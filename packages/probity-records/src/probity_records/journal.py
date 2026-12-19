@@ -505,8 +505,9 @@ def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | 
         body = admitted_loads(payload)
     except (ValueError, KeyError, TypeError) as exc:
         return None, [f"{where}:{exc}"]
-    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict):
-        return None, [f"{where}:record_statement_malformed"]
+    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict) or (
+            "predicate" not in body and same_identifier(body.get("predicateType"), TOOL_CALL_RECORD)):  # fmt: skip
+        return None, [f"{where}:record_statement_malformed"]  # a tool-call record with no predicate states nothing
     member = member_problem(body)  # a permit id or reason no reader compares alike: refused before any check reads it
     if member is not None:
         return None, [f"{where}:{member}"]

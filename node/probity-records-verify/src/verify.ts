@@ -1945,7 +1945,9 @@ function checkLine(i: number, line: string, keys: KeyObject[], prev: string, tru
   let signerId: string;
   try { const [payload, signer] = openEnvelope(parseReceived(Buffer.from(line, "utf8")), keys); signerId = signer; body = parseReceived(payload); }
   catch (e) { return [null, [`${where}:${(e as Error).message}`]]; }
-  if (!isObj(body) || (body.predicate !== undefined && !isObj(body.predicate))) return [null, [`${where}:record_statement_malformed`]];
+  // A tool-call record with no predicate states nothing (journal._check_line).
+  if (!isObj(body) || (body.predicate !== undefined && !isObj(body.predicate)) || (body.predicate === undefined && isToolCall(body)))
+    return [null, [`${where}:record_statement_malformed`]];
   const member = memberProblem(body);
   if (member !== null) return [null, [`${where}:${member}`]];
   const pred = body.predicate ?? {};
@@ -1999,7 +2001,8 @@ function checkLine(i: number, line: string, keys: KeyObject[], prev: string, tru
     if (pred.phase === "effect") checkEffect(pred, problems, where);
   } else if (sameIdentifier(body.predicateType, GAP_TYPE) || sameIdentifier(body.predicateType, TORN_TAIL_TYPE))
     problems.push(...lossProblems(body, i).map((p) => `${where}:${p}`));
-  else if (!isToolCall(body) && pred.phase === undefined && body.predicateType?.endsWith("/governance-step"))
+  else if (!isToolCall(body) && pred.phase === undefined && typeof body.predicateType === "string"
+           && body.predicateType.endsWith("/governance-step"))
     problems.push(`${where}:governance_step_not_ported`);
   return [body, problems];
 }
