@@ -1150,7 +1150,8 @@ export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: stri
 // DPoP or pop record names `checked`, the whole second of the verifier's clock its online check read.
 const POSSESSION_MEMBERS: Record<string, string[]> = { dpop: ["binding", "checked", "freshness", "iat", "jkt", "jti", "method"], httpsig: ["binding", "checked", "freshness", "iat", "jkt", "jti", "method"], mtls: ["binding", "method", "x5t#S256"] };
 // A record written before records named their profile: read, labelled "binding not recorded"; httpsig has no such form.
-// The earlier DPoP form carries no `checked`: its call-site check alone still reads the journal's at (iatProblem).
+// The earlier DPoP form carries no `checked`: its call-site check reads the journal's at as an upper bound of the
+// check (iatProblem).
 const UNRECORDED_MEMBERS: Record<string, string[]> = { dpop: ["iat", "jkt", "jti", "method"], mtls: ["method", "x5t#S256"] };
 /** possession.BINDING_PROFILES, FRESHNESS and the printed labels, word for word. */
 export const BINDING_PROFILES: Record<string, string | null> = { "dpop-content-digest": "dpop", "httpsig-content-digest": "httpsig", mtls: "mtls", dpop: "dpop", bearer: null };
@@ -1254,17 +1255,20 @@ export function duplicateProofs(bodies: [number, J][], skew: number = DEFAULT_SK
 /** authority._iat_problem: a record that names its profile carries checked, the whole second its online check read,
  * and is admitted iff lo <= checked <= hi for admitWindow(method, iat, skew), exactly the online bounds. The journal's
  * at is not read, so a held write, a second writer whose clock runs ahead or a wall-clock step never refuses an honest
- * record. The named residual: the earlier DPoP form {iat, jkt, jti, method} carries no checked and keeps the base rule
- * |iat - at| <= skew against the record's own at, so an honest record of that form held more than skew seconds past
- * its check is still refused. Read only once possessionRecordProblem accepted the record. */
+ * record. The earlier DPoP form {iat, jkt, jti, method} carries no checked, and its own at bounds the check from above
+ * only (the journal stamps the later of now and the latest at in the file): it is refused iff iat - at > skew, a proof
+ * no check at or before the write admits; at far past iat refuses nothing. One false refusal remains, fail-closed: a
+ * wall clock stepped back between the check and the write past every at in the file (or a journal clock that lags the
+ * check's) puts at before the check, so an honest proof admitted with iat ahead of the check is refused once
+ * iat - at > skew. Read only once possessionRecordProblem accepted the record. */
 export function iatProblem(record: J, at: string, skew: number): string | null {
   if (!SPENT_METHODS.includes(record.method)) return null;
   if (Object.hasOwn(record, "checked")) {
     const [lo, hi] = admitWindow(record.method, record.iat, skew), checked = BigInt(record.checked);
     return lo <= checked && checked <= hi ? null : "possession_iat_outside_skew";
   }
-  const apart = BigInt(record.iat) * MICROS - ts(at);
-  return (apart < 0n ? -apart : apart) > BigInt(skew) * MICROS ? "possession_iat_outside_skew" : null;
+  // The earlier DPoP form: a held write or a writer ahead puts at at or after the check, so at bounds it from above.
+  return BigInt(record.iat) * MICROS - ts(at) > BigInt(skew) * MICROS ? "possession_iat_outside_skew" : null;
 }
 
 function checkAuthority(pred: J, trust: TrustDoc | null, problems: string[], where: string): boolean {

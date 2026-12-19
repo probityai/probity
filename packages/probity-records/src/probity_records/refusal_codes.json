@@ -3521,7 +3521,7 @@
   {
    "code": "possession_iat_outside_skew",
    "check": "authority.record",
-   "meaning": "the DPoP proof's iat, or the pop message signature's created, is further from the record's own time than the possession skew the auditor pinned",
+   "meaning": "the second the record's online check read lies outside the window the DPoP proof's iat or the pop message signature's created admits, or, for an earlier DPoP record that names no check, the proof's iat is more than the possession skew the auditor pinned after the record's own time",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_iat_outside_skew"
   },
   {
