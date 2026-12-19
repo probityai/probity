@@ -2390,9 +2390,11 @@
     "reason": "grant_deny:grant_signature_unverified:0"
    },
    "AF0272": {
-    "decision": "allow",
-    "problems": [],
-    "reason": null
+    "decision": "deny",
+    "problems": [
+     "record_member_invalid:permitId"
+    ],
+    "reason": "record_member_invalid:permitId"
    },
    "AF0273": {
     "decision": "deny",
@@ -2601,9 +2603,11 @@
     "reason": "exception_malformed:scope.args.amount_cents"
    },
    "AF0303": {
-    "decision": "allow",
-    "problems": [],
-    "reason": null
+    "decision": "deny",
+    "problems": [
+     "record_member_invalid:permitId"
+    ],
+    "reason": "record_member_invalid:permitId"
    },
    "AF0304": {
     "decision": "deny",
@@ -3327,9 +3331,9 @@
    "AF0408": {
     "decision": "deny",
     "problems": [
-     "grant_approval_failed:quorum_policy_differs_from_pinned"
+     "record_member_invalid:permitId"
     ],
-    "reason": "grant_approval_failed:quorum_policy_differs_from_pinned"
+    "reason": "record_member_invalid:permitId"
    },
    "AF0409": {
     "decision": "deny",

@@ -22300,9 +22300,11 @@
     "delegations": [],
     "description": "exception: permitId set to [1]",
     "expected": {
-      "decision": "allow",
-      "problems": [],
-      "reason": null,
+      "decision": "deny",
+      "problems": [
+        "record_member_invalid:permitId"
+      ],
+      "reason": "record_member_invalid:permitId",
       "revocation": "checked",
       "revocationHead": {
         "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
@@ -24836,9 +24838,11 @@
     "delegations": [],
     "description": "grant: permitId set to 9007199254740991",
     "expected": {
-      "decision": "allow",
-      "problems": [],
-      "reason": null,
+      "decision": "deny",
+      "problems": [
+        "record_member_invalid:permitId"
+      ],
+      "reason": "record_member_invalid:permitId",
       "revocation": "checked",
       "revocationHead": {
         "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
@@ -33437,9 +33441,9 @@
     "expected": {
       "decision": "deny",
       "problems": [
-        "grant_approval_failed:quorum_policy_differs_from_pinned"
+        "record_member_invalid:permitId"
       ],
-      "reason": "grant_approval_failed:quorum_policy_differs_from_pinned",
+      "reason": "record_member_invalid:permitId",
       "revocation": "checked",
       "revocationHead": {
         "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",

@@ -4251,6 +4251,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_malformed"
   },
   {
+   "code": "record_member_invalid",
+   "check": "authority.record",
+   "meaning": "a tool-call record's permit id or reason (the member the detail names) is neither text nor null, so no reader can compare it with another record's",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_member_invalid"
+  },
+  {
    "code": "record_signature_unverified",
    "check": "authority.record",
    "meaning": "the record is not a DSSE envelope that a pinned record signer or a certified session key verifies",

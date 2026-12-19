@@ -241,6 +241,22 @@ def _check_exception(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust
 CHECKS: dict[str, Callable[..., None]] = {GRANT_ALLOW: _check_grant, QUORUM_ALLOW: _check_quorum,
                                           governance.EXCEPTION_ALLOW: _check_exception}
 
+#: The members of a tool-call record that a reader looks up or matches against another record's: each is text, null
+#: or absent. Any other value has no comparison both readers make alike (Python cannot hash a list or an object, and
+#: TypeScript compares one by identity), so the record is refused before any check reads it.
+TEXT_MEMBERS = ("permitId", "reason")
+
+
+def member_problem(statement: Mapping[str, Any]) -> str | None:
+    """Why a tool-call statement is refused before any check reads it: ``record_member_invalid:<member>`` for the
+    first of ``TEXT_MEMBERS`` that is neither text nor null. ``journal`` and ``check_signed_record`` both run this, at
+    the point where each first takes the predicate from the signed JSON, so the two never read such a record apart."""
+    pred = statement.get("predicate", {})
+    if not same_identifier(statement.get("predicateType"), TOOL_CALL_RECORD) or not isinstance(pred, Mapping):
+        return None
+    return next((f"record_member_invalid:{member}" for member in TEXT_MEMBERS
+                 if pred.get(member) is not None and not isinstance(pred[member], str)), None)
+
 
 def check_authority(pred: Mapping[str, Any], trust: Trust | None, problems: list[str], where: str) -> bool:
     """Run the authority check an allow record names. Returns True when the reason was handled."""
@@ -373,6 +389,9 @@ def _judge_signed(line: Any, roots: list[Any], delegations: Iterable[Any], trust
     pred = statement.get("predicate") if isinstance(statement, dict) else None
     if not isinstance(pred, dict):
         return deny(["record_statement_malformed"])
+    member = member_problem(statement)
+    if member is not None:
+        return deny([member])
     try:
         ts(pred.get("at"))
     except ValueError:

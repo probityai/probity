@@ -22,7 +22,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any
 
-from .authority import GRANT_ALLOW, SessionKeys, Trust, check_authority, signer_problems
+from .authority import (
+    GRANT_ALLOW,
+    SessionKeys,
+    Trust,
+    check_authority,
+    member_problem,
+    signer_problems,
+)
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
     admitted_loads,
@@ -489,7 +496,7 @@ def _remember_standing(pred: Mapping[str, Any], trust: Trust | None, seen: dict[
 
 def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | None,
                 delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
-                counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, list[str]]:  # fmt: skip
+                counted: dict[str | None, Approvers]) -> tuple[dict[str, Any] | None, list[str]]:  # fmt: skip
     """One line's verdict. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out
     of the verifier: whoever holds a signing key writes any JSON into a record."""
     where = f"line_{i}"
@@ -498,8 +505,12 @@ def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | 
         body = admitted_loads(payload)
     except (ValueError, KeyError, TypeError) as exc:
         return None, [f"{where}:{exc}"]
-    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict):
-        return None, [f"{where}:record_statement_malformed"]
+    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict) or (
+            "predicate" not in body and same_identifier(body.get("predicateType"), TOOL_CALL_RECORD)):  # fmt: skip
+        return None, [f"{where}:record_statement_malformed"]  # a tool-call record with no predicate states nothing
+    member = member_problem(body)  # a permit id or reason no reader compares alike: refused before any check reads it
+    if member is not None:
+        return None, [f"{where}:{member}"]
     try:
         return body, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
     except Exception as exc:  # noqa: BLE001 - fail closed: the line is refused, and the run reports it
@@ -508,7 +519,7 @@ def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | 
 
 def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trust: Trust | None,
                    delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
-                   counted: dict[str, Approvers]) -> list[str]:  # fmt: skip
+                   counted: dict[str | None, Approvers]) -> list[str]:  # fmt: skip
     where = f"line_{i}"
     pred = body.get("predicate", {})
     problems = [f"{where}:{p}" for p in signer_problems(pred, signer_id, delegations.get(signer_id), trust)]
@@ -520,7 +531,7 @@ def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trus
         # The approvals are judged first, because an approver principal may name only an approver this record
         # counts; their problems are reported after the identity's, as before.
         approval_problems: list[str] = []
-        pid = str(pred.get("permitId"))
+        pid = pred.get("permitId")
         if pred.get("phase") == "authorize":
             approvers = _check_approval(pred, approval_problems, where, trust)
             if pred.get("decision") == "allow":
@@ -598,7 +609,7 @@ def _budget_problems(bodies: list[tuple[int, dict[str, Any]]]) -> list[str]:
     problems: list[str] = []
     uses: dict[str, int] = {}
     spent: dict[str, float] = {}
-    charged: set[str] = set()
+    charged: set[str | None] = set()
     for i, body in bodies:
         pred = body.get("predicate", {})
         if (not same_identifier(body.get("predicateType"), TOOL_CALL_RECORD)
@@ -623,8 +634,9 @@ def _budget_problems(bodies: list[tuple[int, dict[str, Any]]]) -> list[str]:
 def _retry_problem(pred: dict[str, Any], since_allow: list[str], last_effect: str | None) -> str | None:
     """Why a re-issued permit is not supported by the journal itself, or ``None`` when it is."""
     if pred.get("reason") == RECONCILED_RETRY:
-        answer = (pred.get("context") or {}).get("reconciliation") or {}
-        if answer.get("result") != "absent" or answer.get("final") is not True:
+        context = pred.get("context")
+        answer = context.get("reconciliation") if isinstance(context, Mapping) else None
+        if not isinstance(answer, Mapping) or answer.get("result") != "absent" or answer.get("final") is not True:
             return "reconciled_retry_without_final_absent_answer"
         return None
     # not_run_retry: nothing left the worker since the last permit, or the call settled not_run.
@@ -710,7 +722,7 @@ def _cross_checks(bodies: list[tuple[int, dict[str, Any]]], skew: int) -> list[s
             since_allow.setdefault(pid, []).append("effect")
     for pid, i in intents.items():
         if pid not in effects:
-            problems.append(f"line_{i}:open_intent_no_effect_record:{pid[:12]}")
+            problems.append(f"line_{i}:open_intent_no_effect_record:{'null' if pid is None else pid[:12]}")
     return problems
 
 
@@ -863,7 +875,7 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     outcomes: dict[str, int] = {}
     policy_allows = 0
     seen: dict[str, dict[str, Any]] = {}  # grant bodies of the authority chains verified so far, by digest
-    counted: dict[str, Approvers] = {}  # permit id -> the approvers its first allow counted
+    counted: dict[str | None, Approvers] = {}  # permit id (text or null) -> the approvers its first allow counted
     not_established: list[str] = []
     revocation = trust.revocation_status if trust is not None else "not_pinned"
     for i, line in enumerate(lines, 1):

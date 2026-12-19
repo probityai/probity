@@ -15,7 +15,7 @@ strings of ``canonical_identity_vectors``, ``identity_digests.json`` the identit
 ``authority_registry_vectors``, ``grant_bodies.json`` and
 ``grant_calls.json`` the grant body grammar and per-call cases of ``grant_body_vectors``. ``canonical.json`` holds bytes and the canonical
 bytes or typed refusal both twins must report for them; ``received.json`` holds journals whose
-signed bytes have no canonical form. Run from the package: ``uv run python
+signed bytes have no canonical form, or whose permit id, reason, predicate or predicateType is malformed. Run from the package: ``uv run python
 scripts/gen_shared_vectors.py vectors/shared``.
 """
 
@@ -2026,7 +2026,9 @@ def received_line(payload: bytes) -> str:
 
 
 def received_rows() -> list[dict]:
-    """Journals whose signed bytes have no canonical form: both twins refuse them at the parse."""
+    """Journals whose signed bytes have no canonical form: both twins refuse them at the parse. RV6 to RV9 are records
+    whose permit id or reason is neither text nor null, RV10 and RV11 tool-call records whose predicate is no object or
+    absent, which both twins refuse as they read the line, and RV12 a statement whose predicateType is not text."""
     head = (
         b'{"_type":"'
         + STATEMENT_TYPE.encode()
@@ -2072,6 +2074,41 @@ def received_rows() -> list[dict]:
             "RV5",
             "control: the same record with one predicate member",
             [received_line(good)],
+        ),
+        (
+            "RV6",
+            "an intent whose permit id is a list holding a permit id",
+            [received_line(head + pred + b',"phase":"intent","permitId":["p"]}}')],
+        ),
+        (
+            "RV7",
+            "an intent whose permit id is a number",
+            [received_line(head + pred + b',"phase":"intent","permitId":7}}')],
+        ),
+        (
+            "RV8",
+            "an allow whose reason is an object naming the grant check",
+            [received_line(head + pred + b',"decision":"allow","phase":"authorize","reason":{"kind":"grant"}}}')],
+        ),
+        (
+            "RV9",
+            "control: an intent whose permit id is null rests on no permit, and its open intent is named null",
+            [received_line(head + pred + b',"phase":"intent","permitId":null}}')],
+        ),
+        (
+            "RV10",
+            "a tool-call statement whose predicate is a list, not an object",
+            [received_line(head + b'"predicate":[1]}')],
+        ),
+        (
+            "RV11",
+            "a tool-call statement with no predicate member",
+            [received_line(head[:-1] + b"}")],
+        ),
+        (
+            "RV12",
+            "a statement whose predicateType is a number, not text",
+            [received_line(b'{"_type":"' + STATEMENT_TYPE.encode() + b'","predicateType":7,' + pred + b"}}")],
         ),
     ]
     out = []
