@@ -17,7 +17,8 @@ from typing import Any
 import pytest
 from address_literals import host as _host
 from address_literals import literals
-from probity_records import addresses, constraints
+from probity_records import addresses, constraints, verify_journal
+from probity_records.authority import Trust
 
 PACKAGE = Path(__file__).resolve().parents[1]
 GRAMMAR = PACKAGE / "grammar"
@@ -271,3 +272,15 @@ def test_every_address_literal_is_refused_by_not_url_safe_too() -> None:
 def test_a_nested_constraint_is_validated_before_it_is_judged(c: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         constraints.check(c, "10.0.0.1")
+
+
+CV_ROWS = json.loads((PACKAGE / "vectors" / "shared" / "constraints.json").read_text())
+
+
+@pytest.mark.parametrize("row", CV_ROWS, ids=[r["id"] for r in CV_ROWS])
+def test_shared_constraint_vector_is_this_packages_verdict(row: dict, tmp_path: Path) -> None:
+    (tmp_path / "journal.jsonl").write_text("".join(line + "\n" for line in row["journal"]))
+    trust = Trust(grant_root_key_ids=frozenset(row["trust"]["grantRootKeyIds"]),
+                  quorum_policies=row["trust"]["quorumPolicies"], waive_revocation=True)
+    report = verify_journal(tmp_path, [k.encode() for k in row["keys"]], row["checkpoint"], trust=trust)
+    assert {k: report[k] for k in row["expected"]} == row["expected"]

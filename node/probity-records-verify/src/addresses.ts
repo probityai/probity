@@ -74,7 +74,10 @@ export function parseNetwork(text: unknown): Network | null {
 }
 
 /** addresses.EMBEDDING: the top 96 bits of the /96 prefixes whose last 32 bits are an IPv4 address a consumer
- *  reaches: IPv4-mapped (::ffff:0:0/96), IPv4-compatible (::/96; :: and ::1 excepted) and NAT64 (64:ff9b::/96). */
+ *  reaches: IPv4-mapped (::ffff:0:0/96), IPv4-compatible (::/96; :: and ::1 excepted) and NAT64 (64:ff9b::/96).
+ *  Any other form is judged as plain IPv6: 64:ff9b:1::/48 and other operator NAT64 prefixes, 6to4 (2002::/16), Teredo
+ *  (2001::/32) and ::ffff:0:0:0/96. A grant on a network that translates under its own prefix must refuse that prefix
+ *  by name (not cidr <prefix>). */
 export const EMBEDDING: readonly bigint[] = [0xffffn, 0n, 0x64ff9bn << 64n];
 const V4 = 0xffffffffn;
 const embeds = (top: bigint, v4: bigint): boolean => EMBEDDING.includes(top) && (top !== 0n || v4 >= 2n);

@@ -10,7 +10,12 @@
   the TypeScript twin), for `cidr` and `not cidr` alike: `::ffff:10.1.2.3` is inside `10.0.0.0/8`, and `10.1.2.3` is
   inside `::ffff:a00:0/104`. Narrowing compares what each network admits, so `::ffff:a00:0/104` now narrows
   `10.0.0.0/8` and the reverse, and a network that holds an IPv6-only address never narrows an IPv4 one. Shared
-  vector CV3 changes with it: `::ffff:10.1.2.3` is inside `10.0.0.0/8`.
+  vector CV3 changes with it: `::ffff:10.1.2.3` is inside `10.0.0.0/8`; CV17 and CV18 pin `not cidr` over each
+  embedded form and an IPv4 value inside an IPv6 network. Any other form is still judged as plain IPv6:
+  `64:ff9b:1::/48` and other operator NAT64 prefixes, 6to4, Teredo and `::ffff:0:0:0/96`. A grant on a network that
+  translates under its own prefix must refuse that prefix by name (`not cidr <prefix>`). Verdicts on existing
+  journals change: a line under `not cidr` that passed with an embedded form now fails, and a `cidr` line that
+  failed with one now passes.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

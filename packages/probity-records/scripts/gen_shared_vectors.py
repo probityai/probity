@@ -1053,6 +1053,19 @@ def constraint_rows() -> list[tuple[str, str, object]]:
                 {"a": 1, "b": 1},
             ],
         ),
+        row(
+            "CV17",
+            "not cidr 10.0.0.0/8 refuses a mapped, compatible or NAT64 well-known address of 10.1.2.3; 64:ff9b:1:: is "
+            "plain IPv6",
+            {"type": "not", "of": {"type": "cidr", "network": "10.0.0.0/8"}},
+            ["11.0.0.1", "::ffff:10.1.2.3", "::10.1.2.3", "64:ff9b::a01:203", "64:ff9b:1::a01:203"],
+        ),
+        row(
+            "CV18",
+            "an IPv6 network of mapped addresses holds the IPv4 hosts they carry; ::1 is IPv6-only",
+            {"type": "cidr", "network": "::ffff:a00:0/104"},
+            ["10.1.2.3", "11.0.0.1", "::1"],
+        ),
     ]
 
 

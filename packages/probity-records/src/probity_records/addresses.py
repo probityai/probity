@@ -94,7 +94,10 @@ def parse_network(text: object) -> tuple[int, int, int] | None:
 
 #: The /96 prefixes whose last 32 bits are an IPv4 address a consumer reaches: IPv4-mapped (``::ffff:0:0/96``, RFC
 #: 4291 2.5.5.2), IPv4-compatible (``::/96``, RFC 4291 2.5.5.1; ``::`` and ``::1`` excepted) and the NAT64 well-known
-#: prefix (``64:ff9b::/96``, RFC 6052). Each value is the prefix's top 96 bits.
+#: prefix (``64:ff9b::/96``, RFC 6052). Each value is the prefix's top 96 bits. Any other form is judged as plain
+#: IPv6: ``64:ff9b:1::/48`` and other operator NAT64 prefixes, 6to4 (``2002::/16``), Teredo (``2001::/32``) and
+#: ``::ffff:0:0:0/96``. A grant on a network that translates under its own prefix must refuse that prefix by name
+#: (``not cidr <prefix>``).
 EMBEDDING = (0xFFFF, 0, 0x64FF9B << 64)
 _V4 = 0xFFFFFFFF
 
