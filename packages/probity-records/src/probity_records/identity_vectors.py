@@ -368,10 +368,36 @@ def _token_check(p: Any, token: Any, jwks: dict[str, Any], at: str) -> Any:
     return verify_token(p, token, jwks, at=at)
 
 
-def check(vs: list[dict[str, Any]]) -> list[str]:
-    """The ids whose recomputed outcome differs from the vector's expected outcome."""
-    fresh = {v["id"]: v["expected"] for v in vectors()}
-    return [v["id"] for v in vs if fresh.get(v["id"]) != v["expected"]]
+def _canon(v: Any) -> str | None:
+    """``v`` as canonical JSON text, so the comparison is type-exact: ``false`` is not ``0`` and ``true`` is not
+    ``1``, as they are under Python ``==``. None for a value JSON cannot hold, which ``check`` counts as a
+    difference."""
+    try:
+        return json.dumps(v, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+    except (TypeError, ValueError):
+        return None
+
+
+def check(vs: Any) -> list[str]:
+    """Where ``vs`` is not exactly the recomputed vectors: the id of each vector that differs from the recomputed
+    vector of that id in any member (its inputs, description and expected outcome alike, compared as canonical JSON
+    text, so a boolean in place of a number differs), that JSON cannot hold, that the code does not produce, or that
+    ``vs`` repeats, then
+    the id of each recomputed vector ``vs`` lacks. An entry with no string ``id`` is named ``#<index>``. An empty list
+    lacks every vector, so it never passes; anything but a list lacks every vector too."""
+    fresh = {v["id"]: _canon(v) for v in json.loads(json.dumps(vectors()))}
+    entries = vs if isinstance(vs, list) else []
+    out: list[str] = []
+    held: set[str] = set()
+    for index, v in enumerate(entries):
+        vid = v.get("id") if isinstance(v, dict) else None
+        name = vid if isinstance(vid, str) else f"#{index}"
+        canon = _canon(v)
+        if (not isinstance(vid, str) or vid in held or canon is None or fresh.get(vid) != canon) and name not in out:
+            out.append(name)
+        if isinstance(vid, str):
+            held.add(vid)
+    return out + [vid for vid in fresh if vid not in held and vid not in out]
 
 
 # --- standing grants: chains every verifier must judge alike ----------------------------------------------------

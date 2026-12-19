@@ -78,6 +78,14 @@
   earlier-form proof made an hour before its record's `at` beside a second proof (held, not a replay); RT13 (iat
   121 s before `at`) is now allowed and AF0072 and AF0528 lose their `possession_iat_outside_skew` problem; RT16
   (121 s after) is still refused. The registered meaning of `possession_iat_outside_skew` now covers both forms.
+- **`identity-vectors --check` compares each vector whole and requires every vector.** It compared only `id` and
+  `expected`, so a copy whose inputs (`jwks`, `tokens`, `pins`, `at` and the rest) were changed with `expected` kept
+  passed, and so did `[]` or any subset. Each vector is now compared whole with the recomputed vector of its id, and
+  every recomputed vector the file lacks is named in `differ`. The comparison is of canonical JSON text, so `false` in
+  place of `0` or `true` in place of `1` differs, and a repeated id is named even when both copies are whole. A file
+  that is missing or is not admitted JSON prints one line, `{"differ": [...every id], "error":
+  "vectors_unreadable:..."}`, and exits 1 instead of a traceback. The `records-identity` CI job also checks a copy with
+  an altered input and an empty file.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

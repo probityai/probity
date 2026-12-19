@@ -3553,8 +3553,9 @@ jobs:
         uses: ./actions/records-identity
         with:
           vectors: packages/probity-records/vectors/shared/identity.json
-      # The same check must go red: a copy whose first vector states a grade the code does not compute is refused,
-      # and the refusal names that vector and nothing else.
+      # The same check must go red: a copy whose first vector states a grade the code does not compute, a copy whose
+      # first vector has another input with its expected outcome kept, and an empty file are each refused, and the
+      # refusal names the vector that differs (every vector, for the empty file).
       - name: a tampered copy of the vectors is refused
         env:
           PROBITY_PYTHON: ${{ steps.identity.outputs.python }}
@@ -3568,6 +3569,20 @@ jobs:
           cat "$RUNNER_TEMP/identity-tampered.out"
           test "$status" -eq 1
           test "$(cat "$RUNNER_TEMP/identity-tampered.out")" = '{"differ": ["ID1"]}'
+          input="$RUNNER_TEMP/identity-input.json"
+          "$PROBITY_PYTHON" -c 'import json, sys; v = json.load(open(sys.argv[1])); v[0]["at"] = "2026-11-08T12:00:01Z"; json.dump(v, open(sys.argv[2], "w"))' "$PROBITY_VECTORS" "$input"
+          status=0
+          "$PROBITY_PYTHON" -m probity_records identity-vectors --check "$input" > "$RUNNER_TEMP/identity-input.out" || status=$?
+          cat "$RUNNER_TEMP/identity-input.out"
+          test "$status" -eq 1
+          test "$(cat "$RUNNER_TEMP/identity-input.out")" = '{"differ": ["ID1"]}'
+          empty="$RUNNER_TEMP/identity-empty.json"
+          printf '[]' > "$empty"
+          status=0
+          "$PROBITY_PYTHON" -m probity_records identity-vectors --check "$empty" > "$RUNNER_TEMP/identity-empty.out" || status=$?
+          cat "$RUNNER_TEMP/identity-empty.out"
+          test "$status" -eq 1
+          "$PROBITY_PYTHON" -c 'import json, sys; d = json.load(open(sys.argv[1]))["differ"]; assert d == [v["id"] for v in json.load(open(sys.argv[2]))], d' "$RUNNER_TEMP/identity-empty.out" "$PROBITY_VECTORS"
 
   observer-witness-operator:
     name: "Installed witness operator and public client"
