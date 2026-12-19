@@ -1420,10 +1420,19 @@ jobs:
           #     passes a bare mock as source_credentials, whose universe_domain is a Mock, not a string, so it
           #     raises InvalidValue on 2.63.2 in every matrix leg (py310 to py314) and passes on 2.63.1
           #     (run 46790725488). Held at 2.63.1.
+          #   google-cloud-bigquery: reached through google-adk with no ceiling. The 3.47.2 release
+          #     (2026-12-10) drops the isinstance(universe_domain, str) guard from _helpers._validate_universe (called by Client),
+          #     so a Client built over a mock credential (whose universe_domain is a MagicMock) now raises
+          #     "The configured universe domain (googleapis.com) does not match ..." The e94 tests in
+          #     tests/unittests/integrations/bigquery (test_bigquery_client.py, test_bigquery_metadata_tool.py
+          #     and the tools built on them) build exactly that client, so 35 fail on 3.47.2 in every matrix
+          #     leg (merge-queue runs 50536492587 and 50537679224) and pass on 3.47.1 (run 48231976485,
+          #     2026-12-09). Held below 3.47.2 (3.47.1 needs Python 3.11, so the py310 split keeps 3.47.0;
+          #     an exact pin left that split unresolvable).
           # A pin by -P is not a lock setting, so tox's `uv sync --locked` accepts the lock; a global
           # --exclude-newer is, and was refused there. Lift a hold only by changing the selected commit
           # to one whose tests pass on the newer release.
-          "$RUNNER_TEMP/adk-tox/bin/uv" lock --upgrade-package 'daytona==0.233.0' --upgrade-package 'httpx2==2.16.2' --upgrade-package 'google-auth==2.63.1' 2>&1 | tee "$RUNNER_TEMP/full-lock-${{ matrix.tox }}.log"
+          "$RUNNER_TEMP/adk-tox/bin/uv" lock --upgrade-package 'daytona==0.233.0' --upgrade-package 'httpx2==2.16.2' --upgrade-package 'google-auth==2.63.1' --upgrade-package 'google-cloud-bigquery<3.47.2' 2>&1 | tee "$RUNNER_TEMP/full-lock-${{ matrix.tox }}.log"
       - name: Run unchanged tox on the recorded patched ADK source and sample
         working-directory: packages/agent-evidence-observer/selected-adk
         run: |
