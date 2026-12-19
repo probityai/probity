@@ -4,3 +4,8 @@ a188a8e92eb4c39b9f6f2a95eba4d686811c34ca:node/probity-records-verify/test/fixtur
 a188a8e92eb4c39b9f6f2a95eba4d686811c34ca:node/probity-records-verify/test/fixtures/many-approvers-r7.json:generic-api-key:1
 a188a8e92eb4c39b9f6f2a95eba4d686811c34ca:packages/probity-records/vectors/shared/approvers.json:generic-api-key:716
 a188a8e92eb4c39b9f6f2a95eba4d686811c34ca:packages/probity-records/vectors/shared/approvers.json:generic-api-key:717
+# Pull request 656 rebased onto main as c485edb6b395: the same four approver fixture lines, new fingerprints.
+c485edb6b3953d969f2973273e36ced6310e853c:node/probity-records-verify/test/fixtures/approver-shapes.json:generic-api-key:1
+c485edb6b3953d969f2973273e36ced6310e853c:node/probity-records-verify/test/fixtures/many-approvers-r7.json:generic-api-key:1
+c485edb6b3953d969f2973273e36ced6310e853c:packages/probity-records/vectors/shared/approvers.json:generic-api-key:716
+c485edb6b3953d969f2973273e36ced6310e853c:packages/probity-records/vectors/shared/approvers.json:generic-api-key:717
