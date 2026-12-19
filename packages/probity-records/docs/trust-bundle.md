@@ -38,7 +38,7 @@ Each listed anchor key is tried against the envelope; its unsigned `keyid` is ne
 | no anchor key verifies the signature | `anchor_unknown` |
 | the anchor's status is `revoked` | `key_revoked` |
 | the signed payload is not admissible JSON (a repeated member, a lone surrogate, NaN, nesting past 128) | `anchor_statement_malformed` |
-| the statement's `predicateType` is not one the anchor may sign | `anchor_predicate_not_authorized` |
+| the statement's `predicateType` is not a string the anchor may sign (a list or an object included) | `anchor_predicate_not_authorized` |
 | the anchor is `retired`, has a `notAfter`, or its key is on the signed revocation list, and no witnessed tree head bounds the signing time | `anchor_signing_time_unbound` |
 | the witnessed bound is before `notBefore` or after `notAfter` | `anchor_signed_outside_window` |
 | the key's `revokedAt` on the list is at or before the witnessed bound | `key_revoked` |
@@ -46,7 +46,7 @@ Each listed anchor key is tried against the envelope; its unsigned `keyid` is ne
 **The witnessed bound.** `WitnessedTime` carries a C2SP checkpoint note, the c2sp.org/tlog-policy the verifier pins,
 and the RFC 9162 inclusion proof of the envelope at `index`. The leaf is the envelope as one journal line (JSON, sorted
 keys, no spaces). The note must verify under the policy and meet its quorum (`quorum none` gives no bound), and the
-leaf must be in the cosigned tree. The bound is the latest cosignature time of the counted witnesses: an honest counted
+leaf must be in the cosigned tree; a proof that is not a list or tuple of 32-byte hashes gives no bound. The bound is the latest cosignature time of the counted witnesses: an honest counted
 witness saw the statement no later than that. It is an upper bound only, so it can prove a signature came too late or
 before a revocation, never that it came after `notBefore`; a bound before `notBefore` proves the statement predates the
 window.
