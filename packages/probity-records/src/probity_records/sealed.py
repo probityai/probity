@@ -500,9 +500,9 @@ def look_alikes(predicate: Any, declared: Sequence[str]) -> list[str]:
 
 
 def place(predicate: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str, SealedValue]], list[str]]:
-    """The caller's predicate as the journal writes it: each ``SealedValue`` replaced by its JSON object
-    (``SealedValueRefused`` for a value whose members ``check_value`` refuses as given), with the values by pointer
-    (sorted by code point) and the pointers of plain objects that claim the sealed form."""
+    """The caller's predicate with its objects and lists copied and each ``SealedValue`` left in place, the values by
+    pointer (sorted by code point) and the pointers of plain objects that claim the sealed form. The journal judges
+    each value's members as given, then writes ``written(tree)``."""
     values: list[tuple[str, SealedValue]] = []
 
     def build(node: Any, path: tuple[str | int, ...]) -> Any:
@@ -517,13 +517,12 @@ def place(predicate: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str,
 
     out = build(predicate, ())
     values.sort(key=lambda pv: pv[0])
-    found = look_alikes(out, [p for p, _ in values])
-    for where, value in values:  # D7 (a) to (e) on the members as given, in pointer order
-        try:
-            check_value(value.members())
-        except SealedValueRefused as exc:
-            raise SealedValueRefused(exc.reason, where) from None
-    return _with_json(out), values, found
+    return out, values, look_alikes(out, [p for p, _ in values])
+
+
+def written(node: Any) -> Any:
+    """``node`` (``place``'s tree) with each ``SealedValue`` replaced by its JSON copy, once each was admitted."""
+    return _with_json(node)
 
 
 def _with_json(node: Any) -> Any:

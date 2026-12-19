@@ -75,12 +75,17 @@ class Trust:
     #: The auditor's explicit statement that no revocation chain is checked. Without a chain and without it, every
     #: revocation check is unestablished (``revocation_not_pinned``), never skipped in silence.
     waive_revocation: bool = False
+    #: The auditor's explicit statement that sealed values are not opened (no key store is given): without a key store
+    #: and without it, a journal holding sealed values is unestablished (``sealed_not_opened``), never PASS.
+    waive_sealed_opening: bool = False
 
     def __post_init__(self) -> None:
         # What the auditor pins is typed, never coerced: a text "false" or a 0 is not a waiver and a True is not a
         # skew, so a pin that is not what it says is refused at construction, never read as its truthiness.
         if type(self.waive_revocation) is not bool:
             raise TypeError("waive_revocation is a bool: the auditor's explicit statement, never a truthy value")
+        if type(self.waive_sealed_opening) is not bool:
+            raise TypeError("waive_sealed_opening is a bool: the auditor's explicit statement, never a truthy value")
         skew_problem(self.possession_skew_seconds)  # 0 to 2**53 - 1, as both readers hold it exactly
         if self.identity_profile not in IDENTITY_PROFILES:
             raise ValueError(f"identity_profile_unknown: {IDENTITY_PROFILES}")
