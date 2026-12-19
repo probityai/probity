@@ -2,6 +2,17 @@
 
 ## Unreleased
 
+- **The clock tripwire finds its exemption file from the project's pytest configuration.** The plugin registers an ini
+  key, `clock_exempt`, naming the exemption file relative to the ini file; `PROBITY_CLOCK_EXEMPT` still overrides it.
+  A file named either way that does not exist is a usage error rather than an empty set, and the report header names
+  the file and its entry count. (Also in 0.16.3.)
+- **The logging record stamp is recognised by its frame chain, not by a name.** The tripwire passes the
+  `time.time_ns` (`time.time` on 3.12) read of `LogRecord.__init__` only when the reading frame and its two callers run
+  the code objects of `LogRecord.__init__`, `Logger.makeRecord` and `Logger._log` with the `logging` module's own
+  globals, all captured at install and compared by identity. A user-built record, a Python record factory, a subclass
+  that adds a frame, a reloaded or patched `logging` and any other clock function from the stamp frame are still
+  reads. The mutation harness's digest pins of `Tripwire._attribute`, `Tripwire.install` and `Tripwire._release` move
+  with the edit. (Also in 0.16.3.)
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
