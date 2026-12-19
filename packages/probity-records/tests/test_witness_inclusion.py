@@ -38,3 +38,12 @@ def test_a_proof_that_is_no_list_of_32_byte_hashes_fails_not_raises(bent: Any) -
     """None, a str or a list of str raised ``TypeError`` from the hashing instead of failing."""
     leaves = _leaves(2)
     assert not verify_inclusion(0, 2, leaves[0], bent, root(leaves))
+
+
+def test_a_proof_of_bytearray_hashes_or_as_a_tuple_verifies_and_an_iterator_fails() -> None:
+    leaves = _leaves(7)
+    proof = inclusion_proof(3, leaves)
+    assert verify_inclusion(3, 7, leaves[3], [bytearray(p) for p in proof], root(leaves))
+    assert verify_inclusion(3, 7, leaves[3], tuple(proof), root(leaves))
+    assert not verify_inclusion(3, 7, leaves[3], [bytearray(31), *proof[1:]], root(leaves))
+    assert not verify_inclusion(3, 7, leaves[3], iter(proof), root(leaves))  # type: ignore[arg-type]
