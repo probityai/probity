@@ -144,7 +144,9 @@ def test_a_head_mismatch_crosses_pickle_copy_and_a_process_pool_as_itself(tmp_pa
     sent = raised.value
     sent.add_note("a note travels with the refusal")
     copies = [copy.copy(sent), copy.deepcopy(sent)]
-    copies += [pickle.loads(pickle.dumps(sent, protocol=p)) for p in range(pickle.HIGHEST_PROTOCOL + 1)]
+    # protocols 0 and 1 write an int as decimal text, so they refuse any int past the int-to-str limit, a bare one too
+    protocols = range(2 if digits else 0, pickle.HIGHEST_PROTOCOL + 1)
+    copies += [pickle.loads(pickle.dumps(sent, protocol=p)) for p in protocols]
     for got in copies:
         assert type(got) is JournalHeadMismatch and got.__notes__ == sent.__notes__
         assert (got.expected, got.head, got.args) == (expect, journal.head(), sent.args)
