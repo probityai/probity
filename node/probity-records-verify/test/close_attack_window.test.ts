@@ -17,7 +17,7 @@ test("an honest profile record keeps its verdict under every journal move, in bo
   }
 });
 
-test("an honest earlier DPoP record keeps its verdict under every journal move", () => {
+test("an honest earlier DPoP record is held when a move puts at after the check", () => {
   const legacy = { iat: CHECKED, jkt: JKT, jti: "close-0001", method: "dpop" };
   for (const [move, by] of Object.entries(MOVES)) assert.equal(iatProblem(legacy, iso(CHECKED + by), 120), null, move);
 });

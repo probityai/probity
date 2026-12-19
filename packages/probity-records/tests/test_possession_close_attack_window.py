@@ -108,7 +108,7 @@ def test_an_honest_profile_record_keeps_its_verdict_under_every_journal_move(tmp
 
 
 @pytest.mark.parametrize("move", MOVES)
-def test_an_honest_earlier_dpop_record_keeps_its_verdict_under_every_journal_move(tmp_path: Path, move: str) -> None:
+def test_an_honest_earlier_dpop_record_is_held_when_a_move_puts_at_after_the_check(tmp_path: Path, move: str) -> None:
     """The legacy form checked at its ``iat`` and written after a held write, a second writer ahead or a step back
     behind a later line is admitted: here the move put ``at`` later than the check."""
     j = journal_with_move(tmp_path, move, honest("legacy-dpop"))
