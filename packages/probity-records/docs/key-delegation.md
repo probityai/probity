@@ -29,7 +29,9 @@ certificate that names another hierarchy is refused, whatever its custody. Two d
 key refuse that key, in whatever order they are read.
 
 The scope (hierarchy, custody, tenant, window) is in the signed body, so a verifier compares it with the scope its
-own pin for that root gives. Nothing in the certificate selects a key, a hierarchy or a root: every pinned root is
+own pin for that root gives. `verify_journal` (per line, `signers`) and `check_signed_record` (`signer`) report the
+session key that signed, its root and this scope and window, so a caller can hold the actor a record claims to the key
+and tenant that signed it. Nothing in the certificate selects a key, a hierarchy or a root: every pinned root is
 tried, and the root that verifies must be the one `rootKeyId` names.
 
 ## The window is half-open

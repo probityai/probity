@@ -2387,14 +2387,26 @@
   {
    "code": "jcs_refused",
    "check": "journal.verify",
-   "meaning": "the record's bytes are not admitted as canonical JSON (the detail names the defect)",
+   "meaning": "the record's bytes are not admitted as canonical JSON (the detail names the defect); verify_journal refuses a journal line and check_signed_record refuses one record",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/jcs_refused"
+  },
+  {
+   "code": "journal_expect_head_invalid",
+   "check": "journal.append",
+   "meaning": "a conditional append's expected head is neither a line digest (64 lower-case hex characters) nor a line count (an integer of 0 or more, never a bool); refused before the journal is opened, and nothing was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_expect_head_invalid"
   },
   {
    "code": "journal_gap_invalid",
    "check": "journal.verify",
    "meaning": "a gap line is not exactly its members: a dropped count of at least one, a reason, and a position before itself",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_gap_invalid"
+  },
+  {
+   "code": "journal_head_mismatch",
+   "check": "journal.append",
+   "meaning": "a conditional append expected a head the journal no longer has: another line was appended first, and nothing of this append was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_head_mismatch"
   },
   {
    "code": "journal_torn_tail_invalid",
