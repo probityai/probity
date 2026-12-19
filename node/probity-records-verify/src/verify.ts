@@ -1927,13 +1927,27 @@ function checkpointSignerProblems(cp: J, signerId: string, trust: TrustDoc | nul
   return signerProblems(cp, signerId, trust);
 }
 
+// authority.member_problem: the members of a tool-call record a reader looks up or matches against another record's are
+// text, null or absent. Any other value has no comparison both readers make alike (Python cannot hash a list or an
+// object; a Map here compares one by identity), so the line is refused before any check reads it.
+const TEXT_MEMBERS = ["permitId", "reason"];
+function memberProblem(body: J): string | null {
+  const pred = body.predicate ?? {};
+  if (!isToolCall(body) || !isObj(pred)) return null;
+  const member = TEXT_MEMBERS.find((m) => pred[m] !== undefined && pred[m] !== null && typeof pred[m] !== "string");
+  return member === undefined ? null : `record_member_invalid:${member}`;
+}
+
 function checkLine(i: number, line: string, keys: KeyObject[], prev: string, trust: TrustDoc | null, seen: Record<string, J>,
-                   counted: Map<string, Approvers>): [J | null, string[]] {
+                   counted: Map<J, Approvers>): [J | null, string[]] {
   const where = `line_${i}`, problems: string[] = [];
   let body: J;
   let signerId: string;
   try { const [payload, signer] = openEnvelope(parseReceived(Buffer.from(line, "utf8")), keys); signerId = signer; body = parseReceived(payload); }
   catch (e) { return [null, [`${where}:${(e as Error).message}`]]; }
+  if (!isObj(body) || (body.predicate !== undefined && !isObj(body.predicate))) return [null, [`${where}:record_statement_malformed`]];
+  const member = memberProblem(body);
+  if (member !== null) return [null, [`${where}:${member}`]];
   const pred = body.predicate ?? {};
   problems.push(...signerProblems(pred, signerId, trust).map((p) => `${where}:${p}`));
   if (pred.seq !== i) problems.push(`${where}:seq_mismatch:${pred.seq ?? "None"}:${i}`);
@@ -1943,7 +1957,7 @@ function checkLine(i: number, line: string, keys: KeyObject[], prev: string, tru
   const approvalProblems: string[] = [];
   let approvers: Approvers = [null, null];
   if (isToolCall(body)) {
-    const pid = String(pred.permitId);
+    const pid = pred.permitId ?? null; // text or null (memberProblem holds it), keyed as journal._check_line keys it
     if (pred.phase === "authorize") {
       approvers = checkApproval(pred, approvalProblems, where, trust);
       if (pred.decision === "allow" && !counted.has(pid)) counted.set(pid, approvers);
@@ -2031,7 +2045,7 @@ function crossChecks(bodies: [number, J][], skew: number): string[] {
   const uses = new Map<string, number>(), spent = new Map<string, number>(), charged = new Set<J>();
   for (const [i, body] of bodies) {
     const pred = body.predicate ?? {};
-    if (!isToolCall(body) || pred.phase !== "authorize" || pred.decision !== "allow" || charged.has(pred.permitId)) continue;
+    if (!isToolCall(body) || pred.phase !== "authorize" || pred.decision !== "allow" || charged.has(pred.permitId ?? null)) continue;
     const ev = pred.authority;
     if (!isObj(ev) || ev.kind !== "grant") continue;
     let charges: [string, J, J][];
@@ -2041,7 +2055,7 @@ function crossChecks(bodies: [number, J][], skew: number): string[] {
       charges = (ev.chain ?? []).filter((g: J) => isObj(g) && isObj(g.body) && bodyProblem(g.body) === null)
         .map((g: J) => [digestOf(g.body), g.body.budget, args]);
     } catch { continue; }
-    if (charges.length) charged.add(pred.permitId);
+    if (charges.length) charged.add(pred.permitId ?? null);
     for (const [d, budget, args] of charges) {
       if (!budget) continue;
       uses.set(d, (uses.get(d) ?? 0) + 1);
@@ -2115,7 +2129,7 @@ export function verifyJournal(lines: string[], publicPems: string[], checkpointE
   const failures: string[] = [], bodies: [number, J][] = [];
   lines = lines.filter((l) => !BLANK_LINE.test(l));
   const seen: Record<string, J> = {}; // grant bodies of the authority chains verified so far, by digest
-  const counted = new Map<string, Approvers>(); // permit id -> the approvers its first allow counted
+  const counted = new Map<J, Approvers>(); // permit id (text or null) -> the approvers its first allow counted
   // With a chain pinned, a statement later than the chain head keeps the run from PASS (the Python report lists it in
   // notEstablished as revocation_not_current): no list issued before its `at` can hold a revocation in force then.
   const pinned = revocationState(trust) !== null;

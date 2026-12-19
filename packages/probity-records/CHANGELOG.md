@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+- **A permit id or reason that is not text is refused by name, never by a check that raises.** A tool-call record's
+  `permitId` or `reason` that was a list or an object reached a set or a map in the journal reader (the budget count,
+  the run-level rules, the authority check), which raised, and the line or the whole run was refused as
+  `record_check_raised:TypeError`; a number or a missing permit id on an intent with no effect raised the same way
+  when the open intent was named. `verify_journal` and `check_signed_record` now check both members where they first
+  read the record, and refuse one that is neither text nor null with the new code `record_member_invalid:permitId` or
+  `record_member_invalid:reason`; the record is then left out of the run's statements, as a malformed statement is.
+  The TypeScript `verifyJournal` gives the same refusal, now also refuses a statement or predicate that is not an
+  object (`record_statement_malformed`), and keys a permit as Python does, so a missing permit id and a null one are
+  the same permit in both readers. An intent with no permit names its open intent `null` in both. A reconciled retry
+  whose `context` or `reconciliation` is not an object is `reconciled_retry_without_final_absent_answer` instead of
+  `record_check_raised:AttributeError`. Verdicts change: `check_signed_record` allowed a grant record whose permit id
+  was a list or a number, and now denies it. Shared vectors: RV6 to RV10 in `received.json` are new; AF0272, AF0303
+  and AF0408 in `authority_fuzz.json` now deny with `record_member_invalid:permitId`.
 - **An honest DPoP record of the earlier form is no longer refused after a held journal write.** A possession record
   `{iat, jkt, jti, method}` carries no `checked`, so the call-site check (`authority._iat_problem`, TypeScript
   `iatProblem`) judged it by `|iat - at| <= skew`, and a write held past the skew by the lock or a second writer whose
