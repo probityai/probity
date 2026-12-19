@@ -60,10 +60,22 @@ writer refuse any other (`renewal_refusal_code_invalid`).
 ## The offline check
 
 `verify_chain(certificates, requests, roots, refusals=(), *, facts=None)` opens each certificate under the pinned
-roots (nothing in a record selects the root), checks every request under the keys the instance's certificates
-certify at the request's own `issuedAt`, and reports the chain's length or the fork it found. Two different requests
-on one `previous` are a fork, reported as a result. `fork_proven(first, second, certificates, roots, refusals=(), *,
-facts=None)` judges one pair.
+roots (nothing in a record selects the root), checks every request under the key current at its counter, and
+reports the chain's length or the fork it found. The key current for request n is the one certified at the greatest
+counter below n, whose window covers the request's own `issuedAt`; on the chain it is the issuing key until a rotation
+request, then only the successor that request named. A key that asked to retire never extends the chain, even when the
+successor's certificate is not at hand, and a successor never signs a request from before its own rotation: either is
+`renewal_signature_unverified`. Every request on one `previous` must carry the counter one more than its
+predecessor's (`renewal_counter_gap`) and verify under the current key before siblings are compared; two different
+requests that pass are a fork, reported as a result. So is a successor certificate at a counter whose request on the
+chain named another successor or none: the authority granted a second request at that counter, and the fork names
+that request and the certificate. One successor key certified more than once at its counter is one current key.
+A `RenewalError` from `verify_chain` does not mean no fork exists: a wrong-counter request beside a real fork is
+`renewal_counter_gap`, and `fork_proven` on the real pair still reports the fork.
+`fork_proven(first, second, certificates, roots, refusals=(), *, facts=None)` judges one pair. Two requests on one
+`previous` with different counters are `renewal_counter_gap` there too. It has no chain, so it binds each request only
+to the certificates it is given: with a successor's certificate withheld, two requests the retired key signed after
+its rotation are reported as a fork. Its caller passes every certificate the authority issued the instance.
 
 A request named by a refusal a pinned root signed, with a code in `DEAD_CODES` and for this instance, is set aside
 before siblings are compared: its holder built another in its place, and the two are not a fork. A refusal no pinned
