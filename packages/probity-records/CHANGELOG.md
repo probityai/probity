@@ -85,6 +85,17 @@
   `undetermined`. `Verdict.signer_stake` carries it. A declared `business_context.signer_stake` the derivation does not
   give, and a stake above `verify(..., max_signer_stake=...)`, are rejected with four `passport_signer_stake_*` codes.
   With no bound and no declared value every verdict is unchanged. See `docs/ai-passport-signer-stake.md`.
+- **Breaking: `granted_successor` takes the signed grant and verifies it.** It took a grant body and checked its
+  shape, its binding to the request (`requestDigest`, `instance`, `counter`) and the certificate inside, but not the
+  grant's own signature, so the binding was only as strong as the caller's earlier `open_grant` call: a body nobody
+  signed, signed by an unpinned key, or edited after signing to name another request was accepted. It is now
+  `granted_successor(signed_grant, request, roots)`, opens the `{body, sig}` record under the roots as `open_grant`
+  does, and returns `(body, certificate)`, the certificate `None` for a plain renewal. Read the lease and epoch from
+  that body, a deep copy that a later change to the caller's input cannot alter (`open_grant` and the other openers
+  now copy the same way). Passing a bare body, as before, is refused with `renewal_record_malformed`; a grant no
+  pinned root signed is `renewal_signature_unverified`, and one a pinned root signed whose `authority` names another
+  key is `renewal_authority_mismatch`. The signature is changed in place rather than beside a new function so that no
+  call that skips the grant's signature remains.
 - **The clock tripwire judges a time function by the time it is given.** `time.strftime(fmt, t)`, `time.asctime(t)`,
   `time.gmtime(secs)`, `time.localtime(secs)` and `time.ctime(secs)` format or convert the time they are handed and
   read no clock, so the tripwire no longer refuses them; with the time left out, passed as None, or spread through
