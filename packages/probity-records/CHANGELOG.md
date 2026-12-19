@@ -1,5 +1,21 @@
 # Changelog
 
+## Unreleased (0.16.3)
+
+- **The clock tripwire finds its exemption file from the project's pytest configuration.** The plugin registers an ini
+  key, `clock_exempt`, naming the exemption file relative to the ini file, so every runner of a suite (CI, a developer,
+  a batch job, a child pytest) loads the same file. `PROBITY_CLOCK_EXEMPT` still overrides it. A file named either way
+  that does not exist is a usage error rather than an empty set, and the report header names the file and its entry
+  count.
+- **The logging record stamp is recognised by its frame chain, not by a name.** `LogRecord.__init__` stamps every
+  record with `time.time_ns` (`time.time` on Python 3.12). The tripwire now passes that read with no exemption entry
+  when the reading frame and its two callers run the code objects of `LogRecord.__init__`, `Logger.makeRecord` and
+  `Logger._log` with the `logging` module's own globals, all captured when the tripwire installs and compared by
+  identity. A record built by user code, a record factory written in Python, a `Logger` or `LogRecord` subclass that
+  adds a frame, a reloaded or patched `logging`, a module that only calls itself `logging`, and any other clock
+  function read from the stamp frame are still reads. An exemption file entry `reader = "logging"` is no longer needed
+  for the stamp, and it exempted more than the stamp.
+
 ## 0.16.2 (2026-12-10)
 
 The 0.16.1 release was refused before any upload, and nothing was published under that version: its ranges for
