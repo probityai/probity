@@ -88,6 +88,31 @@ def test_a_stamp_is_accepted_only_while_the_verifier_clock_is_inside_the_window(
     assert code(stamped(key, created=start), root, now=start * 10**9 - 1) == "stamp_window_outside"
 
 
+def test_a_successor_window_that_overlaps_its_predecessor_carries_stamps_across_the_boundary() -> None:
+    """The successor is issued 30 s before E, its predecessor's notAfter: a gateway that switches keys inside the
+    overlap has every stamp accepted on both sides of E, where the predecessor's own stamps stop at E."""
+    root = Signer.generate()
+    first = delegate(root, SCOPE, now=START)
+    end = int(START.timestamp()) + 600
+    successor = delegate(root, SCOPE, now=START + timedelta(seconds=570))
+    switched = stamped(successor, created=end - 20, ttl=300)
+    assert verify(switched, root, now=(end - 10) * 10**9).nonce == "n-1"
+    assert verify(switched, root, now=end * 10**9 - 1).nonce == "n-1"
+    assert verify(switched, root, now=end * 10**9).nonce == "n-1"
+    assert verify(switched, root, now=(end + 200) * 10**9).nonce == "n-1"
+    last = stamped(first, created=end - 20, ttl=300)
+    assert verify(last, root, now=end * 10**9 - 1).nonce == "n-1"
+    assert code(last, root, now=end * 10**9) == "stamp_window_outside"
+
+
+@pytest.mark.parametrize("now", [float((CREATED + 5) * 10**9), True, None, str((CREATED + 5) * 10**9)])
+def test_a_verifier_time_that_is_not_an_integer_is_refused_as_malformed_input(now: Any) -> None:
+    root = Signer.generate()
+    key = delegate(root, SCOPE, now=START)
+    with pytest.raises(ValueError, match="exact integer number of nanoseconds"):
+        verify(stamped(key), root, now=now)
+
+
 def test_a_certificate_no_pinned_root_signed_or_of_the_retired_format_is_refused() -> None:
     root, other = Signer.generate(), Signer.generate()
     key = delegate(root, SCOPE, now=START)

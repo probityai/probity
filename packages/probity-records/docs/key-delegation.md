@@ -41,6 +41,14 @@ window a probity record states. `Delegation.covers(at)` and `covers(delegation, 
 timestamp grammar (an explicit offset is required and may be other than `Z`); an `at` outside the grammar is not
 covered.
 
+Windows may overlap: nothing ties a certificate to its predecessor, and both verify while both are open. A key that
+signs live credentials, such as a stamp, needs the overlap. A stamp is accepted only while the verifier's own clock is
+inside the window, so one in flight at the predecessor's `notAfter` is refused, and so is every stamp for as long as
+the verifier's clock runs ahead of the signer's. Issue the successor with a `notBefore` that precedes the
+predecessor's `notAfter` by at least the transit time plus the largest clock difference between signer and verifier,
+and move to the successor's key once its `notBefore` has passed on both clocks
+([verified-identities.md](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/verified-identities.md)).
+
 ## What a v1 certificate means
 
 `probity-key-delegation/v1` (probity-records 0.8.0 and earlier) stated no hierarchy, custody or tenant; a deployment

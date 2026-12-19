@@ -10,8 +10,11 @@
   `stamp_window_outside`, whatever its `created` and `expires` say, and a stamp read before notBefore is refused with
   the same code rather than `stamp_not_yet_valid`. Verdicts change for existing stamps: one signed in a window whose
   `expires` runs past notAfter was accepted until `expires` and is now refused from notAfter on. The registered
-  meaning of `stamp_window_outside` now covers both times. The TypeScript reader has no window reader, so it is
-  unchanged.
+  meaning of `stamp_window_outside` now covers both times. The window checks run before the signature and lifetime
+  checks, so a stamp read after its window now answers `stamp_window_outside` where it used to answer
+  `stamp_expired`, `stamp_forged` or another later check, and counts of those codes move. A `now` that is not an
+  `int` (a float such as `time.time() * 1e9`, or a bool) now raises `ValueError` instead of being compared. The
+  TypeScript reader has no window reader, so it is unchanged.
 - **An honest DPoP record of the earlier form is no longer refused after a held journal write.** A possession record
   `{iat, jkt, jti, method}` carries no `checked`, so the call-site check (`authority._iat_problem`, TypeScript
   `iatProblem`) judged it by `|iat - at| <= skew`, and a write held past the skew by the lock or a second writer whose
