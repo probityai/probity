@@ -60,10 +60,15 @@ writer refuse any other (`renewal_refusal_code_invalid`).
 ## The offline check
 
 `verify_chain(certificates, requests, roots, refusals=(), *, facts=None)` opens each certificate under the pinned
-roots (nothing in a record selects the root), checks every request under the keys the instance's certificates
-certify at the request's own `issuedAt`, and reports the chain's length or the fork it found. Two different requests
-on one `previous` are a fork, reported as a result. `fork_proven(first, second, certificates, roots, refusals=(), *,
-facts=None)` judges one pair.
+roots (nothing in a record selects the root), checks every request under the key current at its counter, and
+reports the chain's length or the fork it found. The key current for request n is the one certified at the greatest
+counter below n, whose window covers the request's own `issuedAt`; on the chain it is the issuing key until a rotation
+request, then only the successor that request named. A key that asked to retire never extends the chain, even when the
+successor's certificate is not at hand, and a successor never signs a request from before its own rotation: either is
+`renewal_signature_unverified`. Two different requests on one `previous` are a fork, reported as a result. So is a
+successor certificate at a counter whose request on the chain named another successor or none: the authority granted
+a second request at that counter, and the fork names that request and the certificate.
+`fork_proven(first, second, certificates, roots, refusals=(), *, facts=None)` judges one pair.
 
 A request named by a refusal a pinned root signed, with a code in `DEAD_CODES` and for this instance, is set aside
 before siblings are compared: its holder built another in its place, and the two are not a fork. A refusal no pinned

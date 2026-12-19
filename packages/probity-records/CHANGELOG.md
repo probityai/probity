@@ -2,6 +2,13 @@
 
 ## Unreleased
 
+- **The offline renewal check binds each request to the key current at its counter.** `verify_chain` and
+  `fork_proven` checked a request under every certified key whose window covered the request's own `issuedAt`, so a
+  key retired by a rotation could keep extending the chain, and a successor could sign a request from before its own
+  rotation, with no fork reported. Request n now verifies only under the key certified at the greatest counter below
+  n, and on the chain only under the successor the last rotation request named; a retired key is refused even when
+  the successor's certificate is withheld (`renewal_signature_unverified`). A successor certified at a counter whose
+  request on the chain named another successor, or none, is reported as a `Fork` of that request and that certificate.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
