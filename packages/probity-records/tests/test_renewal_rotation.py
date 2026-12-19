@@ -131,3 +131,5 @@ def test_a_sibling_with_the_wrong_counter_is_a_counter_gap_not_a_fork() -> None:
     repeated = w.request(w.k1, 2, digest(r2), at=T0 + 2500)
     for stray in (retired, repeated):
         assert code_of(w.verify, [w.c0, w.c1], [r1, r2, r3, stray]) == "renewal_counter_gap"
+        for pair in ((r3, stray), (stray, r3)):
+            assert code_of(renewal.fork_proven, *pair, [w.c0, w.c1], [w.root.public]) == "renewal_counter_gap"

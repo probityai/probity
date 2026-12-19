@@ -11,8 +11,10 @@
   request on the chain named another successor, or none, is reported as a `Fork` of that request and that certificate.
   One successor key certified twice at its counter verifies whichever certificate comes first. A request whose counter
   is not one more than its predecessor's is `renewal_counter_gap` even when its `previous` has another child, where it
-  was reported as a `Fork`. `fork_proven` binds a request only to the certificates it is given, so its caller passes
-  every certificate of the instance.
+  was reported as a `Fork`, and `fork_proven` raises `renewal_counter_gap` for two requests on one `previous` with
+  different counters. Such an error from `verify_chain` does not mean no fork exists: `fork_proven` on the real pair
+  still reports it. `fork_proven` binds a request only to the certificates it is given, so its caller passes every
+  certificate of the instance.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

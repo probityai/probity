@@ -70,10 +70,12 @@ predecessor's (`renewal_counter_gap`) and verify under the current key before si
 requests that pass are a fork, reported as a result. So is a successor certificate at a counter whose request on the
 chain named another successor or none: the authority granted a second request at that counter, and the fork names
 that request and the certificate. One successor key certified more than once at its counter is one current key.
-`fork_proven(first, second, certificates, roots, refusals=(), *, facts=None)` judges one pair. It has no chain, so it
-binds each request only to the certificates it is given: with a successor's certificate withheld, two requests the
-retired key signed after its rotation are reported as a fork. Its caller passes every certificate the authority issued
-the instance.
+A `RenewalError` from `verify_chain` does not mean no fork exists: a wrong-counter request beside a real fork is
+`renewal_counter_gap`, and `fork_proven` on the real pair still reports the fork.
+`fork_proven(first, second, certificates, roots, refusals=(), *, facts=None)` judges one pair. Two requests on one
+`previous` with different counters are `renewal_counter_gap` there too. It has no chain, so it binds each request only
+to the certificates it is given: with a successor's certificate withheld, two requests the retired key signed after
+its rotation are reported as a fork. Its caller passes every certificate the authority issued the instance.
 
 A request named by a refusal a pinned root signed, with a code in `DEAD_CODES` and for this instance, is set aside
 before siblings are compared: its holder built another in its place, and the two are not a fork. A refusal no pinned

@@ -90,6 +90,7 @@ MUTANTS = {
         ),
     ),
     "fork-keeps-dead": ("    if dead(a) or dead(b):\n", "    if False:\n"),
+    "fork-counters-unchecked": ("    if a.counter != b.counter:\n", "    if False:\n"),
     "dead-any-code": (
         '        if body["instance"] == instance and body["code"] in DEAD_CODES:',
         '        if body["instance"] == instance:',

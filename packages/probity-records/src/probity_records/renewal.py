@@ -747,9 +747,10 @@ def fork_proven(first: Any, second: Any, certificates: Iterable[Any], roots: Seq
     """The fork two signed requests prove, or ``None``: both verify under the instance's certified keys, name the
     same instance and the same ``previous``, are different requests, and neither is a request the authority made
     dead (a root-signed refusal in ``refusals`` with a code in ``DEAD_CODES`` names it, or ``facts``, derived from the
-    authority's log the verifier holds, prove it). With no chain at hand, each request is bound only to the
-    certificates given: a retired key's pair verifies when its successor's certificate is withheld, so the caller
-    passes every certificate the authority issued the instance."""
+    authority's log the verifier holds, prove it). Two such requests with different counters are
+    ``renewal_counter_gap``, as in ``verify_chain``: one of them does not continue ``previous``. With no chain at
+    hand, each request is bound only to the certificates given: a retired key's pair verifies when its successor's
+    certificate is withheld, so the caller passes every certificate the authority issued the instance."""
     certs = [open_certificate(c, roots) for c in certificates]
     (a, _), (b, _) = _signed_by_instance(first, certs), _signed_by_instance(second, certs)
     dead = _set_aside(refusals, facts, roots, a.instance)  # every refusal is opened, so a forged one is never ignored
@@ -757,5 +758,7 @@ def fork_proven(first: Any, second: Any, certificates: Iterable[Any], roots: Seq
         return None
     if dead(a) or dead(b):
         return None
+    if a.counter != b.counter:
+        raise RenewalError("renewal_counter_gap", "two requests on one previous carry different counters")
     one, two = sorted((a, b), key=lambda r: r.digest)
-    return Fork(a.instance, a.previous, min(a.counter, b.counter), one.digest, two.digest)
+    return Fork(a.instance, a.previous, a.counter, one.digest, two.digest)
