@@ -65,10 +65,15 @@ reports the chain's length or the fork it found. The key current for request n i
 counter below n, whose window covers the request's own `issuedAt`; on the chain it is the issuing key until a rotation
 request, then only the successor that request named. A key that asked to retire never extends the chain, even when the
 successor's certificate is not at hand, and a successor never signs a request from before its own rotation: either is
-`renewal_signature_unverified`. Two different requests on one `previous` are a fork, reported as a result. So is a
-successor certificate at a counter whose request on the chain named another successor or none: the authority granted
-a second request at that counter, and the fork names that request and the certificate.
-`fork_proven(first, second, certificates, roots, refusals=(), *, facts=None)` judges one pair.
+`renewal_signature_unverified`. Every request on one `previous` must carry the counter one more than its
+predecessor's (`renewal_counter_gap`) and verify under the current key before siblings are compared; two different
+requests that pass are a fork, reported as a result. So is a successor certificate at a counter whose request on the
+chain named another successor or none: the authority granted a second request at that counter, and the fork names
+that request and the certificate. One successor key certified more than once at its counter is one current key.
+`fork_proven(first, second, certificates, roots, refusals=(), *, facts=None)` judges one pair. It has no chain, so it
+binds each request only to the certificates it is given: with a successor's certificate withheld, two requests the
+retired key signed after its rotation are reported as a fork. Its caller passes every certificate the authority issued
+the instance.
 
 A request named by a refusal a pinned root signed, with a code in `DEAD_CODES` and for this instance, is set aside
 before siblings are compared: its holder built another in its place, and the two are not a fork. A refusal no pinned

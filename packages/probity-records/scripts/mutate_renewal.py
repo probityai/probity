@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 MODULE = Path("src/probity_records/renewal.py")
-TESTS = ["tests/test_renewal.py", "tests/test_renewal_epoch.py", "tests/test_renewal_refusal.py"]
+TESTS = ["tests/test_renewal.py", "tests/test_renewal_epoch.py", "tests/test_renewal_refusal.py",
+         "tests/test_renewal_rotation.py"]
 BOUND_S = 300
 
 
@@ -51,6 +52,28 @@ MUTANTS = {
         ),
         "        pass\n",
     ),
+    # the key current at each counter
+    "signer-any-counter": (
+        "    candidates = [c for c in certs if c.counter == current and c.covers(shaped.issued_at)]",
+        "    candidates = [c for c in certs if c.covers(shaped.issued_at)]",
+    ),
+    "chain-sibling-counter-unchecked": (
+        "        if any(r.counter != length + 1 for r in siblings):",
+        "        if len(siblings) == 1 and siblings[0].counter != length + 1:",
+    ),
+    "chain-retired-key-renews": (
+        "        if current is None or any(raw_public(signer[r.digest].key) != raw_public(current.key) for r in siblings):",
+        "        if current is not None and any(raw_public(signer[r.digest].key) != raw_public(current.key) for r in siblings):",
+    ),
+    "chain-compares-certificates": (
+        "any(raw_public(signer[r.digest].key) != raw_public(current.key) for r in siblings)",
+        "any(signer[r.digest].digest != current.digest for r in siblings)",
+    ),
+    "chain-unnamed-certificate-ignored": (
+        "        unnamed = sorted(d for d, c in certified.items() if raw_public(c.key) != nxt.successor)",
+        "        unnamed: list[str] = []",
+    ),
+    "chain-rotation-keeps-key": ("        if nxt.successor is not None:\n", "        if False:\n"),
     # dead requests
     "chain-keeps-dead": ("        if not dead(shaped):\n", "        if True:\n"),
     "fork-refusals-late": (

@@ -661,11 +661,11 @@ def verify_chain(certificates: Iterable[Any], requests: Iterable[Any], roots: Se
     request, then only the successor that request named. A retired key never extends the chain, even when the
     successor's certificate is not at hand, and a successor never signs a request from before its rotation. A request
     no current key verifies, a request outside its key's half-open window at its own ``issuedAt``, a request for
-    another instance,
-    a counter that is not one more than its predecessor's, a request that continues nothing the chain holds (a child
-    of a dead request included), or a refusal no pinned root signed is a ``RenewalError``; two different live
-    requests on one ``previous`` is a ``Fork``, not an error, and so is a successor certified at a counter whose request
-    on the chain named another successor or none.
+    another instance, a counter that is not one more than its predecessor's, a request that continues nothing the
+    chain holds (a child of a dead request included), or a refusal no pinned root signed is a ``RenewalError``. Every
+    live request on one ``previous`` is checked for its counter and its key before siblings are compared; two that
+    pass are a ``Fork``, not an error, and so is a successor certified at a counter whose request on the chain named
+    another successor or none.
     """
     certs = [open_certificate(c, roots) for c in certificates]
     instances = {c.instance for c in certs}
@@ -700,9 +700,11 @@ def verify_chain(certificates: Iterable[Any], requests: Iterable[Any], roots: Se
     current: Certificate | None = first[0]
     while last in children:
         siblings = children[last]
-        for req in siblings:
-            if req.counter == length + 1 and (current is None or signer[req.digest].digest != current.digest):
-                raise RenewalError("renewal_signature_unverified", "a request not signed by the instance's current key")
+        if any(r.counter != length + 1 for r in siblings):
+            raise RenewalError("renewal_counter_gap", "a counter is not one more than its predecessor's")
+        # Keys, not certificates: one successor key certified twice at its counter is one current key.
+        if current is None or any(raw_public(signer[r.digest].key) != raw_public(current.key) for r in siblings):
+            raise RenewalError("renewal_signature_unverified", "a request not signed by the instance's current key")
         if len(siblings) > 1:
             a, b = sorted(siblings, key=lambda r: r.digest)[:2]
             return Chain(
@@ -712,8 +714,6 @@ def verify_chain(certificates: Iterable[Any], requests: Iterable[Any], roots: Se
                 Fork(instance, last, length + 1, a.digest, b.digest),
             )
         nxt = siblings[0]
-        if nxt.counter != length + 1:
-            raise RenewalError("renewal_counter_gap", "a counter is not one more than its predecessor's")
         certified = successors.get(nxt.counter, {})
         unnamed = sorted(d for d, c in certified.items() if raw_public(c.key) != nxt.successor)
         if unnamed:
@@ -747,7 +747,9 @@ def fork_proven(first: Any, second: Any, certificates: Iterable[Any], roots: Seq
     """The fork two signed requests prove, or ``None``: both verify under the instance's certified keys, name the
     same instance and the same ``previous``, are different requests, and neither is a request the authority made
     dead (a root-signed refusal in ``refusals`` with a code in ``DEAD_CODES`` names it, or ``facts``, derived from the
-    authority's log the verifier holds, prove it)."""
+    authority's log the verifier holds, prove it). With no chain at hand, each request is bound only to the
+    certificates given: a retired key's pair verifies when its successor's certificate is withheld, so the caller
+    passes every certificate the authority issued the instance."""
     certs = [open_certificate(c, roots) for c in certificates]
     (a, _), (b, _) = _signed_by_instance(first, certs), _signed_by_instance(second, certs)
     dead = _set_aside(refusals, facts, roots, a.instance)  # every refusal is opened, so a forged one is never ignored

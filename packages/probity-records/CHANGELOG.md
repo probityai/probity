@@ -9,6 +9,10 @@
   n, and on the chain only under the successor the last rotation request named; a retired key is refused even when
   the successor's certificate is withheld (`renewal_signature_unverified`). A successor certified at a counter whose
   request on the chain named another successor, or none, is reported as a `Fork` of that request and that certificate.
+  One successor key certified twice at its counter verifies whichever certificate comes first. A request whose counter
+  is not one more than its predecessor's is `renewal_counter_gap` even when its `previous` has another child, where it
+  was reported as a `Fork`. `fork_proven` binds a request only to the certificates it is given, so its caller passes
+  every certificate of the instance.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the

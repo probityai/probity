@@ -24,10 +24,10 @@ class Rotating:
         self.c1 = self.certificate(self.k1, 1)
         self.start = renewal.open_certificate(self.c0, [self.root.public]).digest
 
-    def certificate(self, key: Ed25519PrivateKey, counter: int) -> dict[str, Any]:
+    def certificate(self, key: Ed25519PrivateKey, counter: int, window: tuple[int, int] = (0, 10**15)) -> dict[str, Any]:
         return renewal.certificate(self.root, key=renewal.raw_public(key.public_key()), instance="i1", agent="a",
-                                   session="s", build=BUILD, model="undeclared", not_before=0, not_after=10**15,
-                                   counter=counter, scope="default")  # fmt: skip
+                                   session="s", build=BUILD, model="undeclared", not_before=window[0],
+                                   not_after=window[1], counter=counter, scope="default")  # fmt: skip
 
     def request(self, key: Ed25519PrivateKey, counter: int, previous: str, *,
                 successor: Ed25519PrivateKey | None = None, at: int | None = None) -> dict[str, Any]:  # fmt: skip
@@ -108,3 +108,26 @@ def test_a_successor_certificate_given_twice_is_one_certificate() -> None:
     r1 = w.request(w.k0, 1, w.start, successor=w.k1)
     r2 = w.request(w.k1, 2, digest(r1))
     assert w.verify([w.c0, w.c1, w.c1], [r1, r2]).length == 2
+
+
+def test_one_successor_key_certified_twice_at_its_counter_verifies_in_either_order() -> None:
+    w = Rotating()
+    a, b = w.certificate(w.k1, 1, (0, T0 + 2500)), w.certificate(w.k1, 1, (T0 + 2500, 10**15))
+    r1 = w.request(w.k0, 1, w.start, successor=w.k1)
+    r2 = w.request(w.k1, 2, digest(r1))
+    r3 = w.request(w.k1, 3, digest(r2))
+    r4 = w.request(w.k1, 4, digest(r3))
+    for certificates in ([w.c0, a, b], [w.c0, b, a]):
+        chain = w.verify(certificates, [r1, r2, r3, r4])
+        assert (chain.length, chain.fork) == (4, None)
+
+
+def test_a_sibling_with_the_wrong_counter_is_a_counter_gap_not_a_fork() -> None:
+    w = Rotating()
+    r1 = w.request(w.k0, 1, w.start, successor=w.k1)
+    r2 = w.request(w.k1, 2, digest(r1))
+    r3 = w.request(w.k1, 3, digest(r2))
+    retired = w.request(w.k0, 1, digest(r2))
+    repeated = w.request(w.k1, 2, digest(r2), at=T0 + 2500)
+    for stray in (retired, repeated):
+        assert code_of(w.verify, [w.c0, w.c1], [r1, r2, r3, stray]) == "renewal_counter_gap"
