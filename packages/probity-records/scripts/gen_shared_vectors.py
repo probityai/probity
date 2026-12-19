@@ -1062,7 +1062,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV18",
-            "an IPv6 network of mapped addresses holds the IPv4 hosts they carry; ::1 is IPv6-only",
+            "an IPv6 network of mapped addresses holds the IPv4 hosts they carry; ::1 is outside",
             {"type": "cidr", "network": "::ffff:a00:0/104"},
             ["10.1.2.3", "11.0.0.1", "::1"],
         ),

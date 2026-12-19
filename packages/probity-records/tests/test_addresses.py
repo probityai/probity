@@ -281,6 +281,7 @@ CV_ROWS = json.loads((PACKAGE / "vectors" / "shared" / "constraints.json").read_
 def test_shared_constraint_vector_is_this_packages_verdict(row: dict, tmp_path: Path) -> None:
     (tmp_path / "journal.jsonl").write_text("".join(line + "\n" for line in row["journal"]))
     trust = Trust(grant_root_key_ids=frozenset(row["trust"]["grantRootKeyIds"]),
-                  quorum_policies=row["trust"]["quorumPolicies"], waive_revocation=True)
+                  quorum_policies=row["trust"]["quorumPolicies"],
+                  waive_revocation=row["trust"]["waiveRevocation"])
     report = verify_journal(tmp_path, [k.encode() for k in row["keys"]], row["checkpoint"], trust=trust)
     assert {k: report[k] for k in row["expected"]} == row["expected"]

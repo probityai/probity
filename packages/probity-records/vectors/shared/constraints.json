@@ -1447,7 +1447,7 @@
         }
       ]
     },
-    "description": "an IPv6 network of mapped addresses holds the IPv4 hosts they carry; ::1 is IPv6-only",
+    "description": "an IPv6 network of mapped addresses holds the IPv4 hosts they carry; ::1 is outside",
     "expected": {
       "checkpoint": "matches",
       "failures": [

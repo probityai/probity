@@ -14,8 +14,9 @@
   embedded form and an IPv4 value inside an IPv6 network. Any other form is still judged as plain IPv6:
   `64:ff9b:1::/48` and other operator NAT64 prefixes, 6to4, Teredo and `::ffff:0:0:0/96`. A grant on a network that
   translates under its own prefix must refuse that prefix by name (`not cidr <prefix>`). Verdicts on existing
-  journals change: a line under `not cidr` that passed with an embedded form now fails, and a `cidr` line that
-  failed with one now passes.
+  journals change: a line under `not cidr` that passed with an embedded form, or with an IPv4 value against an IPv6
+  network that carries it, now fails, and a `cidr` line that failed with one now passes: `not cidr ::/0` and
+  `not cidr ::ffff:0:0/96` now refuse `10.1.2.3`, and `cidr ::ffff:a00:0/104` now admits it.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
