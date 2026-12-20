@@ -151,7 +151,9 @@ NOT_A_JWK = {
     "bundle.read_evaluator": "hex public key of a pinned evaluator",
     "core.load_public": "PEM or raw Ed25519 bytes of a signer the auditor pins",
     "renewal.check_certificate_body": "base64 raw Ed25519 session key of a renewal certificate",
-    "signing._raw_public": "raw Ed25519 bytes of a signer's public key",
+    "signing.SshAgentKey.__init__": "32 raw Ed25519 bytes of an OpenSSH public key line or an Ed25519PublicKey the "
+                                    "caller pins, read by _ssh_pin, never a JWK",
+    "signing._raw_public":"raw Ed25519 bytes of a signer's public key",
     "stamp.verify_stamp": "raw key bytes the trust bundle reader already read through identity.public_jwk",
     "witness._public_of": "raw Ed25519 or ML-DSA-44 bytes of a C2SP note vkey (c2sp.org/signed-note), never a JWK",
 }
