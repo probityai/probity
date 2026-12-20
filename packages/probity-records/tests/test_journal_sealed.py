@@ -540,6 +540,7 @@ _SEG = st.one_of(st.text(alphabet="ab~/ x", min_size=1, max_size=4).filter(lambd
 def _cases(draw: Any) -> tuple[Schema, dict[str, Any], tuple[str, ...], str, list[str | int]]:
     kind = draw(st.sampled_from(["one", "two", "list"]))
     record: dict[str, Any]
+    roles: tuple[str, ...]
     if kind == "one":
         schema, record, roles, subject = ONE, {"kind": draw(_TEXT), "name": draw(_TEXT)}, ("user",), "user"
     elif kind == "two":
