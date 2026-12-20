@@ -14,6 +14,8 @@ import json
 import multiprocessing
 import os
 import pickle
+import resource
+import signal
 from pathlib import Path
 from typing import Any
 
@@ -103,6 +105,57 @@ def test_a_crash_during_a_store_write_leaves_the_old_or_the_new_file_whole(tmp_p
     assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
     for path in tmp_path.iterdir():
         assert first_hex.encode() not in path.read_bytes(), path.name
+
+
+def _write_past_limit(path: str, act: str, handle: str, limit: int, out: Any) -> None:
+    """``create`` or ``destroy`` in a process whose files cannot grow past ``limit`` bytes: the kernel writes part of the
+    document, then refuses the rest (EFBIG, with SIGXFSZ ignored), as a disk that fills during the write does."""
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
+    store = FileSubjectKeys(path)
+    try:
+        answer = store.create() if act == "create" else store.destroy(handle)
+    except SubjectKeyError as exc:
+        out.put(("refused", exc.reason))
+    else:
+        out.put(("returned", repr(answer)))
+
+
+@pytest.mark.parametrize("act", ["create", "destroy"])
+def test_a_store_write_cut_short_by_the_kernel_raises_and_keeps_the_old_store_whole(tmp_path: Path, act: str) -> None:
+    store = FileSubjectKeys(tmp_path / "subject-keys.json")
+    first, second = store.create(), store.create()
+    old = store.path.read_bytes()
+    ctx = multiprocessing.get_context("spawn")
+    out = ctx.Queue()  # the answer comes over a pipe, which the file size limit does not cover
+    proc = ctx.Process(target=_write_past_limit, args=(str(store.path), act, first, len(old) // 2, out))
+    proc.start()
+    answer = out.get(timeout=60)
+    proc.join(timeout=60)
+    assert answer == ("refused", sv.UNAVAILABLE)
+    assert store.path.read_bytes() == old  # never the half document, fsynced and renamed over the store
+    assert len(store.key(first)) == 32 and len(store.key(second)) == 32
+    assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
+
+
+def test_a_store_write_that_makes_no_progress_raises_and_keeps_the_old_store_whole(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    store = FileSubjectKeys(tmp_path / "subject-keys.json")
+    first = store.create()
+    old = store.path.read_bytes()
+    calls: list[int] = []
+
+    def stalled(fd: int, data: bytes) -> int:
+        calls.append(len(data))
+        return 0  # a write that returns no byte written, again and again
+
+    monkeypatch.setattr(os, "write", stalled)
+    with pytest.raises(SubjectKeyError) as stopped:
+        store.create()
+    monkeypatch.undo()
+    assert stopped.value.reason == sv.UNAVAILABLE and calls == [len(old) + 66]  # refused at once, never a busy loop
+    assert store.path.read_bytes() == old and len(store.key(first)) == 32
+    assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
 
 
 def _spellings(key: bytes) -> dict[str, bytes]:
