@@ -65,7 +65,7 @@ def test_a_store_instance_opened_before_a_destroy_never_reads_or_rewrites_the_ke
 
 def _crash_at(path: str, point: str) -> None:
     store = FileSubjectKeys(path)
-    real = {"fsync": os.fsync, "replace": os.replace}
+    real_replace = os.replace
 
     def die(*args: Any) -> None:
         os._exit(9)
@@ -76,7 +76,7 @@ def _crash_at(path: str, point: str) -> None:
         os.replace = die  # type: ignore[assignment]  # the temporary file is written and synced, never renamed
     else:
         def replaced(*args: Any) -> None:
-            real["replace"](*args)
+            real_replace(*args)
             os._exit(9)  # renamed, the directory not yet synced
         os.replace = replaced  # type: ignore[assignment]
     store.create()
