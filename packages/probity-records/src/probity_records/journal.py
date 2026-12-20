@@ -22,6 +22,7 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, NamedTuple
 
+from . import sealed
 from .authority import (
     GRANT_ALLOW,
     SessionKeys,
@@ -43,6 +44,7 @@ from .core import (
     unb64,
     value_key,
 )
+from .erasure import EnvelopeError
 from .governance import GOVERNANCE_STEP, check_step
 from .grants import body_problem, chain_digests, grant_digest, spend_of, ts
 from .identifiers import identifier, same_identifier
@@ -50,6 +52,7 @@ from .identity import AUTONOMOUS, check_principals, sponsor_id, strict_shortfall
 from .possession import DEFAULT_SKEW, duplicate_proofs
 from .quorum import count_bindings
 from .records import TOOL_CALL_RECORD, judge_approval_binding, judge_uncertain_effect
+from .sealed import FileSubjectKeys, SealedValueRefused, SubjectKeys
 from .signing import Delegation, SigningError
 
 GENESIS = "0" * 64
@@ -62,6 +65,12 @@ JOURNAL_SUBJECT = "tool-call-journal"
 JOURNAL_FILE = "journal.jsonl"
 #: Root-signed certificates for the session keys that signed lines of the journal (``signing.delegate``).
 KEYS_FILE = "keys.jsonl"
+#: The predicate types verify_journal re-judges in clear: a sealed value in one of them is refused.
+CHECKED_TYPES = (TOOL_CALL_RECORD, GOVERNANCE_STEP, GAP_TYPE, TORN_TAIL_TYPE, CHECKPOINT_TYPE)
+
+
+def _checked(predicate_type: object) -> bool:
+    return any(same_identifier(predicate_type, t) for t in CHECKED_TYPES)
 
 
 def timestamp(ns: int) -> str:
@@ -191,8 +200,14 @@ class Journal:
     whose bytes an earlier fsync already covered does not fsync again.
     """
 
-    def __init__(self, directory: str | os.PathLike[str], signer: Any, *, clock: Clock, run: str | None = None) -> None:
+    def __init__(self, directory: str | os.PathLike[str], signer: Any, *, clock: Clock, run: str | None = None,
+                 subject_keys: SubjectKeys | None = None) -> None:
         self.directory = Path(directory)
+        if isinstance(subject_keys, FileSubjectKeys) and subject_keys.path.resolve().is_relative_to(
+                self.directory.resolve()):  # fmt: skip
+            # a journal directory is what is copied and committed whole: a key in it is never destroyed
+            raise ValueError("subject_keys_inside_journal: a file key store lives outside the journal directory")
+        self.subject_keys = subject_keys
         self.run = run
         self._torn: bytes | None = None
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -303,6 +318,7 @@ class Journal:
         as on every append), which moves the head, so a conditional append that finds one is refused with the new
         head and the caller retries against it."""
         expected = _expectation(expect_head)
+        body, docs = self._check_call(predicate_type, predicate)
         lock = self.directory / (JOURNAL_FILE + ".lock")
         # "a", never "w": O_TRUNC dirties the lock file's inode on every append, and the journal fsync
         # then commits that metadata too (measured on ext4 burst boxes as part of the p95 cost).
@@ -311,12 +327,14 @@ class Journal:
             seq, head = self._refresh()
             if self._torn is None:
                 _hold(expected, JournalHead(seq, head))  # refused before the file is opened: nothing written
+                self._open_values(docs)
             fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
             try:
                 if self._torn is not None:
                     seq, head = self._remove_torn_tail(fd, seq)
                     _hold(expected, JournalHead(seq, head))
-                envelope, line = self._line(predicate_type, subject_name, subject_digest, predicate, seq, head)
+                    self._open_values(docs)
+                envelope, line = self._line(predicate_type, subject_name, subject_digest, body, seq, head)
                 os.write(fd, line)
                 self._offset += len(line)
                 self._seq, self._head = seq + 1, _line_hash(line.rstrip(b"\n"))
@@ -326,6 +344,54 @@ class Journal:
             finally:
                 os.close(fd)
         return envelope
+
+    def _check_call(self, predicate_type: str,
+                    predicate: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str, Any]]]:  # fmt: skip
+        """The checks of a call that need no key, before the lock file is opened, in this order: a member the journal
+        writes (``journal_predicate_reserved_member``), a sealed value in a type verify_journal re-checks in clear
+        (``checked_type``), each value's place and its members as given, an object that claims the sealed form outside
+        a value (``undeclared``) and values with no key store (``subject_keys_absent``). Returns the predicate as
+        written, with ``sealedValues``, and each value's JSON object by pointer."""
+        for name in sealed.RESERVED:
+            if name in predicate:
+                raise ValueError(f"journal_predicate_reserved_member: {name}")
+        tree, placed, undeclared = sealed.place(predicate)
+        if placed and _checked(predicate_type):
+            raise SealedValueRefused("checked_type")
+        for where, value in placed:
+            if where.split("/")[1] in sealed.JOURNAL_MEMBERS:  # members the journal sets over the caller's
+                raise SealedValueRefused("pointer_malformed", where)
+            try:
+                sealed.check_value(value.members())  # judged as given: a JSON round trip would launder a type
+            except SealedValueRefused as exc:
+                raise SealedValueRefused(exc.reason, where) from None
+        if undeclared:
+            raise SealedValueRefused("undeclared", undeclared[0])
+        if placed and self.subject_keys is None:
+            raise SealedValueRefused("subject_keys_absent")
+        body: dict[str, Any] = sealed.written(tree)
+        docs = [(where, sealed.resolve(body, where)[1]) for where, _ in placed]
+        for _, doc in docs:
+            sealed.check_value(doc)  # the bytes written are the bytes judged
+        if docs:
+            body[sealed.SEALED_VALUES] = [where for where, _ in docs]
+        return body, docs
+
+    def _open_values(self, docs: list[tuple[str, Any]]) -> None:
+        """Under the lock, after the refresh: for each value each handle's key, then the value opened whole."""
+        for where, doc in docs:
+            keys = {}
+            for role in sorted(doc["handles"]):
+                key = sealed.read_key(self.subject_keys, doc["handles"][role])  # type: ignore[arg-type]
+                if not isinstance(key, bytes):
+                    raise SealedValueRefused(key, where)
+                keys[role] = key
+            try:
+                opened = sealed.open_value(doc, keys)
+            except EnvelopeError as exc:
+                raise SealedValueRefused(f"open:{exc.code}", where) from None
+            if opened.erased or opened.missing:
+                raise SealedValueRefused("open_incomplete", where)
 
     def _line(self, predicate_type: str, subject_name: str, subject_digest: str, predicate: Mapping[str, Any],
               seq: int, head: str) -> tuple[dict[str, Any], bytes]:

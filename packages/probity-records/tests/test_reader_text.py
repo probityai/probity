@@ -59,7 +59,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'renewal': {'int()': 1, 'str()': 3},
     'revocation': {'platform parser': 1, 'str()': 4},
     'signing': {'int()': 1, 'str()': 3},
-    'sealed': {},  # the subject key store reads its own file under its format
+    'sealed': {'str()': 1},  # pointer: a list index written as its decimal digits in an RFC 6901 pointer
     'walk': {},
     'witness': {'int()': 2, 'isdigit()': 2, 'strip()': 1},
 }
