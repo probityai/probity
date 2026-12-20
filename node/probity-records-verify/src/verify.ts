@@ -68,12 +68,14 @@ function refuseUnprintable(v: J, holder: J, key: string, depth: number): void {
   else if (v !== null && typeof v === "object") for (const k of Object.keys(v)) refuseUnprintable(v[k], v, k, depth + 1);
 }
 
-/** The RFC 8785 bytes of a parsed JSON value, through jcs-admit; refused when there are none. */
-export function canonicalBytes(v: J): Buffer {
+/** The RFC 8785 bytes of a parsed JSON value, through jcs-admit; refused when there are none. Under I-JSON (RFC 7493)
+ *  unless `iJson` is false, which only the plain RFC 8785 targets of the `jcs` command pass. */
+export function canonicalBytes(v: J, options: { iJson?: boolean } = {}): Buffer {
   refuseUnprintable(v, null, "", 0);
   const text = JSON.stringify(v);
   if (text === undefined) throw new Error("jcs_not_json");
-  try { return Buffer.from(admit_ijson(Buffer.from(text, "utf8"))); } catch (e) { throw jcsRefusal(e); }
+  const gate = (options.iJson ?? true) ? admit_ijson : admit;
+  try { return Buffer.from(gate(Buffer.from(text, "utf8"))); } catch (e) { throw jcsRefusal(e); }
 }
 
 /** The RFC 8785 bytes of a parsed JSON value as a key that sorts and compares it (probity_records.core.value_key):
@@ -172,8 +174,8 @@ function refuseUnsafeDoubles(value: J): void {
 }
 
 /** The RFC 8785 bytes of received bytes: admitted, parsed, then canonicalized (probity_records.canonical_of_received). */
-export function canonicalOfReceived(raw: Uint8Array): Buffer {
-  return canonicalBytes(parseReceived(raw));
+export function canonicalOfReceived(raw: Uint8Array, options: { iJson?: boolean } = {}): Buffer {
+  return canonicalBytes(parseReceived(raw, options), options);
 }
 
 /** Whether `value`, read from `holder[key]`, is a Python float: a fractional number, or an integral one written as a float. */
