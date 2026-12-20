@@ -5321,7 +5321,7 @@
   {
    "code": "subject_key_unknown",
    "check": "sealed.keys",
-   "meaning": "a key store never minted the subject key a handle names, or the handle is not an exact string of 32 lower-case hex characters; the store is never asked for such a handle",
+   "meaning": "a key store never minted the subject key a handle names, or the handle is not an exact string of 32 lower-case hex characters; the store is never asked for such a handle; the key store answers it, and verify_journal reports it once per subject as subject_key_unknown:<handle>, that subject's values read unopened",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_unknown"
   },
   {
@@ -5333,7 +5333,7 @@
   {
    "code": "subject_keys_unavailable",
    "check": "sealed.keys",
-   "meaning": "a key store could not answer for a handle (missing, unreadable, loose permissions, malformed or failing); never read as a destroyed key",
+   "meaning": "a key store could not answer for a handle (missing, unreadable, loose permissions, malformed or failing); never read as a destroyed key; the key store answers it, and verify_journal reports it once per subject as subject_keys_unavailable:<handle>, that subject's values read unopened",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_keys_unavailable"
   },
   {
