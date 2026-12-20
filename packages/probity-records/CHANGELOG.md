@@ -131,7 +131,8 @@
   this change that holds such a number or character (a noncharacter in a revocation entry's `reason`, say) no longer
   verifies, in both twins. `admitted_loads(raw, i_json=False)` and
   `parseReceived(raw, { iJson: false })` read the bytes for a caller that handles them itself; no verifier, export or
-  CLI offers that option. Shared vectors: CV15, CV17, CV19 and the new RV13 to RV15 are refused under the profile; MA13,
+  CLI offers that option, and the TypeScript `jcs` command, which canonicalizes Agent Cards, stays plain RFC 8785.
+  Shared vectors: CV15, CV17, CV19 and the new RV13 to RV15 are refused under the profile; MA13,
   the approver-shapes issuer rows and r7 N3 compare `1e15` with `10**15`, inside it; EX21 is
   `record_statement_malformed`.
 - **The clock tripwire judges a time function by the time it is given.** `time.strftime(fmt, t)`, `time.asctime(t)`,
