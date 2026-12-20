@@ -13,4 +13,4 @@ repository = "probityai/probity"
 
 [sibling.vectors]
 repository = "probityai/agent-evidence-vectors"
-commit = "ba50eb6a59290fbc548d5283c10c2941f64b55cc"
+commit = "4bd6f2888f097798dba8f7b0162b9584e7c7c73f"
