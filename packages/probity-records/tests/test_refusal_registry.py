@@ -1066,3 +1066,27 @@ def test_each_sealed_value_and_erasure_code_is_registered_iff_a_module_raises_it
     raised: set[str] = set().union(*by_module.values())
     for code in _SEALED_ITEM_CODES:
         assert (code in registered) == (code in raised), f"{code}: registered {code in registered}, raised {code in raised}"
+
+
+#: The check of each sealed-value code raised so far, and every reader its meaning names. The reserved-member code is
+#: the writer's; the three key store answers are the store's, which verify_journal relays once per subject; the codes
+#: only verify_journal reports, sealed_value_refused among them, are its.
+_SEALED_ITEM_CHECKS = {
+    "subject_key_destroyed": ("sealed.keys", ("key store",)),
+    "subject_key_unknown": ("sealed.keys", ("key store", "verify_journal")),
+    "subject_keys_unavailable": ("sealed.keys", ("key store", "verify_journal")),
+    "sealed_value_refused": ("journal.verify", ("Journal.append", "verify_journal")),
+    "journal_predicate_reserved_member": ("journal.append", ()),
+    "subject_keys_inside_journal": ("journal.append", ()),
+    "sealed_not_opened": ("journal.verify", ("verify_journal",)),
+    "subject_key_destroyed_without_erasure": ("journal.verify", ()),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("code", sorted(_SEALED_ITEM_CHECKS))
+def test_each_sealed_value_code_names_its_check_and_every_reader(code: str) -> None:
+    check, readers = _SEALED_ITEM_CHECKS[code]
+    entry = refusal_codes.lookup(code)
+    assert entry.check == check
+    for reader in readers:
+        assert reader in entry.meaning, (code, reader)
