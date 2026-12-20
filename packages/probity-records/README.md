@@ -31,31 +31,9 @@ Each tool-call record carries two published contracts, and their published reade
 `approval-binding/v1` by `agent_evidence_vectors.approvalbinding`, and `uncertain_effect/v1` by
 `agent-evidence-verify`.
 
-## Who signed each line
+## Signers and conditional append
 
-`verify_journal` reports `signers`, one entry per line in order: `{"line": n, "signer": {"keyId", "rootKeyId",
-"delegation"}}`. `keyId` is the key whose signature verified the line, found by trying every accepted key, never read
-from the envelope's unsigned `keyid`. `rootKeyId` is the pinned key the signature rests on: the key itself, or the root
-that certified a session key, whose certificate (scope and half-open window) is `delegation`. A line that no accepted
-key verifies has `"signer": null`. `check_signed_record` reports the same `signer` for one record. Once a key verified
-the signature, both readers name it whatever follows: a payload that is not admitted JSON, a check that raised, or a
-refused certificate beside the record (reported, and adding no key) never hides it. A caller that receives a record
-claiming an actor compares that claim with the signer; a named signer is not acceptance, so read the line's failures
-too (a revoked key or a session key used outside its window is still named).
-
-## Conditional append
-
-`Journal.head()` returns the journal's head, `JournalHead(seq, digest)`: the last line's `seq` and the SHA-256 of its
-bytes (0 and 64 zeros for an empty journal). `journal.append(..., expect_head=head.digest)` appends only if the head is
-still that one; `expect_head` also takes a `seq`, which pins the line count but not the line. The comparison runs
-under the journal's file lock after the head is refreshed from disk, so of several writers in any number of processes
-that expect the same head exactly one appends, and each other one gets `JournalHeadMismatch` (code
-`journal_head_mismatch`) whose `head` names the head it found; nothing of a refused append is written. A torn tail left
-by a crashed writer is cut and recorded first, as on every append, which moves the head, so a conditional append that
-meets one is refused with the new head and can retry against it. An `expect_head` that is neither a line digest (64
-lower-case hex characters) nor a `seq` (an int of 0 or more, never a bool) is the caller's mistake: a `ValueError` or
-`TypeError` whose message starts with the code `journal_expect_head_invalid`, raised before the journal or its lock file
-is opened, so nothing is created or written.
+`verify_journal` names the key that signed each line ([who signed each line](docs/journal-signers.md)), and `journal.append(..., expect_head=...)` appends only if the head is still the one the caller read ([conditional append](docs/conditional-append.md)).
 
 ## Key custody and the customer-held witness key
 
@@ -72,11 +50,7 @@ The signing key can live in Vault transit, AWS KMS or Cloud KMS, and the custome
 | `governance` | Exceptions with owner, rationale and expiry under a quorum; intake, risk routing, approval, attestation and sign-off as signed steps |
 | `exports` | `python -m probity_records seal-export`: a signed census of a governance platform export that anyone re-checks offline |
 
-`verify_journal(path, keys, checkpoint, trust=Trust(...))` re-runs the grant, quorum, revocation and
-governance checks from the records and the trust the auditor pins, and re-counts every human approval
-(M of N) under the approver keys and threshold the auditor pinned, re-verifying each approver's own
-signature. An export seal is re-checked with `verify_export_seal` or `python -m probity_records
-verify-export`.
+`verify_journal` re-runs these checks from the records and the trust the auditor pins ([what it re-runs](docs/journal-signers.md#what-verify_journal-re-runs)).
 
 ## Instance renewal
 
