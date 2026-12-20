@@ -750,8 +750,11 @@ _TRUST_MEMBERS = {"grantRootKeyIds", "quorumPolicies", "identityIssuers", "ident
                   "standingGrants", "waiveRevocation"}  # fmt: skip
 
 
-def _trust_of(doc: dict[str, Any]) -> Trust:
-    """The Trust a committed case's trust document states; a member this reading does not map fails the test."""
+def _trust_of(doc: dict[str, Any] | None) -> Trust | None:
+    """The Trust a committed case's trust document states (None: the case pins none); a member this reading does not
+    map fails the test."""
+    if doc is None:
+        return None
     assert set(doc) <= _TRUST_MEMBERS, set(doc) - _TRUST_MEMBERS
     return Trust(grant_root_key_ids=frozenset(doc.get("grantRootKeyIds", ())),
                  quorum_policies=dict(doc.get("quorumPolicies", {})),
@@ -782,9 +785,11 @@ def test_the_typescript_twin_and_this_reader_agree_on_every_committed_journal_ca
         py = verify_journal(directory, pems, row["checkpoint"], trust=_trust_of(row["trust"]))
         assert {k: py[k] for k in row["expected"]} == row["expected"], name  # the case is read as committed
         assert py["sealedOpening"] == "none" and py["sealed"] == {"values": [], "subjects": []}, name
-        trust_file = tmp_path / str(n) / "trust.json"
-        trust_file.write_text(json.dumps(row["trust"]))
-        ts = _ts_verify(directory, pems, row["checkpoint"], ("--trust", str(trust_file)))
+        more: tuple[str, ...] = ()
+        if row["trust"] is not None:
+            (tmp_path / str(n) / "trust.json").write_text(json.dumps(row["trust"]))
+            more = ("--trust", str(tmp_path / str(n) / "trust.json"))
+        ts = _ts_verify(directory, pems, row["checkpoint"], more)
         for member in ("verdict", "failures", "checkpoint"):
             assert ts[member] == py[member], (name, member, ts[member], py[member])
         assert ts.get("notEstablished", []) == py["notEstablished"], name
