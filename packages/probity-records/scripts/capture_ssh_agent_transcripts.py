@@ -8,7 +8,9 @@ bytes exactly as they crossed the socket. ``vector.json`` and ``transcripts.json
 
 The file holds sign requests and answers only: no identities answer, socket path, user or host name.
 
-Run from packages/probity-records:  uv run python scripts/capture_ssh_agent_transcripts.py
+The capture date is an argument, so the script reads no clock and a rerun on a later day writes the same bytes.
+
+Run from packages/probity-records:  uv run python scripts/capture_ssh_agent_transcripts.py YYYY-MM-DD
 """
 
 from __future__ import annotations
@@ -17,7 +19,7 @@ import base64
 import hashlib
 import json
 import sys
-from datetime import UTC, datetime
+from datetime import date
 from pathlib import Path
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
@@ -50,11 +52,11 @@ def _request(key_blob: bytes, data: bytes) -> bytes:
     return bytes([SIGN_REQUEST]) + sstr(key_blob) + sstr(data) + (0).to_bytes(4, "big")
 
 
-def main() -> int:
+def main(captured: str) -> int:
+    date.fromisoformat(captured)  # a plain YYYY-MM-DD, or this raises
     seed_key = Ed25519PrivateKey.from_private_bytes(SEED)
     seed_blob = blob(seed_key.public_key())
     absent_blob = blob(Ed25519PrivateKey.from_private_bytes(hashlib.sha256(b"absent").digest()).public_key())
-    captured = datetime.now(UTC).strftime("%Y-%m-%d")
     cases = []
     with RealAgent() as agent:
         version = agent.version()
@@ -84,4 +86,6 @@ def main() -> int:
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    if len(sys.argv) != 2:
+        raise SystemExit("usage: capture_ssh_agent_transcripts.py YYYY-MM-DD (the capture date)")
+    raise SystemExit(main(sys.argv[1]))
