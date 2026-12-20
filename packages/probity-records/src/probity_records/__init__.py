@@ -125,6 +125,12 @@ from .revocation import (
                    verify_approval_live,
                    verify_revocation_head,
 )
+from .sealed import (
+                   FileSubjectKeys,
+                   SubjectKeyError,
+                   SubjectKeyReader,
+                   SubjectKeys,
+)
 from .server_nonce import ReplicaNonce
 from .signing import (
                    AwsKmsKey,
@@ -186,6 +192,7 @@ __all__ = [
                    "DelegationScope",
                    "DpopProof",
                    "FieldMap",
+                   "FileSubjectKeys",
                    "GcpKmsKey",
                    "HeadCurrency",
                    "Journal",
@@ -200,6 +207,9 @@ __all__ = [
                    "SigningKey",
                    "SshAgentKey",
                    "SshAgentRefused",
+                   "SubjectKeyError",
+                   "SubjectKeyReader",
+                   "SubjectKeys",
                    "Trust",
                    "VaultTransitKey",
                    "admitted_loads",

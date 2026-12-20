@@ -5289,6 +5289,24 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stream_in_use"
   },
   {
+   "code": "subject_key_destroyed",
+   "check": "sealed.keys",
+   "meaning": "a key store holds the tombstone of the subject key a handle names: the key was destroyed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_destroyed"
+  },
+  {
+   "code": "subject_key_unknown",
+   "check": "sealed.keys",
+   "meaning": "a key store never minted the subject key a handle names, or the handle is not an exact string of 32 lower-case hex characters; the store is never asked for such a handle",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_unknown"
+  },
+  {
+   "code": "subject_keys_unavailable",
+   "check": "sealed.keys",
+   "meaning": "a key store could not answer for a handle (missing, unreadable, loose permissions, malformed or failing); never read as a destroyed key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_keys_unavailable"
+  },
+  {
    "code": "subject_replaced",
    "check": "marker.chain",
    "meaning": "a hop sent another subject than the one it received",
