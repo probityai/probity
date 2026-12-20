@@ -403,7 +403,7 @@ def _admitted(raw: bytes, limit: int) -> Any:
     """Received bytes as one I-JSON value, or ``ValueError``."""
     if not isinstance(raw, bytes | bytearray) or len(raw) > limit:
         raise ValueError("not bytes within the size bound")
-    value = admitted_loads(bytes(raw), max_bytes=limit)
+    value = admitted_loads(bytes(raw), max_bytes=limit, i_json=False)  # _ijson below is this reader's one I-JSON gate
     if not _ijson(value):
         raise ValueError("not I-JSON")
     return value

@@ -25,6 +25,105 @@
   that signed it. Shared vectors: every case of `authority.json`, `exceptions.json` and `authority_fuzz.json` carries
   `expected.signer`; a second reader that reports a signer must name the same one, and one that does not still
   compares decision, reason and problems as before.
+- **A window key no longer mints accepted stamps after its window ends.** `stamp.verify_stamp_in_window` checked only
+  the stamp's own `created` against the window certificate's [notBefore, notAfter). The signer picks `created`, so a
+  key kept past its window could backdate a stamp to the window's last second with a 300 s lifetime, and that stamp
+  was accepted for up to 300 s after notAfter. The verifier's own time is the one time it knows the stamp existed at,
+  so the check now also requires that time to fall in the window: a stamp read at or after notAfter is refused with
+  `stamp_window_outside`, whatever its `created` and `expires` say, and a stamp read before notBefore is refused with
+  the same code rather than `stamp_not_yet_valid`. Verdicts change for existing stamps: one signed in a window whose
+  `expires` runs past notAfter was accepted until `expires` and is now refused from notAfter on. The registered
+  meaning of `stamp_window_outside` now covers both times. The window checks run before the signature and lifetime
+  checks, so a stamp read after its window now answers `stamp_window_outside` where it used to answer
+  `stamp_expired`, `stamp_forged` or another later check, and counts of those codes move. A `now` that is not an
+  `int` (a float such as `time.time() * 1e9`, or a bool) now raises `TypeError` instead of being compared. The
+  TypeScript reader has no window reader, so it is unchanged.
+- **A `cidr` constraint judges an IPv6 address that carries an IPv4 address as that IPv4 address.** An address in
+  `::ffff:0:0/96` (IPv4-mapped), `::/96` (IPv4-compatible, `::` and `::1` excepted) or `64:ff9b::/96` (NAT64) names
+  the IPv4 host in its last 32 bits, and a dual-stack or translating consumer connects to that host. It was judged
+  only as an IPv6 address, so `not cidr 10.0.0.0/8` admitted `::ffff:10.1.2.3`, `::10.1.2.3` and `64:ff9b::a01:203`.
+  An address is now inside a network when any spelling of its host is (`addresses.in_network`, and `inNetwork` in
+  the TypeScript twin), for `cidr` and `not cidr` alike: `::ffff:10.1.2.3` is inside `10.0.0.0/8`, and `10.1.2.3` is
+  inside `::ffff:a00:0/104`. Narrowing compares what each network admits, so `::ffff:a00:0/104` now narrows
+  `10.0.0.0/8` and the reverse, and a network that holds an IPv6-only address never narrows an IPv4 one. Shared
+  vector CV3 changes with it: `::ffff:10.1.2.3` is inside `10.0.0.0/8`; CV17 and CV18 pin `not cidr` over each
+  embedded form and an IPv4 value inside an IPv6 network. Any other form is still judged as plain IPv6:
+  `64:ff9b:1::/48` and other operator NAT64 prefixes, 6to4, Teredo and `::ffff:0:0:0/96`. A grant on a network that
+  translates under its own prefix must refuse that prefix by name (`not cidr <prefix>`). Verdicts on existing
+  journals change: a line under `not cidr` that passed with an embedded form, or with an IPv4 value against an IPv6
+  network that carries it, now fails, and a `cidr` line that failed with one now passes: `not cidr ::/0` and
+  `not cidr ::ffff:0:0/96` now refuse `10.1.2.3`, and `cidr ::ffff:a00:0/104` now admits it.
+- **Breaking: `verify_anchored` takes a required keyword `now`; an anchor verifies nothing before its window opens,
+  and `notBefore` is no longer read as proven.** Existing calls raise `TypeError` until they pass `now=` (whole
+  seconds since the Unix epoch, for example `clock.now() // NS_PER_S`); a `now` that is not an `int` from 0 to
+  253402300799 (a float, a bool, None, or a clock read in milliseconds or nanoseconds) raises `ValueError`.
+  `trust_bundle.verify_anchored` compared `notBefore` with the witnessed bound, which bounds the signing time from
+  above only, so a bound at or after `notBefore` was read as proof the statement was signed inside the window, and an
+  `active` anchor with no `notAfter` and no bound skipped `notBefore` entirely. Nothing the verifier holds bounds the
+  signing time from below, so `notBefore` now only refuses: a `now` before `notBefore` is refused as
+  `anchor_signed_outside_window`, as a witnessed bound before it already was, whatever the anchor's status or
+  `notAfter`, with no skew allowance. Verdicts change: a statement under a pinned anchor whose window has not opened
+  was accepted and is now refused. An accepted statement is still
+  never shown to have been signed at or after `notBefore`: one signed before the window and presented with a later
+  head of the same log verifies, and the docs and the verdict now say so. The registered meaning of
+  `anchor_signed_outside_window` now covers the verifier's clock. No shared vector covers anchors. See
+  `docs/trust-bundle.md`.
+- **The offline renewal check binds each request to the key current at its counter.** `verify_chain` and
+  `fork_proven` checked a request under every certified key whose window covered the request's own `issuedAt`, so a
+  key retired by a rotation could keep extending the chain, and a successor could sign a request from before its own
+  rotation, with no fork reported. Request n now verifies only under the key certified at the greatest counter below
+  n, and on the chain only under the successor the last rotation request named; a retired key is refused even when
+  the successor's certificate is withheld (`renewal_signature_unverified`). A successor certified at a counter whose
+  request on the chain named another successor, or none, is reported as a `Fork` of that request and that certificate.
+  One successor key certified twice at its counter verifies whichever certificate comes first. A request whose counter
+  is not one more than its predecessor's is `renewal_counter_gap` even when its `previous` has another child, where it
+  was reported as a `Fork`, and `fork_proven` raises `renewal_counter_gap` for two requests on one `previous` with
+  different counters. Such an error from `verify_chain` does not mean no fork exists: `fork_proven` on the real pair
+  still reports it. `fork_proven` binds a request only to the certificates it is given, so its caller passes every
+  certificate of the instance.
+- **A permit id or reason that is not text is refused by name, never by a check that raises.** A tool-call record's
+  `permitId` or `reason` that was a list or an object reached a set or a map in the journal reader (the budget count,
+  the run-level rules, the authority check), which raised, and the line or the whole run was refused as
+  `record_check_raised:TypeError`; a number or a missing permit id on an intent with no effect raised the same way
+  when the open intent was named. `verify_journal` and `check_signed_record` now check both members where they first
+  read the record, and refuse one that is neither text nor null with the new code `record_member_invalid:permitId` or
+  `record_member_invalid:reason`; the record is then left out of the run's statements, as a malformed statement is.
+  The TypeScript `verifyJournal` gives the same refusal, now also refuses a statement or predicate that is not an
+  object (`record_statement_malformed`), and keys a permit as Python does, so a missing permit id and a null one are
+  the same permit in both readers. An intent with no permit names its open intent `null` in both. In the Python
+  reader, a reconciled retry whose `context` or `reconciliation` is not an object is
+  `reconciled_retry_without_final_absent_answer` instead of `record_check_raised:AttributeError`; the TypeScript
+  reader has no retry rules, so this sentence does not apply to it. A tool-call statement with no `predicate` member
+  is refused as `record_statement_malformed` in both readers, where Python raised `record_check_raised:KeyError` for
+  the run and TypeScript threw out of `verifyJournal`. A statement whose `predicateType` is not text no longer throws
+  out of the TypeScript reader (`sameIdentifier` is false when either side is not text), and both readers give it the
+  same verdict. Verdicts change: `check_signed_record` allowed a grant record whose permit id was a list or a number,
+  and now denies it. Shared vectors: RV6 to RV12 in `received.json` are new; AF0272, AF0303 and AF0408 in
+  `authority_fuzz.json` now deny with `record_member_invalid:permitId`.
+- **An honest DPoP record of the earlier form is no longer refused after a held journal write.** A possession record
+  `{iat, jkt, jti, method}` carries no `checked`, so the call-site check (`authority._iat_problem`, TypeScript
+  `iatProblem`) judged it by `|iat - at| <= skew`, and a write held past the skew by the lock or a second writer whose
+  clock runs ahead refused an honest record. Such a move puts `at` at or after the check, so `at` bounds the check
+  from above only: the form is now refused iff `iat - at > skew`. A replayed proof is still found by
+  `duplicate_proofs`, which reads no clock. This supersedes the residual an earlier entry below named for this form.
+  Two limits remain. A wall clock stepped back between the check and the write past every `at` in the file, or a
+  journal clock that lags the check's, puts `at` before the check, so an honest proof whose `iat` the check admitted
+  ahead of it is still refused once `iat - at > skew` (a false refusal, which fails closed). And for this form the
+  auditor's pinned skew is no longer enforced on the stale side: a gateway that ran a wider skew or skipped its stale
+  check is not detected offline. Verdicts change for existing journals: a line of this form whose `iat` lies more
+  than the skew before its `at` was refused and is now allowed. Shared vectors: GV35 is now an earlier-form proof
+  made 121 s after its record's `at` (refused), GV53 an honest earlier-form record held an hour (held) and GV54 an
+  earlier-form proof made an hour before its record's `at` beside a second proof (held, not a replay); RT13 (iat
+  121 s before `at`) is now allowed and AF0072 and AF0528 lose their `possession_iat_outside_skew` problem; RT16
+  (121 s after) is still refused. The registered meaning of `possession_iat_outside_skew` now covers both forms.
+- **`identity-vectors --check` compares each vector whole and requires every vector.** It compared only `id` and
+  `expected`, so a copy whose inputs (`jwks`, `tokens`, `pins`, `at` and the rest) were changed with `expected` kept
+  passed, and so did `[]` or any subset. Each vector is now compared whole with the recomputed vector of its id, and
+  every recomputed vector the file lacks is named in `differ`. The comparison is of canonical JSON text, so `false` in
+  place of `0` or `true` in place of `1` differs, and a repeated id is named even when both copies are whole. A file
+  that is missing or is not admitted JSON prints one line, `{"differ": [...every id], "error":
+  "vectors_unreadable:..."}`, and exits 1 instead of a traceback. The `records-identity` CI job also checks a copy with
+  an altered input and an empty file.
 - **The AI Passport verifier reports the signer's stake.** A `stake` step between `members` and `validity` derives
   whether the issuer that signed a Passport vouches for its own subject (`self`), for a subject of a party it has a
   commercial stake with (`partner`), or has no stake (`none`), from the vendor references the Passport names and the
@@ -32,6 +131,33 @@
   `undetermined`. `Verdict.signer_stake` carries it. A declared `business_context.signer_stake` the derivation does not
   give, and a stake above `verify(..., max_signer_stake=...)`, are rejected with four `passport_signer_stake_*` codes.
   With no bound and no declared value every verdict is unchanged. See `docs/ai-passport-signer-stake.md`.
+- **Breaking: `granted_successor` takes the signed grant and verifies it.** It took a grant body and checked its
+  shape, its binding to the request (`requestDigest`, `instance`, `counter`) and the certificate inside, but not the
+  grant's own signature, so the binding was only as strong as the caller's earlier `open_grant` call: a body nobody
+  signed, signed by an unpinned key, or edited after signing to name another request was accepted. It is now
+  `granted_successor(signed_grant, request, roots)`, opens the `{body, sig}` record under the roots as `open_grant`
+  does, and returns `(body, certificate)`, the certificate `None` for a plain renewal. Read the lease and epoch from
+  that body, a deep copy that a later change to the caller's input cannot alter (`open_grant` and the other openers
+  now copy the same way). Passing a bare body, as before, is refused with `renewal_record_malformed`; a grant no
+  pinned root signed is `renewal_signature_unverified`, and one a pinned root signed whose `authority` names another
+  key is `renewal_authority_mismatch`. The signature is changed in place rather than beside a new function so that no
+  call that skips the grant's signature remains.
+- **Received JSON is read under the I-JSON profile (RFC 7493) by default, in both twins.** `admitted_loads` and the
+  TypeScript `parseReceived` refuse a number whose value has magnitude 2**53 or more as `jcs_refused:UnsafeInteger`
+  (a fraction such as `9007199254740991.5`, which parses to 2**53, included), and a Unicode noncharacter as
+  `jcs_refused:StringNotScalar`; `canonical`, the TypeScript `canonicalBytes` and the journal writer print neither.
+  RFC 8785 prints every number as a double, so 2**53 and 2**53 + 1 had one canonical form and a signature over one held
+  for the other. Writers should put such a value, and every decimal amount, in a string. A statement whose signature
+  holds but whose bytes fall outside the profile is `record_statement_malformed` (it was
+  `exception_malformed:canonical` for an exception allow), and an overflowing number such as `1E400` is now
+  `UnsafeInteger` rather than `NonFiniteNumber`. Breaking: a journal, record, checkpoint or revocation list written before
+  this change that holds such a number or character (a noncharacter in a revocation entry's `reason`, say) no longer
+  verifies, in both twins. `admitted_loads(raw, i_json=False)` and
+  `parseReceived(raw, { iJson: false })` read the bytes for a caller that handles them itself; no verifier, export or
+  CLI offers that option, and the TypeScript `jcs` command, which canonicalizes Agent Cards, stays plain RFC 8785.
+  Shared vectors: CV15, CV17, CV19 and the new RV13 to RV15 are refused under the profile; MA13,
+  the approver-shapes issuer rows and r7 N3 compare `1e15` with `10**15`, inside it; EX21 is
+  `record_statement_malformed`.
 - **The clock tripwire judges a time function by the time it is given.** `time.strftime(fmt, t)`, `time.asctime(t)`,
   `time.gmtime(secs)`, `time.localtime(secs)` and `time.ctime(secs)` format or convert the time they are handed and
   read no clock, so the tripwire no longer refuses them; with the time left out, passed as None, or spread through
@@ -39,6 +165,14 @@
   `datetime.strptime`, `calendar.day_abbr` and `date.strftime`, which format fixed dates through `time.strftime`
   (on Python 3.14 the first `strptime` of a process tripped it). The lint and the tripwire share one table,
   `clock_lint.TIME_ARGUMENT`, and the lint now also refuses a literal None or a spread argument in the time position.
+- **The `records-identity` action installs only hash-pinned files.** It installed the package with a plain
+  `pip install`, so the build backend and every dependency (`cryptography`, `jcs-admit`, `agent-evidence-verify`,
+  `agent-evidence-vectors`, `cel-expr-python`) resolved at run time to whatever the index served inside the declared
+  ranges. It now installs wheels from `actions/records-identity/requirements.txt`, exported from this package's
+  `uv.lock`, and `setuptools` from `build-requirements.txt`, both with `--require-hashes`, then builds the shipped
+  source with `--no-deps --no-build-isolation --no-index`. pip runs `--isolated` with no inherited `PYTHONPATH`, and
+  `pip check` then holds the installed set to the package metadata. The docs example pins `actions/checkout` and
+  `actions/setup-python` by commit.
 - **A revocation reader follows one pinned chain and judges a signed head of it.** This breaks 0.x callers on purpose:
   a reader that was never told which chain it follows fails at start instead of following whichever chain it meets
   first.
@@ -55,11 +189,24 @@
     head signed for less than the reader window expires at its own `nextUpdate`.
   - Shared vectors: `listId` on every `revocation.json` row, RL53 to RL56, `revocation_head.json` (RH01 to RH64, each row
     with the head digest the Python reader computes) and `revocation_query.json` (RQ01 to RQ07).
+- **`same_identifier` is false unless both sides are text.** The Python helper, here and in its byte-identical copies
+  in agent-evidence-verify, agent-evidence-observer and probity-effects, called two equal non-strings such as `None`
+  and `None`, or `7` and `7`, the same identifier; the TypeScript `sameIdentifier` now refuses them, and this keeps
+  the twins in step. Every caller compares text with text, so no verdict moves.
 - **Two refusal meanings read more exactly.** `credential_header_repeated` now says the gateway holds the repeated
   header back as a credential, proof or stamp, which is what the guard checks (it also covers `Cookie`, `X-Api-Key`
   and the client's stamp fields, from which the gateway reads no credential). `peer_forwarded_wrong_credentials`
   now says it also covers a credential line outside printable ASCII and HTAB, which no signer signs, so a header
   presented with one was signed over other lines. Only the `meaning` text changes; no code, check or URI changes.
+- **A received value that is not a string is refused, never looked up in a set.** A list or an object is unhashable,
+  so a set lookup raised `TypeError` instead of a refusal. `verify_anchored` refuses a `predicateType` that is not a
+  string as `anchor_predicate_not_authorized`, as any other type the anchor may not sign is. In the authority registry
+  a listing whose `component_kind`, or a withdrawal whose `reason`, is not a string is `registry_statement_malformed`
+  and has no effect; before, one such leaf, by any key and checked before any signature, made `read_listing`, `replay`
+  and `verify` raise for every listing in the log (vectors REG-38 and REG-39). `witness.verify_inclusion` returns
+  False for a proof that is not a list or tuple of 32-byte hashes (`bytes` or `bytearray`; an iterator is refused),
+  so a `WitnessedTime` whose `proof` is None, a str or a list of str gives no witnessed bound instead of raising out
+  of `verify_anchored`.
 
 ## 0.18.0 (2026-12-08)
 

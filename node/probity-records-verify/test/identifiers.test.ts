@@ -71,6 +71,14 @@ test("sameIdentifier is true across the two hosts and false for every refused sp
   assert.ok(!sameIdentifier(null, TOOL_CALL_RECORD));
 });
 
+test("sameIdentifier is false, and never throws, when either side is not text, even for two equal values", () => {
+  for (const v of [null, undefined, 7, true, ["x"], { a: TOOL_CALL_RECORD }]) {
+    assert.ok(!sameIdentifier(v, TOOL_CALL_RECORD));
+    assert.ok(!sameIdentifier(TOOL_CALL_RECORD, v));
+    assert.ok(!sameIdentifier(v, v));
+  }
+});
+
 // ---------- the readers ----------
 
 const JOURNAL_FAMILIES = ["grants", "autonomous", "quorum", "constraints", "approvals", "identities", "approvers", "effects", "received"];

@@ -27,11 +27,13 @@ from .authority import (
     SessionKeys,
     Trust,
     check_authority,
+    member_problem,
     signer_problems,
     signer_report,
 )
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
+    _jcs,
     admitted_loads,
     call_args_of,
     load_public,
@@ -212,6 +214,7 @@ class Journal:
             raise SigningError("a journal is signed by a record session key: the certificate names another hierarchy")
         keys = self.directory / KEYS_FILE
         line = json.dumps(certificate, sort_keys=True, separators=(",", ":"))
+        _jcs(line.encode("utf-8", "surrogatepass"), i_json=True)  # write no certificate line the reader refuses
         lock = self.directory / (JOURNAL_FILE + ".lock")
         with lock.open("w") as guard:
             fcntl.flock(guard, fcntl.LOCK_EX)
@@ -270,9 +273,10 @@ class Journal:
 
         The held ``at`` orders the chain and dates nothing about a possession proof: the lock, fsync, another writer's
         clock or a wall-clock step can move it any distance from the check that admitted the proof. So no offline reader
-        judges a proof against it: the record carries ``checked``, the clock its online check read
-        (``possession.admit_window``, ``authority._iat_problem``), and the replay memory reads no clock at all
-        (``possession.duplicate_proofs``)."""
+        judges a proof that names its profile against it: such a record carries ``checked``, the clock its online check
+        read (``possession.admit_window``, ``authority._iat_problem``), and the replay memory reads no clock at all
+        (``possession.duplicate_proofs``). The one exception is the earlier DPoP form, which carries no ``checked``: it
+        is refused only when its ``iat`` lies more than the skew after this ``at`` (``authority._iat_problem``)."""
         self._last_at = max(self.clock.now(), self._last_at)
         return timestamp(self._last_at)
 
@@ -324,7 +328,9 @@ class Journal:
               seq: int, head: str) -> tuple[dict[str, Any], bytes]:
         body = statement(subject_name, subject_digest, predicate_type,
                          {**dict(predicate), "at": self._stamp(), "prev": head, "seq": seq + 1})
-        envelope = sign_envelope(self.signer, json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+        payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+        _jcs(payload, i_json=True)  # sign nothing the reader refuses: a number past 2**53, a noncharacter
+        envelope = sign_envelope(self.signer, payload)
         return envelope, json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() + b"\n"
 
     def _remove_torn_tail(self, fd: int, seq: int) -> tuple[int, str]:
@@ -366,7 +372,9 @@ class Journal:
         if self.run is not None:
             predicate["run"] = self.run
         body = statement(JOURNAL_SUBJECT, head, CHECKPOINT_TYPE, predicate)
-        return sign_envelope(self.signer, json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+        payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+        _jcs(payload, i_json=True)  # sign no checkpoint the reader refuses (a noncharacter in run)
+        return sign_envelope(self.signer, payload)
 
 
 def _keys(public_pems: Iterable[bytes]) -> list[Any]:
@@ -587,7 +595,7 @@ def _remember_standing(pred: Mapping[str, Any], trust: Trust | None, seen: dict[
 
 def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | None,
                 delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
-                counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, str | None, list[str]]:  # fmt: skip
+                counted: dict[str | None, Approvers]) -> tuple[dict[str, Any] | None, str | None, list[str]]:  # fmt: skip
     """One line's verdict: its statement, the id of the key whose signature verified (None when none did) and its
     problems. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out of the
     verifier: whoever holds a signing key writes any JSON into a record."""
@@ -601,8 +609,12 @@ def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | 
         body = admitted_loads(payload)
     except (ValueError, KeyError, TypeError) as exc:
         return None, signer_id, [f"{where}:{exc}"]
-    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict):
-        return None, signer_id, [f"{where}:record_statement_malformed"]
+    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict) or (
+            "predicate" not in body and same_identifier(body.get("predicateType"), TOOL_CALL_RECORD)):  # fmt: skip
+        return None, signer_id, [f"{where}:record_statement_malformed"]  # a tool-call record with no predicate states nothing
+    member = member_problem(body)  # a permit id or reason no reader compares alike: refused before any check reads it
+    if member is not None:
+        return None, signer_id, [f"{where}:{member}"]
     try:
         return body, signer_id, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
     except Exception as exc:  # noqa: BLE001 - fail closed: the line is refused, and the run reports it
@@ -611,7 +623,7 @@ def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | 
 
 def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trust: Trust | None,
                    delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
-                   counted: dict[str, Approvers]) -> list[str]:  # fmt: skip
+                   counted: dict[str | None, Approvers]) -> list[str]:  # fmt: skip
     where = f"line_{i}"
     pred = body.get("predicate", {})
     problems = [f"{where}:{p}" for p in signer_problems(pred, signer_id, delegations.get(signer_id), trust)]
@@ -623,7 +635,7 @@ def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trus
         # The approvals are judged first, because an approver principal may name only an approver this record
         # counts; their problems are reported after the identity's, as before.
         approval_problems: list[str] = []
-        pid = str(pred.get("permitId"))
+        pid = pred.get("permitId")
         if pred.get("phase") == "authorize":
             approvers = _check_approval(pred, approval_problems, where, trust)
             if pred.get("decision") == "allow":
@@ -701,7 +713,7 @@ def _budget_problems(bodies: list[tuple[int, dict[str, Any]]]) -> list[str]:
     problems: list[str] = []
     uses: dict[str, int] = {}
     spent: dict[str, float] = {}
-    charged: set[str] = set()
+    charged: set[str | None] = set()
     for i, body in bodies:
         pred = body.get("predicate", {})
         if (not same_identifier(body.get("predicateType"), TOOL_CALL_RECORD)
@@ -726,8 +738,9 @@ def _budget_problems(bodies: list[tuple[int, dict[str, Any]]]) -> list[str]:
 def _retry_problem(pred: dict[str, Any], since_allow: list[str], last_effect: str | None) -> str | None:
     """Why a re-issued permit is not supported by the journal itself, or ``None`` when it is."""
     if pred.get("reason") == RECONCILED_RETRY:
-        answer = (pred.get("context") or {}).get("reconciliation") or {}
-        if answer.get("result") != "absent" or answer.get("final") is not True:
+        context = pred.get("context")
+        answer = context.get("reconciliation") if isinstance(context, Mapping) else None
+        if not isinstance(answer, Mapping) or answer.get("result") != "absent" or answer.get("final") is not True:
             return "reconciled_retry_without_final_absent_answer"
         return None
     # not_run_retry: nothing left the worker since the last permit, or the call settled not_run.
@@ -813,7 +826,7 @@ def _cross_checks(bodies: list[tuple[int, dict[str, Any]]], skew: int) -> list[s
             since_allow.setdefault(pid, []).append("effect")
     for pid, i in intents.items():
         if pid not in effects:
-            problems.append(f"line_{i}:open_intent_no_effect_record:{pid[:12]}")
+            problems.append(f"line_{i}:open_intent_no_effect_record:{'null' if pid is None else pid[:12]}")
     return problems
 
 
@@ -974,7 +987,7 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     outcomes: dict[str, int] = {}
     policy_allows = 0
     seen: dict[str, dict[str, Any]] = {}  # grant bodies of the authority chains verified so far, by digest
-    counted: dict[str, Approvers] = {}  # permit id -> the approvers its first allow counted
+    counted: dict[str | None, Approvers] = {}  # permit id (text or null) -> the approvers its first allow counted
     not_established: list[str] = []
     revocation = trust.revocation_status if trust is not None else "not_pinned"
     for i, line in enumerate(lines, 1):

@@ -88,7 +88,7 @@ PINNED = [
     ("RT06", ALLOW, None), ("RT07", DENY, "grant_deny:grant_issuer_key_revoked:0"),
     ("RT08", DENY, "grant_deny:grant_issuer_key_revoked:0"), ("RT09", ALLOW, None),
     ("RT10", DENY, "quorum_vote_invalid:vote_key_revoked"), ("RT11", DENY, "quorum_vote_invalid:vote_key_revoked"),
-    ("RT12", ALLOW, None), ("RT13", DENY, "possession_iat_outside_skew"), ("RT14", ALLOW, None),
+    ("RT12", ALLOW, None), ("RT13", ALLOW, None), ("RT14", ALLOW, None),
     ("RT15", ALLOW, None), ("RT16", DENY, "possession_iat_outside_skew"),
     ("RT17", DENY, "grant_deny:grant_issuer_key_revoked:1"), ("RT18", DENY, "grant_deny:grant_issuer_key_revoked:2"),
 ]

@@ -95,7 +95,7 @@
   {
    "code": "anchor_signed_outside_window",
    "check": "key.anchor",
-   "meaning": "a witnessed tree head shows the statement was signed outside the anchor's window",
+   "meaning": "a witnessed tree head shows the statement was signed outside the anchor's window, or the verifier's clock is before the window opens (the statement exists, so it was signed before notBefore)",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/anchor_signed_outside_window"
   },
   {
@@ -3533,7 +3533,7 @@
   {
    "code": "possession_iat_outside_skew",
    "check": "authority.record",
-   "meaning": "the DPoP proof's iat, or the pop message signature's created, is further from the record's own time than the possession skew the auditor pinned",
+   "meaning": "the second the record's online check read lies outside the window the DPoP proof's iat or the pop message signature's created admits, or, for an earlier DPoP record that names no check, the proof's iat is more than the possession skew the auditor pinned after the record's own time",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_iat_outside_skew"
   },
   {
@@ -4261,6 +4261,12 @@
    "check": "marker.record",
    "meaning": "the record is not strict JSON or not the shape of an actor-marker record",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_malformed"
+  },
+  {
+   "code": "record_member_invalid",
+   "check": "authority.record",
+   "meaning": "a tool-call record's permit id or reason (the member the detail names) is neither text nor null, so no reader can compare it with another record's",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_member_invalid"
   },
   {
    "code": "record_signature_unverified",
@@ -5183,7 +5189,7 @@
   {
    "code": "stamp_window_outside",
    "check": "gateway.stamp",
-   "meaning": "the stamp was created outside the half-open window its certificate covers",
+   "meaning": "the stamp was created, or is presented to the verifier, outside the half-open window its certificate covers",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_window_outside"
   },
   {

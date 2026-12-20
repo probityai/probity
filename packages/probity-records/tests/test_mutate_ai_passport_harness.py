@@ -3081,7 +3081,7 @@ def test_the_identity_of_every_real_mutant_is_pinned() -> None:
     interpreter. A change of a mutated module changes it on purpose; re-pin it in the change that edits the module."""
     _, _, ids = _real()
     whole = hashlib.sha256(json.dumps(ids).encode()).hexdigest()
-    assert whole == "e810e3b46cd917635f0e3ed1e6abe697be88ed67b302215324fd5d63a55027fc"
+    assert whole == "c24cd57543d7f3de1dee141c6b1a7f290967e7a385069a338e3df460b9ff4ba0"
 
 
 # ---- round 5: the closing read (VERDICT r4, F1 to F3 and F6), each under the name the verdict gives it ----------------------
