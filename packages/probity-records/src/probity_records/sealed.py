@@ -727,7 +727,11 @@ class Ledger:
         self.declared = self.declared or judged.declares
         for p, doc, opens in judged.values:  # a value that opens is judged by the report, once every line was read
             self.values.append(_Value(i, p, doc, None if opens else "refused"))
-        return [f"line_{i}:sealed_value_refused:{reason}" for reason in judged.reasons]
+        where = f"line_{i}"
+        problems: list[str] = []
+        for reason in judged.reasons:
+            problems.append(f"{where}:sealed_value_refused:{reason}")
+        return problems
 
     def report(self, keys: SubjectKeyReader | None, waived: bool) -> tuple[dict[str, Any], str, list[str], list[str]]:
         """(the ``sealed`` report member, ``sealedOpening``, failures, notEstablished) once every line was read. A key
