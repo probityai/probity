@@ -49,7 +49,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'grants': {'int()': 1},
     'identifiers': {},
     'identity': {'str()': 2},
-    'journal': {'int()': 2, 'platform parser': 2, 'str()': 13, 'strip()': 4},  # _shown: a long seq shown bounded
+    'journal': {'int()': 1, 'platform parser': 2, 'str()': 13, 'strip()': 4},  # _shown: a long seq shown bounded
     'oidc_approval': {'platform parser': 2, 'str()': 4},
     'otel': {'int()': 10, 'lower()': 2, 'platform parser': 2, 'str()': 24, 'strip()': 1},
     'quorum': {'str()': 1},

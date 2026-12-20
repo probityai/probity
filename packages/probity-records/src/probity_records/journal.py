@@ -199,6 +199,8 @@ class _Cache(NamedTuple):
 
 
 _EMPTY = _Cache(0, 0, GENESIS, 0, hashlib.sha256(), 0)
+#: The written form of an `at` (``timestamp(0)``), standing in for the one a line will carry when it is judged early.
+_AT_FORM = "1970-01-01T00:00:00.000000Z"
 
 
 def _admit(line: bytes, state: _Cache) -> _Cache:
@@ -235,7 +237,7 @@ def _admissible(predicate_type: str, subject_name: str, subject_digest: str, pre
     """Refuse, before any lock or file is opened, a statement whose line no reader would admit: it is serialised as
     ``Journal._line`` serialises it, with ``at``, ``prev`` and ``seq`` in their written form."""
     body = statement(subject_name, subject_digest, predicate_type,
-                     {**dict(predicate), "at": timestamp(0), "prev": GENESIS, "seq": 1})
+                     {**dict(predicate), "at": _AT_FORM, "prev": GENESIS, "seq": 1})
     try:
         payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
     except (TypeError, ValueError) as exc:
@@ -422,15 +424,22 @@ class Journal:
         state, torn = self._refresh()
         if check is not None:
             check(state.seq)
-        if torn is None:
+        cut = None if torn is None else self._torn_tail_line(state, torn)
+        mid = state if cut is None else cut[1]
+        if cut is None:
             _hold(expected, JournalHead(state.seq, state.head))  # refused before the file is opened: nothing written
         fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
         try:
-            if torn is not None:
-                state = self._remove_torn_tail(fd, state, torn)
-                _hold(expected, JournalHead(state.seq, state.head))
-            envelope, line = self._line(predicate_type, subject_name, subject_digest, predicate, state)
-            after = _admitted_own(line, state)
+            if cut is not None:
+                try:
+                    _hold(expected, JournalHead(mid.seq, mid.head))
+                except JournalHeadMismatch:
+                    self._cut_torn_tail(fd, state, *cut)  # the torn tail leaves the file on every append, refused or not
+                    raise
+            envelope, line = self._line(predicate_type, subject_name, subject_digest, predicate, mid)
+            after = _admitted_own(line, mid)  # judged before anything, the torn-tail cut included, is written
+            if cut is not None:
+                self._cut_torn_tail(fd, state, *cut)
             os.write(fd, line)
             self._state = after
             fcntl.flock(guard, fcntl.LOCK_UN)  # order is fixed; durability may be shared
@@ -447,21 +456,23 @@ class Journal:
         envelope = sign_envelope(self.signer, payload)
         return envelope, json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() + b"\n"
 
-    def _remove_torn_tail(self, fd: int, state: _Cache, torn: bytes) -> _Cache:
-        """Cut the torn bytes a crashed writer left and append the signed line that says so, durable before the
-        caller's line: a torn tail leaves the file only with a statement of its length and digest. Called only after
-        a refresh admitted every whole line, so the cut is never below the end of the last whole line."""
+    def _torn_tail_line(self, state: _Cache, torn: bytes) -> tuple[bytes, _Cache]:
+        """The signed line that records the torn bytes a crashed writer left, and the cache after it. Built only after
+        a refresh admitted every whole line, so the cut it goes with is never below the end of the last whole line."""
         digest = hashlib.sha256(torn).hexdigest()
         _, line = self._line(TORN_TAIL_TYPE, JOURNAL_SUBJECT, digest,
                              {"afterSeq": state.seq, "bytes": len(torn), "tornSha256": digest}, state)
-        after = _admitted_own(line, state)
+        return line, _admitted_own(line, state)
+
+    def _cut_torn_tail(self, fd: int, state: _Cache, line: bytes, after: _Cache) -> None:
+        """Cut the torn bytes back to the end of the last whole line and append the line that says so, durable before
+        the caller's line: a torn tail leaves the file only with a statement of its length and digest."""
         os.ftruncate(fd, state.offset)
         os.fsync(fd)
         os.write(fd, line)
         os.fsync(fd)
         self._synced = max(self._synced, after.offset)
         self._state = after
-        return after
 
     def gap(self, *, dropped: int, after_seq: int, reason: str) -> dict[str, Any]:
         """Append the signed statement that ``dropped`` records the producer made never reached the journal, lost
