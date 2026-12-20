@@ -611,6 +611,10 @@ _RUNTIME_GATE_MEANINGS = {
 #: that drops a disjunct or turns an "or" into an "and" keeps every phrase pinned above, so only the whole text
 #: holds it: a change to a published meaning is a change to this table too.
 _RUNTIME_GATE_MEANING_TEXTS = {
+    "jcs_refused": (
+        "the record's bytes are not admitted as canonical JSON (the detail names the defect); verify_journal refuses "
+        "a journal line and check_signed_record refuses one record"
+    ),
     "allowance_malformed": (
         "an allowance does not hold exactly the approve arguments, or its pauser is not an address (the zero address "
         "names none)"
@@ -905,7 +909,17 @@ _REFUSING_READERS = {
                                                    "mesh write gate")),
     "principals_differ_from_permit": ("journal.verify", ("later record of a permit", "mesh write gate")),
     "authority_chain_violation": ("mesh.route", ("router refuses a delivery", "tool gate refuses a tool call")),
+    "jcs_refused": ("journal.verify", ("verify_journal", "check_signed_record")),
 }  # fmt: skip
+
+
+def test_jcs_refused_meaning_names_both_of_its_readers() -> None:
+    """jcs_refused is refused by verify_journal for a journal line and by check_signed_record for one record, so its
+    meaning names both and its check stays journal.verify."""
+    entry = refusal_codes.lookup("jcs_refused")
+    assert entry.check == "journal.verify"
+    for reader in ("verify_journal", "check_signed_record"):
+        assert reader in entry.meaning, reader
 
 
 @pytest.mark.parametrize("code", sorted(_RUNTIME_GATE_MEANING_TEXTS))

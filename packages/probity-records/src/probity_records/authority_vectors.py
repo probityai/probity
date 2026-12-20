@@ -4,8 +4,9 @@ Each case is ``{"id", "description", "family", "record", "delegations", "trust",
 journal line as the journal holds it (the JSON text of a DSSE envelope, or of a bare statement for the cases that test
 that), ``delegations`` the session key certificates the auditor supplies, ``trust`` the auditor's trust document and
 ``expected`` what ``check_signed_record`` returns: ``{"decision", "reason", "problems", "revocation",
-"revocationHead"}``. A reader that judges one record (the verifier's authority reader, the TypeScript twin) must give
-the same decision, reason and problems in the same order.
+"revocationHead", "signer"}``. A reader that judges one record (the verifier's authority reader, the TypeScript twin)
+must give the same decision, reason and problems in the same order; a reader that reports who signed the record names
+the same ``signer`` (the verifying key id, the pinned root it rests on, and the session key certificate, if any).
 
 The trust document is ``{"recordSigners": [PEM], "grantRootKeyIds": [id], "quorumPolicies": {id: policy},
 "revocations": {"rootKeyIds": [id], "lists": [signed list]} (absent: none pinned), "waiveRevocation": bool,
