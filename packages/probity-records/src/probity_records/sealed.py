@@ -221,7 +221,12 @@ class FileSubjectKeys:
         try:
             fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
-                os.write(fd, data)
+                written = 0
+                while written < len(data):  # os.write may write fewer bytes (a full disk, a file size limit)
+                    count = os.write(fd, data[written:])
+                    if count <= 0:  # no progress is a failed write: the old store stays whole
+                        raise OSError("short write to the key store's temporary file")
+                    written += count
                 os.fsync(fd)
             finally:
                 os.close(fd)
@@ -335,7 +340,8 @@ def check_value(doc: Any) -> None:
     ``doc`` is judged as given, never after a JSON round trip: a member the round trip would change (a tuple, bytes, a
     ``str`` subclass, a float) is refused by its own rule, a handle as ``handle_malformed``, a ciphertext text as
     ``ciphertext_encoding`` and anything else as ``value_shape``."""
-    if (type(doc) is not dict or set(doc) != _VALUE_MEMBERS or type(doc["format"]) is not str
+    if (type(doc) is not dict or not all(type(name) is str for name in doc)  # by type, before set() hashes a name
+            or set(doc) != _VALUE_MEMBERS or type(doc["format"]) is not str
             or doc["format"] != FORMAT or not all(type(doc[m]) is dict for m in ("handles", "kept", "ciphertexts"))
             or not all(type(name) is str for m in ("handles", "ciphertexts") for name in doc[m])
             or not all(_exact_json(doc[m]) for m in ("kept", "erasure"))):  # fmt: skip
@@ -481,8 +487,13 @@ def _walk(node: Any, path: tuple[str | int, ...], visit: Callable[[tuple[str | i
 
 
 def is_look_alike(value: Any) -> bool:
-    """An object that claims the sealed form by its member ``format``."""
-    return isinstance(value, Mapping) and type(value.get("format")) is str and value["format"] == FORMAT
+    """An object that claims the sealed form by its member ``format``, or whose ``format`` is a text of a type other
+    than exactly ``str``: a subclass compares and hashes as it likes but is written as its text, so what it claims
+    cannot be told before it is written, and it is refused as one."""
+    if not isinstance(value, Mapping) or "format" not in value:
+        return False
+    text = value["format"]
+    return isinstance(text, str) and (type(text) is not str or text == FORMAT)
 
 
 def look_alikes(predicate: Any, declared: Sequence[str]) -> list[str]:
@@ -503,10 +514,12 @@ def look_alikes(predicate: Any, declared: Sequence[str]) -> list[str]:
     return sorted(found)
 
 
-def place(predicate: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str, SealedValue]], list[str]]:
+def place(predicate: Mapping[str, Any]) -> tuple[Any, list[tuple[str, SealedValue]], list[str]]:
     """The caller's predicate with its objects and lists copied and each ``SealedValue`` left in place, the values by
     pointer (sorted by code point) and the pointers of plain objects that claim the sealed form. The journal judges
-    each value's members as given, then writes ``written(tree)``."""
+    the copy (member names, look-alikes) and each value's members as given, then writes ``written(tree)``, so what is
+    judged is what is written. A member name that is not exactly ``str`` is refused ``value_shape`` by its type before
+    it is hashed or compared: a subclass can hide a reserved name or ``format`` from both and is written as plain text."""
     values: list[tuple[str, SealedValue]] = []
 
     def build(node: Any, path: tuple[str | int, ...]) -> Any:
@@ -514,7 +527,12 @@ def place(predicate: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str,
             values.append((pointer(path), node))
             return node
         if isinstance(node, Mapping):
-            return {k: build(v, (*path, k)) for k, v in node.items()}
+            copied: dict[str, Any] = {}
+            for name, value in node.items():
+                if type(name) is not str:
+                    raise SealedValueRefused("value_shape", pointer(path))
+                copied[name] = build(value, (*path, name))
+            return copied
         if isinstance(node, list | tuple):
             return [build(v, (*path, n)) for n, v in enumerate(node)]
         return node
