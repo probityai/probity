@@ -46,13 +46,10 @@ class SubjectKeyError(Exception):
 
     def __init__(self, reason: str, handle: str = "") -> None:
         super().__init__(f"{reason}: {handle}" if handle else reason)
+        # pickle and copy rebuild an exception from its message and then restore these two members, so a destroyed
+        # answer from another process keeps its reason and never reads as an unavailable store
         self.reason = reason
         self.handle = handle
-
-    def __reduce__(self) -> tuple[Any, ...]:
-        # pickle and copy rebuild an exception as cls(*self.args), and args holds the one message: rebuild from the
-        # constructor's own arguments, so a destroyed answer from another process never reads as an unavailable store
-        return type(self), (self.reason, self.handle), self.__dict__
 
 
 @runtime_checkable
