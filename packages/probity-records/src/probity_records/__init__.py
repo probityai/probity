@@ -63,8 +63,10 @@ from .journal import (
                    RECONCILED_RETRY,
                    RETRY_REASONS,
                    Journal,
+                   JournalAppendInadmissible,
                    JournalHead,
                    JournalHeadMismatch,
+                   JournalLineUnreadable,
                    verify_journal,
 )
 from .possession import (

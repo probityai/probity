@@ -2391,6 +2391,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/jcs_refused"
   },
   {
+   "code": "journal_append_inadmissible",
+   "check": "journal.append",
+   "meaning": "the line this call would write is not JSON the package's reader admits (the detail names the jcs-admit defect: NaN, a lone surrogate, a number no double holds, nesting or size past the limit); nothing was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_append_inadmissible"
+  },
+  {
    "code": "journal_expect_head_invalid",
    "check": "journal.append",
    "meaning": "a conditional append's expected head is neither a line digest (64 lower-case hex characters) nor a line count (an integer of 0 or more, never a bool); refused before the journal is opened, and nothing was written",
@@ -2407,6 +2413,12 @@
    "check": "journal.append",
    "meaning": "a conditional append expected a head the journal no longer has: another line was appended first, and nothing of this append was written",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_head_mismatch"
+  },
+  {
+   "code": "journal_line_unreadable",
+   "check": "journal.append",
+   "meaning": "a whole line of the journal after the last line this writer admitted does not parse as a signed statement, or its seq is not one more than the line before or its prev not that line's SHA-256; Journal.head, Journal.append, Journal.gap and Journal.checkpoint raise it and witness.LagGate returns it, nothing is written, and every later call refuses the same way until the bytes are resolved",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_line_unreadable"
   },
   {
    "code": "journal_torn_tail_invalid",

@@ -16,7 +16,7 @@ import hashlib
 import json
 import os
 import threading
-from collections.abc import Iterable, Iterator, Mapping
+from collections.abc import Callable, Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
@@ -36,6 +36,8 @@ from .core import (
     _jcs,
     admitted_loads,
     call_args_of,
+    exact_int,
+    is_utf8_text,
     load_public,
     open_envelope,
     sign_envelope,
@@ -155,6 +157,95 @@ class JournalHeadMismatch(Exception):
         return type(self), (self.expected, self.head), self.__dict__
 
 
+class JournalLineUnreadable(Exception):
+    """``journal_line_unreadable``: a whole line after the last line this instance admitted is not one it can chain
+    after, so the head is not known and nothing is written. ``offset`` is the byte where the admitted lines end,
+    ``line`` the position the refused line would take, ``reason`` the first clause it fails (``parse``, ``seq`` or
+    ``prev``), ``size`` its byte count with its line feed and ``sha256`` the hex digest of its bytes without it. The
+    line is never skipped or cut: every later call refuses alike until the bytes from ``offset`` are moved aside."""
+
+    def __init__(self, offset: int, line: int, reason: str, size: int, sha256: str) -> None:
+        super().__init__(f"journal_line_unreadable: line {_shown(line)} at byte {_shown(offset)} is refused for "
+                         f"{reason} ({_shown(size)} bytes, sha256 {sha256}); nothing was written")
+        self.offset, self.line, self.reason, self.size, self.sha256 = offset, line, reason, size, sha256
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return type(self), (self.offset, self.line, self.reason, self.size, self.sha256), self.__dict__
+
+
+class JournalAppendInadmissible(ValueError):
+    """``journal_append_inadmissible``: the line an append would write is not one the package's reader admits (the
+    ``detail`` names the jcs-admit defect, or ``not_json:<type>`` for a value JSON cannot hold); nothing is written."""
+
+    def __init__(self, detail: str) -> None:
+        super().__init__(f"journal_append_inadmissible: {detail}")
+        self.detail = detail
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return type(self), (self.detail,), self.__dict__
+
+
+class _Cache(NamedTuple):
+    """What one instance knows of the file, as one value: the end of the admitted lines, the seq and digest of the last
+    one, where that line starts and the running hash of the bytes from there to ``offset`` (a refresh compares it, so a
+    file replaced or rewritten at its head is read again from byte 0), and the latest ``at`` read."""
+
+    offset: int
+    seq: int
+    head: str
+    anchor_start: int
+    anchor: Any  # hashlib sha256 of the bytes [anchor_start, offset); copied before it is extended, never mutated
+    last_at: int
+
+
+_EMPTY = _Cache(0, 0, GENESIS, 0, hashlib.sha256(), 0)
+
+
+def _admit(line: bytes, state: _Cache) -> _Cache:
+    """The cache after the whole ``line`` (its line feed included), or ``JournalLineUnreadable``. The one rule every
+    refresh folds and every write applies to its own line: blank (ASCII whitespace) is not a line; otherwise the line
+    must parse as a statement with a predicate object, its seq must be the exact int one more than the head's and its
+    prev the head's digest. No signature is judged here: that is ``verify_journal``'s."""
+    body, end = line[:-1], state.offset + len(line)
+    if not body.strip():
+        anchor = state.anchor.copy()
+        anchor.update(line)
+        return state._replace(offset=end, anchor=anchor)
+    reason = None
+    try:
+        envelope = admitted_loads(body)
+        stated = admitted_loads(unb64(envelope["payload"])) if isinstance(envelope, dict) else None
+        predicate = stated.get("predicate") if isinstance(stated, dict) else None
+        if not isinstance(predicate, dict):
+            raise ValueError("record_statement_malformed")
+    except (ValueError, KeyError, TypeError) as exc:
+        raise JournalLineUnreadable(state.offset, state.seq + 1, "parse", len(line), _line_hash(body)) from exc
+    if not (exact_int(predicate.get("seq")) and predicate["seq"] == state.seq + 1):
+        reason = "seq"
+    elif type(predicate.get("prev")) is not str or predicate["prev"] != state.head:
+        reason = "prev"
+    if reason is not None:
+        raise JournalLineUnreadable(state.offset, state.seq + 1, reason, len(line), _line_hash(body))
+    at = _at_ns(predicate.get("at"))
+    return _Cache(end, state.seq + 1, _line_hash(body), state.offset, hashlib.sha256(line),
+                  state.last_at if at is None else max(state.last_at, at))
+
+
+def _admissible(predicate_type: str, subject_name: str, subject_digest: str, predicate: Mapping[str, Any]) -> None:
+    """Refuse, before any lock or file is opened, a statement whose line no reader would admit: it is serialised as
+    ``Journal._line`` serialises it, with ``at``, ``prev`` and ``seq`` in their written form."""
+    body = statement(subject_name, subject_digest, predicate_type,
+                     {**dict(predicate), "at": timestamp(0), "prev": GENESIS, "seq": 1})
+    try:
+        payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+    except (TypeError, ValueError) as exc:
+        raise JournalAppendInadmissible(f"not_json:{type(exc).__name__}") from exc
+    try:
+        admitted_loads(payload)
+    except ValueError as exc:
+        raise JournalAppendInadmissible(str(exc)) from exc
+
+
 def _expectation(expect_head: int | str | None) -> int | str | None:
     """``expect_head`` as ``Journal.append`` reads it: a line digest (64 lower-case hex), a ``seq`` (an int >= 0, never a
     bool), or None for no precondition. Anything else is the caller's mistake (``journal_expect_head_invalid``, a
@@ -191,13 +282,12 @@ class Journal:
     def __init__(self, directory: str | os.PathLike[str], signer: Any, *, clock: Clock, run: str | None = None) -> None:
         self.directory = Path(directory)
         self.run = run
-        self._torn: bytes | None = None
         self.directory.mkdir(parents=True, exist_ok=True)
         self.path = self.directory / JOURNAL_FILE
         self.signer = signer
         self.clock = clock
-        self._offset, self._seq, self._head = 0, 0, GENESIS
-        self._last_at = 0
+        self._state = _EMPTY
+        self._stamped = 0
         self._synced = 0
         self._sync_lock = threading.Lock()
         self._certify(signer)
@@ -234,42 +324,59 @@ class Journal:
         self._certify(signer)
         self.signer = signer
 
-    def _refresh(self) -> tuple[int, str]:
-        """Bring the cached head up to the file's current end, reading only the new bytes."""
-        size = self.path.stat().st_size if self.path.exists() else 0
-        if size < self._offset:  # the file was replaced or truncated under us: rescan from the start
-            self._offset, self._seq, self._head, self._last_at = 0, 0, GENESIS, 0
-        self._torn = None
-        if size > self._offset:
-            with self.path.open("rb") as fh:
-                fh.seek(self._offset)
-                for line in fh:
-                    if not line.endswith(b"\n"):
-                        self._torn = line  # a torn tail from a crashed writer is not a line; append removes it
-                        break
-                    self._offset += len(line)
-                    body = line.rstrip(b"\n")
-                    if body.strip():
-                        predicate = _payload(admitted_loads(body))["predicate"]
-                        self._seq = int(predicate["seq"])
-                        self._head = _line_hash(body)
-                        at = _at_ns(predicate.get("at"))
-                        self._last_at = max(self._last_at, at if at is not None else 0)
-        return self._seq, self._head
+    def _lock(self) -> Any:
+        # "a", never "w": O_TRUNC dirties the lock file's inode on every append, and the journal fsync
+        # then commits that metadata too (measured on ext4 burst boxes as part of the p95 cost).
+        guard = (self.directory / (JOURNAL_FILE + ".lock")).open("a")
+        try:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+        except BaseException:
+            guard.close()
+            raise
+        return guard
 
-    def _tail(self) -> tuple[int, str]:
-        return self._refresh()
+    def _refresh(self) -> tuple[_Cache, bytes | None]:
+        """Bring the cache up to the file's last whole line, under the journal's lock, reading only the new bytes and
+        the head line, and return it with the torn tail after it (None when the file ends in a line feed).
+
+        Each whole line is admitted (``_admit``) before the cache moves past it, and the cache is assigned once per
+        admitted line, so a refused line raises ``JournalLineUnreadable`` with the cache at the end of the line before
+        it, and every later refresh reads that line again. A file shorter than the cache's offset, or whose bytes from
+        the head line to the offset changed, was replaced or cut: it is read again from byte 0, as a fresh instance
+        reads it. A rewrite of bytes before the head line that keeps its length is not seen here; the signed
+        checkpoint exposes it."""
+        try:
+            fh = self.path.open("rb")
+        except FileNotFoundError:
+            self._state = _EMPTY
+            return _EMPTY, None
+        with fh:
+            state = self._state
+            size = os.fstat(fh.fileno()).st_size
+            if state.offset:
+                fh.seek(state.anchor_start)
+                if size < state.offset or hashlib.sha256(
+                        fh.read(state.offset - state.anchor_start)).digest() != state.anchor.digest():  # fmt: skip
+                    self._state = state = _EMPTY
+            fh.seek(state.offset)
+            for line in fh:
+                if not line.endswith(b"\n"):
+                    return state, line  # a torn tail from a crashed writer is not a line; append removes it
+                self._state = state = _admit(line, state)
+        return state, None
 
     def head(self) -> JournalHead:
         """The journal's head as of now, read under the journal's lock from the whole lines on disk (a torn tail a
         crashed writer left is not a line). Pass its ``digest`` (or its ``seq``) as ``append(..., expect_head=)`` to
-        append only if no line was added since."""
-        with (self.directory / (JOURNAL_FILE + ".lock")).open("a") as guard:
-            fcntl.flock(guard, fcntl.LOCK_EX)
-            return JournalHead(*self._refresh())
+        append only if no line was added since. A whole line that does not continue the chain raises
+        ``JournalLineUnreadable``, on this call and every later one until the bytes are resolved."""
+        with self._lock():
+            state, _ = self._refresh()
+        return JournalHead(state.seq, state.head)
 
-    def _stamp(self) -> str:
-        """Now, held at the latest ``at`` already in the file (call after a refresh).
+    def _stamp(self, state: _Cache) -> str:
+        """Now, held at the latest ``at`` already in the file and at the latest this instance stamped (call after a
+        refresh).
 
         The held ``at`` orders the chain and dates nothing about a possession proof: the lock, fsync, another writer's
         clock or a wall-clock step can move it any distance from the check that admitted the proof. So no offline reader
@@ -277,8 +384,8 @@ class Journal:
         read (``possession.admit_window``, ``authority._iat_problem``), and the replay memory reads no clock at all
         (``possession.duplicate_proofs``). The one exception is the earlier DPoP form, which carries no ``checked``: it
         is refused only when its ``iat`` lies more than the skew after this ``at`` (``authority._iat_problem``)."""
-        self._last_at = max(self.clock.now(), self._last_at)
-        return timestamp(self._last_at)
+        self._stamped = max(self.clock.now(), state.last_at, self._stamped)
+        return timestamp(self._stamped)
 
     def _sync(self, fd: int, end: int) -> None:
         with self._sync_lock:
@@ -298,83 +405,113 @@ class Journal:
         The digest pins the head exactly; a ``seq`` pins only the line count. When the expectation holds, the new
         line's ``prev`` is that head. A torn tail a crashed writer left is removed first (the signed torn-tail line,
         as on every append), which moves the head, so a conditional append that finds one is refused with the new
-        head and the caller retries against it."""
+        head and the caller retries against it. A statement no reader would admit is refused before the lock file is
+        opened (``JournalAppendInadmissible``); a whole line in the file that does not continue the chain is refused
+        under the lock before anything is cut or written (``JournalLineUnreadable``)."""
         expected = _expectation(expect_head)
-        lock = self.directory / (JOURNAL_FILE + ".lock")
-        # "a", never "w": O_TRUNC dirties the lock file's inode on every append, and the journal fsync
-        # then commits that metadata too (measured on ext4 burst boxes as part of the p95 cost).
-        with lock.open("a") as guard:
-            fcntl.flock(guard, fcntl.LOCK_EX)
-            seq, head = self._refresh()
-            if self._torn is None:
-                _hold(expected, JournalHead(seq, head))  # refused before the file is opened: nothing written
-            fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
-            try:
-                if self._torn is not None:
-                    seq, head = self._remove_torn_tail(fd, seq)
-                    _hold(expected, JournalHead(seq, head))
-                envelope, line = self._line(predicate_type, subject_name, subject_digest, predicate, seq, head)
-                os.write(fd, line)
-                self._offset += len(line)
-                self._seq, self._head = seq + 1, _line_hash(line.rstrip(b"\n"))
-                end = self._offset
-                fcntl.flock(guard, fcntl.LOCK_UN)  # order is fixed; durability may be shared
-                self._sync(fd, end)
-            finally:
-                os.close(fd)
+        _admissible(predicate_type, subject_name, subject_digest, predicate)
+        with self._lock() as guard:
+            return self._append_locked(guard, predicate_type, subject_name, subject_digest, predicate, expected)
+
+    def _append_locked(self, guard: Any, predicate_type: str, subject_name: str, subject_digest: str,
+                       predicate: Mapping[str, Any], expected: int | str | None,
+                       check: Callable[[int], None] | None = None) -> dict[str, Any]:
+        """The body of an append, under the lock ``guard`` holds: refresh (an unreadable line refuses first), the
+        caller's ``check`` of the refreshed seq, the expectation, the torn-tail cut, then the line, admitted by the
+        rule every reader applies before it is written."""
+        state, torn = self._refresh()
+        if check is not None:
+            check(state.seq)
+        if torn is None:
+            _hold(expected, JournalHead(state.seq, state.head))  # refused before the file is opened: nothing written
+        fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+        try:
+            if torn is not None:
+                state = self._remove_torn_tail(fd, state, torn)
+                _hold(expected, JournalHead(state.seq, state.head))
+            envelope, line = self._line(predicate_type, subject_name, subject_digest, predicate, state)
+            after = _admitted_own(line, state)
+            os.write(fd, line)
+            self._state = after
+            fcntl.flock(guard, fcntl.LOCK_UN)  # order is fixed; durability may be shared
+            self._sync(fd, after.offset)
+        finally:
+            os.close(fd)
         return envelope
 
     def _line(self, predicate_type: str, subject_name: str, subject_digest: str, predicate: Mapping[str, Any],
-              seq: int, head: str) -> tuple[dict[str, Any], bytes]:
+              state: _Cache) -> tuple[dict[str, Any], bytes]:
         body = statement(subject_name, subject_digest, predicate_type,
-                         {**dict(predicate), "at": self._stamp(), "prev": head, "seq": seq + 1})
+                         {**dict(predicate), "at": self._stamp(state), "prev": state.head, "seq": state.seq + 1})
         payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
-        _jcs(payload, i_json=True)  # sign nothing the reader refuses: a number past 2**53, a noncharacter
         envelope = sign_envelope(self.signer, payload)
         return envelope, json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() + b"\n"
 
-    def _remove_torn_tail(self, fd: int, seq: int) -> tuple[int, str]:
+    def _remove_torn_tail(self, fd: int, state: _Cache, torn: bytes) -> _Cache:
         """Cut the torn bytes a crashed writer left and append the signed line that says so, durable before the
-        caller's line: a torn tail leaves the file only with a statement of its length and digest."""
-        torn = self._torn or b""
-        os.ftruncate(fd, self._offset)
+        caller's line: a torn tail leaves the file only with a statement of its length and digest. Called only after
+        a refresh admitted every whole line, so the cut is never below the end of the last whole line."""
+        digest = hashlib.sha256(torn).hexdigest()
+        _, line = self._line(TORN_TAIL_TYPE, JOURNAL_SUBJECT, digest,
+                             {"afterSeq": state.seq, "bytes": len(torn), "tornSha256": digest}, state)
+        after = _admitted_own(line, state)
+        os.ftruncate(fd, state.offset)
         os.fsync(fd)
-        _, line = self._line(TORN_TAIL_TYPE, JOURNAL_SUBJECT, hashlib.sha256(torn).hexdigest(),
-                             {"afterSeq": seq, "bytes": len(torn), "tornSha256": hashlib.sha256(torn).hexdigest()},
-                             seq, self._head)
         os.write(fd, line)
         os.fsync(fd)
-        self._offset += len(line)
-        self._synced = max(self._synced, self._offset)
-        self._seq, self._head, self._torn = seq + 1, _line_hash(line.rstrip(b"\n")), None
-        return self._seq, self._head
+        self._synced = max(self._synced, after.offset)
+        self._state = after
+        return after
 
     def gap(self, *, dropped: int, after_seq: int, reason: str) -> dict[str, Any]:
         """Append the signed statement that ``dropped`` records the producer made never reached the journal, lost
-        after line ``after_seq``. The producer states the loss it knows of; the journal never infers one."""
-        seq, _ = self._refresh()
+        after line ``after_seq``. The producer states the loss it knows of; the journal never infers one. ``after_seq``
+        is judged under the lock against the head read there."""
         if (isinstance(dropped, bool) or not isinstance(dropped, int) or dropped < 1
-                or isinstance(after_seq, bool) or not isinstance(after_seq, int) or not 0 <= after_seq <= seq
-                or not isinstance(reason, str) or not reason):  # fmt: skip
-            raise ValueError("journal_gap_invalid: dropped >= 1, 0 <= afterSeq <= the last line, a reason")
-        return self.append(GAP_TYPE, JOURNAL_SUBJECT, hashlib.sha256(reason.encode()).hexdigest(),
-                           {"afterSeq": after_seq, "dropped": dropped, "reason": reason})
+                or isinstance(after_seq, bool) or not isinstance(after_seq, int) or after_seq < 0
+                or not is_utf8_text(reason) or not reason):  # fmt: skip
+            raise ValueError(_GAP_INVALID)
+        digest = hashlib.sha256(reason.encode()).hexdigest()
+        predicate = {"afterSeq": after_seq, "dropped": dropped, "reason": reason}
+        _admissible(GAP_TYPE, JOURNAL_SUBJECT, digest, predicate)
+
+        def within(seq: int) -> None:
+            if after_seq > seq:
+                raise ValueError(_GAP_INVALID)
+
+        with self._lock() as guard:
+            return self._append_locked(guard, GAP_TYPE, JOURNAL_SUBJECT, digest, predicate, None, within)
 
     def statements(self) -> list[dict[str, Any]]:
         """The statements of every whole line; a torn tail from a writer killed mid-append is not one."""
         return [_payload(admitted_loads(line)) for line in _whole_lines(self.path)[0] if line.strip()]
 
     def checkpoint(self) -> dict[str, Any]:
-        """A signed statement of the line count and head, for an outsider to pin."""
-        seq, head = self._refresh()
-        predicate = {"at": self._stamp(), "count": seq, "head": head,
+        """A signed statement of the line count and head, read under the journal's lock, for an outsider to pin."""
+        with self._lock():
+            state, _ = self._refresh()
+            at = self._stamp(state)
+        predicate = {"at": at, "count": state.seq, "head": state.head,
                      "keyProvenance": dict(getattr(self.signer, "provenance", {"backend": "unstated"}))}
         if self.run is not None:
             predicate["run"] = self.run
-        body = statement(JOURNAL_SUBJECT, head, CHECKPOINT_TYPE, predicate)
+        body = statement(JOURNAL_SUBJECT, state.head, CHECKPOINT_TYPE, predicate)
         payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
         _jcs(payload, i_json=True)  # sign no checkpoint the reader refuses (a noncharacter in run)
         return sign_envelope(self.signer, payload)
+
+
+_GAP_INVALID = "journal_gap_invalid: dropped >= 1, 0 <= afterSeq <= the last line, a reason"
+
+
+def _admitted_own(line: bytes, state: _Cache) -> _Cache:
+    """The cache after a line this writer built, by the rule every reader folds; a line it would refuse is not written
+    (the envelope can grow past the reader's byte limit after the statement passed it)."""
+    try:
+        return _admit(line, state)
+    except JournalLineUnreadable as exc:
+        cause = exc.__cause__
+        raise JournalAppendInadmissible(str(cause) if cause is not None else exc.reason) from exc
 
 
 def _keys(public_pems: Iterable[bytes]) -> list[Any]:
