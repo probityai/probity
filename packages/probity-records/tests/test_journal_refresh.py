@@ -28,6 +28,7 @@ import base64
 import copy
 import fcntl
 import hashlib
+import itertools
 import json
 import math
 import multiprocessing
@@ -62,6 +63,7 @@ INADMISSIBLE = "journal_append_inadmissible"
 STRUCTURAL = ("jcs_refused", "record_statement_malformed", "seq_mismatch", "chain_broken")
 VECTORS = Path(__file__).resolve().parents[1] / "vectors" / "shared"
 RECORD_VECTORS = ("authority.json", "exceptions.json", "authority_fuzz.json")
+_EXAMPLES = itertools.count()
 
 
 # ---- helpers --------------------------------------------------------------------------------------------------------
@@ -516,7 +518,7 @@ def _draw_line(kind: str, signer: Any, head: JournalHead, last: bytes | None, rn
 def test_the_writers_admission_and_verify_journal_agree_on_every_generated_line(
         tmp_path: Path, kinds: list[str], rnd: bytes) -> None:
     signer = Signer.generate()
-    directory = tmp_path / hashlib.sha256(repr((kinds, rnd)).encode()).hexdigest()[:16]
+    directory = tmp_path / f"example{next(_EXAMPLES)}"  # hypothesis replays an input: each run gets its own directory
     directory.mkdir()
     head, data, last = JournalHead(0, GENESIS), b"", None
     for kind in kinds:
@@ -698,7 +700,7 @@ def test_census_of_the_shared_vector_journals_admits_every_line_verify_reads_who
                       max_size=10))
 def test_generated_admitted_lines_advance_the_head_one_line_at_a_time(tmp_path: Path, kinds: list[str]) -> None:
     signer = Signer.generate()
-    directory = tmp_path / hashlib.sha256(repr(kinds).encode()).hexdigest()[:16]
+    directory = tmp_path / f"example{next(_EXAMPLES)}"  # hypothesis replays an input: each run gets its own directory
     journal = Journal(directory, signer, clock=CLOCK)
     head = journal.head()
     assert head == JournalHead(0, GENESIS)
