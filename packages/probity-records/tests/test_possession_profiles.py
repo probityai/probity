@@ -15,7 +15,7 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from probity_records.authority import Trust, _iat_problem
 from probity_records.clock import FixedClock, from_datetime
-from probity_records.core import admitted_loads
+from probity_records.core import JsonRefused, admitted_loads
 from probity_records.grants import verify_grant_allow
 from probity_records.journal import Journal, verify_journal
 from probity_records.possession import (
@@ -65,7 +65,9 @@ def test_a_record_names_binding_and_freshness_and_a_mismatched_pair_is_refused()
     assert possession_record_problem(without, cnf) == "possession_record_malformed"
     httpsig = {**DPOP, "binding": "httpsig-content-digest", "method": "httpsig"}
     assert possession_record_problem(httpsig, cnf) is None
-    for spelling in ("1.0", "1e3", '"1"', "true", "null", str(2**53)):
+    with pytest.raises(JsonRefused):  # the loader refuses 2**53 itself: outside the I-JSON profile
+        admitted_loads(json.dumps({**DPOP, "checked": 0}).replace('"checked": 0', f'"checked": {2**53}'))
+    for spelling in ("1.0", "1e3", '"1"', "true", "null"):
         read = admitted_loads(json.dumps({**DPOP, "checked": 0}).replace('"checked": 0', f'"checked": {spelling}'))
         assert possession_record_problem(read, cnf) == "possession_record_malformed", spelling
         assert possession_record_problem({**read, "binding": "httpsig-content-digest", "method": "httpsig"}, cnf) == \

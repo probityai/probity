@@ -1642,13 +1642,13 @@
   },
   {
     "delegations": [],
-    "description": "malformed: a scope constraint holds an integer canonical JSON cannot print, so no digest exists",
+    "description": "malformed: a scope constraint holds an integer past 2**53, outside I-JSON, so the statement is refused",
     "expected": {
       "decision": "deny",
       "problems": [
-        "exception_malformed:canonical"
+        "record_statement_malformed"
       ],
-      "reason": "exception_malformed:canonical",
+      "reason": "record_statement_malformed",
       "revocation": "checked",
       "revocationHead": {
         "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",

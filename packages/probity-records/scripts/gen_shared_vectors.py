@@ -1976,7 +1976,7 @@ CANONICAL_ROWS: list[tuple[str, str, str, bytes]] = [
     ("CV16", "2**53 itself, parsed first", "value", b'{"n":9007199254740992}'),
     ("CV17", "minus 2**53", "received", b'{"n":-9007199254740992}'),
     ("CV18", "the largest exact integer", "received", b'{"n":9007199254740991}'),
-    ("CV19", "an integral float past 2**53 stays a float", "received", b'{"n":1e21}'),
+    ("CV19", "a float past 2**53 is refused, as I-JSON reads it", "received", b'{"n":1e21}'),
     ("CV20", "a surrogate pair", "received", b'{"a":"\\ud83d\\ude00"}'),
     (
         "CV21",
@@ -2109,6 +2109,21 @@ def received_rows() -> list[dict]:
             "RV12",
             "a statement whose predicateType is a number, not text",
             [received_line(b'{"_type":"' + STATEMENT_TYPE.encode() + b'","predicateType":7,' + pred + b"}}")],
+        ),
+        (
+            "RV13",
+            "the signed payload carries 1e16, outside the I-JSON profile",
+            [received_line(head + pred + b',"n":1e16,"tool":"t"}}')],
+        ),
+        (
+            "RV14",
+            "the signed payload carries a fraction that reads as 2**53",
+            [received_line(head + pred + b',"n":9007199254740991.5,"tool":"t"}}')],
+        ),
+        (
+            "RV15",
+            "the signed payload carries a noncharacter escape",
+            [received_line(head + pred + b',"tool":"\\uffff"}}')],
         ),
     ]
     out = []
@@ -3513,14 +3528,14 @@ def approver_rows() -> list[tuple[str, str, object]]:
         (
             "MA13",
             (
-                "the allow's issuer 1e16 against the intent's 10000000000000000: one number, the same parties"
+                "the allow's issuer 1e15 against the intent's 1000000000000000: one number, the same parties"
             ),
             lambda d: identity_case(
                 d,
                 [
                     identity_call(
                         "authorize",
-                        issuers(named("ops", "lead"), 1e16, 10**16),
+                        issuers(named("ops", "lead"), 1e15, 10**15),
                         decision="allow",
                         reason="bound",
                         threshold=2,
@@ -3531,7 +3546,7 @@ def approver_rows() -> list[tuple[str, str, object]]:
                         ],
                     ),
                     identity_call(
-                        "intent", issuers(named("ops", "lead"), 10**16, 10**16)
+                        "intent", issuers(named("ops", "lead"), 10**15, 10**15)
                     ),
                 ],
             ),
