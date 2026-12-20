@@ -374,7 +374,7 @@ def check_value(doc: Any) -> None:
             raise SealedValueRefused("ciphertext_padding", entry["subject"])
 
 
-def seal_value(schema: Schema, record: Mapping[str, Any], subjects: Mapping[str, str], keys: SubjectKeyReader, *,
+def seal_value(schema: Schema, record: Mapping[str, Any], subjects: Mapping[str, Any], keys: SubjectKeyReader, *,
                subject_role: str | None = None, leaf: bytes | None = None,
                nonce: Mapping[tuple[str, str], bytes] | None = None) -> SealedValue:
     """Seal ``record`` under the keys of ``subjects`` (role -> handle), read from ``keys``. A client seals once and
