@@ -7,6 +7,7 @@ import copy
 import json
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 import pytest
 from probity_records import refusal_codes, refusal_lint
@@ -449,7 +450,7 @@ def test_the_dnssec_refusal_codes_of_the_key_authority_check_are_registered() ->
         / "agent_evidence_verify"
         / "key_authority.py"
     )
-    table = next(
+    table: Any = next(
         n.value
         for n in ast.parse(path.read_text(encoding="utf-8")).body
         if isinstance(n, ast.Assign)
