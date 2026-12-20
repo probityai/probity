@@ -349,7 +349,11 @@ def test_a_journal_signed_through_the_agent_verifies_in_both_readers(agent: Fake
     sig = k.sign(pae(envelope["payloadType"], unb64(envelope["payload"])))
     envelope["signatures"] = [{"keyid": key_id(PUB), "sig": _b64(sig)}]
     doc = {**case["trust"], "recordSigners": [k.public_pem().decode()]}
-    assert judge(json.dumps(envelope), case["delegations"], doc) == case["expected"]
+    judged = judge(json.dumps(envelope), case["delegations"], doc)
+    # The vector's signer ids belong to its own fixed key. This record is signed by the agent's key, so the signer
+    # is the one field that differs, and it must be the agent key's own id; every other field must match.
+    assert judged["signer"] == {**case["expected"]["signer"], "keyId": key_id(PUB), "rootKeyId": key_id(PUB)}
+    assert {f: v for f, v in judged.items() if f != "signer"} == {f: v for f, v in case["expected"].items() if f != "signer"}
     assert case["expected"]["decision"] == "allow"
     assert judge(case["record"], case["delegations"], doc)["decision"] == "deny"  # the gate's own signature is not it
 
