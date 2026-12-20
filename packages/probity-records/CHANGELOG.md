@@ -24,7 +24,9 @@
   signer that a pinned root or an accepted certificate vouches for. A caller can now compare the actor a record claims with the key
   that signed it. Shared vectors: every case of `authority.json`, `exceptions.json` and `authority_fuzz.json` carries
   `expected.signer`; a second reader that reports a signer must name the same one, and one that does not still
-  compares decision, reason and problems as before.
+  compares decision, reason and problems as before. A signed statement the I-JSON profile refuses is now named by its
+  defect in `check_signed_record` too (`jcs_refused:<defect>`, as the journal reports the line); it was
+  `record_statement_malformed`, so vector `EX21` (an integer past 2**53) reads `jcs_refused:UnsafeInteger`.
 - **A window key no longer mints accepted stamps after its window ends.** `stamp.verify_stamp_in_window` checked only
   the stamp's own `created` against the window certificate's [notBefore, notAfter). The signer picks `created`, so a
   key kept past its window could backdate a stamp to the window's last second with a 300 s lifetime, and that stamp
