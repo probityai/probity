@@ -218,7 +218,12 @@ class FileSubjectKeys:
         try:
             fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
-                os.write(fd, data)
+                written = 0
+                while written < len(data):  # os.write may write fewer bytes (a full disk, a file size limit)
+                    count = os.write(fd, data[written:])
+                    if count <= 0:  # no progress is a failed write: the old store stays whole
+                        raise OSError("short write to the key store's temporary file")
+                    written += count
                 os.fsync(fd)
             finally:
                 os.close(fd)
