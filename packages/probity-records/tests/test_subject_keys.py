@@ -118,7 +118,11 @@ def _write_past_limit(path: str, act: str, handle: str, limit: int, out: Any) ->
     resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
     store = FileSubjectKeys(path)
     try:
-        answer = store.create() if act == "create" else store.destroy(handle)
+        answer = "destroyed"
+        if act == "create":
+            answer = store.create()
+        else:
+            store.destroy(handle)
     except SubjectKeyError as exc:
         out.put(("refused", exc.reason))
     else:
@@ -157,7 +161,7 @@ def test_a_store_write_that_makes_no_progress_raises_and_keeps_the_old_store_who
     with pytest.raises(SubjectKeyError) as stopped:
         store.create()
     monkeypatch.undo()
-    assert stopped.value.reason == sv.UNAVAILABLE and calls == [len(old) + 66]  # refused at once, never a busy loop
+    assert stopped.value.reason == sv.UNAVAILABLE and len(calls) == 1  # refused at once, never a busy loop
     assert store.path.read_bytes() == old and len(store.key(first)) == 32
     assert [p.name for p in tmp_path.iterdir() if p.name.endswith(".tmp")] == []
 

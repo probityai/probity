@@ -904,7 +904,7 @@ def _hidden(value: Any) -> dict[str, tuple[str, Any]]:
         "a declared value append never opened": (shape, {_OwnHash("sealedValues"): ["/note"], "note": own_format}),
         "sealedValues hidden beside a value": (shape, {_OwnHash("sealedValues"): ["/zzz"], "note": value}),
         "a value with a second format member": (shape, {"note": sv.SealedValue(
-            *(copy_of.get(m) for m in ("handles", "kept", "erasure", "ciphertexts")), FORMAT,
+            copy_of.get("handles"), copy_of.get("kept"), copy_of.get("erasure"), copy_of.get("ciphertexts"), FORMAT,
             {_OwnHash("format"): FORMAT})}),
         "an int name": (shape, {1: value}),
         "an int name beside its text": (shape, {1: value, "1": {"x": 1}}),
