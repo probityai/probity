@@ -166,7 +166,8 @@ class _Spy:
     """A third-party store that records every handle it is asked for."""
 
     def __init__(self, inner: FileSubjectKeys) -> None:
-        self.inner, self.asked = inner, []  # type: list[Any]
+        self.inner = inner
+        self.asked: list[Any] = []
 
     @property
     def provenance(self) -> dict[str, str]:
