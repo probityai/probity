@@ -151,8 +151,11 @@ class JournalHeadMismatch(Exception):
 
     def __reduce__(self) -> tuple[Any, ...]:
         # pickle and copy rebuild an exception as cls(*self.args), and args holds the one message: rebuild from the
-        # constructor's own arguments instead, so the refusal crosses a process pool as itself
-        return type(self), (self.expected, self.head), self.__dict__
+        # constructor's own arguments instead, so the refusal crosses a process pool as itself. The one thing the
+        # constructor does not rebuild is the notes a caller added; the state names them without reading the
+        # instance namespace, which the passport mutation harness refuses in any scanned module.
+        notes = getattr(self, "__notes__", None)
+        return type(self), (self.expected, self.head), None if notes is None else {"__notes__": notes}
 
 
 def _expectation(expect_head: int | str | None) -> int | str | None:
