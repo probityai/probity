@@ -65,12 +65,10 @@ JOURNAL_SUBJECT = "tool-call-journal"
 JOURNAL_FILE = "journal.jsonl"
 #: Root-signed certificates for the session keys that signed lines of the journal (``signing.delegate``).
 KEYS_FILE = "keys.jsonl"
-#: The predicate types verify_journal re-judges in clear: a sealed value in one of them is refused.
-CHECKED_TYPES = (TOOL_CALL_RECORD, GOVERNANCE_STEP, GAP_TYPE, TORN_TAIL_TYPE, CHECKPOINT_TYPE)
-
-
-def _checked(predicate_type: object) -> bool:
-    return any(same_identifier(predicate_type, t) for t in CHECKED_TYPES)
+#: The predicate types verify_journal re-judges in clear: a sealed value in one of them is refused. Held by sealed.py,
+#: which imports none of these modules, so append, verify_journal and open_values read one list.
+CHECKED_TYPES = sealed.CHECKED_TYPES
+_checked = sealed.checked_type
 
 
 def timestamp(ns: int) -> str:

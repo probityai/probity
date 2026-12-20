@@ -39,8 +39,14 @@ from typing import Any, Final, NamedTuple, Protocol, runtime_checkable
 from . import erasure
 from .core import admitted_loads, decimal, unb64
 from .erasure import EnvelopeError, Opened, Schema
+from .identifiers import identifier, same_identifier
 
 FORMAT: Final = "probity-sealed-value/v1"
+#: The predicate types verify_journal re-judges in clear (journal.CHECKED_TYPES is this tuple): the tool-call record,
+#: the governance step, and the journal's gap, torn-tail and checkpoint lines. A sealed value in one is refused.
+CHECKED_TYPES: Final = tuple(identifier(f"agent-evidence-vectors/predicate/v1/{name}") for name in (
+    "tool-call-record", "governance-step", "tool-call-journal-gap", "tool-call-journal-torn-tail",
+    "tool-call-journal-checkpoint"))  # fmt: skip
 #: The predicate members the journal writes: a caller's predicate never carries them.
 SEALED_VALUES: Final = "sealedValues"
 RESERVED: Final = (SEALED_VALUES, "erases")
@@ -631,31 +637,69 @@ def open_values(statement: Mapping[str, Any], keys: SubjectKeyReader | None,
                 erased: Mapping[str, int]) -> list[tuple[str, str, Opened | None]]:  # fmt: skip
     """Each declared value of one statement with its status and what opened, given the line of each handle an erase
     line names (``erased``) and the key store (None: nothing is opened). A value outside the accepted form, in a line
-    holding an undeclared look-alike, or under a handle erased at or before the statement's line reads ``refused``. A
-    statement whose ``sealedValues`` is malformed lists no value."""
+    of a checked predicate type or holding an undeclared look-alike, or under a handle erased at or before the
+    statement's line reads ``refused``, as verify_journal reads it (``outsider``). A statement whose ``sealedValues`` is
+    malformed lists no value."""
     predicate = statement.get("predicate") if isinstance(statement, Mapping) else None
-    if not isinstance(predicate, dict) or not placement_ok(predicate.get(SEALED_VALUES)):
+    if not isinstance(predicate, dict):
         return []
     line = predicate.get("seq")
     line = line if type(line) is int else 0
-    undeclared = bool(look_alikes(predicate, predicate[SEALED_VALUES]))
     answer = None if keys is None else _cached(keys)
     out: list[tuple[str, str, Opened | None]] = []
-    for p in predicate[SEALED_VALUES]:
+    for p, doc, opens in outsider(predicate, checked_type(statement.get("predicateType"))).values:
+        if not opens:
+            out.append((p, "refused", None))
+            continue
+        reading = read_value(doc, line, erased, answer)  # type: ignore[arg-type]  # opens: doc was admitted
+        out.append((p, reading.status, reading.opened))
+    return out
+
+
+def checked_type(predicate_type: object) -> bool:
+    """A predicate type verify_journal re-judges in clear, under either spelling of our identifier host."""
+    return any(same_identifier(predicate_type, t) for t in CHECKED_TYPES)
+
+
+class Outsider(NamedTuple):
+    """The keyless checks of one line's sealed values: whether it declares any, each declared pointer with its value
+    when the value is in the accepted form (else None) and whether it may be opened, and the refusal reasons."""
+
+    declares: bool
+    values: list[tuple[str, dict[str, Any] | None, bool]]
+    reasons: list[str]
+
+
+def outsider(predicate: Mapping[str, Any], checked: bool) -> Outsider:
+    """The one reading of a line's sealed values that verify_journal and open_values share, so neither can open a
+    value the other refuses: placement, a sealed value in a checked type, each value's form and an undeclared
+    look-alike. A value opens only when its line has none of these refusals."""
+    reasons: list[str] = []
+    declared: list[str] = []
+    declares = SEALED_VALUES in predicate
+    if declares:
+        if placement_ok(predicate[SEALED_VALUES]):
+            declared = list(predicate[SEALED_VALUES])
+        else:
+            reasons.append("pointer_malformed")
+        if checked:
+            reasons.append("checked_type")
+    undeclared = look_alikes(predicate, declared)
+    values: list[tuple[str, dict[str, Any] | None, bool]] = []
+    for p in declared:
         found, doc = resolve(predicate, p)
         try:
             if not found or type(doc) is not dict:
-                raise SealedValueRefused("pointer_unresolved", p)
+                raise SealedValueRefused("pointer_unresolved")
             check_value(doc)
-        except SealedValueRefused:
-            out.append((p, "refused", None))
+        except SealedValueRefused as exc:
+            reasons.append(exc.reason)
+            values.append((p, None, False))
             continue
-        if undeclared:
-            out.append((p, "refused", None))
-            continue
-        reading = read_value(doc, line, erased, answer)
-        out.append((p, reading.status, reading.opened))
-    return out
+        values.append((p, doc, not checked and not undeclared))
+    if undeclared:
+        reasons.append("undeclared")
+    return Outsider(declares, values, reasons)
 
 
 # ---- the verify report ---------------------------------------------------------------------------------------------
@@ -679,38 +723,11 @@ class Ledger:
     def line(self, i: int, predicate: Mapping[str, Any], checked: bool) -> list[str]:
         """The outsider checks of one line (no key is read): each declared value's placement and form, a sealed value
         in a checked type and an undeclared look-alike. Located failures."""
-        where = f"line_{i}"
-        problems: list[str] = []
-        if SEALED_VALUES not in predicate and not look_alikes(predicate, []):
-            return problems
-        declared: list[str] = []
-        if SEALED_VALUES in predicate:
-            self.declared = True
-            if placement_ok(predicate[SEALED_VALUES]):
-                declared = list(predicate[SEALED_VALUES])
-            else:
-                problems.append(f"{where}:sealed_value_refused:pointer_malformed")
-            if checked:
-                problems.append(f"{where}:sealed_value_refused:checked_type")
-        undeclared = look_alikes(predicate, declared)
-        for p in declared:
-            found, doc = resolve(predicate, p)
-            entry = _Value(i, p, None, "refused")
-            self.values.append(entry)
-            if not found or type(doc) is not dict:
-                problems.append(f"{where}:sealed_value_refused:pointer_unresolved")
-                continue
-            try:
-                check_value(doc)
-            except SealedValueRefused as exc:
-                problems.append(f"{where}:sealed_value_refused:{exc.reason}")
-                continue
-            entry.doc = doc
-            if not checked and not undeclared:
-                entry.status = None  # judged by the report, once every line was read
-        if undeclared:
-            problems.append(f"{where}:sealed_value_refused:undeclared")
-        return problems
+        judged = outsider(predicate, checked)
+        self.declared = self.declared or judged.declares
+        for p, doc, opens in judged.values:  # a value that opens is judged by the report, once every line was read
+            self.values.append(_Value(i, p, doc, None if opens else "refused"))
+        return [f"line_{i}:sealed_value_refused:{reason}" for reason in judged.reasons]
 
     def report(self, keys: SubjectKeyReader | None, waived: bool) -> tuple[dict[str, Any], str, list[str], list[str]]:
         """(the ``sealed`` report member, ``sealedOpening``, failures, notEstablished) once every line was read. A key

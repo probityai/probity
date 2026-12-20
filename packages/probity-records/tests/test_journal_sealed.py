@@ -708,6 +708,55 @@ def test_a_hand_signed_value_in_each_checked_type_fails_verify(tmp_path: Path, c
     assert [v["status"] for v in report["sealed"]["values"]] == ["refused"]
 
 
+def test_the_checked_types_are_one_list_for_append_verify_and_open_values() -> None:
+    from probity_records.governance import GOVERNANCE_STEP
+    from probity_records.journal import CHECKPOINT_TYPE, GAP_TYPE, TORN_TAIL_TYPE
+    from probity_records.records import TOOL_CALL_RECORD
+
+    assert CHECKED_TYPES is sv.CHECKED_TYPES
+    assert CHECKED_TYPES == (TOOL_CALL_RECORD, GOVERNANCE_STEP, GAP_TYPE, TORN_TAIL_TYPE, CHECKPOINT_TYPE)
+
+
+@pytest.mark.parametrize("host", ["probityai.github.io", "probityai.org"])
+@pytest.mark.parametrize("checked", CHECKED_TYPES)
+def test_open_values_refuses_a_value_in_each_checked_type_as_verify_does(tmp_path: Path, checked: str,
+                                                                         host: str) -> None:  # fmt: skip
+    s = _Setup(tmp_path)
+    spelled = checked.replace("https://probityai.github.io/", f"https://{host}/")
+    assert spelled.startswith(f"https://{host}/")
+    n = _hand_sign(s, {"note": s.seal().to_json(), "sealedValues": ["/note"]}, spelled)
+    plain = _hand_sign(s, {"note": s.seal().to_json(), "sealedValues": ["/note"]})  # the control opens
+    report = _verify(s)
+    assert f"line_{n}:sealed_value_refused:checked_type" in report["failures"]
+    assert [v["status"] for v in report["sealed"]["values"]] == ["refused", "opened"]
+    statements = s.journal.statements()
+    assert sv.open_values(statements[n - 1], s.store, {}) == [("/note", "refused", None)]
+    assert [st for _, st, _ in sv.open_values(statements[plain - 1], s.store, {})] == ["opened"]
+
+
+_NAMES = st.sampled_from(["format", "note", "sealedValues", "erases", "kept"])
+_KEYS = _NAMES | st.builds(_StrSub, _NAMES)
+_TEXTS = st.sampled_from([FORMAT, "x"])
+_PLAIN = st.recursive(st.none() | st.booleans() | st.integers(-3, 3) | _TEXTS | st.builds(_StrSub, _TEXTS),
+                      lambda inner: st.lists(inner, max_size=3) | st.dictionaries(_KEYS, inner, max_size=3),
+                      max_leaves=8)  # fmt: skip
+
+
+@settings(max_examples=80, deadline=None)
+@given(predicate=st.dictionaries(_KEYS, _PLAIN, max_size=3))
+def test_a_predicate_append_admits_is_never_refused_by_verify_for_a_sealed_value(predicate: dict[Any, Any]) -> None:
+    with tempfile.TemporaryDirectory() as root:
+        s = _Setup(Path(root))
+        try:
+            s.journal.append(TYPE, "note", "0" * 64, predicate)
+        except ValueError:
+            assert s.written() == b""  # every refusal writes nothing
+            return
+        report = _verify(s)
+        assert [f for f in report["failures"] if "_refused:" in f] == [], predicate
+        assert not set(sv.RESERVED) & set(s.last_predicate()), predicate
+
+
 def _shared(doc: dict[str, Any], s: FileSubjectKeys) -> None:
     first = _first(doc)
     for role in doc["handles"]:
