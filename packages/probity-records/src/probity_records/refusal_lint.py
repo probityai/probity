@@ -376,8 +376,10 @@ PACKAGE_CONFIG = Config(
                        "grants.py::ValueError", "NoteError", "WitnessRefused@1", "PassportCheckRefused@0"}),
     # the witness server's coded answers, and the deny codes of the passport-check caller rule
     refusal_calls=frozenset({"witness.py::_refuse@1", "passport_check.py::_deny"}),
-    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state", "revocation_status"}),
-    # grades, a state-file path and the revocation status a trust reports, never refusals
+    exempt_functions=frozenset({"act_grade", "possession_grade", "strict_shortfall", "_state", "revocation_status",
+                                "subject_status", "opening_status"}),
+    # grades, a state-file path, the revocation status a trust reports and the sealed subject and opening statuses a
+    # verify report lists (sealed.py maps a failing subject status to its registered code), never refusals
     located_lists=frozenset({"problems", "found", "ignored", "failures"}),
     assigned=frozenset({"result", "problem", "verdict", "outcome"}))
 #: The modules whose refusals the registry holds: identity, possession, authority, approval, revocation, journal, witness.

@@ -4959,9 +4959,15 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/screen_held"
   },
   {
+   "code": "sealed_not_opened",
+   "check": "journal.verify",
+   "meaning": "a journal declares sealed values and verify_journal was given no key store and no waiver (Trust.waive_sealed_opening), so no value was opened; listed in notEstablished with the number of values not opened, and the verdict is never PASS",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/sealed_not_opened"
+  },
+  {
    "code": "sealed_value_refused",
-   "check": "journal.append",
-   "meaning": "a sealed value is outside the accepted form or does not open under the keys its handles name (the detail is the rule it breaks, such as handle_malformed, block:<code> or open:<code>); Journal.append raises it and writes nothing",
+   "check": "journal.verify",
+   "meaning": "a sealed value is outside the accepted form or does not open under the keys its handles name (the detail is the rule it breaks, such as handle_malformed, block:<code> or open:<code>); Journal.append raises it and writes nothing, and verify_journal reports it as line_<n>:sealed_value_refused:<reason> for a line signed without the journal's admission",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/sealed_value_refused"
   },
   {
@@ -5305,6 +5311,12 @@
    "check": "sealed.keys",
    "meaning": "a key store holds the tombstone of the subject key a handle names: the key was destroyed",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_destroyed"
+  },
+  {
+   "code": "subject_key_destroyed_without_erasure",
+   "check": "journal.verify",
+   "meaning": "the key store answers destroyed for the subject key a sealed value's handle names, and no signed erase line names that handle: a key that is merely gone is never read as an erasure; reported once per subject, and its values read unopened",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_destroyed_without_erasure"
   },
   {
    "code": "subject_key_unknown",
