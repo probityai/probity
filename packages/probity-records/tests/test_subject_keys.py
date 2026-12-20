@@ -114,7 +114,11 @@ def _write_past_limit(path: str, act: str, handle: str, limit: int, out: Any) ->
     resource.setrlimit(resource.RLIMIT_FSIZE, (limit, limit))
     store = FileSubjectKeys(path)
     try:
-        answer = store.create() if act == "create" else repr(store.destroy(handle))  # destroy returns None
+        answer = "destroyed"
+        if act == "create":
+            answer = store.create()
+        else:
+            store.destroy(handle)
     except SubjectKeyError as exc:
         out.put(("refused", exc.reason))
     else:
