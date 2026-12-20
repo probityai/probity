@@ -176,7 +176,9 @@ def test_signer_report_is_plain_json() -> None:
 @pytest.mark.parametrize(("payload", "refusal"), [
     (b"\xff\xfe{}", "jcs_refused:Syntax"),  # not UTF-8
     (b'{"predicate":{},"predicate":{}}', "jcs_refused:DuplicateMember"),
-    (b'{"predicate":{"n":1e400}}', "jcs_refused:NonFiniteNumber"),
+    # main's reader reads under the I-JSON profile, which refuses a magnitude past the double-safe range as
+    # UnsafeInteger before any finiteness check (journal refresh spec D13 (b): 10**400 reads the same way)
+    (b'{"predicate":{"n":1e400}}', "jcs_refused:UnsafeInteger"),
 ])
 def test_a_signed_payload_that_is_not_admissible_json_names_one_signer_in_both_readers(
         tmp_path: Path, payload: bytes, refusal: str) -> None:
