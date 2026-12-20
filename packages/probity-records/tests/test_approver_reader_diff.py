@@ -47,7 +47,7 @@ def _member(who: str, *, refreshed: bool = False) -> dict[str, Any]:
 
 def _numbered(first: Any, second: Any) -> list[dict[str, Any]]:
     """Both approvers, the issuer of the member whose subject sorts first ``first`` and of the other ``second``: one
-    JSON number written two ways (``1.0`` and ``1``, ``1e16`` and ``10000000000000000``) is one party to both
+    JSON number written two ways (``1.0`` and ``1``, ``1e15`` and ``1000000000000000``) is one party to both
     readers, whichever member carries it and however the readers order the list."""
     first_who = min(("ops", "lead"), key=lambda w: g.WHO[w])
     return [{**_member(w), "issuer": first if w == first_who else second} for w in ("ops", "lead")]
@@ -59,8 +59,8 @@ def shapes() -> dict[str, Any]:
     return {
         "iss:1.0-first": _numbered(1.0, 1),
         "iss:1": _numbered(1, 1),
-        "iss:1e16-first": _numbered(1e16, 10**16),
-        "iss:10**16": _numbered(10**16, 10**16),
+        "iss:1e15-first": _numbered(1e15, 10**15),
+        "iss:10**15": _numbered(10**15, 10**15),
         "iss:true-first": _numbered(True, 1),
         "unicode": [{**_member("ops"), "subject": "\u00e9"}, {**_member("lead"), "subject": "z"}],
         "unicode-changed": [{**_member("ops"), "subject": "\u00ea"}, {**_member("lead"), "subject": "z"}],
@@ -95,7 +95,7 @@ def _allow(approver: Any) -> dict[str, Any]:
                            approval_policy="refunds1of2", approval_bindings=[g.binding(g.OPS, g.WHO["ops"])])
 
 
-ALLOW_SHAPES = ("ops", "ops,lead", "lead,ops", "strings:iss,sub", "iss:1.0-first", "iss:1e16-first", "unicode")
+ALLOW_SHAPES = ("ops", "ops,lead", "lead,ops", "strings:iss,sub", "iss:1.0-first", "iss:1e15-first", "unicode")
 
 
 def journals() -> dict[str, list[dict[str, Any]]]:

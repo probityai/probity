@@ -128,7 +128,7 @@
   {
     "description": "an integer past 2**53 that rounds onto 2**53",
     "expected": {
-      "refused": "integer_beyond_exact_json_range:9007199254740993"
+      "refused": "jcs_refused:UnsafeInteger"
     },
     "id": "CV15",
     "inputB64": "eyJuIjo5MDA3MTk5MjU0NzQwOTkzfQ==",
@@ -146,7 +146,7 @@
   {
     "description": "minus 2**53",
     "expected": {
-      "refused": "integer_beyond_exact_json_range:-9007199254740992"
+      "refused": "jcs_refused:UnsafeInteger"
     },
     "id": "CV17",
     "inputB64": "eyJuIjotOTAwNzE5OTI1NDc0MDk5Mn0=",
@@ -162,9 +162,9 @@
     "path": "received"
   },
   {
-    "description": "an integral float past 2**53 stays a float",
+    "description": "a float past 2**53 is refused, as I-JSON reads it",
     "expected": {
-      "canonicalHex": "7b226e223a31652b32317d"
+      "refused": "jcs_refused:UnsafeInteger"
     },
     "id": "CV19",
     "inputB64": "eyJuIjoxZTIxfQ==",

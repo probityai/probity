@@ -45,8 +45,9 @@ cosigned (`witness.verify_note`), with an RFC 9162 inclusion proof, and the boun
 the counted witnesses. Any honest counted witness saw the leaf no later than that. A statement under an anchor that
 is `retired`, has a `notAfter`, or carries a `key` revocation verifies only with such a bound inside the window and
 before the revocation; without one it is refused as `anchor_signing_time_unbound`. An `active` anchor with no
-`notAfter` and no revocation needs no bound. A bound earlier than `notBefore` is refused: the statement provably
-predates the anchor's window.
+`notAfter` and no revocation needs no bound. A bound, or the verifier's clock, earlier than `notBefore` is refused: the
+statement provably predates the anchor's window. No evidence bounds the signing time from below, so an accepted
+statement is never shown to have been signed at or after `notBefore`.
 
 ## 2. Loss is a signed record, never a silence
 

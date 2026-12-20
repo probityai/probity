@@ -11,7 +11,7 @@ agent-evidence-replay verify tests/fixtures/accept-3
 agent-evidence-replay verify tests/fixtures/gap-2 --pin tests/fixtures/accept-3/pin.json
 ```
 
-The first record is a real three-step chain from the AI Agent Action conformance suite. It replays intact and the pin proves where it ends. The second is that chain with its middle step removed:
+The first record is a real three-step chain from the AI Agent Action conformance suite. It replays intact and its last digest matches the pin (`end proven` in the output). The second is that chain with its middle step removed:
 
 ```text
 intact: 3 steps, end proven

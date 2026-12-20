@@ -128,9 +128,9 @@ Measured on 9.0.4:
   `autoEmbed` index 5.0 s after the insert.
 
 Not covered: the redelivery was forced through the function-execution endpoint, not by making the service
-redeliver. The trigger's delivery guarantee is that of the platform; the function's idempotence is what was
-proved. The sanitizer is a deterministic pattern filter; it removes the ids, emails and amounts listed above
-and nothing else, so free-text names would pass through.
+redeliver. The trigger's delivery guarantee is that of the platform; the function's idempotence under those
+forced re-deliveries is what was tested. The sanitizer is a deterministic pattern filter; it removes the ids,
+emails and amounts listed above and nothing else, so free-text names would pass through.
 
 Reproduce: `uv run python -m ratchet.atlas_features.triggers` (idempotent; reuses the app).
 

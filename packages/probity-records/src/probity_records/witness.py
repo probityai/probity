@@ -144,8 +144,12 @@ def inclusion_proof(index: int, leaves: Sequence[bytes]) -> list[bytes]:
 
 
 def verify_inclusion(index: int, size: int, leaf: bytes, proof: Sequence[bytes], root_hash: bytes) -> bool:
-    """RFC 9162 section 2.1.3.2: ``leaf`` (a leaf HASH) is at ``index`` of the tree of ``size`` with ``root_hash``."""
+    """RFC 9162 section 2.1.3.2: ``leaf`` (a leaf HASH) is at ``index`` of the tree of ``size`` with ``root_hash``.
+    False, never an exception, when ``proof`` is not a list or tuple of 32-byte hashes (``bytes`` or ``bytearray``);
+    an iterator is refused too, since it would be used up by the check."""
     if type(index) is not int or type(size) is not int or not 0 <= index < size:
+        return False
+    if not isinstance(proof, (list, tuple)) or not all(isinstance(p, (bytes, bytearray)) and len(p) == 32 for p in proof):
         return False
     fn, sn, r = index, size - 1, leaf
     for p in proof:
