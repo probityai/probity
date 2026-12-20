@@ -1027,6 +1027,8 @@ _SEALED_ITEM_RAISED_BY = {
     "sealed_value_refused": "sealed",
     "journal_predicate_reserved_member": "journal",
     "subject_keys_inside_journal": "journal",
+    "sealed_not_opened": "sealed",
+    "subject_key_destroyed_without_erasure": "sealed",
 }
 
 
