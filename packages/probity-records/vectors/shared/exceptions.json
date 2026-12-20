@@ -1746,9 +1746,9 @@
     "expected": {
       "decision": "deny",
       "problems": [
-        "record_statement_malformed"
+        "jcs_refused:UnsafeInteger"
       ],
-      "reason": "record_statement_malformed",
+      "reason": "jcs_refused:UnsafeInteger",
       "revocation": "checked",
       "revocationHead": {
         "digest": "sha256:e4b1c031b523ef35884d9e035ca19659875d277485a5ceebf5e2500635619448",
