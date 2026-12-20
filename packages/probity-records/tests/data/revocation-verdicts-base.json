@@ -4812,9 +4812,9 @@
    "EX21": {
     "decision": "deny",
     "problems": [
-     "exception_malformed:canonical"
+     "record_statement_malformed"
     ],
-    "reason": "exception_malformed:canonical"
+    "reason": "record_statement_malformed"
    }
   }
  },

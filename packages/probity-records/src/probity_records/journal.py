@@ -32,6 +32,7 @@ from .authority import (
 )
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
+    _jcs,
     admitted_loads,
     call_args_of,
     load_public,
@@ -141,6 +142,7 @@ class Journal:
             raise SigningError("a journal is signed by a record session key: the certificate names another hierarchy")
         keys = self.directory / KEYS_FILE
         line = json.dumps(certificate, sort_keys=True, separators=(",", ":"))
+        _jcs(line.encode("utf-8", "surrogatepass"), i_json=True)  # write no certificate line the reader refuses
         lock = self.directory / (JOURNAL_FILE + ".lock")
         with lock.open("w") as guard:
             fcntl.flock(guard, fcntl.LOCK_EX)
@@ -233,7 +235,9 @@ class Journal:
               seq: int, head: str) -> tuple[dict[str, Any], bytes]:
         body = statement(subject_name, subject_digest, predicate_type,
                          {**dict(predicate), "at": self._stamp(), "prev": head, "seq": seq + 1})
-        envelope = sign_envelope(self.signer, json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+        payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+        _jcs(payload, i_json=True)  # sign nothing the reader refuses: a number past 2**53, a noncharacter
+        envelope = sign_envelope(self.signer, payload)
         return envelope, json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() + b"\n"
 
     def _remove_torn_tail(self, fd: int, seq: int) -> tuple[int, str]:
@@ -275,7 +279,9 @@ class Journal:
         if self.run is not None:
             predicate["run"] = self.run
         body = statement(JOURNAL_SUBJECT, head, CHECKPOINT_TYPE, predicate)
-        return sign_envelope(self.signer, json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+        payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+        _jcs(payload, i_json=True)  # sign no checkpoint the reader refuses (a noncharacter in run)
+        return sign_envelope(self.signer, payload)
 
 
 def _keys(public_pems: Iterable[bytes]) -> list[Any]:

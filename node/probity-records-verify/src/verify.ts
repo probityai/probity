@@ -14,7 +14,7 @@
 
 import { createHash, createPublicKey, verify as edVerify, type KeyObject } from "node:crypto";
 import { celEnv, isCelError, parse as celParse, plan as celPlan } from "@bufbuild/cel";
-import { admit, JcsError } from "jcs-admit";
+import { admit, admit_ijson, JcsError } from "jcs-admit";
 import { inNetwork, networkWithin, parseAddress, parseNetwork } from "./addresses.ts";
 import { canonicalIdentifier, identifier, sameIdentifier } from "./identifiers.ts";
 import { applyRevocationList, checkListId, newRevocationState, revoked, revokedAt, type RevocationState } from "./revocation.ts";
@@ -68,12 +68,14 @@ function refuseUnprintable(v: J, holder: J, key: string, depth: number): void {
   else if (v !== null && typeof v === "object") for (const k of Object.keys(v)) refuseUnprintable(v[k], v, k, depth + 1);
 }
 
-/** The RFC 8785 bytes of a parsed JSON value, through jcs-admit; refused when there are none. */
-export function canonicalBytes(v: J): Buffer {
+/** The RFC 8785 bytes of a parsed JSON value, through jcs-admit; refused when there are none. Under I-JSON (RFC 7493)
+ *  unless `iJson` is false, which only the plain RFC 8785 targets of the `jcs` command pass. */
+export function canonicalBytes(v: J, options: { iJson?: boolean } = {}): Buffer {
   refuseUnprintable(v, null, "", 0);
   const text = JSON.stringify(v);
   if (text === undefined) throw new Error("jcs_not_json");
-  try { return Buffer.from(admit(Buffer.from(text, "utf8"))); } catch (e) { throw jcsRefusal(e); }
+  const gate = (options.iJson ?? true) ? admit_ijson : admit;
+  try { return Buffer.from(gate(Buffer.from(text, "utf8"))); } catch (e) { throw jcsRefusal(e); }
 }
 
 /** The RFC 8785 bytes of a parsed JSON value as a key that sorts and compares it (probity_records.core.value_key):
@@ -90,9 +92,10 @@ export function canonical(v: J): string {
   return canonicalBytes(v).toString("utf8");
 }
 
-/** jcs-admit over raw bytes, before anything decodes or parses them. */
-function admitGate(raw: Uint8Array): void {
-  try { admit(raw); } catch (e) { throw jcsRefusal(e); }
+/** jcs-admit over raw bytes, before anything decodes or parses them; under I-JSON (RFC 7493) unless `iJson` is false,
+ *  so a number of magnitude 2**53 or more is refused as jcs_refused:UnsafeInteger (probity_records.core._jcs). */
+function admitGate(raw: Uint8Array, iJson = true): void {
+  try { (iJson ? admit_ijson : admit)(raw); } catch (e) { throw jcsRefusal(e); }
 }
 
 export const sha256Hex = (data: string | Buffer): string => createHash("sha256").update(data).digest("hex");
@@ -145,17 +148,34 @@ const UTF8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 /**
  * Parse RECEIVED bytes. jcs-admit reads them first and refuses a duplicate member, invalid UTF-8,
  * a lone surrogate (raw or escaped) and every other input with no canonical form, so a record is
- * never read as something other than the bytes that were signed. The Python twin's
+ * never read as something other than the bytes that were signed. The bytes are read under the I-JSON
+ * profile (RFC 7493): a number of magnitude 2**53 or more is refused, since 2**53 and 2**53 + 1 share one
+ * canonical form, and so is a Unicode noncharacter; `{ iJson: false }` is for a caller reading older bytes
+ * itself (no verifier takes it). The Python twin's
  * probity_records.core.admitted_loads does the same.
  */
-export function parseReceived(raw: Uint8Array): J {
-  admitGate(raw);
-  return parsePy(UTF8.decode(raw));
+export function parseReceived(raw: Uint8Array, options: { iJson?: boolean } = {}): J {
+  const iJson = options.iJson ?? true;
+  admitGate(raw, iJson);
+  const value = parsePy(UTF8.decode(raw));
+  if (iJson) refuseUnsafeDoubles(value);
+  return value;
+}
+
+/** Refuse a parsed number of magnitude 2**53 or more: jcs-admit tests integer tokens, and a fraction such as
+ *  9007199254740991.5 parses to 2**53 (probity_records.core._refuse_unsafe_doubles walks the same way). */
+function refuseUnsafeDoubles(value: J): void {
+  const stack: J[] = [value];
+  while (stack.length > 0) {
+    const item = stack.pop();
+    if (typeof item === "number" && Math.abs(item) >= 2 ** 53) throw new Error("jcs_refused:UnsafeInteger");
+    if (item !== null && typeof item === "object") for (const x of Array.isArray(item) ? item : Object.values(item)) stack.push(x);
+  }
 }
 
 /** The RFC 8785 bytes of received bytes: admitted, parsed, then canonicalized (probity_records.canonical_of_received). */
-export function canonicalOfReceived(raw: Uint8Array): Buffer {
-  return canonicalBytes(parseReceived(raw));
+export function canonicalOfReceived(raw: Uint8Array, options: { iJson?: boolean } = {}): Buffer {
+  return canonicalBytes(parseReceived(raw, options), options);
 }
 
 /** Whether `value`, read from `holder[key]`, is a Python float: a fractional number, or an integral one written as a float. */

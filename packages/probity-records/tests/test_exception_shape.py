@@ -76,6 +76,9 @@ MALFORMED = [
      "exception_malformed:scope.args.amount_cents"),
     ("scope-arg-unknown-type", lambda e: e["exception"]["scope"]["args"].__setitem__("currency", {"type": "nope"}),
      "exception_malformed:scope.args.currency"),
+    # a parsed body handed in directly (a signed line holding it is refused at the read, EX21)
+    ("scope-max-past-2-53", lambda e: e["exception"]["scope"]["args"]["amount_cents"].__setitem__("max", 2**60),
+     "exception_malformed:canonical"),
     ("quorum-a-list", lambda e: e.__setitem__("quorum", [1]), "exception_malformed:quorum"),
     ("quorum-a-text", lambda e: e.__setitem__("quorum", "approved"), "exception_malformed:quorum"),
     ("quorum-absent", lambda e: e.pop("quorum"), "exception_malformed:quorum"),

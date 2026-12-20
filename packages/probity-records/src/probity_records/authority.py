@@ -383,9 +383,12 @@ def _judge_signed(line: Any, roots: list[Any], delegations: Iterable[Any], trust
     try:
         envelope = admitted_loads(line) if isinstance(line, (str, bytes)) else line
         payload, signer_id = open_envelope(envelope, [*roots, *(d.session for d in certified.values())])
-        statement = admitted_loads(payload)
     except (ValueError, KeyError, TypeError):
         return deny(["record_signature_unverified"])
+    try:  # the signature holds; bytes outside the I-JSON profile (a number past 2**53) are a malformed statement
+        statement = admitted_loads(payload)
+    except ValueError:
+        return deny(["record_statement_malformed"])
     pred = statement.get("predicate") if isinstance(statement, dict) else None
     if not isinstance(pred, dict):
         return deny(["record_statement_malformed"])
