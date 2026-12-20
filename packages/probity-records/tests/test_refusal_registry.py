@@ -1033,12 +1033,27 @@ _SEALED_ITEM_RAISED_BY = {
 
 
 def _codes_in(module: Path) -> set[str]:
-    """The codes a module's code spells: a string constant that is the code, or that leads with ``<code>:``."""
+    """The codes a module's code spells: a string constant that is the code, or that leads with ``<code>:``. A string
+    that is a statement of its own (a docstring, or text left as a note) raises and reports nothing, so it never
+    counts."""
+    tree = ast.parse(module.read_text(encoding="utf-8"))
+    notes = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
     found = set()
-    for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in notes:
             found |= {c for c in _SEALED_ITEM_CODES if node.value == c or node.value.startswith(c + ":")}
     return found
+
+
+def test_a_code_named_only_in_a_docstring_or_a_note_is_not_raised(tmp_path: Path) -> None:
+    module = tmp_path / "planted.py"
+    module.write_text('"""erasure_incomplete"""\n'
+                      'UNKNOWN = "subject_key_unknown"\n'
+                      'def f(x):\n'
+                      '    """erasure_proof_marker_too_short: named in a docstring only"""\n'
+                      '    "sealed_not_opened: a note, not a report"\n'
+                      '    raise ValueError(f"erasure_refused: {x}")\n')  # fmt: skip
+    assert _codes_in(module) == {"subject_key_unknown", "erasure_refused"}
 
 
 def test_each_sealed_value_and_erasure_code_is_registered_iff_a_module_raises_it() -> None:
