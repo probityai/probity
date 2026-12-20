@@ -352,10 +352,12 @@ class Journal:
         (``checked_type``), each value's place and its members as given, an object that claims the sealed form outside
         a value (``undeclared``) and values with no key store (``subject_keys_absent``). Returns the predicate as
         written, with ``sealedValues``, and each value's JSON object by pointer."""
+        tree, placed, undeclared = sealed.place(predicate)  # every member name exactly str, else value_shape
+        if isinstance(tree, sealed.SealedValue):
+            raise SealedValueRefused("pointer_malformed", "")  # a value as the whole predicate would sit at the root
         for name in sealed.RESERVED:
-            if name in predicate:
+            if name in tree:  # read on the copy that is written, never on the caller's own object
                 raise ValueError(f"journal_predicate_reserved_member: {name}")
-        tree, placed, undeclared = sealed.place(predicate)
         if placed and _checked(predicate_type):
             raise SealedValueRefused("checked_type")
         for where, value in placed:

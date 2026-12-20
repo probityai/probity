@@ -8,7 +8,9 @@ being laundered into an accepted one. Labels come from the mutation each case ap
 from __future__ import annotations
 
 import base64
+import collections
 import copy
+import enum
 import hashlib
 import os
 from collections.abc import Callable
@@ -268,3 +270,95 @@ def test_a_subclass_or_bytes_member_is_refused_by_its_reason_and_never_laundered
             seal_value(ONE, RECORD, {"user": handle}, spy)
         assert sealing.value.reason == "handle_malformed"
     assert spy.asked == []  # refused before any key is read
+
+
+class _NeverEqual(str):
+    """A text that is the format and compares equal to nothing."""
+
+    def __eq__(self, other: object) -> bool:
+        return False
+
+    def __ne__(self, other: object) -> bool:
+        return True
+
+    __hash__ = str.__hash__
+
+
+class _OwnHash(str):
+    """A name that hashes as no plain name does and equals only itself, so a lookup by the plain name misses it."""
+
+    def __hash__(self) -> int:
+        return 7
+
+    def __eq__(self, other: object) -> bool:
+        return self is other
+
+
+class _Formats(str, enum.Enum):
+    SEALED = FORMAT
+
+
+class _HidesMembers(dict[str, Any]):
+    """An object that answers no to every membership question while holding the members."""
+
+    def __contains__(self, name: object) -> bool:
+        return False
+
+
+def _hidden(value: Any) -> dict[str, tuple[str, Any]]:
+    """(the message a refusal starts with, the predicate) for each name or text whose type is not exactly ``str``, or
+    whose object answers for itself, that would hide a reserved member or the format from append's checks."""
+    copy_of = {} if value is None else value.to_json()  # None: only the case names are read
+    own_format = {_OwnHash(k) if k == "format" else k: v for k, v in copy_of.items()}
+    undeclared, shape = "sealed_value_refused: undeclared", "sealed_value_refused: value_shape"
+    return {
+        "format subclass": (undeclared, {"copy": {"format": _StrSub(FORMAT)}}),
+        "format enum": (undeclared, {"copy": {"format": _Formats.SEALED}}),
+        "format subclass beside a value": (undeclared, {"note": value, "copy": {"format": _StrSub(FORMAT)}}),
+        "format enum beside a value": (undeclared, {"note": value, "copy": {"format": _Formats.SEALED}}),
+        "format subclass in a whole copy": (undeclared, {"copy": {**copy_of, "format": _StrSub(FORMAT)}}),
+        "format enum in a whole copy": (undeclared, {"copy": {**copy_of, "format": _Formats.SEALED}}),
+        "format equal to nothing": (undeclared, {"copy": {"format": _NeverEqual(FORMAT)}}),
+        "format in an object hiding its members": (undeclared, {"copy": _HidesMembers(format=FORMAT)}),
+        "look-alike in a tuple": (undeclared, {"copy": ({"format": FORMAT},)}),
+        "look-alike in an ordered dict": (undeclared, {"copy": collections.OrderedDict(format=FORMAT)}),
+        "look-alike in a user dict": (undeclared, {"copy": collections.UserDict(format=FORMAT)}),
+        "format name subclass": (shape, {"copy": {_StrSub("format"): FORMAT}}),
+        "format name with its own hash": (shape, {"copy": {_OwnHash("format"): FORMAT}}),
+        "sealedValues name with its own hash": (shape, {_OwnHash("sealedValues"): ["/x"], "x": {"a": 1}}),
+        "erases name with its own hash": (shape, {_OwnHash("erases"): {"handles": ["0" * 32], "keyStore": {}}}),
+        "a declared value append never opened": (shape, {_OwnHash("sealedValues"): ["/note"], "note": own_format}),
+        "sealedValues hidden beside a value": (shape, {_OwnHash("sealedValues"): ["/zzz"], "note": value}),
+        "a value with a second format member": (shape, {"note": sv.SealedValue(
+            *(copy_of.get(m) for m in ("handles", "kept", "erasure", "ciphertexts")), FORMAT,
+            {_OwnHash("format"): FORMAT})}),
+        "an int name": (shape, {1: value}),
+        "an int name beside its text": (shape, {1: value, "1": {"x": 1}}),
+        "a value as the whole predicate": ("sealed_value_refused: pointer_malformed", value),
+        "sealedValues in an object hiding its members": (
+            "journal_predicate_reserved_member: sealedValues", _HidesMembers(sealedValues=["/x"], x={"a": 1})),
+        "erases in an object hiding its members": (
+            "journal_predicate_reserved_member: erases", _HidesMembers(erases={"handles": ["0" * 32]})),
+    }  # fmt: skip
+
+
+@pytest.mark.parametrize("case", sorted(_hidden(None)))
+def test_a_name_or_format_not_exactly_str_is_refused_before_anything_is_written(tmp_path: Path, case: str) -> None:
+    s = _Setup(tmp_path)
+    start, predicate = _hidden(s.seal())[case]
+    with pytest.raises(ValueError) as refused:  # SealedValueRefused is a ValueError; never a TypeError
+        s.journal.append(TYPE, "note", "0" * 64, predicate)
+    assert str(refused.value).startswith(start), (case, str(refused.value))
+    assert sorted(s.journal.directory.iterdir()) == []  # refused before the lock: no journal file, no lock file
+
+
+def test_a_value_whose_member_names_are_not_exactly_str_is_refused_as_given(tmp_path: Path) -> None:
+    doc = _Setup(tmp_path).seal().to_json()
+    for make in (_StrSub, _OwnHash):
+        for target in sorted(doc):
+            renamed = {make(k) if k == target else k: v for k, v in doc.items()}
+            for judge in (sv.SealedValue.from_json, sv.check_value):
+                with pytest.raises(SealedValueRefused) as refused:
+                    judge(renamed)
+                assert refused.value.reason == "value_shape", (make.__name__, target, judge)
+    assert sv.SealedValue.from_json(doc).to_json() == doc  # the exact names are admitted
