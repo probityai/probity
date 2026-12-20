@@ -687,6 +687,7 @@ def test_census_of_the_shared_vector_journals_admits_every_line_verify_reads_who
         if accepts:  # a case that expects a refusal is no false refusal when its line is refused: it is not counted
             total += len(lines)
             refused_lines += answer[0] == "refused"
+    print(f"CENSUS accepting_lines={total} refused={refused_lines}")  # shown by pytest -rP
     assert total >= 100, total
     assert refused_lines / total <= 0.01, (refused_lines, total)
 
