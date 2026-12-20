@@ -173,17 +173,20 @@ class FileSubjectKeys:
 
     def _sweep(self) -> None:
         """Remove the temporary files of writes that died before their rename (each holds every key of its moment),
-        then fsync the directory. Called under the exclusive lock, where no write is in flight, so each one found is
-        a leftover; only names of this store's own temporary form are removed."""
+        then fsync the directory when one was removed, so the removal is durable before the write goes on. Called
+        under the exclusive lock, where no write is in flight, so each one found is a leftover; only names of this
+        store's own temporary form are removed."""
         try:
-            names = os.listdir(self.path.parent)
-            for name in names:
+            removed = False
+            for name in os.listdir(self.path.parent):
                 if self._temporary.fullmatch(name):
                     try:
                         os.unlink(self.path.parent / name)
                     except FileNotFoundError:
                         continue
-            _fsync_directory(self.path.parent)
+                    removed = True
+            if removed:
+                _fsync_directory(self.path.parent)
         except OSError as exc:
             raise SubjectKeyError(UNAVAILABLE) from exc
 
