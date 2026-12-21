@@ -81,7 +81,8 @@ class _Refused(Exception):
 @cache
 def _partition() -> tuple[list[int], list[int]]:
     """The table as one partition of 0..0x10FFFF: the start of each run and the bit of its general category."""
-    raw = json.loads(Path(__file__).resolve().parents[2] / "src" / "probity_records" / "iregexp_categories.json".read_text(encoding="utf-8"))
+    table = Path(__file__).resolve().parents[2] / "src" / "probity_records" / "iregexp_categories.json"
+    raw = json.loads(table.read_text(encoding="utf-8"))
     runs = sorted((lo, _LEAVES.index(name)) for name, spans in raw["categories"].items() for lo, _ in spans)
     return [lo for lo, _ in runs], [bit for _, bit in runs]
 
