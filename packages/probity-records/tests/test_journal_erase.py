@@ -22,7 +22,7 @@ import pickle
 import shutil
 import tempfile
 from collections.abc import Callable, Iterator
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -1098,6 +1098,14 @@ def test_a_fresh_session_key_finishes_an_erase_only_under_the_same_root(tmp_path
         assert done.destroyed == [h] and done.refused == [] and h in keys.destroyed
     else:
         assert done.destroyed == [] and done.refused == [(seq, "erase_unverified")] and h in keys.keys
+
+
+def test_an_erase_signed_by_a_session_key_outside_its_window_is_refused_before_it_is_written(tmp_path: Path) -> None:
+    expired = delegate(Signer.generate(), _SCOPE, now=_START - timedelta(days=2))  # ended a day before the clock
+    s = _Setup(tmp_path, signer=expired)
+    h = s.handle()
+    _refused_erase(s, [h], "erase_unverified")
+    assert len(s.store.key(h)) == 32
 
 
 def test_an_erase_whose_own_line_does_not_verify_is_refused_before_it_is_written(tmp_path: Path) -> None:
