@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Final, NamedTuple, Protocol, runtime_checkable
 
 from . import erasure
-from .core import admitted_loads, decimal, unb64
+from .core import admitted_loads, decimal, unb64, write_all
 from .erasure import EnvelopeError, Opened, Schema
 from .identifiers import identifier, same_identifier
 
@@ -231,12 +231,7 @@ class FileSubjectKeys:
         try:
             fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
-                written = 0
-                while written < len(data):  # os.write may write fewer bytes (a full disk, a file size limit)
-                    count = os.write(fd, data[written:])
-                    if count <= 0:  # no progress is a failed write: the old store stays whole
-                        raise OSError("short write to the key store's temporary file")
-                    written += count
+                write_all(fd, data)  # a short write raises: the old store stays whole
                 os.fsync(fd)
             finally:
                 os.close(fd)
@@ -282,8 +277,9 @@ class FileSubjectKeys:
 
 class ErasureRefused(ValueError):
     """An erase the journal refuses before its line is written: ``reason`` names the rule (``handles_malformed``,
-    ``checked_type``, ``subject_keys_absent``, ``subject_already_erased`` or the store's answer for a handle), and
-    nothing was written or destroyed."""
+    ``checked_type``, ``subject_keys_absent``, ``subject_already_erased``, the store's answer for a handle, or
+    ``erase_unverified`` for a line whose signature does not verify under the journal's writer key), and nothing was
+    written or destroyed."""
 
     def __init__(self, reason: str, detail: str = "") -> None:
         super().__init__(f"erasure_refused: {reason}" + (f" ({detail})" if detail else ""))

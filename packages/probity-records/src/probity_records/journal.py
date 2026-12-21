@@ -38,6 +38,7 @@ from .core import (
     admitted_loads,
     call_args_of,
     exact_int,
+    fsync_directory,
     is_utf8_text,
     load_public,
     open_envelope,
@@ -45,6 +46,7 @@ from .core import (
     statement,
     unb64,
     value_key,
+    write_all,
 )
 from .erasure import EnvelopeError
 from .governance import GOVERNANCE_STEP, check_step
@@ -114,6 +116,11 @@ def _whole_lines(path: Path) -> tuple[list[bytes], int]:
     return data[:end].split(b"\n")[:-1], len(data) - end
 
 
+def _written_lines(path: Path) -> list[bytes]:
+    """The whole lines that are not blank, in order: the line at index ``seq - 1`` is the one with that ``seq``."""
+    return [line for line in _whole_lines(path)[0] if line.strip()]
+
+
 def _cut_torn_tail(fd: int, end: int) -> None:
     """Cut the file open at ``fd`` back to ``end``, the end of its last whole line, durably, before a line is
     appended: written after a torn tail, the new line would be glued onto it and the file would stay unreadable."""
@@ -175,13 +182,17 @@ class JournalHeadMismatch(Exception):
 
 class Erasure(NamedTuple):
     """What ``Journal.erase`` or ``Journal.finish_erasures`` did: the erase line's ``envelope`` and its ``line`` (seq),
-    None for ``finish_erasures``; the handles whose keys were ``destroyed`` (sorted); and ``incomplete``, each
-    (handle, reason) whose destruction failed (sorted), which ``finish_erasures`` retries."""
+    None for ``finish_erasures``; the handles whose keys were ``destroyed`` (sorted); ``incomplete``, each
+    (handle, reason) whose destruction failed (sorted), which ``finish_erasures`` retries; and ``refused``, each
+    (line, ``erase_unverified``) for an erase line whose signature does not verify under the journal's writer key
+    (``erasure_refused:erase_unverified``): ``finish_erasures`` destroys no key it names, on this call or any later
+    one. ``erase`` returns it empty."""
 
     envelope: dict[str, Any] | None
     line: int | None
     destroyed: list[str]
     incomplete: list[tuple[str, str]]
+    refused: list[tuple[int, str]]
 
 
 class JournalLineUnreadable(Exception):
@@ -361,13 +372,16 @@ class Journal:
             present = _whole_lines(keys)[0]
             if line.encode() in present:
                 return
+            fresh = not keys.exists()
             fd = os.open(keys, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
             try:
                 _cut_torn_tail(fd, sum(len(row) + 1 for row in present))
-                os.write(fd, line.encode() + b"\n")
+                write_all(fd, line.encode() + b"\n")
                 os.fsync(fd)
             finally:
                 os.close(fd)
+            if fresh:
+                fsync_directory(self.directory)
 
     def rotate(self, signer: Any) -> None:
         """Sign later lines with ``signer`` (a fresh delegated session key, typically)."""
@@ -491,6 +505,7 @@ class Journal:
 
         if cut is None:
             judge()  # refused before the file is opened: nothing written
+        fresh = not self.path.exists()
         fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
         try:
             if cut is not None:
@@ -501,15 +516,19 @@ class Journal:
                     raise
             envelope, line = self._line(predicate_type, subject_name, subject_digest, body, mid)
             after = _admitted_own(line, mid)  # judged before anything, the torn-tail cut included, is written
+            if erasing and _signed_erase(line, *self._writer_keys()) != set(erasing):
+                raise ErasureRefused("erase_unverified")  # no key is destroyed for a line its own reader refuses
             if cut is not None:
                 self._cut_torn_tail(fd, state, *cut)
-            os.write(fd, line)
+            write_all(fd, line)  # a short write raises before the cache moves: the half line is a torn tail
             self._cache = after
             if not erasing:
                 fcntl.flock(guard, fcntl.LOCK_UN)  # order is fixed; durability may be shared
             self._sync(fd, after.offset)
         finally:
             os.close(fd)
+        if fresh:
+            fsync_directory(self.directory)  # the file this call created is durable by name before anything acts on it
         return envelope
 
     def erase(self, predicate_type: str, subject_name: str, subject_digest: str, predicate: Mapping[str, Any],
@@ -549,15 +568,17 @@ class Journal:
                                            erasing=erasing)  # fmt: skip
             line = self._cache.seq  # the erase line's: the cache is set to it under the lock
             destroyed, incomplete = self._destroy(list(erasing))
-        return Erasure(envelope, line, destroyed, incomplete)
+        return Erasure(envelope, line, destroyed, incomplete, [])
 
     def finish_erasures(self) -> Erasure:
         """The roll-forward after a crash or a failed destroy: under the lock, after the refresh, destroy every key an
-        erases member of an admitted line names that the store answers present; a key it answers destroyed is skipped,
-        and an unknown or unavailable answer is recorded in ``incomplete``. When the refresh meets a line it cannot
-        admit, the keys of the lines before it are destroyed first, then ``JournalLineUnreadable`` is raised carrying
-        that ``Erasure`` as ``erasure``; a key named only by the refused line is never destroyed. Append and erase never
-        call this: the writer does."""
+        erases member of an admitted line names that the store answers present, once that line's signature verifies
+        under the journal's writer key (``_writer_keys``); every line is judged before the first key is destroyed. A
+        line that does not verify destroys nothing and is reported in ``refused`` (``erase_unverified``); a key the
+        store answers destroyed is skipped, and an unknown or unavailable answer is recorded in ``incomplete``. When
+        the refresh meets a line it cannot admit, the keys of the lines before it are destroyed first, then
+        ``JournalLineUnreadable`` is raised carrying that ``Erasure`` as ``erasure``; a key named only by the refused
+        line is never destroyed. Append and erase never call this: the writer does."""
         keys = self.subject_keys
         if keys is None:
             raise ErasureRefused("subject_keys_absent")
@@ -567,15 +588,26 @@ class Journal:
                 state, _ = self._refresh()
             except JournalLineUnreadable as exc:
                 state, refused = self._cache, exc
-            pending, unanswered = [], []
+            pending: dict[int, list[str]] = {}
+            unanswered = []
             for h in sorted(state.erased):
                 answer = sealed.read_key(keys, h)
                 if isinstance(answer, bytes):
-                    pending.append(h)
+                    pending.setdefault(state.erased[h], []).append(h)
                 elif answer != sealed.DESTROYED:
                     unanswered.append((h, answer))
-            destroyed, incomplete = self._destroy(pending)
-        done = Erasure(None, None, destroyed, sorted([*incomplete, *unanswered]))
+            signed, refusals = [], []
+            if pending:
+                lines = _written_lines(self.path)
+                writer = self._writer_keys()
+                for seq, handles in sorted(pending.items()):
+                    named = _signed_erase(lines[seq - 1] if seq <= len(lines) else b"", *writer)
+                    if named is None or not named.issuperset(handles):
+                        refusals.append((seq, "erase_unverified"))
+                    else:
+                        signed.extend(handles)
+            destroyed, incomplete = self._destroy(sorted(signed))
+        done = Erasure(None, None, destroyed, sorted([*incomplete, *unanswered]), refusals)
         if refused is not None:
             refused.erasure = done
             raise refused
@@ -594,6 +626,20 @@ class Journal:
                 continue
             destroyed.append(h)
         return destroyed, incomplete
+
+    def _writer_keys(self) -> tuple[list[Any], dict[str, Delegation]]:
+        """The journal's writer key, under which an erase line must verify before any key it names is destroyed: the
+        root of the current signer (the root that certified a delegated session key, else the signer's own key), and
+        the record session keys that root certified in this journal's key file (the rule verify_journal reads), so a
+        restarted writer with a fresh session key under the same root finishes its own erase. A signer that names no
+        public key gives no key: nothing verifies."""
+        root: Any = getattr(self.signer, "root", None) if getattr(self.signer, "certificate", None) is not None \
+            else self.signer
+        public = getattr(root, "public", None)
+        if public is None:
+            return [], {}
+        roots = [public]
+        return roots, _delegations(self.directory, roots, [])
 
     def _erasable(self, erasing: tuple[str, ...], state: _Cache) -> None:
         """Under the lock: no handle an admitted line erased, and each key the store answers present, read in order."""
@@ -683,7 +729,7 @@ class Journal:
         the caller's line: a torn tail leaves the file only with a statement of its length and digest."""
         os.ftruncate(fd, state.offset)
         os.fsync(fd)
-        os.write(fd, line)
+        write_all(fd, line)
         os.fsync(fd)
         self._synced = max(self._synced, after.offset)
         self._cache = after
@@ -710,7 +756,7 @@ class Journal:
 
     def statements(self) -> list[dict[str, Any]]:
         """The statements of every whole line; a torn tail from a writer killed mid-append is not one."""
-        return [_payload(admitted_loads(line)) for line in _whole_lines(self.path)[0] if line.strip()]
+        return [_payload(admitted_loads(line)) for line in _written_lines(self.path)]
 
     def checkpoint(self) -> dict[str, Any]:
         """A signed statement of the line count and head, read under the journal's lock, for an outsider to pin."""
@@ -728,6 +774,20 @@ class Journal:
 
 
 _GAP_INVALID = "journal_gap_invalid: dropped >= 1, 0 <= afterSeq <= the last line, a reason"
+
+
+def _signed_erase(line: bytes, roots: list[Any], delegations: Mapping[str, Delegation]) -> set[str] | None:
+    """The handles the erases member of ``line`` names when its signature verifies under ``roots`` or a session key
+    they certified whose window covers the line's ``at``; None otherwise. Read from the verified payload only."""
+    try:
+        payload, signer_id = open_envelope(admitted_loads(line), [*roots, *(d.session for d in delegations.values())])
+        predicate = admitted_loads(payload)["predicate"]
+        delegation = delegations.get(signer_id)
+        if delegation is not None and not delegation.covers(predicate["at"]):
+            return None
+        return set(predicate[sealed.ERASES]["handles"])
+    except Exception:  # noqa: BLE001 - any bytes may stand at an admitted seq: what does not verify names nothing
+        return None
 
 
 def _admitted_own(line: bytes, state: _Cache) -> _Cache:

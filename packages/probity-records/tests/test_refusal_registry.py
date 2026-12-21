@@ -1127,7 +1127,8 @@ _ERASE_LINE_CODES = {
     "erasure_refused": ("sealed", "journal.erase", ("Journal.erase", "verify_journal", "handles_malformed",
                                                     "checked_type", "subject_keys_absent", "subject_already_erased",
                                                     "subject_key_destroyed", "subject_key_unknown",
-                                                    "subject_keys_unavailable", "erases_malformed")),
+                                                    "subject_keys_unavailable", "erases_malformed",
+                                                    "Journal.finish_erasures", "erase_unverified")),
     "erasure_incomplete": ("sealed", "journal.verify", ("verify_journal", "Journal.finish_erasures")),
 }  # fmt: skip
 
