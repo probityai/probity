@@ -34,13 +34,16 @@ A step of the matcher visits each state at most once and tests a class with one 
 list and one bit mask over the 30 general categories, however many members it was written with), so the work of a
 check is states times the value's code points. ``matches`` answers ``None`` (undecided, never False) when that product
 exceeds ``WORK_BUDGET`` or when the value holds a lone surrogate, so ``not`` never turns a refusal to decide into an
-admit.
+admit. No limit is checked after an allocation the size of its input: the pattern's length is judged before its code
+points are listed, and the value's length before the value is scanned (a value is scanned in slices, so a 100 MB value
+costs no 100 MB copy). The compile cache is shared by threads and guarded by one lock.
 """
 
 from __future__ import annotations
 
 import bisect
 import json
+import threading
 from collections import OrderedDict
 from collections.abc import Callable
 from functools import cache
@@ -447,8 +450,10 @@ class _Compiled:
 
 def _parse(pattern: str) -> tuple[Any, int]:
     """The parse tree and its state count."""
+    if len(pattern) > MAX_PATTERN:  # the length first: a huge pattern is refused before any copy of it is made
+        raise _Refused
     cps = [ord(c) for c in pattern]
-    if any(0xD800 <= c <= 0xDFFF for c in cps) or len(cps) > MAX_PATTERN:
+    if any(0xD800 <= c <= 0xDFFF for c in cps):
         raise _Refused
     parser = _Parser(cps)
     tree, _, states = parser.alt(0)
@@ -459,27 +464,56 @@ def _parse(pattern: str) -> tuple[Any, int]:
 
 _CACHE: OrderedDict[str, _Compiled] = OrderedDict()
 _HELD = [0]  # the states the cache holds
+_LOCK = threading.Lock()  # guards _CACHE and _HELD: every read, promotion, insertion, charge and eviction happens under it
 
 
 def _cached_states() -> int:
     return _HELD[0]
 
 
-def _compile(pattern: str) -> _Compiled:
-    """The compiled pattern; ValueError(``constraint_regex_invalid``) when it is not an I-Regexp. A miss recompiles."""
+def _lookup(pattern: str) -> _Compiled | None:
+    """The cached pattern, promoted to most recently used. The caller holds ``_LOCK``."""
     hit = _CACHE.get(pattern)
     if hit is not None:
         _CACHE.move_to_end(pattern)
+    return hit
+
+
+def _compile(pattern: str) -> _Compiled:
+    """The compiled pattern; ValueError(``constraint_regex_invalid``) when it is not an I-Regexp. A miss recompiles.
+    The cache is shared by threads: a miss compiles outside the lock, then looks again under it, so two threads that
+    miss together keep one entry and charge it once."""
+    with _LOCK:
+        hit = _lookup(pattern)
+    if hit is not None:
         return hit
     try:
         compiled = _Compiled(*_parse(pattern))
     except _Refused:
         raise ValueError(INVALID) from None
-    _CACHE[pattern] = compiled
-    _HELD[0] += compiled.states
-    while len(_CACHE) > CACHE_SIZE or _HELD[0] > CACHE_STATES:  # least recently used first
-        _HELD[0] -= _CACHE.popitem(last=False)[1].states
+    with _LOCK:
+        known = _lookup(pattern)
+        if known is not None:  # another thread compiled and cached it while this one did
+            return known
+        _CACHE[pattern] = compiled
+        _HELD[0] += compiled.states
+        while len(_CACHE) > CACHE_SIZE or _HELD[0] > CACHE_STATES:  # least recently used first
+            _HELD[0] -= _CACHE.popitem(last=False)[1].states
     return compiled
+
+
+_SCAN = 1 << 16
+
+
+def _has_surrogate(value: str) -> bool:
+    """Whether the value holds a lone surrogate. A value no pattern state works on (the empty pattern) can be of any
+    length, so it is scanned in slices, never encoded whole."""
+    for i in range(0, len(value), _SCAN):
+        try:
+            value[i:i + _SCAN].encode("utf-8")
+        except UnicodeEncodeError:
+            return True
+    return False
 
 
 def problem(pattern: str) -> str | None:
@@ -498,10 +532,8 @@ def matches(pattern: str, value: Any) -> bool | None:
     compiled = _compile(pattern)
     if not isinstance(value, str):
         return False
-    try:
-        value.encode("utf-8")
-    except UnicodeEncodeError:
+    if compiled.states * len(value) > WORK_BUDGET:  # len is a stored count: the budget is judged before any scan of the value
         return None
-    if compiled.states * len(value) > WORK_BUDGET:
+    if _has_surrogate(value):
         return None
     return compiled.run(value)
