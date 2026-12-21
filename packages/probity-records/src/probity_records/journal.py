@@ -180,7 +180,9 @@ class JournalLineUnreadable(Exception):
         self.offset, self.line, self.reason, self.size, self.sha256 = offset, line, reason, size, sha256
 
     def __reduce__(self) -> tuple[Any, ...]:
-        return type(self), (self.offset, self.line, self.reason, self.size, self.sha256), self.__dict__
+        notes = getattr(self, "__notes__", None)  # the one thing the constructor does not rebuild (see JournalHeadMismatch)
+        return (type(self), (self.offset, self.line, self.reason, self.size, self.sha256),
+                None if notes is None else {"__notes__": notes})
 
 
 class JournalAppendInadmissible(ValueError):
@@ -192,7 +194,8 @@ class JournalAppendInadmissible(ValueError):
         self.detail = detail
 
     def __reduce__(self) -> tuple[Any, ...]:
-        return type(self), (self.detail,), self.__dict__
+        notes = getattr(self, "__notes__", None)  # the one thing the constructor does not rebuild (see JournalHeadMismatch)
+        return type(self), (self.detail,), None if notes is None else {"__notes__": notes}
 
 
 class _Cache(NamedTuple):
