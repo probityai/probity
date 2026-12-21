@@ -295,11 +295,11 @@ def _verify(s: _Setup, keys: Any = "store", trust: Trust | None = WAIVED) -> dic
 
 def _hand_sign(s: _Setup, predicate: dict[str, Any], predicate_type: str = TYPE) -> int:
     """A line a key holder writes without the journal's admission: the bytes any signer can produce."""
-    seq, head = s.journal.head()
-    _, line = s.journal._line(predicate_type, "note", "0" * 64, predicate, seq, head)
+    state, _ = s.journal._refresh()
+    _, line = s.journal._line(predicate_type, "note", "0" * 64, predicate, state)
     with s.journal.path.open("ab") as fh:
         fh.write(line)
-    return int(seq) + 1
+    return int(state.seq) + 1
 
 
 def _flip(doc: dict[str, Any]) -> None:

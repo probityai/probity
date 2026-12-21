@@ -65,6 +65,7 @@ from cryptography.hazmat.primitives.serialization import (
 
 from .clock import NS_PER_S, Clock
 from .core import NoncanonicalBase64, is_utf8_text, unb64
+from .journal import JournalLineUnreadable
 
 SIG_ED25519 = 0x01
 SIG_ECDSA = 0x02
@@ -1576,5 +1577,8 @@ class LagGate:
     max_unwitnessed: int
 
     def __call__(self, _request: Any = None) -> str | None:
-        seq, _ = self.feed.journal._tail()
+        try:
+            seq = self.feed.journal.head().seq  # read under the journal's lock
+        except JournalLineUnreadable:
+            return "journal_line_unreadable"  # the head is not known: no permit until the bytes are resolved
         return "witness_lag_exceeded" if seq - self.feed.witnessed_size() > self.max_unwitnessed else None

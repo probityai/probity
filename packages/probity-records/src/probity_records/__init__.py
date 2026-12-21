@@ -63,8 +63,10 @@ from .journal import (
                    RECONCILED_RETRY,
                    RETRY_REASONS,
                    Journal,
+                   JournalAppendInadmissible,
                    JournalHead,
                    JournalHeadMismatch,
+                   JournalLineUnreadable,
                    verify_journal,
 )
 from .possession import (
@@ -199,8 +201,10 @@ __all__ = [
                    "GcpKmsKey",
                    "HeadCurrency",
                    "Journal",
+                   "JournalAppendInadmissible",
                    "JournalHead",
                    "JournalHeadMismatch",
+                   "JournalLineUnreadable",
                    "QuorumResult",
                    "ReplicaNonce",
                    "RevocationError",
