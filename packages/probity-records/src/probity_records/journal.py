@@ -185,8 +185,8 @@ class Erasure(NamedTuple):
     None for ``finish_erasures``; the handles whose keys were ``destroyed`` (sorted); ``incomplete``, each
     (handle, reason) whose destruction failed (sorted), which ``finish_erasures`` retries; and ``refused``, each
     (line, ``erase_unverified``) for an erase line whose signature does not verify under the journal's writer key
-    (``erasure_refused:erase_unverified``): ``finish_erasures`` destroys no key it names, on this call or any later
-    one. ``erase`` returns it empty."""
+    (``erasure_refused:erase_unverified``), whose keys ``finish_erasures`` destroys only on a call made while the
+    signer's root is the root that signed the line. ``erase`` returns it empty."""
 
     envelope: dict[str, Any] | None
     line: int | None
@@ -574,7 +574,9 @@ class Journal:
         """The roll-forward after a crash or a failed destroy: under the lock, after the refresh, destroy every key an
         erases member of an admitted line names that the store answers present, once that line's signature verifies
         under the journal's writer key (``_writer_keys``); every line is judged before the first key is destroyed. A
-        line that does not verify destroys nothing and is reported in ``refused`` (``erase_unverified``); a key the
+        line that does not verify destroys nothing and is reported in ``refused`` (``erase_unverified``). The keys of a
+        line are destroyed on this call or any later call while the signer's root is the same root that signed the
+        line; a later call under another root (after ``rotate``) refuses it and destroys nothing. A key the
         store answers destroyed is skipped, and an unknown or unavailable answer is recorded in ``incomplete``. When
         the refresh meets a line it cannot admit, the keys of the lines before it are destroyed first, then
         ``JournalLineUnreadable`` is raised carrying that ``Erasure`` as ``erasure``; a key named only by the refused
