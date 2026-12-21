@@ -31,6 +31,7 @@ import hashlib
 import json
 import math
 import multiprocessing
+import os
 import pickle
 import threading
 from concurrent.futures import ProcessPoolExecutor
@@ -428,3 +429,51 @@ def test_the_unreadable_line_refusal_crosses_pickle_and_a_process_pool_as_itself
         future = pool.submit(_head_in_a_worker, str(tmp_path))
         remote = _refused(lambda: future.result(timeout=120))
     assert (_members(remote), str(remote)) == (_members(sent), str(sent))
+
+
+def _inadmissible_in_a_worker(directory: str) -> Any:
+    journal = Journal(directory, Signer.generate(), clock=CLOCK)
+    journal.append(TYPE, "s", "0" * 64, {"v": math.nan})
+    return None
+
+
+def test_the_append_inadmissible_refusal_crosses_pickle_and_a_process_pool_as_itself(tmp_path: Path) -> None:
+    journal = Journal(tmp_path, Signer.generate(), clock=CLOCK)
+    sent = _inadmissible(lambda: journal.append(TYPE, "s", "0" * 64, {"v": math.nan}))
+    sent.add_note("a note travels with the refusal")
+    copies = [copy.copy(sent), copy.deepcopy(sent)]
+    copies += [pickle.loads(pickle.dumps(sent, protocol=p)) for p in range(pickle.HIGHEST_PROTOCOL + 1)]
+    for got in copies:
+        assert type(got) is type(sent) and got.__notes__ == sent.__notes__
+        assert (got.args, str(got)) == (sent.args, str(sent))
+    pool = ProcessPoolExecutor(max_workers=1, mp_context=multiprocessing.get_context("spawn"))
+    with pool:
+        future = pool.submit(_inadmissible_in_a_worker, str(tmp_path / "w"))
+        remote = _inadmissible(lambda: future.result(timeout=120))
+    assert (remote.args, str(remote)) == (sent.args, str(sent))
+
+
+# ---- the durability mark follows the cache ---------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("how", ["deleted", "replaced by a shorter file", "cut"])
+def test_a_file_replaced_or_cut_under_the_instance_is_synced_again_by_the_next_append(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, how: str
+) -> None:
+    journal = Journal(tmp_path, Signer.generate(), clock=CLOCK)
+    for n in range(3):
+        _note(journal, n)
+    path = _file(tmp_path)
+    if how == "deleted":
+        path.unlink()
+    elif how == "cut":
+        path.write_bytes(b"")
+    else:
+        other = Journal(tmp_path / "other", Signer.generate(), clock=CLOCK)
+        _note(other, 0)
+        os.replace(_file(tmp_path / "other"), path)
+    synced: list[int] = []
+    real = os.fsync
+    monkeypatch.setattr(os, "fsync", lambda fd: (synced.append(fd), real(fd))[1])
+    _note(journal, 7)
+    assert synced, "the bytes of the new file were never made durable: the sync mark outlived the cache"
