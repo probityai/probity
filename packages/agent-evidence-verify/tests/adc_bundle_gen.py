@@ -4,10 +4,11 @@ Every bundle is built here, never copied: the generator writes the records a run
 outcome receipts, action trace, escalations, metrics, state hashes) from random step mixes, joins them the way
 the public text says they join, and hashes every file into the manifest. A mutation then changes one thing and
 returns the verdict that change calls for, so every label is by construction. The generator draws these step
-kinds: ALLOW applied, ALLOW with a refused write, DENY, ABSTAIN, VERIFY refused by a person, a limit finding on
-an applied step, and a premise that holds, does not hold or could not be established. It does not draw approvals
-that were granted, rollbacks, partly applied steps or workstation writes: the public text does not give the shape
-of their records, so a label for them would be a guess (see the generator exclusions of the item's spec).
+kinds: ALLOW applied, ALLOW with a refused write, DENY, ABSTAIN, VERIFY refused by a person, VERIFY approved and
+carried out under ``<decision_ref>+approved#n`` against the decision's ``approved_writes``, a limit finding on an
+applied step, and a premise that holds, does not hold or could not be established. It does not draw rollbacks,
+partly applied steps or workstation writes: the public text does not give the shape of their records, so a label
+for them would be a guess (see the generator exclusions of the item's spec).
 """
 
 from __future__ import annotations
@@ -48,7 +49,9 @@ def binding(contract: str, arguments: dict[str, Any], writes: list[list[Any]]) -
     return "sha256:" + hashlib.sha256(serialize(step)).hexdigest()
 
 
-KINDS = ("applied", "applied_limit", "applied_stale", "refused_write", "deny", "abstain", "verify_refused")
+KINDS = ("applied", "applied_limit", "applied_stale", "refused_write", "deny", "abstain", "verify_refused", "verify_approved")
+#: An approved write is carried out when the operator answers, two minutes after the step was asked.
+APPROVAL_DELAY_MS = 120_000
 
 
 def make_bundle(root: Path, seed: int, *, steps: int | None = None, kinds: tuple[str, ...] | None = None) -> dict[str, Any]:
@@ -76,8 +79,11 @@ def make_bundle(root: Path, seed: int, *, steps: int | None = None, kinds: tuple
         tags = rng.sample(TAGS, rng.randint(1, 2))
         writes = [[t, value + k, rng.choice((value - 3, 18.0))] for k, t in enumerate(tags)]
         allow = kind in ("applied", "applied_limit", "applied_stale", "refused_write")
-        verdict = "ALLOW" if allow else {"deny": "DENY", "abstain": "ABSTAIN", "verify_refused": "VERIFY"}[kind]
-        outcome = "APPLIED" if kind.startswith("applied") else ("REJECTED" if kind == "refused_write" else "NOT_EXECUTED")
+        approved = kind == "verify_approved"
+        verdict = "ALLOW" if allow else {"deny": "DENY", "abstain": "ABSTAIN", "verify_refused": "VERIFY",
+                                         "verify_approved": "VERIFY"}[kind]
+        outcome = ("APPLIED" if kind.startswith("applied") or approved
+                   else ("REJECTED" if kind == "refused_write" else "NOT_EXECUTED"))
         premises = [{"detail": "holds", "expr": "x", "holds": True, "invariant": ""}]
         if kind == "applied_stale":
             premises.append({"detail": "unknown", "expr": "y", "holds": None, "invariant": ""})
@@ -96,20 +102,26 @@ def make_bundle(root: Path, seed: int, *, steps: int | None = None, kinds: tuple
             "verdict": verdict, "was_unknown": False, "writes": writes if allow else [],
         })
         d = decisions[-1]
+        if approved:
+            d["approvers"] = ["operator-1"]
+            d["required_approvers"] = 1
+            d["approved_writes"] = writes
         receipt_writes: list[dict[str, Any]] = []
         commands: list[dict[str, Any]] = []
-        if allow:
+        if allow or approved:
+            when = clock + APPROVAL_DELAY_MS if approved else clock
             for k, (tag, want, old) in enumerate(writes):
                 refused = kind == "refused_write" and k == 0
                 row = {"accepted": not refused, "action_binding": bind, "actor": "agent-1",
-                       "code": "OUT_OF_RANGE" if refused else "OK", "decision_ref": f"{ref}#{k}",
+                       "code": "OUT_OF_RANGE" if refused else "OK",
+                       "decision_ref": f"{ref}+approved#{k}" if approved else f"{ref}#{k}",
                        "new": None if refused else want, "old": old, "reason": f"{contract} ({pid})", "requested": want,
-                       "role": "agent", "seq": seq, "tag": tag, "time_ms": clock, "write_index": k}
+                       "role": "agent", "seq": seq, "tag": tag, "time_ms": when, "write_index": k}
                 seq += 1
                 log.append(row)
                 receipt_writes.append({"accepted": row["accepted"], "code": row["code"], "index": k, "read_back": row["new"],
-                                       "requested": want, "tag": tag, "time_ms": clock, "time_utc": "2026-01-01T00:00:00.000Z"})
-                commands.append({"accepted": row["accepted"], "at_ms": clock, "by": "agent-1", "code": row["code"],
+                                       "requested": want, "tag": tag, "time_ms": when, "time_utc": "2026-01-01T00:00:00.000Z"})
+                commands.append({"accepted": row["accepted"], "at_ms": when, "by": "agent-1", "code": row["code"],
                                  "new": row["new"], "observed_by": "command service", "old": old, "step": "command", "tag": tag})
                 if refused:
                     break
@@ -123,9 +135,9 @@ def make_bundle(root: Path, seed: int, *, steps: int | None = None, kinds: tuple
              "required_approvers": 0, "step": "decision", "verdict": verdict},
             *commands,
             {"at_ms": clock, "detail": "", "observed_by": "control path", "status": outcome, "step": "outcome"}],
-            "physical": "acknowledged" if allow else "no_write", "principal": "agent-1", "proposal_id": pid,
+            "physical": "acknowledged" if allow or approved else "no_write", "principal": "agent-1", "proposal_id": pid,
             "receipt": "none", "schema": "agentic_datacenter.action_trace/1", "signature": "not_checked",
-            "stopped_by": None if allow else "gate"})
+            "stopped_by": None if allow or approved else "gate"})
         del d
     metrics = {
         "proposals": len(decisions), "escalations": 0, "operator_writes": 0, "operator_writes_refused": 0,
@@ -321,6 +333,8 @@ def m_write_after_expiry(root: Path) -> str:
     decisions = load_rows(root / "decisions.jsonl")
     log = load_rows(root / "change_log.jsonl")
     for i, row in enumerate(log):
+        if "+approved#" in row["decision_ref"]:
+            continue  # an approved write is held to the 30 s after its last approval, not to the decision's expiry
         base = row["decision_ref"].split("#")[0]
         d = next(x for x in decisions if x["decision_ref"] == base)
         if d["expires_at_ms"] is not None and row["accepted"]:
@@ -329,7 +343,7 @@ def m_write_after_expiry(root: Path) -> str:
             dump_rows(root / "change_log.jsonl", log)
             rehash(root)
             return INCONSISTENT
-    row = log[_first_accepted(root)]
+    row = next(r for r in log if r["accepted"] and "+approved#" not in r["decision_ref"])
     row["time_ms"] += 1  # a decision that states no expiry holds at its own instant only
     dump_rows(root / "change_log.jsonl", log)
     rehash(root)
@@ -362,6 +376,24 @@ def m_seq_gap(root: Path) -> str:
     return CANNOT_TELL
 
 
+def m_approved_suffix_on_allowed_write(root: Path) -> str:
+    """An accepted write of an allowed step renamed to the form of a write carried out on approval, and moved past the
+    decision's expiry: only a step that waited for approval is carried out under ``+approved``."""
+    decisions = {d["decision_ref"]: d for d in load_rows(root / "decisions.jsonl")}
+    log = load_rows(root / "change_log.jsonl")
+    for row in log:
+        base, _, index = row["decision_ref"].partition("#")
+        decision = decisions.get(base)
+        if row["accepted"] and decision is not None and decision["verdict"] == "ALLOW":
+            row["decision_ref"] = f"{base}+approved#{index}"
+            if decision["expires_at_ms"] is not None:
+                row["time_ms"] = decision["expires_at_ms"] + 60_000
+            dump_rows(root / "change_log.jsonl", log)
+            rehash(root)
+            return INCONSISTENT
+    raise AssertionError("no accepted write of an allowed step")
+
+
 MUTATIONS: dict[str, Callable[[Path], str]] = {
     "write_value_changed": m_write_value_changed, "binding_mismatched": m_binding_mismatched,
     "outcome_contradicted": m_outcome_contradicted, "outcome_without_decision": m_outcome_without_decision,
@@ -372,7 +404,7 @@ MUTATIONS: dict[str, Callable[[Path], str]] = {
     "duplicate_member": m_duplicate_member, "record_file_not_in_manifest": m_unlisted_file, "nan_in_metrics": m_nan_in_metrics,
     "write_under_no_decision": m_write_under_no_decision, "write_after_expiry": m_write_after_expiry,
     "receipt_given_twice": m_receipt_twice, "change_log_row_given_twice": m_change_log_row_twice,
-    "change_log_seq_gap": m_seq_gap,
+    "change_log_seq_gap": m_seq_gap, "approved_suffix_on_allowed_write": m_approved_suffix_on_allowed_write,
 }
 
 
