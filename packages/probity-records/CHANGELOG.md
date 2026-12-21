@@ -221,6 +221,7 @@ Version 0.18.0 was never published; its changes, listed under 0.18.0 below, ship
   False for a proof that is not a list or tuple of 32-byte hashes (`bytes` or `bytearray`; an iterator is refused),
   so a `WitnessedTime` whose `proof` is None, a str or a list of str gives no witnessed bound instead of raising out
   of `verify_anchored`.
+- **The `agent-evidence-vectors` range now admits 0.41.** The pin was `>=0.38.0,<0.41`, which excluded the latest release; the range is `>=0.38.0,<0.42`. Release 0.41.0 adds one case to the `scitt-cose-carriage-conformance` corpus and changes none.
 
 ## 0.18.0 (2026-12-08)
 

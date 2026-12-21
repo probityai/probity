@@ -1,8 +1,8 @@
 # Exported from packages/probity-records/uv.lock; regenerate from packages/probity-records with:
 #    uv export --frozen --no-dev --no-emit-project --format requirements-txt --no-header
-agent-evidence-vectors==0.40.0 \
-    --hash=sha256:2f69a97b4eecea5dd270a14906dc68615f04bfd85b4f9121290ccc951601bb2f \
-    --hash=sha256:eca09b30fede42e949c4bacc857b1d2e0931ed5c5c986a2fbd9f02d1eecf15c6
+agent-evidence-vectors==0.41.0 \
+    --hash=sha256:87401778441ce40c6d6393d362c7443606258594b78bf3236a84d4b1ab04e93b \
+    --hash=sha256:d1d666fffdaae97d8cb2dc80034160d407c9dedf539e822d64eaae11150375a5
     # via probity-records
 agent-evidence-verify==0.9.0 \
     --hash=sha256:1fcfe5b7efc7bc75f66973e861fea428aa80795b46a3169cbab7c66c4257c18f \
