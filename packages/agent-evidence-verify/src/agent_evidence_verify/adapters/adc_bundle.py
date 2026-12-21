@@ -74,10 +74,14 @@ VERDICT_BEARING: frozenset[str] = frozenset({"C3", "C4", "C5"})
 
 APPROVAL_WINDOW_MS = 30_000
 
-_NAME = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]*$")
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
-_BINDING = re.compile(r"^sha256:[0-9a-f]{64}$")
-_PROPOSAL_ID = re.compile(r"^prop-(\d{5,})$")
+# Every pattern is used with fullmatch: ``$`` also matches before a final newline, so ``match`` with ``$`` would
+# take "decisions.jsonl\n" for a plain name. Digits are ASCII only, and a number has at most 15 of them, so every
+# number this reader converts is exact and no conversion meets the interpreter's limit on long digit strings.
+_NAME = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]*")
+_HEX64 = re.compile(r"[0-9a-f]{64}")
+_BINDING = re.compile(r"sha256:[0-9a-f]{64}")
+_PROPOSAL_ID = re.compile(r"prop-([0-9]{5,15})")
+_WRITE_INDEX = re.compile(r"0|[1-9][0-9]{0,14}")
 
 RECORD_FILES = ("decisions.jsonl", "change_log.jsonl", "outcomes.jsonl", "action_trace.jsonl",
                 "escalations.jsonl", "state_hashes.jsonl")
@@ -289,7 +293,7 @@ def _scan_directory(root: Path) -> list[str]:
     try:
         with os.scandir(root) as entries:
             for entry in entries:
-                if not _NAME.match(entry.name) or entry.name.endswith("."):
+                if not _NAME.fullmatch(entry.name) or entry.name.endswith("."):
                     raise Outside("file-name", f"a name in the bundle is not a plain file name: {entry.name!r}")
                 if not entry.is_file(follow_symlinks=False):
                     raise Outside("not-a-regular-file", f"{entry.name!r} is a link, a directory or another kind of entry")
@@ -313,9 +317,9 @@ def open_bundle(root: Path) -> Bundle:
     if not isinstance(files, dict) or not all(isinstance(k, str) and isinstance(v, str) for k, v in files.items()):
         raise Outside("manifest-shape", "manifest files is not an object of file names to digests")
     for name, digest in files.items():
-        if not _NAME.match(name) or name.endswith(".") or name == "manifest.json":
+        if not _NAME.fullmatch(name) or name.endswith(".") or name == "manifest.json":
             raise Outside("file-name", f"the manifest lists {name!r}, which is not a plain file name of the bundle")
-        if not _HEX64.match(digest):
+        if not _HEX64.fullmatch(digest):
             raise Outside("manifest-shape", f"the manifest digest of {name!r} is not 64 lowercase hex digits")
     raw: dict[str, bytes] = {}
     changed: list[str] = []
@@ -550,7 +554,7 @@ def _check_counts_and_order(rec: Records, rep: Report) -> None:
     # C5: no gap in the numbering that the generator writes, in file order.
     numbers = []
     for row in rec.decisions:
-        match = _PROPOSAL_ID.match(row["proposal_id"])
+        match = _PROPOSAL_ID.fullmatch(row["proposal_id"])
         if match is None:
             raise Outside("proposal-id", f"proposal id {row['proposal_id']!r} is not in the generator's numbering")
         numbers.append(int(match.group(1)))
@@ -587,7 +591,7 @@ def _check_decisions(rec: Records, rep: Report) -> dict[str, dict[str, Any]]:
         if row["outcome"] == "NOT_EXECUTED" and row["verdict"] == "ALLOW":
             rep.disagree("S2", f"{row['proposal_id']}: an ALLOW with outcome NOT_EXECUTED")
         if "action_binding" in row:
-            if not _BINDING.match(row["action_binding"]):
+            if not _BINDING.fullmatch(row["action_binding"]):
                 rep.disagree("S2", f"{row['proposal_id']}: action_binding is not sha256:<64 hex>")
             elif row["action_binding"] not in expected_binding(row):
                 rep.disagree("S2", f"{row['proposal_id']}: action_binding is not the digest of its own step")
