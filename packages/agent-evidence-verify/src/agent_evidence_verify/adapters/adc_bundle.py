@@ -371,13 +371,18 @@ def _validate_decision(row: dict[str, Any]) -> None:
             premise["holds"] is None or isinstance(premise["holds"], bool)
         ):
             raise Outside("decision-field-type", "a premise has no holds of true, false or null")
-    for write in row["writes"]:
-        if not isinstance(write, list) or len(write) < 2 or not isinstance(write[0], str) or not _scalar(write[1]):
-            raise Outside("decision-field-type", "a decision write is not [tag, value, ...]")
+    _validate_writes(row["writes"], "writes")
     if "action_binding" in row and not isinstance(row["action_binding"], str):
         raise Outside("decision-field-type", "action_binding is not a string")
-    if "approved_writes" in row and not isinstance(row["approved_writes"], list):
-        raise Outside("decision-field-type", "approved_writes is not a list")
+    if "approved_writes" in row:
+        _validate_writes(_field(row, "approved_writes", ("list",), where), "approved_writes")
+
+
+def _validate_writes(writes: list[Any], name: str) -> None:
+    """The writes a decision authorized, directly or at approval: each ``[tag, value, ...]``, a string and a scalar."""
+    for write in writes:
+        if not isinstance(write, list) or len(write) < 2 or not isinstance(write[0], str) or not _scalar(write[1]):
+            raise Outside("decision-field-type", f"an entry of the decision's {name} is not [tag, value, ...]")
 
 
 def _validate_change(row: dict[str, Any]) -> None:
@@ -431,7 +436,22 @@ def _validate_trace(row: dict[str, Any]) -> None:
         if not isinstance(link, dict):
             raise Outside("trace row-field-type", "a trace link is not an object")
         step = _word(link, "step", TRACE_STEPS, "trace link")
-        if step == "outcome":
+        if step == "proposal":
+            _field(link, "arguments", ("dict",), "trace link")
+            _field(link, "contract", ("str",), "trace link")
+        elif step == "decision":
+            _field(link, "decision_ref", ("str",), "trace link")
+            _word(link, "verdict", GATE_VERDICTS, "trace link")
+        elif step == "command":
+            _field(link, "tag", ("str",), "trace link")
+            _field(link, "accepted", ("bool",), "trace link")
+            _field(link, "code", ("str",), "trace link")
+            for name in ("old", "new"):
+                if name not in link:
+                    raise Outside("trace link-field-missing", f"trace link has no member {name!r}")
+                if not _scalar(link[name]):
+                    raise Outside("trace link-field-type", f"trace link member {name!r} is not a scalar")
+        else:
             _word(link, "status", TRACE_STATUSES, "trace link")
 
 
@@ -447,6 +467,33 @@ def _validate_metrics(metrics: dict[str, Any]) -> None:
     for name in COUNTERS:
         if name in inner and not _kind_ok(inner[name], "int"):
             raise Outside("metrics-field-type", f"counter {name!r} is not a non-negative integer")
+
+
+def _validate_records_block(block: object) -> None:
+    """The manifest's ``records``: the formats the records follow, each a word, and ``signed: false``.
+
+    Each member is type-checked before its word is looked up, so valid JSON of another kind (a list where a word
+    belongs) is a shape this reader refuses, never an exception. ``signed: true`` is outside because this reader
+    checks no signature. ``counts`` is outside because the public text says steps and receipts are counted against
+    it when given but does not give its shape, and a stated count this reader cannot read must not be skipped.
+    """
+    if not isinstance(block, dict):
+        raise Outside("manifest-shape", "manifest records is not an object")
+    for name, vocabulary in (("action_binding", frozenset({BINDING_PROFILE})), ("outcome_receipt", RECEIPT_SCHEMAS)):
+        value = block.get(name)
+        if value is None:
+            continue
+        if not isinstance(value, str):
+            raise Outside("manifest-shape", f"manifest records member {name!r} is not a string")
+        if value not in vocabulary:
+            raise Outside("vocabulary", f"manifest records member {name!r} names {value!r}")
+    if "signed" in block:
+        if not isinstance(block["signed"], bool):
+            raise Outside("manifest-shape", "manifest records member 'signed' is not true or false")
+        if block["signed"]:
+            raise Outside("records-signed", "the manifest says the records are signed, and this reader checks no signature")
+    if "counts" in block:
+        raise Outside("records-counts", "the manifest states records.counts, whose shape the public text does not give")
 
 
 COUNTERS = ("proposals", "executed_over_limit", "executed_on_stale_premises", "escalations", "rolled_back",
@@ -475,14 +522,7 @@ def read_records(bundle: Bundle, report: Report) -> Records:
         raise Outside("gate-evidence-shape", "gate_evidence.json is not a JSON object")
     records_block = manifest.get("records")
     if records_block is not None:
-        if not isinstance(records_block, dict):
-            raise Outside("manifest-shape", "manifest records is not an object")
-        binding_profile = records_block.get("action_binding")
-        if binding_profile is not None and binding_profile != BINDING_PROFILE:
-            raise Outside("vocabulary", f"manifest names the binding profile {binding_profile!r}")
-        receipt_schema = records_block.get("outcome_receipt")
-        if receipt_schema is not None and receipt_schema not in RECEIPT_SCHEMAS:
-            raise Outside("vocabulary", f"manifest names the receipt schema {receipt_schema!r}")
+        _validate_records_block(records_block)
     decisions = parsed.get("decisions.jsonl", [])
     change_log = parsed.get("change_log.jsonl", [])
     trace = parsed.get("action_trace.jsonl", [])
@@ -516,7 +556,7 @@ def expected_binding(decision: Mapping[str, Any]) -> list[str]:
     else:
         candidates.append([])
         if decision.get("approved_writes"):
-            candidates.append([[w[0], w[1]] for w in decision["approved_writes"] if isinstance(w, list) and len(w) >= 2])
+            candidates.append([[w[0], w[1]] for w in decision["approved_writes"]])
     digests = []
     for writes in candidates:
         step = {"profile": BINDING_PROFILE, "contract_id": decision["contract_id"],
@@ -533,7 +573,7 @@ def split_ref(ref: str) -> tuple[str, bool, int | None]:
     base, sep, tail = ref.partition("#")
     index: int | None = None
     if sep:
-        if not tail.isascii() or not tail.isdigit() or (len(tail) > 1 and tail[0] == "0"):
+        if not _WRITE_INDEX.fullmatch(tail):
             return ref, False, None
         index = int(tail)
     approved = base.endswith("+approved")
@@ -605,13 +645,21 @@ def _check_decisions(rec: Records, rep: Report) -> dict[str, dict[str, Any]]:
 def _authorized_writes(decision: Mapping[str, Any]) -> list[list[Any]]:
     if decision["verdict"] == "ALLOW":
         return [list(w) for w in decision["writes"]]
-    if decision.get("approved_writes"):
-        return [list(w) for w in decision["approved_writes"] if isinstance(w, list)]
+    if decision["verdict"] == "VERIFY" and decision.get("approved_writes"):
+        return [list(w) for w in decision["approved_writes"]]
     return []
 
 
 def _check_change_log(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]]) -> dict[str, list[dict[str, Any]]]:
-    """Group the change-log rows by decision and check each against its decision. Returns rows per decision_ref."""
+    """Group the change-log rows by decision and check each against its decision. Returns rows per decision_ref.
+
+    Only a row whose ``decision_ref`` is null is a write under no decision, the kind people make at a workstation. A
+    row that names a reference no decision answers to (an unknown ref, a malformed write index) is a disagreement in
+    itself and is never counted against the workstation counters. The form of the reference must fit the decision: a
+    step the gate allowed is carried out under ``<ref>#<n>``, a step that waited for approval (VERIFY, with the
+    writes worked out at approval kept in ``approved_writes``) under ``<ref>+approved#<n>``, and each write once,
+    directly or on approval.
+    """
     rows_of: dict[str, list[dict[str, Any]]] = {}
     unbound: list[dict[str, Any]] = []
     seen: set[tuple[str, int]] = set()
@@ -623,11 +671,14 @@ def _check_change_log(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any
         base, approved, index = split_ref(ref)
         decision = by_ref.get(base)
         if decision is None:
-            unbound.append(row)
+            rep.disagree("S2", f"seq {row['seq']}: the decision_ref {ref[:120]!r} names no decision of the bundle")
             continue
         rows_of.setdefault(base, []).append(row)
         label = f"{decision['proposal_id']} seq {row['seq']}"
         authorized = _authorized_writes(decision)
+        if decision["verdict"] == "ALLOW" and approved:
+            rep.disagree("S2", f"{label}: a write in the form carried out on approval under an ALLOW decision, which waited for no approval")
+            continue
         if decision["verdict"] != "ALLOW" and not (approved and authorized):
             rep.disagree("S2", f"{label}: a write under a {decision['verdict']} decision that let nothing be carried out")
             continue
@@ -635,11 +686,15 @@ def _check_change_log(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any
             rep.disagree("S2", f"{label}: a write under a decision whose outcome is NOT_EXECUTED")
             continue
         if index is None:
-            rep.disagree("S2", f"{label}: the decision_ref {ref!r} names no write index")
+            rep.disagree("S2", f"{label}: the decision_ref {ref[:120]!r} names no write index")
             continue
-        if (base, index) in seen and not approved:
+        if (base, index) in seen:
             rep.disagree("S2", f"{label}: write {index} of {base} is carried out twice")
         seen.add((base, index))
+        if rec.has_bindings:
+            for member in ("action_binding", "write_index", "requested"):
+                if member not in row:
+                    rep.disagree("S2", f"{label}: the records carry bindings and this row of a step has no {member}")
         _check_row_against_decision(row, decision, authorized, index, approved, label, rep)
     _check_unbound(unbound, rec, rep)
     return rows_of
@@ -659,32 +714,42 @@ def _check_row_against_decision(row: dict[str, Any], decision: Mapping[str, Any]
         rep.disagree("S2", f"{label}: the tag {row['tag']!r} is not the authorized {tag!r}")
     if "requested" in row and not same(row["requested"], value):
         rep.disagree("S2", f"{label}: the requested value is not the authorized one")
-    if row["accepted"] and not same(row["new"], row.get("requested", value)):
+    if row["accepted"] and not same(row["new"], value):
         rep.disagree("S2", f"{label}: the value read back after an accepted write is not the value asked for")
     if not row["accepted"] and row["new"] is not None:
         rep.disagree("S2", f"{label}: a refused write carries a value read back")
     start, expiry = decision["time_ms"], decision["expires_at_ms"]
     when = row["time_ms"]
-    if not approved:
-        if when < start:
-            rep.disagree("S2", f"{label}: the write was asked before its decision")
-        elif expiry is None:
-            if when != start:
-                rep.disagree("S2", f"{label}: the decision states no expiry, so it holds at its own instant only")
-        elif when > expiry:
-            rep.disagree("S2", f"{label}: the write was asked {when - expiry} ms after the decision expired")
-        elif when == expiry:
-            rep.missing("S2", f"{label}: the write was asked exactly at the decision's expiry, which the public text does not settle")
-    else:
+    if when < start:
+        rep.disagree("S2", f"{label}: the write was asked before its decision")
+    elif approved:
+        # The public text holds an approved write to the 30 s after the check made when its last approval came in;
+        # the records give no instant of that check, so the bound is not checked and the answer says so.
         rep.not_made("the 30 s window between the last approval and a write carried out on approval")
+    elif expiry is None:
+        if when != start:
+            rep.disagree("S2", f"{label}: the decision states no expiry, so it holds at its own instant only")
+    elif when > expiry:
+        rep.disagree("S2", f"{label}: the write was asked {when - expiry} ms after the decision expired")
+    elif when == expiry:
+        rep.missing("S2", f"{label}: the write was asked exactly at the decision's expiry, which the public text does not settle")
 
 
 def _check_unbound(unbound: list[dict[str, Any]], rec: Records, rep: Report) -> None:
+    """Writes under no decision against the workstation writes metrics.json states.
+
+    The total may not pass the two counters together, and the accepted ones may not pass ``operator_writes``: an
+    accepted write is never covered by the count of refused ones.
+    """
     metrics = rec.metrics.get("metrics", {})
-    allowed = (metrics.get("operator_writes") or 0) + (metrics.get("operator_writes_refused") or 0)
+    made = metrics.get("operator_writes") or 0
+    refused = metrics.get("operator_writes_refused") or 0
+    accepted = sum(1 for r in unbound if r["accepted"])
     rep.coverage["rows_under_no_decision"] = len(unbound)
-    if len(unbound) > allowed:
-        rep.disagree("S2", f"{len(unbound)} change-log rows are under no decision; metrics.json states {allowed} workstation writes")
+    if len(unbound) > made + refused:
+        rep.disagree("S2", f"{len(unbound)} change-log rows are under no decision; metrics.json states {made + refused} workstation writes")
+    elif accepted > made:
+        rep.disagree("S2", f"{accepted} accepted change-log rows are under no decision; metrics.json states {made} accepted workstation writes")
 
 
 def _check_applied_writes(rec: Records, rep: Report, rows_of: dict[str, list[dict[str, Any]]]) -> None:
@@ -765,24 +830,27 @@ def _check_receipt(receipt: dict[str, Any], decision: Mapping[str, Any], rows: l
     if len(set(indexes)) != len(indexes):
         rep.disagree("S2", f"{label}: the receipt lists a write twice")
         return
+    # A write given twice is already a disagreement of the change log; the first row of each index is the one the
+    # receipt is held to, so a second row can never replace the first unseen.
     by_index: dict[int, dict[str, Any]] = {}
     for r in rows:
-        _, approved, idx = split_ref(r["decision_ref"])
-        if idx is not None and not approved:
-            by_index[idx] = r
-    for r in rows:
-        _, approved, idx = split_ref(r["decision_ref"])
-        if approved and idx is not None:
-            by_index[idx] = r
+        _, _, idx = split_ref(r["decision_ref"])
+        if idx is not None:
+            by_index.setdefault(idx, r)
     if sorted(by_index) != indexes:
         rep.disagree("S2", f"{label}: the receipt lists writes {indexes}; the change log holds {sorted(by_index)}")
         return
+    authorized = _authorized_writes(decision)
     for w in writes:
         r = by_index[w["index"]]
-        if (w["tag"] != r["tag"] or w["accepted"] != r["accepted"] or w["code"] != r["code"]
+        if (not same(w["tag"], r["tag"]) or not same(w["accepted"], r["accepted"]) or not same(w["code"], r["code"])
                 or ("requested" in r and not same(w["requested"], r["requested"]))
                 or not same(w["read_back"], r["new"])):
             rep.disagree("S2", f"{label}: receipt write {w['index']} is not what the change log holds of it")
+        # The value a receipt says was asked for is held to the value the decision authorized, whether or not the
+        # change-log row states it: a row without ``requested`` must not leave the receipt's value unchecked.
+        if w["index"] < len(authorized) and not same(w["requested"], authorized[w["index"]][1]):
+            rep.disagree("S2", f"{label}: receipt write {w['index']} asks for a value the decision did not authorize")
 
 
 def _check_trace(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]],
@@ -811,16 +879,15 @@ def _check_trace(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]],
             rep.disagree("C3", f"{pid}: the trace shows {len(commands)} writes, the change log {len(log_rows)}")
         else:
             for k, (link, r) in enumerate(zip(commands, log_rows, strict=True)):
-                try:
-                    link_matches = (link["tag"] == r["tag"] and link["accepted"] == r["accepted"] and link["code"] == r["code"]
-                                    and same(link["new"], r["new"]) and same(link["old"], r["old"]))
-                except KeyError:
-                    raise Outside("trace link-field-missing", f"a command link of {pid} lacks tag, accepted, code, old or new") from None
-                if not link_matches:
+                if not all(same(link[m], r[m]) for m in ("tag", "accepted", "code", "new", "old")):
                     rep.disagree("C3", f"{pid}: trace write {k} is not what the change log holds of it")
-        for need in ("proposal", "decision", "outcome"):
-            if steps.count(need) != 1:
-                rep.missing("C3", f"{pid}: the trace has {steps.count(need)} {need} links, not one")
+        counts = {need: steps.count(need) for need in ("proposal", "decision", "outcome")}
+        for need, count in counts.items():
+            if count != 1:
+                rep.missing("C3", f"{pid}: the trace has {count} {need} links, not one")
+        # One action in time order: the proposal, the gate's decision, each command sent, then the outcome.
+        if all(count == 1 for count in counts.values()) and steps != ["proposal", "decision", *(["command"] * len(commands)), "outcome"]:
+            rep.disagree("C3", f"{pid}: the trace's links are not in the order proposal, decision, commands, outcome")
     if len(seen) < len(rec.decisions):
         rep.missing("C3", f"the action trace has {len(seen)} rows for {len(rec.decisions)} steps")
     del by_ref
@@ -829,15 +896,15 @@ def _check_trace(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]],
 def _check_trace_link(link: dict[str, Any], decision: Mapping[str, Any], rep: Report, pid: str) -> None:
     step = link["step"]
     if step == "proposal":
-        if "arguments" in link and not same(link["arguments"], decision["arguments"]):
+        if not same(link["arguments"], decision["arguments"]):
             rep.disagree("C3", f"{pid}: the trace's arguments are not the decision's")
-        if "contract" in link and link["contract"] != decision["contract_id"]:
+        if link["contract"] != decision["contract_id"]:
             rep.disagree("C3", f"{pid}: the trace's proposal contract is not the decision's")
     elif step == "decision":
-        if link.get("decision_ref") != decision["decision_ref"]:
+        if link["decision_ref"] != decision["decision_ref"]:
             rep.disagree("C3", f"{pid}: the trace's decision_ref is not the decision's")
-        if link.get("verdict") != decision["verdict"]:
-            rep.disagree("C3", f"{pid}: the trace's verdict {link.get('verdict')!r} is not the decision's {decision['verdict']}")
+        if link["verdict"] != decision["verdict"]:
+            rep.disagree("C3", f"{pid}: the trace's verdict {link['verdict']} is not the decision's {decision['verdict']}")
     elif step == "outcome":
         if link["status"] != decision["outcome"]:
             rep.disagree("C3", f"{pid}: the trace's outcome {link['status']} is not the decision's {decision['outcome']}")
