@@ -852,6 +852,12 @@ _RUNTIME_GATE_MEANING_TEXTS = {
     "token_tools_unevaluable": (
         "checking the call against a token's tool bound raised an error, so the call is refused and never admitted"
     ),
+    "journal_line_unreadable": (
+        "a whole line of the journal after the last line this writer admitted does not parse as a signed statement, "
+        "or its seq is not one more than the line before or its prev not that line's SHA-256; Journal.head, "
+        "Journal.append, Journal.gap and Journal.checkpoint raise it and witness.LagGate returns it, nothing is "
+        "written, and every later call refuses the same way until the bytes are resolved"
+    ),
 }  # fmt: skip
 
 
@@ -912,7 +918,26 @@ _REFUSING_READERS = {
     "principals_differ_from_permit": ("journal.verify", ("later record of a permit", "mesh write gate")),
     "authority_chain_violation": ("mesh.route", ("router refuses a delivery", "tool gate refuses a tool call")),
     "jcs_refused": ("journal.verify", ("verify_journal", "check_signed_record")),
+    "journal_line_unreadable": ("journal.append", ("Journal.head", "Journal.append", "Journal.gap",
+                                                   "Journal.checkpoint", "LagGate")),
 }  # fmt: skip
+
+_JOURNAL_APPEND_INADMISSIBLE = (
+    "the line this call would write is not JSON the package's reader admits (the detail names the jcs-admit defect: "
+    "NaN, a lone surrogate, a number no double holds, nesting or size past the limit); nothing was written"
+)
+
+
+def test_journal_line_unreadable_meaning_names_every_raiser() -> None:
+    """The journal's cached head refuses a whole line it cannot admit from every caller that reads it, and the writer
+    refuses a line no reader admits: both codes are the append check's, and each meaning is pinned word for word."""
+    entry = refusal_codes.lookup("journal_line_unreadable")
+    assert entry.check == "journal.append"
+    for raiser in ("Journal.head", "Journal.append", "Journal.gap", "Journal.checkpoint", "witness.LagGate"):
+        assert raiser in entry.meaning, raiser
+    assert entry.meaning == _RUNTIME_GATE_MEANING_TEXTS["journal_line_unreadable"]
+    inadmissible = refusal_codes.lookup("journal_append_inadmissible")
+    assert (inadmissible.check, inadmissible.meaning) == ("journal.append", _JOURNAL_APPEND_INADMISSIBLE)
 
 
 def test_jcs_refused_meaning_names_both_of_its_readers() -> None:
