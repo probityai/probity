@@ -4207,7 +4207,7 @@ requires-dist = [{ name = "agent-evidence-verify", editable = "packages/agent-ev
 
 [[package]]
 name = "probityai"
-version = "0.1.1"
+version = "0.1.2"
 source = { editable = "packages/probityai" }
 dependencies = [
     { name = "agent-evidence-verify" },
