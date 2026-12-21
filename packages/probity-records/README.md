@@ -35,6 +35,8 @@ Each tool-call record carries two published contracts, and their published reade
 
 `verify_journal` names the key that signed each line ([who signed each line](docs/journal-signers.md)), and `journal.append(..., expect_head=...)` appends only if the head is still the one the caller read ([conditional append](docs/conditional-append.md)).
 
+A whole line the journal cannot chain after is refused by every caller until it is moved aside ([an unreadable line](docs/conditional-append.md#an-unreadable-line)).
+
 ## Key custody and the customer-held witness key
 
 The signing key can live in Vault transit, AWS KMS, Cloud KMS or ssh-agent, and the customer runs the witness key. [Key custody and the witness](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-custody.md) has the details. A root certifies short-lived session keys for one hierarchy, custody, tenant and half-open window; [the certificate format](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-delegation.md) is `probity-key-delegation/v2`.
