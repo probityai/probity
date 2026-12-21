@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 from importlib import resources
@@ -611,6 +612,10 @@ _RUNTIME_GATE_MEANINGS = {
 #: that drops a disjunct or turns an "or" into an "and" keeps every phrase pinned above, so only the whole text
 #: holds it: a change to a published meaning is a change to this table too.
 _RUNTIME_GATE_MEANING_TEXTS = {
+    "jcs_refused": (
+        "the record's bytes are not admitted as canonical JSON (the detail names the defect); verify_journal refuses "
+        "a journal line and check_signed_record refuses one record"
+    ),
     "allowance_malformed": (
         "an allowance does not hold exactly the approve arguments, or its pauser is not an address (the zero address "
         "names none)"
@@ -905,7 +910,17 @@ _REFUSING_READERS = {
                                                    "mesh write gate")),
     "principals_differ_from_permit": ("journal.verify", ("later record of a permit", "mesh write gate")),
     "authority_chain_violation": ("mesh.route", ("router refuses a delivery", "tool gate refuses a tool call")),
+    "jcs_refused": ("journal.verify", ("verify_journal", "check_signed_record")),
 }  # fmt: skip
+
+
+def test_jcs_refused_meaning_names_both_of_its_readers() -> None:
+    """jcs_refused is refused by verify_journal for a journal line and by check_signed_record for one record, so its
+    meaning names both and its check stays journal.verify."""
+    entry = refusal_codes.lookup("jcs_refused")
+    assert entry.check == "journal.verify"
+    for reader in ("verify_journal", "check_signed_record"):
+        assert reader in entry.meaning, reader
 
 
 @pytest.mark.parametrize("code", sorted(_RUNTIME_GATE_MEANING_TEXTS))
@@ -996,3 +1011,41 @@ def test_the_revocation_head_codes_are_registered_under_their_check() -> None:
     query = refusal_codes.lookup("unknown_revocation_kind")
     assert (query.check, query.meaning) == (
         "revocation.query", "a revocation query names a subject kind the list format does not define")
+
+
+#: The eleven codes of the sealed-value and erasure item. Each is registered if and only if a module of this package
+#: raises or reports it: a registered code nothing raises, and a raised code not registered, both fail.
+_SEALED_ITEM_CODES = ("subject_key_destroyed", "subject_key_unknown", "subject_keys_unavailable",
+                      "sealed_value_refused", "journal_predicate_reserved_member", "subject_keys_inside_journal",
+                      "sealed_not_opened", "subject_key_destroyed_without_erasure", "erasure_refused",
+                      "erasure_incomplete", "erasure_proof_marker_too_short")  # fmt: skip
+#: Code and the module that first raises it, one row added by the change that first raises the code, never removed.
+_SEALED_ITEM_RAISED_BY = {
+    "subject_key_destroyed": "sealed",
+    "subject_key_unknown": "sealed",
+    "subject_keys_unavailable": "sealed",
+    "sealed_value_refused": "sealed",
+    "journal_predicate_reserved_member": "journal",
+    "subject_keys_inside_journal": "journal",
+}
+
+
+def _codes_in(module: Path) -> set[str]:
+    """The codes a module's code spells: a string constant that is the code, or that leads with ``<code>:``."""
+    found = set()
+    for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            found |= {c for c in _SEALED_ITEM_CODES if node.value == c or node.value.startswith(c + ":")}
+    return found
+
+
+def test_each_sealed_value_and_erasure_code_is_registered_iff_a_module_raises_it() -> None:
+    src = Path(refusal_lint.__file__).parent
+    registered = {entry["code"] for entry in REGISTRY["codes"]}
+    by_module = {p.stem: _codes_in(p) for p in sorted(src.glob("*.py"))}
+    for code, module in _SEALED_ITEM_RAISED_BY.items():
+        assert code in registered, f"{code} is not registered"
+        assert code in by_module.get(module, set()), f"{code} is not raised by {module}"
+    raised: set[str] = set().union(*by_module.values())
+    for code in _SEALED_ITEM_CODES:
+        assert (code in registered) == (code in raised), f"{code}: registered {code in registered}, raised {code in raised}"

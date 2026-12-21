@@ -20,11 +20,21 @@ from collections.abc import Iterable, Iterator, Mapping
 from contextlib import contextmanager
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, NamedTuple
 
-from .authority import GRANT_ALLOW, SessionKeys, Trust, check_authority, signer_problems
+from . import sealed
+from .authority import (
+    GRANT_ALLOW,
+    SessionKeys,
+    Trust,
+    check_authority,
+    member_problem,
+    signer_problems,
+    signer_report,
+)
 from .clock import Clock, from_datetime, to_datetime
 from .core import (
+    _jcs,
     admitted_loads,
     call_args_of,
     load_public,
@@ -34,6 +44,7 @@ from .core import (
     unb64,
     value_key,
 )
+from .erasure import EnvelopeError
 from .governance import GOVERNANCE_STEP, check_step
 from .grants import body_problem, chain_digests, grant_digest, spend_of, ts
 from .identifiers import identifier, same_identifier
@@ -41,6 +52,7 @@ from .identity import AUTONOMOUS, check_principals, sponsor_id, strict_shortfall
 from .possession import DEFAULT_SKEW, duplicate_proofs
 from .quorum import count_bindings
 from .records import TOOL_CALL_RECORD, judge_approval_binding, judge_uncertain_effect
+from .sealed import FileSubjectKeys, SealedValueRefused, SubjectKeys
 from .signing import Delegation, SigningError
 
 GENESIS = "0" * 64
@@ -53,6 +65,12 @@ JOURNAL_SUBJECT = "tool-call-journal"
 JOURNAL_FILE = "journal.jsonl"
 #: Root-signed certificates for the session keys that signed lines of the journal (``signing.delegate``).
 KEYS_FILE = "keys.jsonl"
+#: The predicate types verify_journal re-judges in clear: a sealed value in one of them is refused.
+CHECKED_TYPES = (TOOL_CALL_RECORD, GOVERNANCE_STEP, GAP_TYPE, TORN_TAIL_TYPE, CHECKPOINT_TYPE)
+
+
+def _checked(predicate_type: object) -> bool:
+    return any(same_identifier(predicate_type, t) for t in CHECKED_TYPES)
 
 
 def timestamp(ns: int) -> str:
@@ -98,6 +116,80 @@ def _cut_torn_tail(fd: int, end: int) -> None:
         os.fsync(fd)
 
 
+class JournalHead(NamedTuple):
+    """Where a journal ends: ``seq`` of its last line (0 when it has none) and ``digest``, the SHA-256 of that line's
+    bytes (``GENESIS``, 64 zeros, when it has none), the ``prev`` the next line will carry."""
+
+    seq: int
+    digest: str
+
+
+#: An int of more digits than this is shown in a message by its leading digits and its digit count. Far under 640
+#: (sys.int_info.str_digits_check_threshold), the lowest int-to-str limit a process can set, so it holds under any.
+_SHOWN_DIGITS = 40
+_SHOWN_LEAD = 16
+_LOG10_2 = 0.3010299956639812  # math.log10(2)
+
+
+def _shown(value: object) -> str:
+    """``value`` as a refusal message shows it, never raising and never long. A long int (any ``seq`` >= 0 is a member
+    of ``expect_head``) is shown as its first digits and its exact digit count: ``repr`` of an int past
+    ``sys.get_int_max_str_digits()`` digits raises ``ValueError``, which would replace the refusal it describes. The
+    count is exact: ``number // 10**k`` has exactly ``digits - k`` digits for any ``k`` below ``digits``, and the bit
+    length puts ``k`` a few digits short of the end, so only a short quotient is ever converted."""
+    if not isinstance(value, int) or isinstance(value, bool):
+        return repr(value)
+    exact = int.__int__(value)  # an exact int, read without calling a subclass's own methods
+    number = abs(exact)
+    if number < 10**_SHOWN_DIGITS:
+        return repr(exact)
+    k = max(int((number.bit_length() - 1) * _LOG10_2) - _SHOWN_LEAD, 0)
+    top = str(number // 10**k)
+    return f"{'-' if exact < 0 else ''}{top[:_SHOWN_LEAD]}... ({k + len(top)} digits)"
+
+
+class JournalHeadMismatch(Exception):
+    """``journal_head_mismatch``: an append whose ``expect_head`` is not the journal's head, refused under the lock with
+    nothing of the caller's written. ``expected`` is what the caller expected; ``head`` is the journal's head."""
+
+    def __init__(self, expected: int | str, head: JournalHead) -> None:
+        super().__init__(f"journal_head_mismatch: expected {_shown(expected)}, the head is line {_shown(head.seq)} "
+                         f"with digest {head.digest}")
+        self.expected = expected
+        self.head = head
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        # pickle and copy rebuild an exception as cls(*self.args), and args holds the one message: rebuild from the
+        # constructor's own arguments instead, so the refusal crosses a process pool as itself. The one thing the
+        # constructor does not rebuild is the notes a caller added; the state names them without reading the
+        # instance namespace, which the passport mutation harness refuses in any scanned module.
+        notes = getattr(self, "__notes__", None)
+        return type(self), (self.expected, self.head), None if notes is None else {"__notes__": notes}
+
+
+def _expectation(expect_head: int | str | None) -> int | str | None:
+    """``expect_head`` as ``Journal.append`` reads it: a line digest (64 lower-case hex), a ``seq`` (an int >= 0, never a
+    bool), or None for no precondition. Anything else is the caller's mistake (``journal_expect_head_invalid``, a
+    ``ValueError`` for a str of the wrong form, a ``TypeError`` otherwise, never ``JournalHeadMismatch``), refused before
+    the lock file is opened, so a refused expectation creates neither the journal file nor its lock file."""
+    if expect_head is None:
+        return None
+    if type(expect_head) is str:
+        if len(expect_head) != 64 or any(c not in "0123456789abcdef" for c in expect_head):
+            raise ValueError("journal_expect_head_invalid: a line digest is 64 lower-case hex characters")
+        return expect_head
+    if type(expect_head) is not int or expect_head < 0:  # exact types: a subclass's own __eq__ could pass a stale head
+        raise TypeError("journal_expect_head_invalid: expect_head is a line digest (str) or a seq (int >= 0)")
+    return expect_head
+
+
+def _hold(expected: int | str | None, head: JournalHead) -> None:
+    """Refuse an append whose expectation the head does not meet: a digest is compared with the head's digest, a seq
+    with its seq."""
+    if expected is not None and expected != (head.digest if isinstance(expected, str) else head.seq):
+        raise JournalHeadMismatch(expected, head)
+
+
 class Journal:
     """Append-only signed journal in ``directory``.
 
@@ -108,8 +200,14 @@ class Journal:
     whose bytes an earlier fsync already covered does not fsync again.
     """
 
-    def __init__(self, directory: str | os.PathLike[str], signer: Any, *, clock: Clock, run: str | None = None) -> None:
+    def __init__(self, directory: str | os.PathLike[str], signer: Any, *, clock: Clock, run: str | None = None,
+                 subject_keys: SubjectKeys | None = None) -> None:
         self.directory = Path(directory)
+        if isinstance(subject_keys, FileSubjectKeys) and subject_keys.path.resolve().is_relative_to(
+                self.directory.resolve()):  # fmt: skip
+            # a journal directory is what is copied and committed whole: a key in it is never destroyed
+            raise ValueError("subject_keys_inside_journal: a file key store lives outside the journal directory")
+        self.subject_keys = subject_keys
         self.run = run
         self._torn: bytes | None = None
         self.directory.mkdir(parents=True, exist_ok=True)
@@ -134,6 +232,7 @@ class Journal:
             raise SigningError("a journal is signed by a record session key: the certificate names another hierarchy")
         keys = self.directory / KEYS_FILE
         line = json.dumps(certificate, sort_keys=True, separators=(",", ":"))
+        _jcs(line.encode("utf-8", "surrogatepass"), i_json=True)  # write no certificate line the reader refuses
         lock = self.directory / (JOURNAL_FILE + ".lock")
         with lock.open("w") as guard:
             fcntl.flock(guard, fcntl.LOCK_EX)
@@ -179,14 +278,23 @@ class Journal:
     def _tail(self) -> tuple[int, str]:
         return self._refresh()
 
+    def head(self) -> JournalHead:
+        """The journal's head as of now, read under the journal's lock from the whole lines on disk (a torn tail a
+        crashed writer left is not a line). Pass its ``digest`` (or its ``seq``) as ``append(..., expect_head=)`` to
+        append only if no line was added since."""
+        with (self.directory / (JOURNAL_FILE + ".lock")).open("a") as guard:
+            fcntl.flock(guard, fcntl.LOCK_EX)
+            return JournalHead(*self._refresh())
+
     def _stamp(self) -> str:
         """Now, held at the latest ``at`` already in the file (call after a refresh).
 
         The held ``at`` orders the chain and dates nothing about a possession proof: the lock, fsync, another writer's
         clock or a wall-clock step can move it any distance from the check that admitted the proof. So no offline reader
-        judges a proof against it: the record carries ``checked``, the clock its online check read
-        (``possession.admit_window``, ``authority._iat_problem``), and the replay memory reads no clock at all
-        (``possession.duplicate_proofs``)."""
+        judges a proof that names its profile against it: such a record carries ``checked``, the clock its online check
+        read (``possession.admit_window``, ``authority._iat_problem``), and the replay memory reads no clock at all
+        (``possession.duplicate_proofs``). The one exception is the earlier DPoP form, which carries no ``checked``: it
+        is refused only when its ``iat`` lies more than the skew after this ``at`` (``authority._iat_problem``)."""
         self._last_at = max(self.clock.now(), self._last_at)
         return timestamp(self._last_at)
 
@@ -198,19 +306,35 @@ class Journal:
             self._synced = end
 
     def append(self, predicate_type: str, subject_name: str, subject_digest: str,
-               predicate: Mapping[str, Any]) -> dict[str, Any]:
-        """Sign and append one statement; returns the envelope written, durable on return."""
+               predicate: Mapping[str, Any], *, expect_head: int | str | None = None) -> dict[str, Any]:
+        """Sign and append one statement; returns the envelope written, durable on return.
+
+        ``expect_head`` makes the append conditional: a line digest (``JournalHead.digest``) or a ``seq``
+        (``JournalHead.seq``) the journal's head must equal. It is compared under the journal's lock, after the head is
+        refreshed from the file, so of several writers in any number of processes that expect one head exactly one
+        appends; every other gets ``JournalHeadMismatch`` naming the head it found, and nothing of its own is written.
+        The digest pins the head exactly; a ``seq`` pins only the line count. When the expectation holds, the new
+        line's ``prev`` is that head. A torn tail a crashed writer left is removed first (the signed torn-tail line,
+        as on every append), which moves the head, so a conditional append that finds one is refused with the new
+        head and the caller retries against it."""
+        expected = _expectation(expect_head)
+        body, docs = self._check_call(predicate_type, predicate)
         lock = self.directory / (JOURNAL_FILE + ".lock")
         # "a", never "w": O_TRUNC dirties the lock file's inode on every append, and the journal fsync
         # then commits that metadata too (measured on ext4 burst boxes as part of the p95 cost).
         with lock.open("a") as guard:
             fcntl.flock(guard, fcntl.LOCK_EX)
             seq, head = self._refresh()
+            if self._torn is None:
+                _hold(expected, JournalHead(seq, head))  # refused before the file is opened: nothing written
+                self._open_values(docs)
             fd = os.open(self.path, os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
             try:
                 if self._torn is not None:
                     seq, head = self._remove_torn_tail(fd, seq)
-                envelope, line = self._line(predicate_type, subject_name, subject_digest, predicate, seq, head)
+                    _hold(expected, JournalHead(seq, head))
+                    self._open_values(docs)
+                envelope, line = self._line(predicate_type, subject_name, subject_digest, body, seq, head)
                 os.write(fd, line)
                 self._offset += len(line)
                 self._seq, self._head = seq + 1, _line_hash(line.rstrip(b"\n"))
@@ -221,11 +345,63 @@ class Journal:
                 os.close(fd)
         return envelope
 
+    def _check_call(self, predicate_type: str,
+                    predicate: Mapping[str, Any]) -> tuple[dict[str, Any], list[tuple[str, Any]]]:  # fmt: skip
+        """The checks of a call that need no key, before the lock file is opened, in this order: a member the journal
+        writes (``journal_predicate_reserved_member``), a sealed value in a type verify_journal re-checks in clear
+        (``checked_type``), each value's place and its members as given, an object that claims the sealed form outside
+        a value (``undeclared``) and values with no key store (``subject_keys_absent``). Returns the predicate as
+        written, with ``sealedValues``, and each value's JSON object by pointer."""
+        tree, placed, undeclared = sealed.place(predicate)  # every member name exactly str, else value_shape
+        if isinstance(tree, sealed.SealedValue):
+            raise SealedValueRefused("pointer_malformed", "")  # a value as the whole predicate would sit at the root
+        for name in sealed.RESERVED:
+            if name in tree:  # read on the copy that is written, never on the caller's own object
+                raise ValueError(f"journal_predicate_reserved_member: {name}")
+        if placed and _checked(predicate_type):
+            raise SealedValueRefused("checked_type")
+        for where, value in placed:
+            if where.split("/")[1] in sealed.JOURNAL_MEMBERS:  # members the journal sets over the caller's
+                raise SealedValueRefused("pointer_malformed", where)
+            try:
+                sealed.check_value(value.members())  # judged as given: a JSON round trip would launder a type
+            except SealedValueRefused as exc:
+                raise SealedValueRefused(exc.reason, where) from None
+        if undeclared:
+            raise SealedValueRefused("undeclared", undeclared[0])
+        if placed and self.subject_keys is None:
+            raise SealedValueRefused("subject_keys_absent")
+        body: dict[str, Any] = sealed.written(tree)
+        docs = [(where, sealed.resolve(body, where)[1]) for where, _ in placed]
+        for _, doc in docs:
+            sealed.check_value(doc)  # the bytes written are the bytes judged
+        if docs:
+            body[sealed.SEALED_VALUES] = [where for where, _ in docs]
+        return body, docs
+
+    def _open_values(self, docs: list[tuple[str, Any]]) -> None:
+        """Under the lock, after the refresh: for each value each handle's key, then the value opened whole."""
+        for where, doc in docs:
+            keys = {}
+            for role in sorted(doc["handles"]):
+                key = sealed.read_key(self.subject_keys, doc["handles"][role])  # type: ignore[arg-type]
+                if not isinstance(key, bytes):
+                    raise SealedValueRefused(key, where)
+                keys[role] = key
+            try:
+                opened = sealed.open_value(doc, keys)
+            except EnvelopeError as exc:
+                raise SealedValueRefused(f"open:{exc.code}", where) from None
+            if opened.erased or opened.missing:
+                raise SealedValueRefused("open_incomplete", where)
+
     def _line(self, predicate_type: str, subject_name: str, subject_digest: str, predicate: Mapping[str, Any],
               seq: int, head: str) -> tuple[dict[str, Any], bytes]:
         body = statement(subject_name, subject_digest, predicate_type,
                          {**dict(predicate), "at": self._stamp(), "prev": head, "seq": seq + 1})
-        envelope = sign_envelope(self.signer, json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+        payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+        _jcs(payload, i_json=True)  # sign nothing the reader refuses: a number past 2**53, a noncharacter
+        envelope = sign_envelope(self.signer, payload)
         return envelope, json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode() + b"\n"
 
     def _remove_torn_tail(self, fd: int, seq: int) -> tuple[int, str]:
@@ -267,7 +443,9 @@ class Journal:
         if self.run is not None:
             predicate["run"] = self.run
         body = statement(JOURNAL_SUBJECT, head, CHECKPOINT_TYPE, predicate)
-        return sign_envelope(self.signer, json.dumps(body, sort_keys=True, separators=(",", ":")).encode())
+        payload = json.dumps(body, sort_keys=True, separators=(",", ":")).encode()
+        _jcs(payload, i_json=True)  # sign no checkpoint the reader refuses (a noncharacter in run)
+        return sign_envelope(self.signer, payload)
 
 
 def _keys(public_pems: Iterable[bytes]) -> list[Any]:
@@ -488,26 +666,35 @@ def _remember_standing(pred: Mapping[str, Any], trust: Trust | None, seen: dict[
 
 def _check_line(i: int, line: bytes, keys: list[Any], prev: str, trust: Trust | None,
                 delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
-                counted: dict[str, Approvers]) -> tuple[dict[str, Any] | None, list[str]]:  # fmt: skip
-    """One line's verdict. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out
-    of the verifier: whoever holds a signing key writes any JSON into a record."""
+                counted: dict[str | None, Approvers]) -> tuple[dict[str, Any] | None, str | None, list[str]]:  # fmt: skip
+    """One line's verdict: its statement, the id of the key whose signature verified (None when none did) and its
+    problems. A check that raises is a refusal of the line (``record_check_raised``), never a traceback out of the
+    verifier: whoever holds a signing key writes any JSON into a record."""
     where = f"line_{i}"
     try:
-        payload, signer_id = open_envelope(admitted_loads(line), keys)
+        envelope = admitted_loads(line)
+        payload, signer_id = open_envelope(envelope, keys)
+    except (ValueError, KeyError, TypeError) as exc:
+        return None, None, [f"{where}:{exc}"]
+    try:
         body = admitted_loads(payload)
     except (ValueError, KeyError, TypeError) as exc:
-        return None, [f"{where}:{exc}"]
-    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict):
-        return None, [f"{where}:record_statement_malformed"]
+        return None, signer_id, [f"{where}:{exc}"]
+    if not isinstance(body, dict) or not isinstance(body.get("predicate", {}), dict) or (
+            "predicate" not in body and same_identifier(body.get("predicateType"), TOOL_CALL_RECORD)):  # fmt: skip
+        return None, signer_id, [f"{where}:record_statement_malformed"]  # a tool-call record with no predicate states nothing
+    member = member_problem(body)  # a permit id or reason no reader compares alike: refused before any check reads it
+    if member is not None:
+        return None, signer_id, [f"{where}:{member}"]
     try:
-        return body, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
+        return body, signer_id, _line_problems(i, body, signer_id, prev, trust, delegations, seen, counted)
     except Exception as exc:  # noqa: BLE001 - fail closed: the line is refused, and the run reports it
-        return body, [f"{where}:record_check_raised:{type(exc).__name__}"]
+        return body, signer_id, [f"{where}:record_check_raised:{type(exc).__name__}"]
 
 
 def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trust: Trust | None,
                    delegations: Mapping[str, Delegation], seen: dict[str, dict[str, Any]],
-                   counted: dict[str, Approvers]) -> list[str]:  # fmt: skip
+                   counted: dict[str | None, Approvers]) -> list[str]:  # fmt: skip
     where = f"line_{i}"
     pred = body.get("predicate", {})
     problems = [f"{where}:{p}" for p in signer_problems(pred, signer_id, delegations.get(signer_id), trust)]
@@ -519,7 +706,7 @@ def _line_problems(i: int, body: dict[str, Any], signer_id: str, prev: str, trus
         # The approvals are judged first, because an approver principal may name only an approver this record
         # counts; their problems are reported after the identity's, as before.
         approval_problems: list[str] = []
-        pid = str(pred.get("permitId"))
+        pid = pred.get("permitId")
         if pred.get("phase") == "authorize":
             approvers = _check_approval(pred, approval_problems, where, trust)
             if pred.get("decision") == "allow":
@@ -597,7 +784,7 @@ def _budget_problems(bodies: list[tuple[int, dict[str, Any]]]) -> list[str]:
     problems: list[str] = []
     uses: dict[str, int] = {}
     spent: dict[str, float] = {}
-    charged: set[str] = set()
+    charged: set[str | None] = set()
     for i, body in bodies:
         pred = body.get("predicate", {})
         if (not same_identifier(body.get("predicateType"), TOOL_CALL_RECORD)
@@ -622,8 +809,9 @@ def _budget_problems(bodies: list[tuple[int, dict[str, Any]]]) -> list[str]:
 def _retry_problem(pred: dict[str, Any], since_allow: list[str], last_effect: str | None) -> str | None:
     """Why a re-issued permit is not supported by the journal itself, or ``None`` when it is."""
     if pred.get("reason") == RECONCILED_RETRY:
-        answer = (pred.get("context") or {}).get("reconciliation") or {}
-        if answer.get("result") != "absent" or answer.get("final") is not True:
+        context = pred.get("context")
+        answer = context.get("reconciliation") if isinstance(context, Mapping) else None
+        if not isinstance(answer, Mapping) or answer.get("result") != "absent" or answer.get("final") is not True:
             return "reconciled_retry_without_final_absent_answer"
         return None
     # not_run_retry: nothing left the worker since the last permit, or the call settled not_run.
@@ -709,7 +897,7 @@ def _cross_checks(bodies: list[tuple[int, dict[str, Any]]], skew: int) -> list[s
             since_allow.setdefault(pid, []).append("effect")
     for pid, i in intents.items():
         if pid not in effects:
-            problems.append(f"line_{i}:open_intent_no_effect_record:{pid[:12]}")
+            problems.append(f"line_{i}:open_intent_no_effect_record:{'null' if pid is None else pid[:12]}")
     return problems
 
 
@@ -841,6 +1029,13 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     checkpoint is ``invalid``. With a chain pinned, a checkpoint whose ``at`` is later than the chain head's ``issuedAt``
     is listed in ``notEstablished`` as ``checkpoint:revocation_not_current`` and keeps the verdict from ``PASS``.
 
+    ``signers`` names, for every line in order, the key whose signature verified it: ``{"line": n, "signer": ...}``,
+    the signer as ``authority.signer_report`` states it (its ``keyId``, the pinned ``rootKeyId`` it rests on, and the
+    ``delegation`` certificate that chains a session key to that root, None for a pinned key), or None when no accepted
+    key verified the line. The key id comes from the signature check, never from the envelope's unsigned ``keyid``. A
+    caller checks the actor a record claims against it; a reported signer is not acceptance, so a line with problems
+    (a revoked key, a session key outside its window) still names its signer, and ``failures`` say why it fails.
+
     Nothing a record holds makes this raise: a line that is not UTF-8, a checkpoint or note of any shape, a certificate
     of any content, a check that raises (its line, or the run when the stage is not a line, is refused as
     ``record_check_raised``). Only the auditor's own mistakes raise: no key pinned, a ``trust`` of the wrong type.
@@ -859,16 +1054,19 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     keys = [*roots, *(d.session for d in delegations.values())]
     prev, bodies, verified = GENESIS, [], 0
     signer_ids: set[str] = set()
+    signers: list[dict[str, Any]] = []
     outcomes: dict[str, int] = {}
     policy_allows = 0
     seen: dict[str, dict[str, Any]] = {}  # grant bodies of the authority chains verified so far, by digest
-    counted: dict[str, Approvers] = {}  # permit id -> the approvers its first allow counted
+    counted: dict[str | None, Approvers] = {}  # permit id (text or null) -> the approvers its first allow counted
     not_established: list[str] = []
     revocation = trust.revocation_status if trust is not None else "not_pinned"
     for i, line in enumerate(lines, 1):
-        body, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
+        body, signer_id, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
         prev = _line_hash(line)
         failures.extend(problems)
+        signers.append({"line": i, "signer": None if signer_id is None
+                        else signer_report(signer_id, delegations.get(signer_id))})
         if body is None:
             continue
         bodies.append((i, body))
@@ -939,4 +1137,4 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
             "dropped": sum(g["dropped"] for g in gaps), "gaps": gaps, "tornTails": torn_lines, "tornTail": torn_tail,
             "tornTailBytes": torn, "statements": [body for _, body in bodies], "revocation": revocation,
             "revocationHead": trust.revocation_head() if trust is not None else None,
-            "notEstablished": not_established}
+            "notEstablished": not_established, "signers": signers}

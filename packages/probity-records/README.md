@@ -31,9 +31,13 @@ Each tool-call record carries two published contracts, and their published reade
 `approval-binding/v1` by `agent_evidence_vectors.approvalbinding`, and `uncertain_effect/v1` by
 `agent-evidence-verify`.
 
+## Signers and conditional append
+
+`verify_journal` names the key that signed each line ([who signed each line](docs/journal-signers.md)), and `journal.append(..., expect_head=...)` appends only if the head is still the one the caller read ([conditional append](docs/conditional-append.md)).
+
 ## Key custody and the customer-held witness key
 
-The signing key can live in Vault transit, AWS KMS or Cloud KMS, and the customer runs the witness key. [Key custody and the witness](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-custody.md) has the details. A root certifies short-lived session keys for one hierarchy, custody, tenant and half-open window; [the certificate format](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-delegation.md) is `probity-key-delegation/v2`.
+The signing key can live in Vault transit, AWS KMS, Cloud KMS or ssh-agent, and the customer runs the witness key. [Key custody and the witness](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-custody.md) has the details. A root certifies short-lived session keys for one hierarchy, custody, tenant and half-open window; [the certificate format](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/key-delegation.md) is `probity-key-delegation/v2`.
 
 ## Authority beyond one approval
 
@@ -46,11 +50,7 @@ The signing key can live in Vault transit, AWS KMS or Cloud KMS, and the custome
 | `governance` | Exceptions with owner, rationale and expiry under a quorum; intake, risk routing, approval, attestation and sign-off as signed steps |
 | `exports` | `python -m probity_records seal-export`: a signed census of a governance platform export that anyone re-checks offline |
 
-`verify_journal(path, keys, checkpoint, trust=Trust(...))` re-runs the grant, quorum, revocation and
-governance checks from the records and the trust the auditor pins, and re-counts every human approval
-(M of N) under the approver keys and threshold the auditor pinned, re-verifying each approver's own
-signature. An export seal is re-checked with `verify_export_seal` or `python -m probity_records
-verify-export`.
+`verify_journal` re-runs these checks from the records and the trust the auditor pins ([what it re-runs](docs/journal-signers.md#what-verify_journal-re-runs)).
 
 ## Instance renewal
 

@@ -4,7 +4,7 @@ Each journal case is ``{"id", "description", "journal": [line, ...], "checkpoint
 "trust": {...}, "expected": {"verdict", "records", "verified", "failures", "checkpoint"}}``; the
 expected block is this package's own ``verify_journal`` result. A ``grants.json`` case also carries
 ``possessionLabels``: the printed label of each authorize line's possession record (``possession_labels``). The
-possession record rows live in ``grants.json`` (GV31 to GV52), where a record is read in the journal that carries
+possession record rows live in ``grants.json`` (GV31 to GV54), where a record is read in the journal that carries
 it, rather than in ``identity.json``, whose rows are principal blocks with no journal. ``identity.json`` holds the
 principal-level vectors of ``identity_vectors`` (autonomous blocks included), ``standing_grants.json`` its standing
 grant chains, ``identities.json`` journals whose records name the parties to a call (the strict profile, the parties
@@ -15,7 +15,7 @@ strings of ``canonical_identity_vectors``, ``identity_digests.json`` the identit
 ``authority_registry_vectors``, ``grant_bodies.json`` and
 ``grant_calls.json`` the grant body grammar and per-call cases of ``grant_body_vectors``. ``canonical.json`` holds bytes and the canonical
 bytes or typed refusal both twins must report for them; ``received.json`` holds journals whose
-signed bytes have no canonical form. Run from the package: ``uv run python
+signed bytes have no canonical form, or whose permit id, reason, predicate or predicateType is malformed. Run from the package: ``uv run python
 scripts/gen_shared_vectors.py vectors/shared``.
 """
 
@@ -935,7 +935,7 @@ def constraint_rows() -> list[tuple[str, str, object]]:
         ),
         row(
             "CV3",
-            "IPv4 CIDR spellings: a leading zero, three octets and a mapped address are outside",
+            "IPv4 CIDR spellings: a leading zero and three octets are outside; a mapped address is inside",
             {"type": "cidr", "network": "10.0.0.0/8"},
             ["10.1.2.3", "11.0.0.1", "010.1.2.3", "10.1.2", "::ffff:10.1.2.3"],
         ),
@@ -1053,6 +1053,19 @@ def constraint_rows() -> list[tuple[str, str, object]]:
                 {"a": True, "b": True},
                 {"a": 1, "b": 1},
             ],
+        ),
+        row(
+            "CV17",
+            "not cidr 10.0.0.0/8 refuses a mapped, compatible or NAT64 well-known address of 10.1.2.3; 64:ff9b:1:: is "
+            "plain IPv6",
+            {"type": "not", "of": {"type": "cidr", "network": "10.0.0.0/8"}},
+            ["11.0.0.1", "::ffff:10.1.2.3", "::10.1.2.3", "64:ff9b::a01:203", "64:ff9b:1::a01:203"],
+        ),
+        row(
+            "CV18",
+            "an IPv6 network of mapped addresses holds the IPv4 hosts they carry; ::1 is outside",
+            {"type": "cidr", "network": "::ffff:a00:0/104"},
+            ["10.1.2.3", "11.0.0.1", "::1"],
         ),
     ]
 
@@ -1964,7 +1977,7 @@ CANONICAL_ROWS: list[tuple[str, str, str, bytes]] = [
     ("CV16", "2**53 itself, parsed first", "value", b'{"n":9007199254740992}'),
     ("CV17", "minus 2**53", "received", b'{"n":-9007199254740992}'),
     ("CV18", "the largest exact integer", "received", b'{"n":9007199254740991}'),
-    ("CV19", "an integral float past 2**53 stays a float", "received", b'{"n":1e21}'),
+    ("CV19", "a float past 2**53 is refused, as I-JSON reads it", "received", b'{"n":1e21}'),
     ("CV20", "a surrogate pair", "received", b'{"a":"\\ud83d\\ude00"}'),
     (
         "CV21",
@@ -2014,7 +2027,9 @@ def received_line(payload: bytes) -> str:
 
 
 def received_rows() -> list[dict]:
-    """Journals whose signed bytes have no canonical form: both twins refuse them at the parse."""
+    """Journals whose signed bytes have no canonical form: both twins refuse them at the parse. RV6 to RV9 are records
+    whose permit id or reason is neither text nor null, RV10 and RV11 tool-call records whose predicate is no object or
+    absent, which both twins refuse as they read the line, and RV12 a statement whose predicateType is not text."""
     head = (
         b'{"_type":"'
         + STATEMENT_TYPE.encode()
@@ -2060,6 +2075,56 @@ def received_rows() -> list[dict]:
             "RV5",
             "control: the same record with one predicate member",
             [received_line(good)],
+        ),
+        (
+            "RV6",
+            "an intent whose permit id is a list holding a permit id",
+            [received_line(head + pred + b',"phase":"intent","permitId":["p"]}}')],
+        ),
+        (
+            "RV7",
+            "an intent whose permit id is a number",
+            [received_line(head + pred + b',"phase":"intent","permitId":7}}')],
+        ),
+        (
+            "RV8",
+            "an allow whose reason is an object naming the grant check",
+            [received_line(head + pred + b',"decision":"allow","phase":"authorize","reason":{"kind":"grant"}}}')],
+        ),
+        (
+            "RV9",
+            "control: an intent whose permit id is null rests on no permit, and its open intent is named null",
+            [received_line(head + pred + b',"phase":"intent","permitId":null}}')],
+        ),
+        (
+            "RV10",
+            "a tool-call statement whose predicate is a list, not an object",
+            [received_line(head + b'"predicate":[1]}')],
+        ),
+        (
+            "RV11",
+            "a tool-call statement with no predicate member",
+            [received_line(head[:-1] + b"}")],
+        ),
+        (
+            "RV12",
+            "a statement whose predicateType is a number, not text",
+            [received_line(b'{"_type":"' + STATEMENT_TYPE.encode() + b'","predicateType":7,' + pred + b"}}")],
+        ),
+        (
+            "RV13",
+            "the signed payload carries 1e16, outside the I-JSON profile",
+            [received_line(head + pred + b',"n":1e16,"tool":"t"}}')],
+        ),
+        (
+            "RV14",
+            "the signed payload carries a fraction that reads as 2**53",
+            [received_line(head + pred + b',"n":9007199254740991.5,"tool":"t"}}')],
+        ),
+        (
+            "RV15",
+            "the signed payload carries a noncharacter escape",
+            [received_line(head + pred + b',"tool":"\\uffff"}}')],
         ),
     ]
     out = []
@@ -3464,14 +3529,14 @@ def approver_rows() -> list[tuple[str, str, object]]:
         (
             "MA13",
             (
-                "the allow's issuer 1e16 against the intent's 10000000000000000: one number, the same parties"
+                "the allow's issuer 1e15 against the intent's 1000000000000000: one number, the same parties"
             ),
             lambda d: identity_case(
                 d,
                 [
                     identity_call(
                         "authorize",
-                        issuers(named("ops", "lead"), 1e16, 10**16),
+                        issuers(named("ops", "lead"), 1e15, 10**15),
                         decision="allow",
                         reason="bound",
                         threshold=2,
@@ -3482,7 +3547,7 @@ def approver_rows() -> list[tuple[str, str, object]]:
                         ],
                     ),
                     identity_call(
-                        "intent", issuers(named("ops", "lead"), 10**16, 10**16)
+                        "intent", issuers(named("ops", "lead"), 10**15, 10**15)
                     ),
                 ],
             ),
@@ -3739,9 +3804,10 @@ def main(out: Path) -> None:
             ),
             (
                 "GV35",
-                "a DPoP proof made an hour before the record's own time, past the possession skew",
+                ("a DPoP proof of the earlier form made more than the possession skew after the record's own time: no "
+                 "check at or before the write admits it"),
                 lambda d: grant_case(
-                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "iat": int(RECORDED_AT.timestamp()) - 3600}]
+                    d, chain(), [usd], possession=[{**dpop_use("proof-1"), "iat": int(RECORDED_AT.timestamp()) + 121}]
                 ),
             ),
             (
@@ -3859,6 +3925,21 @@ def main(out: Path) -> None:
                 "an mTLS possession record naming a freshness, which a certificate proof does not have",
                 lambda d: grant_case(
                     d, mtls_chain(), [usd], possession=[{**mtls_use(), "binding": "mtls", "freshness": "clock"}]
+                ),
+            ),
+            (
+                "GV53",
+                ("an honest DPoP record of the earlier form whose journal at is held an hour past its check (iat = the "
+                 "check): held, since a held write only moves at later than the check"),
+                lambda d: grant_case(d, chain(), [usd], possession=[dpop_use("proof-1")], after_us=[3_600_000_000]),
+            ),
+            (
+                "GV54",
+                ("a DPoP proof of the earlier form made an hour before its record's own time, then a second proof by "
+                 "the same key on another line: held, not a replay, since at far past iat refuses nothing"),
+                lambda d: grant_case(
+                    d, chain(), [usd, eur], possession=[{**dpop_use("proof-1"), "iat": CHECKED - 3600},
+                                                        dpop_use("proof-2")]
                 ),
             ),
         ],

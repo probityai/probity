@@ -14,6 +14,7 @@ import json
 from collections.abc import Callable
 from dataclasses import dataclass
 from types import SimpleNamespace
+from typing import cast
 
 import pytest
 from cryptography.hazmat.primitives.asymmetric.ed25519 import (
@@ -77,10 +78,30 @@ def _gcp_service() -> tuple[SigningKey, Callable[[], None]]:
     )
 
 
+def _ssh_agent_service() -> tuple[SigningKey, Callable[[], None]]:
+    """A fake ssh-agent on a private socket; the misroute answers with a key the backend never pinned."""
+    import weakref
+
+    from fake_ssh_agent import FakeAgent, parse_sign_request, sign_answer
+    from probity_records.signing import SshAgentKey
+
+    held = Ed25519PrivateKey.generate()
+    agent = FakeAgent([held])
+    key = SshAgentKey(held.public_key(), socket=agent.path)
+    weakref.finalize(key, agent.close)
+    stranger = Ed25519PrivateKey.generate()
+
+    def misroute() -> None:
+        agent.on_sign = lambda body: sign_answer(stranger.sign(parse_sign_request(body)[1]))
+
+    return key, misroute
+
+
 SERVICES = {
     "vault-transit": _vault_service,
     "aws-kms": _aws_service,
     "gcp-kms": _gcp_service,
+    "ssh-agent": _ssh_agent_service,
 }
 
 
@@ -114,9 +135,23 @@ BACKENDS: dict[str, Callable[[], Backend]] = {
 }
 
 
+class _Built:
+    """A backend built on its first use, inside the test body: a backend that cannot be built fails its test, never
+    the fixture, so each contract test shows on its own what it proves."""
+
+    def __init__(self, make: Callable[[], Backend]) -> None:
+        self._make: Callable[[], Backend] = make
+        self._backend: Backend | None = None
+
+    def __getattr__(self, name: str) -> object:
+        if self._backend is None:
+            self._backend = self._make()
+        return getattr(self._backend, name)
+
+
 @pytest.fixture(params=sorted(BACKENDS))
 def backend(request: pytest.FixtureRequest) -> Backend:
-    return BACKENDS[request.param]()
+    return cast(Backend, _Built(BACKENDS[request.param]))
 
 
 def test_it_is_a_signing_key(backend: Backend) -> None:
