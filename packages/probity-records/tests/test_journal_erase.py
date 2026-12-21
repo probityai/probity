@@ -12,7 +12,9 @@ outside it stops the writer (``journal_line_unreadable``, reason ``erases``) and
 from __future__ import annotations
 
 import ast
+import base64
 import copy
+import json
 import os
 import pickle
 from collections.abc import Callable, Iterator
@@ -23,10 +25,12 @@ from typing import Any
 import pytest
 from hypothesis import HealthCheck, settings
 from probity_records import (
+    DelegationScope,
     FileSubjectKeys,
     Journal,
     SealedValueRefused,
     Signer,
+    delegate,
     seal_value,
     verify_journal,
 )
@@ -347,6 +351,206 @@ def test_finish_erasures_destroys_admitted_erases_then_refuses_the_unreadable_li
     with pytest.raises(jr.JournalLineUnreadable) as other:
         s.journal.head()
     assert other.value.erasure is None  # every other raiser carries none
+
+
+# ---- a short write, an erase line the writer's key did not sign, and verify before the erase reader -----------------
+def _short_writes(monkeypatch: pytest.MonkeyPatch, target: Path, then: str) -> list[int]:
+    """Make the first ``os.write`` to ``target`` write half its bytes; later writes to it go through (``then`` is
+    ``"progress"``), write nothing (``"zero"``) or raise a full disk (``"raise"``) until the patch is undone. Writes to
+    any other file (the key store's) are untouched. Returns the byte count each write to ``target`` asked for."""
+    real, asked = os.write, []
+
+    def write(fd: int, data: Any) -> int:
+        if os.readlink(f"/proc/self/fd/{fd}") != str(target):
+            return real(fd, data)
+        asked.append(len(data))
+        if len(asked) == 1:
+            return real(fd, bytes(data)[: len(data) // 2])
+        if then == "zero":
+            return 0
+        if then == "raise":
+            raise OSError(28, "No space left on device")
+        return real(fd, data)
+
+    monkeypatch.setattr(os, "write", write)
+    return asked
+
+
+@pytest.mark.parametrize("then", ["zero", "raise"])
+def test_a_short_write_of_the_erase_line_raises_and_destroys_nothing(tmp_path: Path, monkeypatch: pytest.MonkeyPatch,
+                                                                    then: str) -> None:
+    s = _Setup(tmp_path)
+    value, (h,) = s.seal()
+    s.note(value)
+    with monkeypatch.context() as m:
+        _short_writes(m, s.journal.path, then)
+        with pytest.raises(OSError):
+            _erase(s.journal, [h])
+    assert len(s.store.key(h)) == 32  # the key outlives an erase line that is not whole on disk
+    assert not s.written().endswith(b"\n")  # the half line is a torn tail, not a line
+    done = _erase(s.journal, [h])  # the retry cuts the torn tail, states it, then erases
+    assert done.destroyed == [h] and done.line == 3 and s.written().endswith(b"\n")
+    assert [p.get("afterSeq") for p in s.predicates()] == [None, 1, None]
+    assert sv.read_key(s.store, h) == sv.DESTROYED
+
+
+def test_a_write_that_progresses_in_parts_writes_the_whole_line(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    s = _Setup(tmp_path)
+    value, (h,) = s.seal()
+    with monkeypatch.context() as m:
+        asked = _short_writes(m, s.journal.path, "progress")
+        s.note(value)
+        done = _erase(s.journal, [h])
+    assert len(asked) == 3 and asked[1] == asked[0] - asked[0] // 2  # the note's line in two writes, the erase's in one
+    note, erase = s.predicates()
+    assert (note["seq"], "note" in note, erase["seq"], erase["erases"]["handles"]) == (1, True, 2, [h])
+    assert done.destroyed == [h] and s.written().endswith(b"\n")
+
+
+def test_a_short_append_or_torn_tail_line_raises_and_the_next_call_recovers(tmp_path: Path,
+                                                                            monkeypatch: pytest.MonkeyPatch) -> None:
+    s = _Setup(tmp_path)
+    value, (h,) = s.seal()
+    with monkeypatch.context() as m:
+        _short_writes(m, s.journal.path, "raise")
+        with pytest.raises(OSError):
+            s.note(value)
+    assert s.journal.head().seq == 0  # a short append is not a line
+    s.note(value)
+    with s.journal.path.open("ab") as fh:
+        fh.write(b'{"torn":')  # a writer killed mid-append
+    with monkeypatch.context() as m:
+        _short_writes(m, s.journal.path, "zero")  # the first write is the line stating the torn tail
+        with pytest.raises(OSError):
+            _erase(s.journal, [h])
+    assert len(s.store.key(h)) == 32 and s.journal.head().seq == 1
+    assert _erase(s.journal, [h]).destroyed == [h]
+    assert s.predicates()[1]["afterSeq"] == 1  # the half line the failed call left is stated, then cut
+    assert [p["seq"] for p in s.predicates()] == [1, 2, 3]
+
+
+def test_a_short_write_of_a_session_key_certificate_raises_and_a_retry_records_it(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    root = Signer.generate()
+    session = delegate(root, _SCOPE, now=_START)
+    keys_file = tmp_path / "journal" / jr.KEYS_FILE
+    (tmp_path / "journal").mkdir()
+    with monkeypatch.context() as m:
+        _short_writes(m, keys_file, "zero")
+        with pytest.raises(OSError):
+            Journal(tmp_path / "journal", session, clock=CLOCK)
+    journal = Journal(tmp_path / "journal", session, clock=CLOCK)
+    journal.append(TYPE, "note", "0" * 64, {"n": 1})
+    assert verify_journal(journal.directory, [root.public_pem()], journal.checkpoint(), trust=WAIVED)["verdict"] == "PASS"
+
+
+def test_the_erase_that_creates_the_journal_syncs_its_directory_before_any_destroy(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    keys = _MemoryKeys()
+    s = _Setup(tmp_path, keys=keys)
+    h = keys.create()
+    events: list[str] = []
+    real_fsync, real_destroy = os.fsync, keys.destroy
+
+    def fsync(fd: int) -> None:
+        events.append(os.readlink(f"/proc/self/fd/{fd}"))
+        real_fsync(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+    monkeypatch.setattr(keys, "destroy", lambda handle: events.append("destroy") or real_destroy(handle))
+    assert _erase(s.journal, [h]).destroyed == [h]
+    directory = str(s.journal.directory.resolve())
+    assert directory in events and events.index(directory) < events.index("destroy"), events
+
+
+_START = datetime(2026, 12, 18, 11, 0, tzinfo=UTC)
+_SCOPE = DelegationScope("record", "ours", "example-tenant", 86400)
+
+
+def _forged(s: _Setup, member: dict[str, Any], how: str) -> int:
+    """An admitted erase line whose signature does not verify under the journal's writer key: a signature of no key
+    (``bytes``) or of a key the writer's root never certified (``foreign``)."""
+    if how == "foreign":
+        own, s.journal.signer = s.journal.signer, Signer.generate()
+        try:
+            return _hand_erase(s, member)
+        finally:
+            s.journal.signer = own
+    seq = _hand_erase(s, member)
+    data = s.written()
+    start = data.rstrip(b"\n").rfind(b"\n") + 1
+    envelope = json.loads(data[start:])
+    envelope["signatures"][0]["sig"] = base64.b64encode(bytes(64)).decode()
+    s.journal.path.write_bytes(data[:start] + json.dumps(envelope, sort_keys=True, separators=(",", ":")).encode()
+                               + b"\n")  # fmt: skip
+    return seq
+
+
+@pytest.mark.parametrize("how", ["bytes", "foreign"])
+def test_finish_erasures_destroys_no_key_for_an_erase_line_the_writer_key_did_not_sign(tmp_path: Path,
+                                                                                        how: str) -> None:
+    keys = _MemoryKeys()
+    s = _Setup(tmp_path, keys=keys)
+    forged, real = keys.create(), keys.create()
+    keys.fail_destroy = True
+    _erase(s.journal, [real])  # a signed erase whose destroy failed: the roll-forward owes it
+    keys.fail_destroy = False
+    seq = _forged(s, _member(forged, store={"backend": "memory"}), how)
+    done = s.journal.finish_erasures()
+    assert forged in keys.keys and forged not in keys.destroyed  # the unsigned line destroys nothing
+    assert done.destroyed == [real] and real in keys.destroyed  # and never stops a signed one
+    assert done.refused == [(seq, "erase_unverified")] and done.incomplete == []
+    assert s.journal.finish_erasures().refused == [(seq, "erase_unverified")] and forged in keys.keys
+
+
+@pytest.mark.parametrize("same_root", [True, False])
+def test_a_fresh_session_key_finishes_an_erase_only_under_the_same_root(tmp_path: Path, same_root: bool) -> None:
+    keys = _MemoryKeys()
+    root = Signer.generate()
+    first = _Setup(tmp_path, keys=keys, signer=delegate(root, _SCOPE, now=_START))
+    h = keys.create()
+    keys.fail_destroy = True
+    seq = _erase(first.journal, [h]).line  # the process dies before its destroy succeeds
+    keys.fail_destroy = False
+    later = delegate(root if same_root else Signer.generate(), _SCOPE, now=_START)
+    restarted = Journal(first.journal.directory, later, clock=CLOCK, subject_keys=keys)
+    done = restarted.finish_erasures()
+    if same_root:
+        assert done.destroyed == [h] and done.refused == [] and h in keys.destroyed
+    else:
+        assert done.destroyed == [] and done.refused == [(seq, "erase_unverified")] and h in keys.keys
+
+
+def test_an_erase_whose_own_line_does_not_verify_is_refused_before_it_is_written(tmp_path: Path) -> None:
+    class _Broken:
+        """A signer whose signatures its own key does not accept."""
+
+        def __init__(self) -> None:
+            self.inner = Signer.generate()
+            self.public, self.key_id = self.inner.public, self.inner.key_id
+
+        def public_pem(self) -> bytes:
+            return self.inner.public_pem()
+
+        def sign(self, data: bytes) -> bytes:
+            return bytes(64)
+
+    s = _Setup(tmp_path, signer=_Broken())
+    h = s.handle()
+    _refused_erase(s, [h], "erase_unverified")
+    assert len(s.store.key(h)) == 32
+
+
+def test_verify_before_the_erase_reader_fails_every_erase_line_closed(tmp_path: Path) -> None:
+    keys = _MemoryKeys()
+    s = _Setup(tmp_path, keys=keys)
+    value, (h,) = s.seal()
+    s.note(value)
+    keys.fail_destroy = True
+    line = _erase(s.journal, [h]).line  # the key is still present: no reader may call the subject live
+    report = s.verify()
+    assert report["verdict"] == "FAIL"
+    assert f"line_{line}:erasure_refused:erase_not_read" in report["failures"], report["failures"]
 
 
 # ---- registry and no-skip rows -------------------------------------------------------------------------------------
