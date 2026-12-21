@@ -537,10 +537,13 @@ def read_records(bundle: Bundle, report: Report) -> Records:
         for row in receipts:
             _validate_receipt(row)
     escalations = parsed.get("escalations.jsonl", [])
+    # Every receipt carries a binding by its schema, so receipts mark the records as bound as much as the manifest
+    # or a decision does: the linking members cannot all be stripped from the other records unseen.
     has_bindings = (
         (isinstance(records_block, dict) and bool(records_block))
         or any("action_binding" in r for r in decisions)
         or any("action_binding" in r for r in change_log)
+        or bool(receipts)
     )
     return Records(decisions, change_log, receipts, trace, escalations, metrics_obj, has_bindings)
 
@@ -555,7 +558,7 @@ def expected_binding(decision: Mapping[str, Any]) -> list[str]:
         candidates.append([[w[0], w[1]] for w in decision["writes"]])
     else:
         candidates.append([])
-        if decision.get("approved_writes"):
+        if decision["verdict"] == "VERIFY" and decision.get("approved_writes"):
             candidates.append([[w[0], w[1]] for w in decision["approved_writes"]])
     digests = []
     for writes in candidates:
@@ -738,8 +741,8 @@ def _check_row_against_decision(row: dict[str, Any], decision: Mapping[str, Any]
 def _check_unbound(unbound: list[dict[str, Any]], rec: Records, rep: Report) -> None:
     """Writes under no decision against the workstation writes metrics.json states.
 
-    The total may not pass the two counters together, and the accepted ones may not pass ``operator_writes``: an
-    accepted write is never covered by the count of refused ones.
+    The total may not pass the two counters together, the accepted ones may not pass ``operator_writes`` and the
+    refused ones may not pass ``operator_writes_refused``: one counter never covers the other kind.
     """
     metrics = rec.metrics.get("metrics", {})
     made = metrics.get("operator_writes") or 0
@@ -750,6 +753,8 @@ def _check_unbound(unbound: list[dict[str, Any]], rec: Records, rep: Report) -> 
         rep.disagree("S2", f"{len(unbound)} change-log rows are under no decision; metrics.json states {made + refused} workstation writes")
     elif accepted > made:
         rep.disagree("S2", f"{accepted} accepted change-log rows are under no decision; metrics.json states {made} accepted workstation writes")
+    elif len(unbound) - accepted > refused:
+        rep.disagree("S2", f"{len(unbound) - accepted} refused change-log rows are under no decision; metrics.json states {refused} refused workstation writes")
 
 
 def _check_applied_writes(rec: Records, rep: Report, rows_of: dict[str, list[dict[str, Any]]]) -> None:
