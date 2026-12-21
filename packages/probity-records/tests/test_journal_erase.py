@@ -1125,6 +1125,21 @@ def test_an_erase_signed_by_a_session_key_outside_its_window_is_refused_before_i
     assert len(s.store.key(h)) == 32
 
 
+def test_after_a_rotate_to_another_root_finish_erasures_refuses_until_the_root_returns(tmp_path: Path) -> None:
+    keys = _MemoryKeys()
+    s = _Setup(tmp_path, keys=keys)
+    h = keys.create()
+    keys.fail_destroy = True
+    seq = _erase(s.journal, [h]).line
+    keys.fail_destroy = False
+    s.journal.rotate(Signer.generate())  # a key under another root, e.g. a human's for one statement
+    away = s.journal.finish_erasures()
+    assert (away.destroyed, away.refused, h in keys.keys) == ([], [(seq, "erase_unverified")], True)
+    s.journal.rotate(s.signer)
+    back = s.journal.finish_erasures()
+    assert (back.destroyed, back.refused) == ([h], []) and h in keys.destroyed
+
+
 def test_an_erase_whose_own_line_does_not_verify_is_refused_before_it_is_written(tmp_path: Path) -> None:
     class _Broken:
         """A signer whose signatures its own key does not accept."""
