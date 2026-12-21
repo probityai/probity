@@ -1008,6 +1008,23 @@ def test_a_short_append_or_torn_tail_line_raises_and_the_next_call_recovers(tmp_
     assert [p["seq"] for p in s.predicates()] == [1, 2, 3, 4]
 
 
+def test_a_torn_tail_line_written_in_parts_is_whole_before_the_erase_line(tmp_path: Path,
+                                                                           monkeypatch: pytest.MonkeyPatch) -> None:
+    s = _Setup(tmp_path)
+    value, (h,) = s.seal()
+    s.note(value)
+    with s.journal.path.open("ab") as fh:
+        fh.write(b'{"torn":')  # a writer killed mid-append
+    with monkeypatch.context() as m:
+        asked = _short_writes(m, s.journal.path, "progress")  # the line stating the torn tail goes in two writes
+        done = _erase(s.journal, [h])
+    assert len(asked) == 3 and done.destroyed == [h]
+    fresh = Journal(s.journal.directory, s.signer, clock=CLOCK)  # a reader that never saw the writes
+    assert fresh.head().seq == 3
+    assert [p.get("afterSeq") for p in s.predicates()] == [None, 1, None]
+    assert s.predicates()[2]["erases"]["handles"] == [h]
+
+
 def test_a_short_write_of_a_session_key_certificate_raises_and_a_retry_records_it(
         tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
     root = Signer.generate()
