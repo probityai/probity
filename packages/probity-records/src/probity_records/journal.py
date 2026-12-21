@@ -52,7 +52,7 @@ from .identity import AUTONOMOUS, check_principals, sponsor_id, strict_shortfall
 from .possession import DEFAULT_SKEW, duplicate_proofs
 from .quorum import count_bindings
 from .records import TOOL_CALL_RECORD, judge_approval_binding, judge_uncertain_effect
-from .sealed import FileSubjectKeys, SealedValueRefused, SubjectKeys
+from .sealed import FileSubjectKeys, SealedValueRefused, SubjectKeyReader, SubjectKeys
 from .signing import Delegation, SigningError
 
 GENESIS = "0" * 64
@@ -65,12 +65,10 @@ JOURNAL_SUBJECT = "tool-call-journal"
 JOURNAL_FILE = "journal.jsonl"
 #: Root-signed certificates for the session keys that signed lines of the journal (``signing.delegate``).
 KEYS_FILE = "keys.jsonl"
-#: The predicate types verify_journal re-judges in clear: a sealed value in one of them is refused.
-CHECKED_TYPES = (TOOL_CALL_RECORD, GOVERNANCE_STEP, GAP_TYPE, TORN_TAIL_TYPE, CHECKPOINT_TYPE)
-
-
-def _checked(predicate_type: object) -> bool:
-    return any(same_identifier(predicate_type, t) for t in CHECKED_TYPES)
+#: The predicate types verify_journal re-judges in clear: a sealed value in one of them is refused. Held by sealed.py,
+#: which imports none of these modules, so append, verify_journal and open_values read one list.
+CHECKED_TYPES = sealed.CHECKED_TYPES
+_checked = sealed.checked_type
 
 
 def timestamp(ns: int) -> str:
@@ -1000,7 +998,7 @@ def _run_stage(failures: list[str]) -> Iterator[None]:
 def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
                    checkpoint_env: Mapping[str, Any] | None = None,
                    trust: Trust | None = None, witnessed_checkpoint: str | None = None,
-                   run: str | None = None) -> dict[str, Any]:
+                   run: str | None = None, subject_keys: SubjectKeyReader | None = None) -> dict[str, Any]:
     """Verify a journal offline: every signature, the chain, the checkpoint, and both published
     readers re-run on every embedded record. Reports the denominator (``verified`` of ``records``).
 
@@ -1036,6 +1034,13 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     caller checks the actor a record claims against it; a reported signer is not acceptance, so a line with problems
     (a revoked key, a session key outside its window) still names its signer, and ``failures`` say why it fails.
 
+    Sealed values are read on every line with no key (placement, form, a checked type, an undeclared look-alike), then
+    opened with ``subject_keys``, which is only read: ``sealed`` lists each value's status and each subject's, and
+    ``sealedOpening`` is ``none`` (no sealed value is declared), ``checked`` (a key store was given), ``waived``
+    (``trust.waive_sealed_opening``) or ``not_supplied``, which lists ``sealed_not_opened:<values>`` in
+    ``notEstablished``. A key state is a failure of its subject (``<code>:<handle>``); a value that does not open fails
+    its line, and a line is verified only when every value of it opened or was not asked to.
+
     Nothing a record holds makes this raise: a line that is not UTF-8, a checkpoint or note of any shape, a certificate
     of any content, a check that raises (its line, or the run when the stage is not a line, is refused as
     ``record_check_raised``). Only the auditor's own mistakes raise: no key pinned, a ``trust`` of the wrong type.
@@ -1052,7 +1057,7 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     failures: list[str] = []
     delegations = _delegations(p.parent, roots, failures)
     keys = [*roots, *(d.session for d in delegations.values())]
-    prev, bodies, verified = GENESIS, [], 0
+    prev, bodies = GENESIS, []
     signer_ids: set[str] = set()
     signers: list[dict[str, Any]] = []
     outcomes: dict[str, int] = {}
@@ -1061,8 +1066,15 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     counted: dict[str | None, Approvers] = {}  # permit id (text or null) -> the approvers its first allow counted
     not_established: list[str] = []
     revocation = trust.revocation_status if trust is not None else "not_pinned"
+    ledger = sealed.Ledger()
+    clean: set[int] = set()
     for i, line in enumerate(lines, 1):
         body, signer_id, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
+        if body is not None:
+            try:  # the outsider checks of sealed values: no key is read here
+                problems = [*problems, *ledger.line(i, body.get("predicate", {}), _checked(body.get("predicateType")))]
+            except Exception as exc:  # noqa: BLE001 - fail closed, as _check_line does
+                problems = [*problems, f"line_{i}:record_check_raised:{type(exc).__name__}"]
         prev = _line_hash(line)
         failures.extend(problems)
         signers.append({"line": i, "signer": None if signer_id is None
@@ -1071,7 +1083,7 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
             continue
         bodies.append((i, body))
         if not problems:
-            verified += 1
+            clean.add(i)
         pred = body.get("predicate", {})
         if trust is not None and revocation == "checked" and not trust.revocation_current(pred.get("at")):
             not_established.append(f"line_{i}:revocation_not_current")
@@ -1107,6 +1119,14 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
             except (ValueError, KeyError, TypeError) as exc:
                 failures.append(f"checkpoint_invalid:{exc}")
                 checkpoint = "invalid"
+    sealed_report: dict[str, Any] = {"values": [], "subjects": []}
+    opening = "none"
+    with _run_stage(failures):
+        waived = trust is not None and trust.waive_sealed_opening
+        sealed_report, opening, sealed_failures, unopened = ledger.report(subject_keys, waived)
+        failures.extend(sealed_failures)
+        not_established.extend(unopened)
+    verified = len(clean - ledger.refused_lines)
     witnessed = None
     if trust is not None and trust.witness_policy is not None:
         witnessed = {"status": "refused"}
@@ -1137,4 +1157,4 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
             "dropped": sum(g["dropped"] for g in gaps), "gaps": gaps, "tornTails": torn_lines, "tornTail": torn_tail,
             "tornTailBytes": torn, "statements": [body for _, body in bodies], "revocation": revocation,
             "revocationHead": trust.revocation_head() if trust is not None else None,
-            "notEstablished": not_established, "signers": signers}
+            "notEstablished": not_established, "signers": signers, "sealedOpening": opening, "sealed": sealed_report}

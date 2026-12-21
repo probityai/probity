@@ -7,6 +7,7 @@ import copy
 import json
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 import pytest
 from probity_records import refusal_codes, refusal_lint
@@ -449,7 +450,7 @@ def test_the_dnssec_refusal_codes_of_the_key_authority_check_are_registered() ->
         / "agent_evidence_verify"
         / "key_authority.py"
     )
-    table = next(
+    table: Any = next(
         n.value
         for n in ast.parse(path.read_text(encoding="utf-8")).body
         if isinstance(n, ast.Assign)
@@ -1027,16 +1028,33 @@ _SEALED_ITEM_RAISED_BY = {
     "sealed_value_refused": "sealed",
     "journal_predicate_reserved_member": "journal",
     "subject_keys_inside_journal": "journal",
+    "sealed_not_opened": "sealed",
+    "subject_key_destroyed_without_erasure": "sealed",
 }
 
 
 def _codes_in(module: Path) -> set[str]:
-    """The codes a module's code spells: a string constant that is the code, or that leads with ``<code>:``."""
+    """The codes a module's code spells: a string constant that is the code, or that leads with ``<code>:``. A string
+    that is a statement of its own (a docstring, or text left as a note) raises and reports nothing, so it never
+    counts."""
+    tree = ast.parse(module.read_text(encoding="utf-8"))
+    notes = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
     found = set()
-    for node in ast.walk(ast.parse(module.read_text(encoding="utf-8"))):
-        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in notes:
             found |= {c for c in _SEALED_ITEM_CODES if node.value == c or node.value.startswith(c + ":")}
     return found
+
+
+def test_a_code_named_only_in_a_docstring_or_a_note_is_not_raised(tmp_path: Path) -> None:
+    module = tmp_path / "planted.py"
+    module.write_text('"""erasure_incomplete"""\n'
+                      'UNKNOWN = "subject_key_unknown"\n'
+                      'def f(x):\n'
+                      '    """erasure_proof_marker_too_short: named in a docstring only"""\n'
+                      '    "sealed_not_opened: a note, not a report"\n'
+                      '    raise ValueError(f"erasure_refused: {x}")\n')  # fmt: skip
+    assert _codes_in(module) == {"subject_key_unknown", "erasure_refused"}
 
 
 def test_each_sealed_value_and_erasure_code_is_registered_iff_a_module_raises_it() -> None:
@@ -1049,3 +1067,27 @@ def test_each_sealed_value_and_erasure_code_is_registered_iff_a_module_raises_it
     raised: set[str] = set().union(*by_module.values())
     for code in _SEALED_ITEM_CODES:
         assert (code in registered) == (code in raised), f"{code}: registered {code in registered}, raised {code in raised}"
+
+
+#: The check of each sealed-value code raised so far, and every reader its meaning names. The reserved-member code is
+#: the writer's; the three key store answers are the store's, which verify_journal relays once per subject; the codes
+#: only verify_journal reports, sealed_value_refused among them, are its.
+_SEALED_ITEM_CHECKS = {
+    "subject_key_destroyed": ("sealed.keys", ("key store",)),
+    "subject_key_unknown": ("sealed.keys", ("key store", "verify_journal")),
+    "subject_keys_unavailable": ("sealed.keys", ("key store", "verify_journal")),
+    "sealed_value_refused": ("journal.verify", ("Journal.append", "verify_journal")),
+    "journal_predicate_reserved_member": ("journal.append", ()),
+    "subject_keys_inside_journal": ("journal.append", ()),
+    "sealed_not_opened": ("journal.verify", ("verify_journal",)),
+    "subject_key_destroyed_without_erasure": ("journal.verify", ()),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("code", sorted(_SEALED_ITEM_CHECKS))
+def test_each_sealed_value_code_names_its_check_and_every_reader(code: str) -> None:
+    check, readers = _SEALED_ITEM_CHECKS[code]
+    entry = refusal_codes.lookup(code)
+    assert entry.check == check
+    for reader in readers:
+        assert reader in entry.meaning, (code, reader)

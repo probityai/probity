@@ -34,13 +34,19 @@ from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Final, Protocol, runtime_checkable
+from typing import Any, Final, NamedTuple, Protocol, runtime_checkable
 
 from . import erasure
 from .core import admitted_loads, decimal, unb64
 from .erasure import EnvelopeError, Opened, Schema
+from .identifiers import identifier, same_identifier
 
 FORMAT: Final = "probity-sealed-value/v1"
+#: The predicate types verify_journal re-judges in clear (journal.CHECKED_TYPES is this tuple): the tool-call record,
+#: the governance step, and the journal's gap, torn-tail and checkpoint lines. A sealed value in one is refused.
+CHECKED_TYPES: Final = tuple(identifier(f"agent-evidence-vectors/predicate/v1/{name}") for name in (
+    "tool-call-record", "governance-step", "tool-call-journal-gap", "tool-call-journal-torn-tail",
+    "tool-call-journal-checkpoint"))  # fmt: skip
 #: The predicate members the journal writes: a caller's predicate never carries them.
 SEALED_VALUES: Final = "sealedValues"
 RESERVED: Final = (SEALED_VALUES, "erases")
@@ -61,6 +67,9 @@ DESTROYED: Final = "subject_key_destroyed"
 UNKNOWN: Final = "subject_key_unknown"
 UNAVAILABLE: Final = "subject_keys_unavailable"
 _ANSWERS: Final = (DESTROYED, UNKNOWN, UNAVAILABLE)
+#: A subject status verify reports as a failure, and the failure code it reports (``<code>:<handle>``).
+_SUBJECT_FAILURES: Final = {"keys_unavailable": UNAVAILABLE, "subject_key_unknown": UNKNOWN,
+                            "key_destroyed_without_erasure": "subject_key_destroyed_without_erasure"}
 
 
 class SubjectKeyError(Exception):
@@ -459,6 +468,21 @@ def resolve(predicate: Any, text: str) -> tuple[bool, Any]:
     return True, node
 
 
+def placement_ok(pointers: Any) -> bool:
+    """``sealedValues`` as the journal writes it: a non-empty list of distinct exact str sorted by code point, each an
+    RFC 6901 pointer other than the root whose first segment is no member the journal sets or reserves, none an
+    ancestor of another."""
+    if type(pointers) is not list or not pointers or not all(type(p) is str for p in pointers):
+        return False
+    if pointers != sorted(set(pointers)):
+        return False
+    for p in pointers:
+        segments = _segments(p)
+        if not segments or segments[0] in JOURNAL_MEMBERS or segments[0] in RESERVED:
+            return False
+    return not any(b.startswith(a + "/") for a in pointers for b in pointers if a != b)
+
+
 def _walk(node: Any, path: tuple[str | int, ...], visit: Callable[[tuple[str | int, ...], Any], bool]) -> None:
     """Visit every object member value and list item under ``node``; ``visit`` returns False to stop descending."""
     items = node.items() if isinstance(node, Mapping) else enumerate(node) if isinstance(node, list | tuple) else ()
@@ -533,3 +557,220 @@ def written(node: Any) -> Any:
     if isinstance(node, list):
         return [written(v) for v in node]
     return node
+
+
+# ---- reading values ------------------------------------------------------------------------------------------------
+def values(statement: Mapping[str, Any]) -> list[tuple[str, SealedValue]]:
+    """The declared sealed values of one statement, by pointer; ``SealedValueRefused`` for a malformed ``sealedValues``
+    (``pointer_malformed``), a pointer that does not resolve to an object (``pointer_unresolved``) or a value outside
+    the form."""
+    predicate = statement.get("predicate") if isinstance(statement, Mapping) else None
+    if not isinstance(predicate, dict) or SEALED_VALUES not in predicate:
+        return []
+    pointers = predicate[SEALED_VALUES]
+    if not placement_ok(pointers):
+        raise SealedValueRefused("pointer_malformed")
+    out = []
+    for p in pointers:
+        found, doc = resolve(predicate, p)
+        if not found or type(doc) is not dict:
+            raise SealedValueRefused("pointer_unresolved", p)
+        out.append((p, SealedValue.from_json(doc)))
+    return out
+
+
+class Reading(NamedTuple):
+    """One value's status (refused, not_opened, unopened or opened), the reason of a refusal and what opened."""
+
+    status: str
+    reason: str | None
+    opened: Opened | None
+
+
+def subject_status(answer: bytes | str | None) -> str:
+    """A subject's status from the key store's answer for its handle (None: no store was given): not_opened,
+    keys_unavailable, subject_key_unknown, key_destroyed_without_erasure or live. The statuses of an erased subject
+    come with the erase line."""
+    if answer is None:
+        return "not_opened"
+    if isinstance(answer, bytes):
+        return "live"
+    if answer == DESTROYED:
+        return "key_destroyed_without_erasure"
+    return "subject_key_unknown" if answer == UNKNOWN else "keys_unavailable"
+
+
+def read_value(doc: Mapping[str, Any], line: int, erased_at: Mapping[str, int],
+               answer: Callable[[str], bytes | str] | None) -> Reading:  # fmt: skip
+    """Judge one admitted value of line ``line``, given the line of each erased handle's erase (``erased_at``) and the
+    store's answers (None: no store): refused ``subject_erased`` when an erase at or before its line names one of its
+    handles, else not_opened with no store, unopened when a handle's subject status is not live, opened when it opens
+    under every key, and refused ``open:<code>`` when it does not."""
+    handles: Mapping[str, str] = doc["handles"]
+    if any(erased_at.get(h, line + 1) <= line for h in handles.values()):
+        return Reading("refused", "subject_erased", None)
+    if answer is None:
+        return Reading("not_opened", None, None)
+    keys = {role: answer(handle) for role, handle in handles.items()}
+    if not all(isinstance(key, bytes) for key in keys.values()):
+        return Reading("unopened", None, None)  # fail closed: only a value every key of which is present is opened
+    try:
+        opened = open_value(doc, {role: key for role, key in keys.items() if isinstance(key, bytes)})
+    except EnvelopeError as exc:
+        return Reading("refused", f"open:{exc.code}", None)
+    return Reading("opened", None, opened)
+
+
+def _cached(keys: SubjectKeyReader) -> Callable[[str], bytes | str]:
+    """``read_key`` over ``keys`` asked once per handle, so one subject reads one answer in a whole report."""
+    seen: dict[str, bytes | str] = {}
+
+    def answer(handle: str) -> bytes | str:
+        if handle not in seen:
+            seen[handle] = read_key(keys, handle)
+        return seen[handle]
+
+    return answer
+
+
+def open_values(statement: Mapping[str, Any], keys: SubjectKeyReader | None,
+                erased: Mapping[str, int]) -> list[tuple[str, str, Opened | None]]:  # fmt: skip
+    """Each declared value of one statement with its status and what opened, given the line of each handle an erase
+    line names (``erased``) and the key store (None: nothing is opened). A value outside the accepted form, in a line
+    of a checked predicate type or holding an undeclared look-alike, or under a handle erased at or before the
+    statement's line reads ``refused``, as verify_journal reads it (``outsider``). A statement whose ``sealedValues`` is
+    malformed lists no value."""
+    predicate = statement.get("predicate") if isinstance(statement, Mapping) else None
+    if not isinstance(predicate, dict):
+        return []
+    line = predicate.get("seq")
+    line = line if type(line) is int else 0
+    answer = None if keys is None else _cached(keys)
+    out: list[tuple[str, str, Opened | None]] = []
+    for p, doc, opens in outsider(predicate, checked_type(statement.get("predicateType"))).values:
+        if not opens:
+            out.append((p, "refused", None))
+            continue
+        reading = read_value(doc, line, erased, answer)  # type: ignore[arg-type]  # opens: doc was admitted
+        out.append((p, reading.status, reading.opened))
+    return out
+
+
+def checked_type(predicate_type: object) -> bool:
+    """A predicate type verify_journal re-judges in clear, under either spelling of our identifier host."""
+    return any(same_identifier(predicate_type, t) for t in CHECKED_TYPES)
+
+
+class Outsider(NamedTuple):
+    """The keyless checks of one line's sealed values: whether it declares any, each declared pointer with its value
+    when the value is in the accepted form (else None) and whether it may be opened, and the refusal reasons."""
+
+    declares: bool
+    values: list[tuple[str, dict[str, Any] | None, bool]]
+    reasons: list[str]
+
+
+def outsider(predicate: Mapping[str, Any], checked: bool) -> Outsider:
+    """The one reading of a line's sealed values that verify_journal and open_values share, so neither can open a
+    value the other refuses: placement, a sealed value in a checked type, each value's form and an undeclared
+    look-alike. A value opens only when its line has none of these refusals."""
+    reasons: list[str] = []
+    declared: list[str] = []
+    declares = SEALED_VALUES in predicate
+    if declares:
+        if placement_ok(predicate[SEALED_VALUES]):
+            declared = list(predicate[SEALED_VALUES])
+        else:
+            reasons.append("pointer_malformed")
+        if checked:
+            reasons.append("checked_type")
+    undeclared = look_alikes(predicate, declared)
+    values: list[tuple[str, dict[str, Any] | None, bool]] = []
+    for p in declared:
+        found, doc = resolve(predicate, p)
+        try:
+            if not found or type(doc) is not dict:
+                raise SealedValueRefused("pointer_unresolved")
+            check_value(doc)
+        except SealedValueRefused as exc:
+            reasons.append(exc.reason)
+            values.append((p, None, False))
+            continue
+        values.append((p, doc, not checked and not undeclared))
+    if undeclared:
+        reasons.append("undeclared")
+    return Outsider(declares, values, reasons)
+
+
+# ---- the verify report ---------------------------------------------------------------------------------------------
+@dataclass
+class _Value:
+    line: int
+    pointer: str
+    doc: Mapping[str, Any] | None
+    status: str | None = None
+
+
+@dataclass
+class Ledger:
+    """What ``verify_journal`` reads of sealed values, line by line, before the key store is asked."""
+
+    values: list[_Value] = field(default_factory=list)
+    declared: bool = False
+    #: Lines a value of which did not open (a line failure found once the key store was asked).
+    refused_lines: set[int] = field(default_factory=set)
+
+    def line(self, i: int, predicate: Mapping[str, Any], checked: bool) -> list[str]:
+        """The outsider checks of one line (no key is read): each declared value's placement and form, a sealed value
+        in a checked type and an undeclared look-alike. Located failures."""
+        judged = outsider(predicate, checked)
+        self.declared = self.declared or judged.declares
+        for p, doc, opens in judged.values:  # a value that opens is judged by the report, once every line was read
+            self.values.append(_Value(i, p, doc, None if opens else "refused"))
+        where = f"line_{i}"
+        problems: list[str] = []
+        for reason in judged.reasons:
+            problems.append(f"{where}:sealed_value_refused:{reason}")
+        return problems
+
+    def report(self, keys: SubjectKeyReader | None, waived: bool) -> tuple[dict[str, Any], str, list[str], list[str]]:
+        """(the ``sealed`` report member, ``sealedOpening``, failures, notEstablished) once every line was read. A key
+        state is a failure of its subject, reported once per handle; only a value that does not open fails its line."""
+        answer = None if keys is None else _cached(keys)
+        failures: list[str] = []
+        for v in self.values:
+            if v.status is not None or v.doc is None:
+                continue
+            reading = read_value(v.doc, v.line, {}, answer)
+            v.status = reading.status
+            if reading.reason is not None:
+                self.refused_lines.add(v.line)
+                failures.append(f"line_{v.line}:sealed_value_refused:{reading.reason}")
+        counts: dict[str, int] = {}
+        for v in self.values:
+            for h in (v.doc or {}).get("handles", {}).values():
+                counts[h] = counts.get(h, 0) + 1
+        subjects = []
+        for h in sorted(counts):
+            status = subject_status(None if answer is None else answer(h))
+            if status in _SUBJECT_FAILURES:
+                failures.append(f"{_SUBJECT_FAILURES[status]}:{h}")
+            subjects.append({"handle": h, "status": status, "values": counts[h], "erasedLine": None,
+                             "erasedAt": None, "keyStore": None})
+        report = {"values": [{"line": v.line, "pointer": v.pointer, "status": v.status} for v in self.values],
+                  "subjects": subjects}
+        opening = opening_status(self.declared, keys is not None, waived)
+        not_established: list[str] = []
+        if opening == "not_supplied":
+            not_established.append(f"sealed_not_opened:{sum(v.status == 'not_opened' for v in self.values)}")
+        return report, opening, failures, not_established
+
+
+def opening_status(declared: bool, keys_given: bool, waived: bool) -> str:
+    """``sealedOpening``: none (no sealed value is declared), checked (a key store was given), waived (the auditor
+    waived opening) or not_supplied, which keeps the verdict from PASS."""
+    if not declared:
+        return "none"
+    if keys_given:
+        return "checked"
+    return "waived" if waived else "not_supplied"
