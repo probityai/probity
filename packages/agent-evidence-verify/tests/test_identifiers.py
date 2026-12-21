@@ -83,4 +83,5 @@ def test_same_identifier():
     assert same_identifier(NEW, NEW)
     assert not same_identifier(NEW, "https://probityai.org/agent-evidence-vectors/predicate/v1/other")
     assert not same_identifier(None, OLD)
-    assert same_identifier(None, None)
+    assert not same_identifier(None, None)
+    assert not same_identifier(7, 7)

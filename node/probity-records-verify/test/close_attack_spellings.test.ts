@@ -8,7 +8,7 @@ const JKT = "d8Me3uJ82jhdsCstWyVMr3_I2ueeTYG5agM1-2r1_bY";
 const RECORD = { binding: "dpop-content-digest", checked: 0, freshness: "clock", iat: 1, jkt: JKT, jti: "j-1", method: "dpop" };
 const SIGNED = { ...RECORD, binding: "httpsig-content-digest", method: "httpsig" };
 const EXACT: Record<string, number> = { "-5": -5, "-0": 0, "9007199254740991": 2 ** 53 - 1, "-9007199254740991": -(2 ** 53 - 1) };
-const INEXACT = ["1.0", "1e3", "1E3", "10e-1", "1.5", "-0.0", "9007199254740992", "-9007199254740992", "true", "false", "null", '"1"', '"\\u0661"', "[1]", "{}"];
+const INEXACT = ["1.0", "1e3", "1E3", "10e-1", "1.5", "-0.0", "true", "false", "null", '"1"', '"\\u0661"', "[1]", "{}"];
 const read = (record: any, spelling: string): any => parseReceived(Buffer.from(JSON.stringify(record).replace('"checked":0', `"checked":${spelling}`)));
 
 for (const [name, base] of [["dpop", RECORD], ["httpsig", SIGNED]] as const) {
@@ -28,7 +28,9 @@ for (const [name, base] of [["dpop", RECORD], ["httpsig", SIGNED]] as const) {
 }
 
 test("a spelling the loader refuses never reaches a reader", () => {
-  for (const text of ['"checked":1,"checked":2', '"checked":١', '"checked":01', '"checked":+1']) {
+  // 2**53 either side of zero is outside the I-JSON profile the loader reads.
+  for (const text of ['"checked":1,"checked":2', '"checked":١', '"checked":01', '"checked":+1', '"checked":9007199254740992',
+    '"checked":-9007199254740992']) {
     assert.throws(() => parseReceived(Buffer.from(JSON.stringify(RECORD).replace('"checked":0', text))), text);
   }
 });

@@ -17,6 +17,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
+import jcs_admit
 import pytest
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.asymmetric import ec
@@ -85,7 +86,9 @@ def jws(passport: dict[str, Any], header: dict[str, Any] | bytes, key: ec.Ellipt
     """A Passport signed under any header, bypassing ``sign``'s checks, so the verifier meets what an attacker sends."""
     head = header if isinstance(header, bytes) else json.dumps(header).encode()
     protected = b64(head)
-    signing_input = protected.encode() + b"." + b64(canonical(passport)).encode()
+    # RFC 8785 bytes without the I-JSON profile ``canonical`` applies, so a body outside it is still signed and sent
+    body_bytes = jcs_admit.admit(json.dumps(passport, ensure_ascii=True, allow_nan=False, separators=(",", ":")).encode())
+    signing_input = protected.encode() + b"." + b64(body_bytes).encode()
     r, s = decode_dss_signature(key.sign(signing_input, ec.ECDSA(hashes.SHA256())))
     signed = dict(passport)
     signed["signatures"] = [{"protected": protected, "signature": b64(r.to_bytes(32) + s.to_bytes(32)), **entry}]

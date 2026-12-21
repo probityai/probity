@@ -47,6 +47,10 @@ statement of an unknown version; one that does not parse is malformed and has no
   or `retired`) and `effective_from`, which may be earlier than its place in the log. The listing's subject key signs
   it, or an operator key the reviewer pins does.
 
+A statement whose members are not of these forms is malformed (`registry_statement_malformed`) and has no effect,
+whoever signed it. That includes a `component_kind` that is not one of the strings `tool`, `gateway`, `approval` and
+`stop`, and a `reason` that is not one of the three above, a list or an object among them.
+
 ## The lifecycle
 
 With the full log, the verifier applies every leaf in index order. A leaf takes effect only after it passes every check:
@@ -116,6 +120,6 @@ implementation, whether the key was uncompromised when it signed, and anything a
 
 ## Vectors
 
-`vectors/shared/authority_registry.json` holds 37 vectors, written by `authority_registry_vectors` through
+`vectors/shared/authority_registry.json` holds 39 vectors, written by `authority_registry_vectors` through
 `scripts/gen_shared_vectors.py`. Each passes with its grade or fails with exactly the one code it declares;
 `tests/test_authority_registry.py` holds the verifier to them.

@@ -360,7 +360,7 @@ def _genuine(kind: str) -> tuple[dict[str, Any], list[tuple[str, Any]]]:
         return signed["body"], [
             ("check_grant_body", renewal.check_grant_body),
             ("open_grant", lambda b: renewal.open_grant(opened(b), [root])),
-            ("granted_successor", lambda b: renewal.granted_successor(b, request, [root]))]
+            ("granted_successor", lambda b: renewal.granted_successor(opened(b), request, [root]))]
     return signed["body"], [
         ("check_refusal_body", renewal.check_refusal_body),
         ("open_refusal", lambda b: renewal.open_refusal(opened(b), [root])),

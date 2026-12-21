@@ -385,7 +385,7 @@ PACKAGE_CONFIG = Config(
 PACKAGE_MODULES = ("ai_passport", "authority", "authority_registry", "bundle", "canonical_identity", "celexpr", "constraints", "httpsig",
                    "digests", "governance", "grants", "identity", "journal", "oidc_approval", "passport_check", "possession",
                    "quorum", "registry", "renewal", "revocation", "server_nonce", "stamp", "trust_bundle", "verified_identities",
-                   "walk",
+                   "sealed", "walk",
                    "witness")
 #: Every other module of the package, with the reason it holds no identity or authority refusal. A module named in
 #: neither tuple fails ``test_every_module_is_linted_or_excluded_with_a_reason``, so a new check cannot escape the lint

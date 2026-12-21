@@ -95,7 +95,7 @@
   {
    "code": "anchor_signed_outside_window",
    "check": "key.anchor",
-   "meaning": "a witnessed tree head shows the statement was signed outside the anchor's window",
+   "meaning": "a witnessed tree head shows the statement was signed outside the anchor's window, or the verifier's clock is before the window opens (the statement exists, so it was signed before notBefore)",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/anchor_signed_outside_window"
   },
   {
@@ -2387,14 +2387,32 @@
   {
    "code": "jcs_refused",
    "check": "journal.verify",
-   "meaning": "the record's bytes are not admitted as canonical JSON (the detail names the defect)",
+   "meaning": "the record's bytes are not admitted as canonical JSON (the detail names the defect); verify_journal refuses a journal line and check_signed_record refuses one record",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/jcs_refused"
+  },
+  {
+   "code": "journal_expect_head_invalid",
+   "check": "journal.append",
+   "meaning": "a conditional append's expected head is neither a line digest (64 lower-case hex characters) nor a line count (an integer of 0 or more, never a bool); refused before the journal is opened, and nothing was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_expect_head_invalid"
   },
   {
    "code": "journal_gap_invalid",
    "check": "journal.verify",
    "meaning": "a gap line is not exactly its members: a dropped count of at least one, a reason, and a position before itself",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_gap_invalid"
+  },
+  {
+   "code": "journal_head_mismatch",
+   "check": "journal.append",
+   "meaning": "a conditional append expected a head the journal no longer has: another line was appended first, and nothing of this append was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_head_mismatch"
+  },
+  {
+   "code": "journal_predicate_reserved_member",
+   "check": "journal.append",
+   "meaning": "a caller's predicate carries a member the journal writes itself (sealedValues or erases); refused before the journal is opened, and nothing was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_predicate_reserved_member"
   },
   {
    "code": "journal_torn_tail_invalid",
@@ -3521,7 +3539,7 @@
   {
    "code": "possession_iat_outside_skew",
    "check": "authority.record",
-   "meaning": "the DPoP proof's iat, or the pop message signature's created, is further from the record's own time than the possession skew the auditor pinned",
+   "meaning": "the second the record's online check read lies outside the window the DPoP proof's iat or the pop message signature's created admits, or, for an earlier DPoP record that names no check, the proof's iat is more than the possession skew the auditor pinned after the record's own time",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/possession_iat_outside_skew"
   },
   {
@@ -4251,6 +4269,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_malformed"
   },
   {
+   "code": "record_member_invalid",
+   "check": "authority.record",
+   "meaning": "a tool-call record's permit id or reason (the member the detail names) is neither text nor null, so no reader can compare it with another record's",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/record_member_invalid"
+  },
+  {
    "code": "record_signature_unverified",
    "check": "authority.record",
    "meaning": "the record is not a DSSE envelope that a pinned record signer or a certified session key verifies",
@@ -4935,6 +4959,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/screen_held"
   },
   {
+   "code": "sealed_value_refused",
+   "check": "journal.append",
+   "meaning": "a sealed value is outside the accepted form or does not open under the keys its handles name (the detail is the rule it breaks, such as handle_malformed, block:<code> or open:<code>); Journal.append raises it and writes nothing",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/sealed_value_refused"
+  },
+  {
    "code": "sender_not_executing",
    "check": "mesh.permit",
    "meaning": "a message claims a sender that is not the agent executing",
@@ -5171,7 +5201,7 @@
   {
    "code": "stamp_window_outside",
    "check": "gateway.stamp",
-   "meaning": "the stamp was created outside the half-open window its certificate covers",
+   "meaning": "the stamp was created, or is presented to the verifier, outside the half-open window its certificate covers",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stamp_window_outside"
   },
   {
@@ -5269,6 +5299,30 @@
    "check": "mesh.revocation",
    "meaning": "a stream with this id is already open",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/stream_in_use"
+  },
+  {
+   "code": "subject_key_destroyed",
+   "check": "sealed.keys",
+   "meaning": "a key store holds the tombstone of the subject key a handle names: the key was destroyed",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_destroyed"
+  },
+  {
+   "code": "subject_key_unknown",
+   "check": "sealed.keys",
+   "meaning": "a key store never minted the subject key a handle names, or the handle is not an exact string of 32 lower-case hex characters; the store is never asked for such a handle",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_unknown"
+  },
+  {
+   "code": "subject_keys_inside_journal",
+   "check": "journal.append",
+   "meaning": "a file key store whose path is inside the journal directory, which is copied and committed whole; refused when the journal is opened",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_keys_inside_journal"
+  },
+  {
+   "code": "subject_keys_unavailable",
+   "check": "sealed.keys",
+   "meaning": "a key store could not answer for a handle (missing, unreadable, loose permissions, malformed or failing); never read as a destroyed key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_keys_unavailable"
   },
   {
    "code": "subject_replaced",

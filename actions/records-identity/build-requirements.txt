@@ -1,0 +1,8 @@
+# The build backend of packages/probity-records (build-system requires setuptools>=77.0.3), hash-pinned: the
+# package is built from the shipped source with no build isolation, so nothing is fetched unpinned to build it.
+# The action installs it with --only-binary=:all:, so only the wheel's hash is listed. Nothing moves this pin for
+# you: to refresh it, pick a release that meets the build-system floor and replace the version and the hash with
+# that release's py3-none-any wheel and the sha256 PyPI lists for it, which `pip hash` on the downloaded wheel
+# reproduces.
+setuptools==84.1.0 \
+    --hash=sha256:5231689c6ac8156cd155cfb98c3fd6fb252c3e7e9bd3d78b64d3c55f132624c9

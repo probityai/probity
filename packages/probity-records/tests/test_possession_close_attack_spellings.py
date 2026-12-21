@@ -24,8 +24,7 @@ SIGNED = {**RECORD, "binding": "httpsig-content-digest", "method": "httpsig"}
 #: Spellings an exact integer reader holds: the record is well formed (the window then judges the value).
 EXACT = {"-5": -5, "-0": 0, "9007199254740991": 2**53 - 1, "-9007199254740991": -(2**53 - 1)}
 #: Spellings that are no exact integer: possession_record_malformed in both readers, and no label.
-INEXACT = ["1.0", "1e3", "1E3", "10e-1", "1.5", "-0.0", "9007199254740992", "-9007199254740992", "true", "false",
-           "null", '"1"', '"\\u0661"', "[1]", "{}"]
+INEXACT = ["1.0", "1e3", "1E3", "10e-1", "1.5", "-0.0", "true", "false", "null", '"1"', '"\\u0661"', "[1]", "{}"]
 
 
 def read(record: dict[str, Any], spelling: str) -> Any:
@@ -45,7 +44,9 @@ def test_every_exact_spelling_is_read_and_every_other_is_malformed(base: dict[st
             possession_label(got)
 
 
-@pytest.mark.parametrize("text", ['"checked": 1, "checked": 2', '"checked": ١', '"checked": 01', '"checked": +1'])
+#: The loader refuses these before any reader sees them; 2**53 either side of zero is outside the I-JSON profile.
+@pytest.mark.parametrize("text", ['"checked": 1, "checked": 2', '"checked": ١', '"checked": 01', '"checked": +1',
+                                  '"checked": 9007199254740992', '"checked": -9007199254740992'])
 def test_a_spelling_the_loader_refuses_never_reaches_a_reader(text: str) -> None:
     with pytest.raises(JsonRefused):
         admitted_loads(json.dumps(RECORD).replace('"checked": 0', text))

@@ -106,9 +106,9 @@ def journals() -> dict[str, tuple[list[dict[str, Any]], bool]]:
     pair("N2 issuer 1.0 on the member that sorts first",
          [_member(pick[first], issuer=1.0), _member(pick[second], issuer=1)],
          [_member(pick[first], issuer=1), _member(pick[second], issuer=1)])
-    pair("N3 issuer 1e16 against 10000000000000000",
-         [_member(pick[first], issuer=1e16), _member(pick[second], issuer=10**16)],
-         [_member(pick[first], issuer=10**16), _member(pick[second], issuer=10**16)])
+    pair("N3 issuer 1e15 against 1000000000000000",
+         [_member(pick[first], issuer=1e15), _member(pick[second], issuer=10**15)],
+         [_member(pick[first], issuer=10**15), _member(pick[second], issuer=10**15)])
     pair("N4 issuer true against 1",
          [_member(pick[first], issuer=True), _member(pick[second], issuer=1)],
          [_member(pick[first], issuer=1), _member(pick[second], issuer=1)])

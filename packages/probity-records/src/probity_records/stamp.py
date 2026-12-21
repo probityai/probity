@@ -37,7 +37,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import secrets
-from collections.abc import Mapping, Sequence
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from typing import Any, Final
@@ -50,7 +50,7 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import (
 )
 
 from .canonical_identity import CanonicalIdentity, IdentityStringError
-from .clock import NS_PER_S
+from .clock import NS_PER_S, to_datetime
 from .core import admitted_loads, ascii_lower, canonical, sha256_hex, unb64
 from .digests import is_digest, stamp_digest
 from .httpsig import (
@@ -362,12 +362,27 @@ def window_certificate(headers: Headers) -> dict[str, Any]:
     return certificate
 
 
+def _instant_text(moment: Callable[[], datetime]) -> str:
+    """An instant in the certificate's timestamp grammar, or "" (covered by no window) when it is out of range."""
+    try:
+        return moment().strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+    except (OverflowError, OSError, ValueError):
+        return ""
+
+
 def verify_stamp_in_window(headers: Headers, *, method: str, target_uri: str, body: bytes | None,
                            roots: Sequence[Ed25519PublicKey], now: int) -> VerifiedStamp:  # fmt: skip
     """A stamp signed by a window key: the certificate in ``probity-stamp-window`` must verify under one of the pinned
-    ``roots`` (a ``probity-key-delegation/v2`` certificate), the stamp's ``created`` must fall in the certificate's
-    half-open window [notBefore, notAfter), and the stamp must then verify under the certificate's session key: the
-    ``keyid`` a stamp names is compared with that key and never used to find one. ``now`` is in nanoseconds."""
+    ``roots`` (a ``probity-key-delegation/v2`` certificate), both the stamp's ``created`` and the verifier's ``now``
+    must fall in the certificate's half-open window [notBefore, notAfter), and the stamp must then verify under the
+    certificate's session key: the ``keyid`` a stamp names is compared with that key and never used to find one.
+
+    ``created`` is a time the signer chose, so it bounds nothing: the one time the verifier knows the stamp existed at
+    is its own ``now``. A window that ends at notAfter therefore accepts no stamp at or after notAfter, whatever its
+    ``created`` and ``expires`` say. ``now`` is in nanoseconds, an ``int``; any other type (a float, a bool) raises
+    ``TypeError`` rather than being read as an instant."""
+    if type(now) is not int:
+        raise TypeError("now is an exact integer number of nanoseconds since the Unix epoch")
     fields = stamp_fields(headers)
     if fields is None:
         raise StampRefused("stamp_dropped", "the request carries no stamp")
@@ -377,12 +392,11 @@ def verify_stamp_in_window(headers: Headers, *, method: str, target_uri: str, bo
         window = verify_delegation(certificate, list(roots))
     except ValueError as exc:
         raise StampRefused("stamp_window_refused", str(exc)) from exc
-    try:
-        at = datetime.fromtimestamp(created, UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
-    except (OverflowError, OSError, ValueError):
-        at = ""
-    if not window.covers(at):
-        raise StampRefused("stamp_window_outside", f"created {created} is outside [{window.not_before}, "
-                           f"{window.not_after})")  # fmt: skip
+    made, seen = _instant_text(lambda: datetime.fromtimestamp(created, UTC)), _instant_text(lambda: to_datetime(now))
+    span = f"[{window.not_before}, {window.not_after})"
+    if not window.covers(made):
+        raise StampRefused("stamp_window_outside", f"created {created} is outside {span}")
+    if not window.covers(seen):  # to_datetime floors to microseconds, the precision of both window bounds
+        raise StampRefused("stamp_window_outside", f"the stamp is presented at {seen or now}, outside {span}")
     return verify_stamp(headers, method=method, target_uri=target_uri, body=body,
                         public_raw=window.session.public_bytes_raw(), now=now)  # fmt: skip

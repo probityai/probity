@@ -76,6 +76,9 @@ MALFORMED = [
      "exception_malformed:scope.args.amount_cents"),
     ("scope-arg-unknown-type", lambda e: e["exception"]["scope"]["args"].__setitem__("currency", {"type": "nope"}),
      "exception_malformed:scope.args.currency"),
+    # a parsed body handed in directly (a signed line holding it is refused at the read, EX21)
+    ("scope-max-past-2-53", lambda e: e["exception"]["scope"]["args"]["amount_cents"].__setitem__("max", 2**60),
+     "exception_malformed:canonical"),
     ("quorum-a-list", lambda e: e.__setitem__("quorum", [1]), "exception_malformed:quorum"),
     ("quorum-a-text", lambda e: e.__setitem__("quorum", "approved"), "exception_malformed:quorum"),
     ("quorum-absent", lambda e: e.pop("quorum"), "exception_malformed:quorum"),
@@ -193,4 +196,49 @@ def test_an_unhashable_member_never_raises_out_of_the_run_level_rules(tmp_path, 
     _journal(tmp_path, [{**pred, member: value} if member == "permitId" else pred, intent])
     report = verify_journal(tmp_path, [GATE.public_pem()], trust=_trust())
     assert report["verdict"] == "FAIL"
-    assert all(isinstance(f, str) for f in report["failures"])
+    assert all(isinstance(f, str) and "record_check_raised" not in f for f in report["failures"])
+
+
+NOT_TEXT = [["p"], {"p": 1}, 7, 1.5, True]
+
+
+@pytest.mark.parametrize("value", NOT_TEXT)
+@pytest.mark.parametrize(("line", "member"), [(1, "permitId"), (2, "permitId"), (1, "reason")])
+def test_a_permit_id_or_reason_that_is_not_text_refuses_its_line_by_name(tmp_path, line: int, member: str,  # type: ignore[no-untyped-def]
+                                                                         value: Any) -> None:
+    """The line is refused where the reader first takes the member, so no set, map or slice ever reads it."""
+    pred = grant_predicate(one_grant(), AT)
+    records = [pred, {**pred, "phase": "intent", "decision": None, "reason": None, "authority": None}]
+    records[line - 1] = {**records[line - 1], member: value}
+    _journal(tmp_path, records)
+    report = verify_journal(tmp_path, [GATE.public_pem()], trust=_trust())
+    assert f"line_{line}:record_member_invalid:{member}" in report["failures"]
+    assert not any("record_check_raised" in f for f in report["failures"])
+    assert len(report["statements"]) == 1
+
+
+@pytest.mark.parametrize("value", NOT_TEXT)
+@pytest.mark.parametrize("member", ["permitId", "reason"])
+def test_check_signed_record_denies_a_permit_id_or_reason_that_is_not_text(member: str, value: Any) -> None:
+    from probity_records.authority_vectors import line
+
+    got = authority.check_signed_record(line({**grant_predicate(one_grant(), AT), member: value}, AT),
+                                        [GATE.public_pem()], [], _trust())
+    assert (got["decision"], got["problems"]) == ("deny", [f"record_member_invalid:{member}"])
+
+
+@pytest.mark.parametrize("drop", [False, True])
+def test_an_intent_on_no_permit_names_its_open_intent_null(tmp_path, drop: bool) -> None:  # type: ignore[no-untyped-def]
+    intent = {**grant_predicate(one_grant(), AT), "phase": "intent", "decision": None, "permitId": None}
+    _journal(tmp_path, [{k: v for k, v in intent.items() if not (drop and k == "permitId")}])
+    report = verify_journal(tmp_path, [GATE.public_pem()], trust=_trust())
+    assert report["failures"] == ["line_1:intent_without_permit", "line_1:open_intent_no_effect_record:null"]
+
+
+@pytest.mark.parametrize("context", [["x"], {"reconciliation": ["x"]}, {"reconciliation": "absent"}])
+def test_a_reconciled_retry_whose_answer_is_not_an_object_has_no_final_absent_answer(tmp_path, context: Any) -> None:  # type: ignore[no-untyped-def]
+    pred = grant_predicate(one_grant(), AT)
+    _journal(tmp_path, [pred, {**pred, "reason": journal.RECONCILED_RETRY, "context": context}])
+    report = verify_journal(tmp_path, [GATE.public_pem()], trust=_trust())
+    assert "line_2:reconciled_retry_without_final_absent_answer" in report["failures"]
+    assert not any("record_check_raised" in f for f in report["failures"])
