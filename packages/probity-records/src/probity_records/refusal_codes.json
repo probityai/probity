@@ -1569,6 +1569,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/egress_policy_refused"
   },
   {
+   "code": "erasure_incomplete",
+   "check": "journal.verify",
+   "meaning": "a signed erase line names a subject whose key the key store still answers present: the line is durable and the key was not destroyed (a crash or a failed destroy after the commit point); verify_journal reports it once per subject as erasure_incomplete:<handle> until Journal.finish_erasures destroys the key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/erasure_incomplete"
+  },
+  {
    "code": "erasure_refused",
    "check": "journal.erase",
    "meaning": "an erase is refused: Journal.erase raises it before its line is written, with nothing written or destroyed, and verify_journal reports it as line_<n>:erasure_refused:<detail> for an erases member a line carries outside the accepted form; the detail is one of handles_malformed, checked_type, subject_keys_absent, subject_already_erased, subject_key_destroyed, subject_key_unknown, subject_keys_unavailable or erases_malformed",

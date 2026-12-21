@@ -30,7 +30,7 @@ import json
 import os
 import re
 import stat
-from collections.abc import Callable, Iterator, Mapping, Sequence
+from collections.abc import Callable, Container, Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -72,7 +72,8 @@ UNAVAILABLE: Final = "subject_keys_unavailable"
 _ANSWERS: Final = (DESTROYED, UNKNOWN, UNAVAILABLE)
 #: A subject status verify reports as a failure, and the failure code it reports (``<code>:<handle>``).
 _SUBJECT_FAILURES: Final = {"keys_unavailable": UNAVAILABLE, "subject_key_unknown": UNKNOWN,
-                            "key_destroyed_without_erasure": "subject_key_destroyed_without_erasure"}
+                            "key_destroyed_without_erasure": "subject_key_destroyed_without_erasure",
+                            "erasure_incomplete": "erasure_incomplete"}
 
 
 class SubjectKeyError(Exception):
@@ -622,38 +623,48 @@ class Reading(NamedTuple):
     opened: Opened | None
 
 
-def subject_status(answer: bytes | str | None) -> str:
-    """A subject's status from the key store's answer for its handle (None: no store was given): not_opened,
-    keys_unavailable, subject_key_unknown, key_destroyed_without_erasure or live. The statuses of an erased subject
-    come with the erase line."""
+def subject_status(answer: bytes | str | None, erase: str | None) -> str:
+    """A subject's status from the key store's answer for its handle (None: no store was given) and its erase:
+    ``verified`` (an erases member of a line whose signature verified names it), ``unverified`` (only a line whose
+    signature failed names it) or None. Only a verified erase and a store that answers destroyed read ``erased``; a key
+    that is merely gone never does, and an unverified erase is never read as erased or live."""
+    if erase == "unverified":
+        return "erase_unverified"
     if answer is None:
-        return "not_opened"
+        return "erase_declared" if erase else "not_opened"
     if isinstance(answer, bytes):
-        return "live"
+        return "erasure_incomplete" if erase else "live"
     if answer == DESTROYED:
-        return "key_destroyed_without_erasure"
+        return "erased" if erase else "key_destroyed_without_erasure"
     return "subject_key_unknown" if answer == UNKNOWN else "keys_unavailable"
 
 
 def read_value(doc: Mapping[str, Any], line: int, erased_at: Mapping[str, int],
-               answer: Callable[[str], bytes | str] | None) -> Reading:  # fmt: skip
-    """Judge one admitted value of line ``line``, given the line of each erased handle's erase (``erased_at``) and the
-    store's answers (None: no store): refused ``subject_erased`` when an erase at or before its line names one of its
-    handles, else not_opened with no store, unopened when a handle's subject status is not live, opened when it opens
-    under every key, and refused ``open:<code>`` when it does not."""
+               answer: Callable[[str], bytes | str] | None,
+               unverified: Container[str] = frozenset()) -> Reading:  # fmt: skip
+    """Judge one admitted value of line ``line``, given the line of each handle a verified erase line erased
+    (``erased_at``), the store's answers (None: no store) and the handles only an unverified erase line names: refused
+    ``subject_erased`` when an erase at or before its line names one of its handles, else not_opened with no store,
+    unopened when a handle's subject status is neither live nor erased, erased when every handle is erased,
+    partly_erased when the rest are live and it opens under their keys, opened when it opens under every key, and
+    refused ``open:<code>`` when it does not open."""
     handles: Mapping[str, str] = doc["handles"]
     if any(erased_at.get(h, line + 1) <= line for h in handles.values()):
         return Reading("refused", "subject_erased", None)
     if answer is None:
         return Reading("not_opened", None, None)
-    keys = {role: answer(handle) for role, handle in handles.items()}
-    if not all(isinstance(key, bytes) for key in keys.values()):
-        return Reading("unopened", None, None)  # fail closed: only a value every key of which is present is opened
+    states = {role: subject_status(answer(h), "unverified" if h in unverified else "verified" if h in erased_at else None)
+              for role, h in handles.items()}  # fmt: skip
+    if not all(state in ("live", "erased") for state in states.values()):
+        return Reading("unopened", None, None)  # fail closed: a key in any other state opens nothing
+    keys = {role: answer(handles[role]) for role, state in states.items() if state == "live"}
+    if not keys:
+        return Reading("erased", None, None)
     try:
         opened = open_value(doc, {role: key for role, key in keys.items() if isinstance(key, bytes)})
     except EnvelopeError as exc:
         return Reading("refused", f"open:{exc.code}", None)
-    return Reading("opened", None, opened)
+    return Reading("partly_erased" if len(keys) < len(states) else "opened", None, opened)
 
 
 def _cached(keys: SubjectKeyReader) -> Callable[[str], bytes | str]:
@@ -671,7 +682,8 @@ def _cached(keys: SubjectKeyReader) -> Callable[[str], bytes | str]:
 def open_values(statement: Mapping[str, Any], keys: SubjectKeyReader | None,
                 erased: Mapping[str, int]) -> list[tuple[str, str, Opened | None]]:  # fmt: skip
     """Each declared value of one statement with its status and what opened, given the line of each handle an erase
-    line names (``erased``) and the key store (None: nothing is opened). A value outside the accepted form, in a line
+    line names (``erased``) and the key store (None: nothing is opened): erased, partly_erased, opened, unopened,
+    not_opened or refused, as verify_journal reads it. A value outside the accepted form, in a line
     of a checked predicate type or holding an undeclared look-alike, or under a handle erased at or before the
     statement's line reads ``refused``, as verify_journal reads it (``outsider``). A statement whose ``sealedValues`` is
     malformed lists no value."""
@@ -746,24 +758,52 @@ class _Value:
     status: str | None = None
 
 
+@dataclass(frozen=True)
+class _Erase:
+    line: int
+    at: Any
+    key_store: Mapping[str, str]
+
+
 @dataclass
 class Ledger:
-    """What ``verify_journal`` reads of sealed values, line by line, before the key store is asked."""
+    """What ``verify_journal`` reads of sealed values and erase lines, line by line, before the key store is asked."""
 
     values: list[_Value] = field(default_factory=list)
     declared: bool = False
     #: Lines a value of which did not open (a line failure found once the key store was asked).
     refused_lines: set[int] = field(default_factory=set)
+    #: Each handle an admitted erases member of a line whose signature verified names, with that line.
+    erased: dict[str, _Erase] = field(default_factory=dict)
+    #: Each handle only an erases member of a line whose signature failed names, with the first such line.
+    unverified: dict[str, int] = field(default_factory=dict)
+
+    def unsigned(self, i: int, predicate: Any) -> None:
+        """A line whose signature did not verify (its failure is reported already): a well-formed erases member of it
+        makes each handle it names read ``erase_unverified``, never erased and never live."""
+        member = predicate.get(ERASES) if isinstance(predicate, Mapping) else None
+        if member is not None and erases_refusal(member, False, {}) is None:
+            self.declared = True
+            for h in member["handles"]:
+                self.unverified.setdefault(h, i)
 
     def line(self, i: int, predicate: Mapping[str, Any], checked: bool) -> list[str]:
-        """The outsider checks of one line (no key is read): each declared value's placement and form, a sealed value
-        in a checked type and an undeclared look-alike. Located failures."""
+        """The outsider checks of one line (no key is read): its erases member (``erases_refusal``), each declared
+        value's placement and form, a sealed value in a checked type and an undeclared look-alike. Located failures."""
+        problems: list[str] = []
+        if ERASES in predicate:
+            self.declared = True
+            refusal = erases_refusal(predicate[ERASES], checked, self.erased)
+            if refusal is not None:
+                problems.append(f"line_{i}:{refusal}")
+            else:
+                for h in predicate[ERASES]["handles"]:
+                    self.erased[h] = _Erase(i, predicate.get("at"), dict(predicate[ERASES][ERASES_STORE]))
         judged = outsider(predicate, checked)
         self.declared = self.declared or judged.declares
         for p, doc, opens in judged.values:  # a value that opens is judged by the report, once every line was read
             self.values.append(_Value(i, p, doc, None if opens else "refused"))
         where = f"line_{i}"
-        problems: list[str] = []
         for reason in judged.reasons:
             problems.append(f"{where}:sealed_value_refused:{reason}")
         return problems
@@ -773,25 +813,31 @@ class Ledger:
         state is a failure of its subject, reported once per handle; only a value that does not open fails its line."""
         answer = None if keys is None else _cached(keys)
         failures: list[str] = []
+        erased_at = {h: e.line for h, e in self.erased.items()}
+        unverified = set(self.unverified) - set(erased_at)
         for v in self.values:
             if v.status is not None or v.doc is None:
                 continue
-            reading = read_value(v.doc, v.line, {}, answer)
+            reading = read_value(v.doc, v.line, erased_at, answer, unverified)
             v.status = reading.status
             if reading.reason is not None:
                 self.refused_lines.add(v.line)
                 failures.append(f"line_{v.line}:sealed_value_refused:{reading.reason}")
-        counts: dict[str, int] = {}
+        counts: dict[str, int] = dict.fromkeys([*self.erased, *unverified], 0)
         for v in self.values:
             for h in (v.doc or {}).get("handles", {}).values():
                 counts[h] = counts.get(h, 0) + 1
         subjects = []
         for h in sorted(counts):
-            status = subject_status(None if answer is None else answer(h))
+            erase = self.erased.get(h)
+            kind = "verified" if erase is not None else "unverified" if h in unverified else None
+            status = subject_status(None if answer is None else answer(h), kind)
             if status in _SUBJECT_FAILURES:
                 failures.append(f"{_SUBJECT_FAILURES[status]}:{h}")
-            subjects.append({"handle": h, "status": status, "values": counts[h], "erasedLine": None,
-                             "erasedAt": None, "keyStore": None})
+            subjects.append({"handle": h, "status": status, "values": counts[h],
+                             "erasedLine": erase.line if erase is not None else self.unverified.get(h),
+                             "erasedAt": None if erase is None else erase.at,
+                             "keyStore": None if erase is None else dict(erase.key_store)})
         report = {"values": [{"line": v.line, "pointer": v.pointer, "status": v.status} for v in self.values],
                   "subjects": subjects}
         opening = opening_status(self.declared, keys is not None, waived)
