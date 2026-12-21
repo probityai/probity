@@ -269,7 +269,9 @@ def _parse_lines(data: bytes, what: str) -> list[dict[str, Any]]:
     for number, line in enumerate(pieces, start=1):
         if line == "":
             raise Outside("blank-line", f"{what} line {number} is blank")
-        if line.endswith("\r") or line != line.strip(" \t"):
+        # A carriage return anywhere in a line, not only at its end: JSON reads one between two tokens as
+        # whitespace, and a reader that splits lines on CR as well as LF reads the same bytes as two lines.
+        if "\r" in line or line != line.strip(" \t"):
             raise Outside("line-padding", f"{what} line {number} has a carriage return or surrounding whitespace")
         try:
             value = parse_ijson(line)
