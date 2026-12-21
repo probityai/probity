@@ -307,7 +307,7 @@ class Journal:
         self.path = self.directory / JOURNAL_FILE
         self.signer = signer
         self.clock = clock
-        self._state = _EMPTY
+        self._cache = _EMPTY
         self._stamped = 0
         self._synced = 0
         self._sync_lock = threading.Lock()
@@ -369,22 +369,29 @@ class Journal:
         try:
             fh = self.path.open("rb")
         except FileNotFoundError:
-            self._state = _EMPTY
+            self._reset()
             return _EMPTY, None
         with fh:
-            state = self._state
+            state = self._cache
             size = os.fstat(fh.fileno()).st_size
             if state.offset:
                 fh.seek(state.anchor_start)
                 if size < state.offset or hashlib.sha256(
                         fh.read(state.offset - state.anchor_start)).digest() != state.anchor.digest():  # fmt: skip
-                    self._state = state = _EMPTY
+                    self._reset()
+                    state = _EMPTY
             fh.seek(state.offset)
             for line in fh:
                 if not line.endswith(b"\n"):
                     return state, line  # a torn tail from a crashed writer is not a line; append removes it
-                self._state = state = _admit(line, state)
+                self._cache = state = _admit(line, state)
         return state, None
+
+    def _reset(self) -> None:
+        """Forget the cache and the durability mark with it: the bytes the mark vouched for are no longer the file's."""
+        with self._sync_lock:
+            self._cache = _EMPTY
+            self._synced = 0
 
     def head(self) -> JournalHead:
         """The journal's head as of now, read under the journal's lock from the whole lines on disk (a torn tail a
@@ -463,7 +470,7 @@ class Journal:
             if cut is not None:
                 self._cut_torn_tail(fd, state, *cut)
             os.write(fd, line)
-            self._state = after
+            self._cache = after
             fcntl.flock(guard, fcntl.LOCK_UN)  # order is fixed; durability may be shared
             self._sync(fd, after.offset)
         finally:
@@ -544,7 +551,7 @@ class Journal:
         os.write(fd, line)
         os.fsync(fd)
         self._synced = max(self._synced, after.offset)
-        self._state = after
+        self._cache = after
 
     def gap(self, *, dropped: int, after_seq: int, reason: str) -> dict[str, Any]:
         """Append the signed statement that ``dropped`` records the producer made never reached the journal, lost
