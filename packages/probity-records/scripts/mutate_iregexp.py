@@ -4,11 +4,14 @@ Each mutant breaks one rule in ``iregexp.py`` or ``iregexp.ts`` (or, for ``child
 fuzz slice); the twin's tests must turn red every time. Run from
 packages/probity-records with node on PATH and the Node package installed: ``uv run python scripts/mutate_iregexp.py``.
 Exit 0 when every mutant is killed, 1 when one survives (the tests do not hold that rule), 2 when the unmutated tests
-are not green.
+are not green, 3 when a mutant broke the run without failing a test (a syntax error, a crash or a timeout is no kill).
+Run one mutant or a few by name with ``--only py:cache-lock ts:cache-size``. A result is a kill only when the output names
+a failed test: the exit status alone says nothing about which test, or whether one ran.
 """
 
 from __future__ import annotations
 
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -16,12 +19,24 @@ from pathlib import Path
 PY = Path("src/probity_records/iregexp.py")
 TS = Path("../../node/probity-records-verify/src/iregexp.ts")
 PY_TEST = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider", "tests/test_iregexp.py"]
-TS_TEST = ["node", "--test", "test/iregexp.test.ts"]
+TS_TEST = ["node", "--test", "--test-reporter=tap", "test/iregexp.test.ts"]
 TS_DIR = "../../node/probity-records-verify"
 CHILD = Path("../../node/probity-records-verify/test/grant-fuzz-child.ts")
 CHILD_TEST = [sys.executable, "-m", "pytest", "-q", "-x", "-p", "no:cacheprovider",
               "tests/test_iregexp_fuzz.py::test_signed_grant_calls_agree_on_drawn_regexes"]
 TIMEOUT = 600
+# A mutant judged by one test alone: a whole-suite run fails on a vector first (or hangs the Node parent with no deadline).
+ONLY_TEST = {
+    ("py", "backtracking-engine"): "tests/test_iregexp.py::test_adversarial_patterns_finish_in_linear_time",
+    ("ts", "backtracking-engine"): "adversarial patterns finish in linear time",
+}
+# What a failed test looks like in each runner's output: pytest -q prints "FAILED path::test - message"; the Node TAP reporter
+# prints "not ok N - name" for a test, and the same line with the file's path as its name for a file that did not load.
+FAILED_TEST = {
+    "py": re.compile(r"^FAILED \S+::", re.M),
+    "child": re.compile(r"^FAILED \S+::", re.M),
+    "ts": re.compile(r"^[ \t]*not ok \d+ - (?!\S+\.ts$)", re.M),
+}
 
 # (twin, name, text, mutated text): one rule each.
 MUTANTS = [
@@ -42,6 +57,18 @@ MUTANTS = [
     ("py", "one-is-operand", "if lo == hi == 1:  # x{1} is x", "if False:  # x{1} is x"),
     ("py", "visit-backstop", "if self.calls > 4 * MAX_STATES + 1:", "if False:"),
     ("py", "cache-states", "while len(_CACHE) > CACHE_SIZE or _HELD[0] > CACHE_STATES:", "while len(_CACHE) > CACHE_SIZE:"),
+    ("py", "cache-size", "while len(_CACHE) > CACHE_SIZE or _HELD[0] > CACHE_STATES:", "while _HELD[0] > CACHE_STATES:"),
+    ("py", "cache-lock", "_LOCK = threading.Lock()", "_LOCK = __import__(\"contextlib\").nullcontext()"),
+    ("py", "cache-recheck", "if known is not None:", "if False:"),
+    ("py", "pattern-length-first", "if len(pattern) > MAX_PATTERN:", "if False:"),
+    ("py", "value-budget-first", "if compiled.states * len(value) > WORK_BUDGET:", "if False:"),
+    ("py", "value-whole-encode", "value[i:i + _SCAN].encode(\"utf-8\")", "value.encode(\"utf-8\")"),
+    ("py", "backtracking-engine", "return compiled.run(value)", "return __import__(\"re\").fullmatch(pattern, value) is not None"),
+    ("ts", "cache-size", "while (CACHE.size > CACHE_SIZE || held > CACHE_STATES)", "while (held > CACHE_STATES)"),
+    ("ts", "pattern-cap-in-loop", "if (cps.length > MAX_PATTERN) throw new Refused();", ""),
+    ("ts", "value-budget-first", "if (compiled.states * Math.ceil(value.length / 2) > WORK_BUDGET) return null;", ""),
+    ("ts", "backtracking-engine", "return compiled.run(cps);", "return new RegExp(`^(?:${pattern})$`, \"u\").test(value);"),
+    ("ts", "empty-pattern-shortcut", "if (compiled.states === 0) return value.length === 0;", ""),
     ("ts", "alt-adds-k-1", "states += s + (branches.length ? 1 : 0);", "states += s;"),
     ("ts", "bounded-repeat", "states = lo * s + (hi - lo) * (s + 1);", "states = lo * s + (hi - lo) * s;"),
     ("ts", "open-repeat", "states = Math.max(lo, 1) * s + 1;", "states = lo * s + 1;"),
@@ -64,35 +91,62 @@ MUTANTS = [
 ]
 
 
-def run(twin: str) -> bool:
-    """Whether the twin's tests pass; a timeout counts as red."""
+def run(twin: str, only: str | None = None) -> tuple[int | None, str]:
+    """The twin's test command's exit status (None on a timeout) and its whole output; ``only`` narrows it to one test
+    (a pytest node id, or a Node test name pattern)."""
     cmd, cwd = {"py": (PY_TEST, "."), "ts": (TS_TEST, TS_DIR), "child": (CHILD_TEST, ".")}[twin]
+    if only is not None:
+        cmd = [*cmd[:-1], only] if twin != "ts" else [*cmd[:-1], "--test-name-pattern", only, cmd[-1]]
     try:
-        return subprocess.run(cmd, cwd=cwd, capture_output=True, timeout=TIMEOUT, check=False).returncode == 0
+        done = subprocess.run(cmd, cwd=cwd, capture_output=True, text=True, timeout=TIMEOUT, check=False)
     except subprocess.TimeoutExpired:
-        return False
+        return None, ""
+    return done.returncode, done.stdout + done.stderr
 
 
-def main() -> int:
-    if not (run("py") and run("ts")):
-        print("MUTATE baseline red")
+def classify(twin: str, code: int | None, output: str) -> str:
+    """``green`` (every test passed: a mutant that gets this survives), ``killed`` (the output names a failed test) or
+    ``broken`` (a timeout, a crash, a syntax or collection error: the tests did not judge the mutant)."""
+    if code == 0:
+        return "green"
+    return "killed" if code is not None and FAILED_TEST[twin].search(output) else "broken"
+
+
+def main(argv: list[str]) -> int:
+    only = set(argv[argv.index("--only") + 1:]) if "--only" in argv else None
+    mutants = [m for m in MUTANTS if only is None or f"{m[0]}:{m[1]}" in only]
+    if only is not None and len(mutants) != len(only):
+        print(f"MUTATE unknown --only name: {sorted(only - {f'{m[0]}:{m[1]}' for m in mutants})}")
         return 2
-    survived = []
-    for twin, name, text, mutated in MUTANTS:
+    for twin in ("py", "ts", "child"):  # the baseline is each suite a mutant runs, unmutated
+        code, output = run(twin)
+        if classify(twin, code, output) != "green":
+            print(f"MUTATE baseline red: {twin} exit={code}")
+            print(output[-2000:])
+            return 2
+    survived: list[str] = []
+    broken: list[str] = []
+    for twin, name, text, mutated in mutants:
         path = {"py": PY, "ts": TS, "child": CHILD}[twin]
         original = path.read_text(encoding="utf-8")
         assert original.count(text) == 1, (twin, name)
         path.write_text(original.replace(text, mutated), encoding="utf-8")
         try:
-            green = run(twin)
+            code, output = run(twin, ONLY_TEST.get((twin, name)))
         finally:
             path.write_text(original, encoding="utf-8")
-        print(f"MUTANT {twin} {name} {'SURVIVED' if green else 'killed'}")
-        if green:
+        verdict = classify(twin, code, output)
+        failed = FAILED_TEST[twin].search(output)
+        named = output[failed.start():].split("\n", 1)[0][:160] if failed else ""
+        print(f"MUTANT {twin} {name} {verdict if verdict == 'killed' else verdict.upper()} exit={code} {named}")
+        if verdict == "green":
             survived.append(f"{twin}:{name}")
-    print(f"MUTATE total={len(MUTANTS)} survived={len(survived)} {' '.join(survived)}")
-    return 1 if survived else 0
+        elif verdict == "broken":
+            broken.append(f"{twin}:{name}")
+            print(output[-1500:])
+    print(f"MUTATE total={len(mutants)} survived={len(survived)} {' '.join(survived)} broken={len(broken)} {' '.join(broken)}")
+    return 1 if survived else 3 if broken else 0
 
 
 if __name__ == "__main__":
-    raise SystemExit(main())
+    raise SystemExit(main(sys.argv[1:]))
