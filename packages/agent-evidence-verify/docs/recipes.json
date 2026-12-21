@@ -354,7 +354,7 @@
     {
       "path": "src/agent_evidence_verify/cli.py",
       "bytes": 5743,
-      "sha256": "e8b8b62e12328ef19b4d8b3712068fe887b79f3cc38da882db3d2a90aa72f77c"
+      "sha256": "e24e2f171bfabfde66762a75da0bd6f4167ee9086a06bd7f6bf8a7b192995ddd"
     },
     {
       "path": "src/agent_evidence_verify/common.py",
