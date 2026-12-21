@@ -32,6 +32,8 @@
 // list and one bit mask over the 30 general categories, however many members it was written with), so the work of a
 // check is states times the value's code points. matches answers null (undecided, never false) when that product exceeds
 // WORK_BUDGET or when the value holds a lone surrogate, so not never turns a refusal to decide into an admit.
+// No limit is checked after an allocation the size of its input: the pattern's length is judged before its code points are
+// listed, and the value's length before the value is listed. The compile cache has no lock: a call runs to its end on one thread.
 import { IREGEXP_CATEGORIES } from "./iregexp-categories.ts";
 
 export const MAX_PATTERN = 1024;
@@ -371,8 +373,15 @@ export class Compiled {
 
 /** The parse tree and its state count; throws Refused. Exported for the test that the parser's count refuses first. */
 export function parse(pattern: string): [Node, number] {
-  const cps = Array.from(pattern, (ch) => ch.codePointAt(0)!);  // an unpaired surrogate is its own code point
-  if (cps.some((c) => c >= 0xd800 && c <= 0xdfff) || cps.length > MAX_PATTERN) throw new Refused();
+  // The length first: a code point is at most two code units, so a pattern over 2 * MAX_PATTERN units is over MAX_PATTERN
+  // code points, and the list below stops at MAX_PATTERN + 1; no copy of a huge pattern is made.
+  if (pattern.length > 2 * MAX_PATTERN) throw new Refused();
+  const cps: number[] = [];
+  for (const ch of pattern) {  // an unpaired surrogate is its own code point
+    cps.push(ch.codePointAt(0)!);
+    if (cps.length > MAX_PATTERN) throw new Refused();
+  }
+  if (cps.some((c) => c >= 0xd800 && c <= 0xdfff)) throw new Refused();
   const parser = new Parser(cps);
   const [tree, , states] = parser.alt(0);
   if (parser.peek() !== null) throw new Refused();
@@ -412,7 +421,11 @@ export function problem(pattern: string): string | null {
 export function matches(pattern: string, value: unknown): boolean | null {
   const compiled = compile(pattern);
   if (typeof value !== "string") return false;
+  // A code point is at most two code units, so the value holds at least ceil(length / 2) of them: the budget is judged on
+  // that bound before the value is scanned or listed (an over-budget answer and a lone surrogate's are both null).
+  if (compiled.states * Math.ceil(value.length / 2) > WORK_BUDGET) return null;
   if (!value.isWellFormed()) return null;
+  if (compiled.states === 0) return value.length === 0;  // the empty sequence: no list of a value of any length
   const cps = Array.from(value, (ch) => ch.codePointAt(0)!);
   if (compiled.states * cps.length > WORK_BUDGET) return null;
   return compiled.run(cps);
