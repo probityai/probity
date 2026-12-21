@@ -92,7 +92,7 @@ test("the cache is bounded and a miss changes nothing", () => {
 });
 
 test("adversarial patterns finish in linear time", () => {
-  // Each runs on the longest value the budget admits, ending in a c that no pattern accepts, so every way of matching
+  // Each runs on the longest value the budget admits, ending in a ! that no pattern accepts, so every way of matching
   // fails (a backtracker tries them all). A child with a deadline turns a hang into a failure.
   for (const p of ["(a|aa)*", "([\\p{L}a]|a)*", "(a?){64}a{64}", "(a*)*b"]) {
     const n = Math.floor(WORK_BUDGET / compile(p).states) - 1;

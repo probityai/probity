@@ -35,8 +35,10 @@ def test_a_pytest_run_is_a_kill_only_when_it_names_a_failed_test(twin: str) -> N
 
 
 def test_a_node_run_is_a_kill_only_when_a_named_test_failed() -> None:
-    named = "TAP version 13\n    not ok 4 - the cache is bounded and a miss changes nothing\n"
+    named = "TAP version 13\nok 3 - x\nnot ok 4 - the cache is bounded and a miss changes nothing\n  ---\n"
+    nested = "# Subtest: x\n    not ok 2 - inner\n"
     assert HARNESS.classify("ts", 1, named) == "killed"
+    assert HARNESS.classify("ts", 1, nested) == "killed"
     assert HARNESS.classify("ts", 0, "ok 1 - x\n") == "green"
     # a test file that did not load is reported at the top level under its path
     assert HARNESS.classify("ts", 1, "not ok 1 - /work/node/probity-records-verify/test/iregexp.test.ts\n") == "broken"
@@ -46,7 +48,7 @@ def test_a_node_run_is_a_kill_only_when_a_named_test_failed() -> None:
 def test_the_baseline_runs_every_suite_a_mutant_runs(monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     ran: list[str] = []
 
-    def fake(twin: str) -> tuple[int | None, str]:
+    def fake(twin: str, only: str | None = None) -> tuple[int | None, str]:
         ran.append(twin)
         return (0, "") if twin != "child" else (1, "FAILED x::y")
 
@@ -62,7 +64,7 @@ def test_a_mutant_that_broke_the_run_is_reported_and_fails_the_harness(monkeypat
     monkeypatch.setattr(HARNESS, "PY", source)
     monkeypatch.setattr(HARNESS, "MUTANTS", [("py", "m", "x = 1", "x = (")])
     calls = iter([(0, ""), (0, ""), (0, ""), (2, "ERROR collecting: SyntaxError")])  # baseline py, ts, child, then the mutant
-    monkeypatch.setattr(HARNESS, "run", lambda twin: next(calls))
+    monkeypatch.setattr(HARNESS, "run", lambda twin, only=None: next(calls))
     assert HARNESS.main([]) == 3
     assert source.read_text(encoding="utf-8") == "x = 1\n"  # the original is always restored
 
@@ -72,7 +74,7 @@ def test_a_mutant_that_survives_fails_the_harness_first(monkeypatch: pytest.Monk
     source.write_text("x = 1\n", encoding="utf-8")
     monkeypatch.setattr(HARNESS, "PY", source)
     monkeypatch.setattr(HARNESS, "MUTANTS", [("py", "m", "x = 1", "x = 2")])
-    monkeypatch.setattr(HARNESS, "run", lambda twin: (0, ""))
+    monkeypatch.setattr(HARNESS, "run", lambda twin, only=None: (0, ""))
     assert HARNESS.main([]) == 1
 
 

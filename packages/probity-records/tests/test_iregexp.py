@@ -124,10 +124,10 @@ def test_the_cache_is_bounded_and_a_miss_changes_nothing() -> None:
 
 @pytest.mark.parametrize("pattern", ["(a|aa)*", r"([\p{L}a]|a)*", "(a?){64}a{64}", "(a*)*b"])
 def test_adversarial_patterns_finish_in_linear_time(pattern: str) -> None:
-    """Each runs on the longest value the budget admits, ending in a c that no pattern accepts, so every way of matching
+    """Each runs on the longest value the budget admits, ending in a ! that no pattern accepts, so every way of matching
     fails (a backtracker tries them all). A child with a deadline turns a hang into a failure, not into a stuck run."""
     length = iregexp.WORK_BUDGET // iregexp._compile(pattern).states - 1
-    code = "import sys; from probity_records import iregexp; print(iregexp.matches(sys.argv[1], 'a' * int(sys.argv[2]) + 'c'))"
+    code = "import sys; from probity_records import iregexp; print(iregexp.matches(sys.argv[1], 'a' * int(sys.argv[2]) + '!'))"
     done = subprocess.run([sys.executable, "-c", code, pattern, str(length)], capture_output=True, text=True, timeout=60)
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip() == "False"
