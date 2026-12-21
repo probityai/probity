@@ -16,7 +16,18 @@ from pathlib import Path
 from typing import Any
 
 import pytest
-from adc_bundle_gen import CANNOT_TELL, CONSISTENT, INCONSISTENT, TAGS, dump_rows, load_rows, make_bundle, mutated, rehash
+from adc_bundle_gen import (
+    CANNOT_TELL,
+    CONSISTENT,
+    INCONSISTENT,
+    TAGS,
+    binding,
+    dump_rows,
+    load_rows,
+    make_bundle,
+    mutated,
+    rehash,
+)
 from agent_evidence_verify.adapters.adc_bundle import OUTSIDE, VERDICTS, check
 
 APPROVED_KINDS = ("applied_limit", "verify_approved", "applied", "deny")
@@ -361,6 +372,54 @@ def test_bound_row_must_carry_the_linking_members(approved: Path, tmp_path: Path
     answer = check(root)
     assert answer["verdict"] == INCONSISTENT
     assert has_finding(answer, "S2", f"has no {member}"), details(answer)
+
+
+def test_receipts_alone_say_the_records_carry_bindings(approved: Path, tmp_path: Path) -> None:
+    """Every receipt carries a binding by its schema, so a bundle with receipts is bound even when the manifest and
+    the other records have had every binding taken out; the linking members cannot all be stripped together."""
+    root = copy_of(approved, tmp_path, "stripped")
+    edit_json(root, "manifest.json", lambda m: m.pop("records"), hashed=False)
+
+    def strip(rows: list[dict[str, Any]]) -> None:
+        for row in rows:
+            for member in ("action_binding", "requested", "write_index"):
+                row.pop(member, None)
+
+    edit_rows(root, "decisions.jsonl", strip)
+    edit_rows(root, "change_log.jsonl", strip)
+    edit_rows(root, "outcomes.jsonl", lambda rows: [r.__setitem__("action_binding", "sha256:" + "1" * 64) for r in rows])
+    answer = check(root)
+    assert answer["verdict"] == INCONSISTENT
+    assert has_finding(answer, "S2", "the records carry bindings and this decision has none"), details(answer)
+
+
+def test_refused_workstation_write_is_not_covered_by_the_accepted_counter(approved: Path, tmp_path: Path) -> None:
+    root = copy_of(approved, tmp_path, "refused_as_accepted")
+    edit_rows(root, "change_log.jsonl", lambda rows: rows.append(_workstation_row(rows, accepted=False)))
+    _bump(root, "operator_writes")
+    answer = check(root)
+    assert answer["verdict"] == INCONSISTENT
+    assert has_finding(answer, "S2", "refused change-log rows are under no decision"), details(answer)
+
+
+@pytest.mark.parametrize("verdict", ["DENY", "ABSTAIN"])
+def test_approved_writes_bind_only_a_verify_step(tmp_path: Path, verdict: str) -> None:
+    """A DENY or ABSTAIN decision whose binding is the digest of approved_writes names a step it never let through."""
+    root = tmp_path / ("bound_" + verdict)
+    make_bundle(root, 5, steps=3, kinds=("applied_limit", "deny" if verdict == "DENY" else "abstain", "applied"))
+
+    def change(rows: list[dict[str, Any]]) -> None:
+        d = rows[1]
+        d["approved_writes"] = [[TAGS[0], 20.0, 18.0]]
+        d["action_binding"] = binding(d["contract_id"], d["arguments"], d["approved_writes"])
+
+    edit_rows(root, "decisions.jsonl", change)
+    pid = load_rows(root / "decisions.jsonl")[1]["proposal_id"]
+    edit_rows(root, "outcomes.jsonl", lambda rows: [r.__setitem__("action_binding", load_rows(root / "decisions.jsonl")[1]["action_binding"])
+                                                    for r in rows if r["proposal_id"] == pid])
+    answer = check(root)
+    assert answer["verdict"] == INCONSISTENT
+    assert has_finding(answer, "S2", "action_binding is not the digest of its own step"), details(answer)
 
 
 @pytest.mark.parametrize(("step", "member"), [("proposal", "arguments"), ("proposal", "contract"), ("decision", "decision_ref"),
