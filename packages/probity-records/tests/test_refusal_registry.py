@@ -1121,18 +1121,19 @@ def test_each_sealed_value_code_names_its_check_and_every_reader(code: str) -> N
         assert reader in entry.meaning, (code, reader)
 
 
-#: The erase line's code: the module that raises or reports each, its check, every reader its meaning names, and
-#: every detail it carries.
+#: The erase line's two codes: the module that raises or reports each, its check, every reader its meaning names, and
+#: for erasure_refused every detail it carries.
 _ERASE_LINE_CODES = {
     "erasure_refused": ("sealed", "journal.erase", ("Journal.erase", "verify_journal", "handles_malformed",
                                                     "checked_type", "subject_keys_absent", "subject_already_erased",
                                                     "subject_key_destroyed", "subject_key_unknown",
                                                     "subject_keys_unavailable", "erases_malformed",
-                                                    "Journal.finish_erasures", "erase_unverified", "erase_not_read")),
+                                                    "Journal.finish_erasures", "erase_unverified")),
+    "erasure_incomplete": ("sealed", "journal.verify", ("verify_journal", "Journal.finish_erasures")),
 }  # fmt: skip
 
 
-def test_erasure_refused_is_registered_iff_raised_and_names_its_readers() -> None:
+def test_erasure_refused_and_erasure_incomplete_are_registered_iff_raised_and_name_their_readers() -> None:
     src = Path(refusal_lint.__file__).parent
     by_module = {p.stem: _codes_in(p) for p in sorted(src.glob("*.py"))}
     registered = {entry["code"] for entry in REGISTRY["codes"]}

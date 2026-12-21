@@ -1569,9 +1569,15 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/egress_policy_refused"
   },
   {
+   "code": "erasure_incomplete",
+   "check": "journal.verify",
+   "meaning": "a signed erase line names a subject whose key the key store still answers present: the line is durable and the key was not destroyed (a crash or a failed destroy after the commit point); verify_journal reports it once per subject as erasure_incomplete:<handle> until Journal.finish_erasures destroys the key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/erasure_incomplete"
+  },
+  {
    "code": "erasure_refused",
    "check": "journal.erase",
-   "meaning": "an erase is refused: Journal.erase raises it before its line is written, with nothing written or destroyed; Journal.finish_erasures reports erase_unverified in its refused list for an erase line whose signature does not verify under the journal's writer key and destroys no key that line names; and verify_journal reports line_<n>:erasure_refused:erase_not_read for every line that carries an erases member, because this version of verify_journal does not read erase lines; the detail is one of handles_malformed, checked_type, subject_keys_absent, subject_already_erased, subject_key_destroyed, subject_key_unknown, subject_keys_unavailable, erases_malformed (the erases member the writer's fold refuses), erase_unverified or erase_not_read",
+   "meaning": "an erase is refused: Journal.erase raises it before its line is written, with nothing written or destroyed; Journal.finish_erasures reports erase_unverified in its refused list for an erase line whose signature does not verify under the journal's writer key and destroys no key that line names; and verify_journal reports it as line_<n>:erasure_refused:<detail> for an erases member a line carries outside the accepted form; the detail is one of handles_malformed, checked_type, subject_keys_absent, subject_already_erased, subject_key_destroyed, subject_key_unknown, subject_keys_unavailable, erases_malformed or erase_unverified",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/erasure_refused"
   },
   {

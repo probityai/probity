@@ -1341,6 +1341,14 @@ def _checkpoint_signer_problems(cp: Mapping[str, Any], signer_id: str, delegatio
     return signer_problems(cp, signer_id, delegations.get(signer_id), trust)
 
 
+def _unsigned_predicate(line: bytes) -> Any:
+    """The predicate a line no accepted key signed states, read only for the erase it names; None when it states none."""
+    try:
+        return admitted_loads(unb64(admitted_loads(line)["payload"])).get("predicate")
+    except Exception:  # noqa: BLE001 - a line of any bytes: it states nothing
+        return None
+
+
 @contextmanager
 def _run_stage(failures: list[str]) -> Iterator[None]:
     """A stage of the run outside the per-line guard: one that raises refuses the run (``record_check_raised``), never a
@@ -1426,11 +1434,11 @@ def verify_journal(path: str | os.PathLike[str], public_pems: Iterable[bytes],
     clean: set[int] = set()
     for i, line in enumerate(lines, 1):
         body, signer_id, problems = _check_line(i, line, keys, prev, trust, delegations, seen, counted)
+        if signer_id is None:
+            ledger.unsigned(i, _unsigned_predicate(line))  # an erase it names reads erase_unverified, never erased
         if body is not None:
             try:  # the outsider checks of sealed values: no key is read here
                 problems = [*problems, *ledger.line(i, body.get("predicate", {}), _checked(body.get("predicateType")))]
-                if sealed.ERASES in body.get("predicate", {}):  # this reader does not read erase lines: never a pass
-                    problems.append(f"line_{i}:erasure_refused:erase_not_read")
             except Exception as exc:  # noqa: BLE001 - fail closed, as _check_line does
                 problems = [*problems, f"line_{i}:record_check_raised:{type(exc).__name__}"]
         prev = _line_hash(line)
