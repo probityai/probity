@@ -7,6 +7,9 @@ import hashlib
 import importlib.util
 import itertools
 import json
+import subprocess
+import sys
+import threading
 import time
 from pathlib import Path
 from typing import Any
@@ -121,11 +124,13 @@ def test_the_cache_is_bounded_and_a_miss_changes_nothing() -> None:
 
 @pytest.mark.parametrize("pattern", ["(a|aa)*", r"([\p{L}a]|a)*", "(a?){64}a{64}", "(a*)*b"])
 def test_adversarial_patterns_finish_in_linear_time(pattern: str) -> None:
-    """Each runs on the longest value the budget admits (one code point less for the trailing c), so the matcher runs."""
+    """Each runs on the longest value the budget admits, ending in a c that no pattern accepts, so every way of matching
+    fails (a backtracker tries them all). A child with a deadline turns a hang into a failure, not into a stuck run."""
     length = iregexp.WORK_BUDGET // iregexp._compile(pattern).states - 1
-    started = time.perf_counter()
-    assert iregexp.matches(pattern, "a" * length + ("c" if pattern.endswith("b") else "")) is not None
-    assert time.perf_counter() - started < 5.0  # the benchmark records the real time; this only catches a backtracker
+    code = "import sys; from probity_records import iregexp; print(iregexp.matches(sys.argv[1], 'a' * int(sys.argv[2]) + 'c'))"
+    done = subprocess.run([sys.executable, "-c", code, pattern, str(length)], capture_output=True, text=True, timeout=60)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert done.stdout.strip() == "False"
 
 
 # Patterns that are short, under MAX_POSITIONS and far over MAX_STATES: each must be refused before any state is built.
@@ -284,3 +289,156 @@ def test_a_wide_class_costs_one_state_step_not_one_step_per_member(pattern: str)
     started = time.perf_counter()
     assert iregexp.matches(pattern, "1" * length) is True
     assert time.perf_counter() - started < 5.0  # the benchmark records the real time; at the head this took ~130 s
+
+
+# ---- Review fixes (20 Dec 2026): input-sized allocations come after the limits, and the compile cache is thread-safe ----
+
+_MEMORY_CHILD = r"""
+import json, resource
+from probity_records import iregexp
+
+N = 100_000_000
+big = "a" * N
+bad = big[:-1] + "\ud800"
+
+
+def vm() -> int:
+    with open("/proc/self/status") as f:
+        return next(int(line.split()[1]) for line in f if line.startswith("VmSize:")) * 1024
+
+
+resource.setrlimit(resource.RLIMIT_AS, (vm() + 64 * 2**20,) * 2)  # room for the work, none for a copy of a 100 MB input
+out = {}
+
+
+def attempt(key, call):
+    try:
+        out[key] = call()
+    except ValueError as e:
+        out[key] = "ValueError " + str(e)
+    except MemoryError:
+        out[key] = "MemoryError"
+
+
+attempt("problem_of_a_huge_pattern", lambda: iregexp.problem(big))
+attempt("matches_with_a_huge_pattern", lambda: iregexp.matches(big, "a"))
+attempt("star_over_a_huge_value", lambda: iregexp.matches("a*", big))
+attempt("empty_over_a_huge_value", lambda: iregexp.matches("", big))
+attempt("empty_over_a_huge_value_with_a_lone_surrogate", lambda: iregexp.matches("", bad))
+print(json.dumps(out))
+"""
+
+
+def test_a_huge_pattern_or_value_is_judged_before_any_input_sized_copy() -> None:
+    """With the address space held 64 MB over what the 100 MB inputs already take, no limit check may first build a
+    code point list or an encoded copy of the whole input. Each answer is the one the limits give."""
+    done = subprocess.run([sys.executable, "-c", _MEMORY_CHILD], capture_output=True, text=True, timeout=300)
+    assert done.returncode == 0, done.stderr[-2000:]
+    assert json.loads(done.stdout) == {
+        "problem_of_a_huge_pattern": "constraint_regex_invalid",
+        "matches_with_a_huge_pattern": "ValueError constraint_regex_invalid",
+        "star_over_a_huge_value": None,
+        "empty_over_a_huge_value": False,
+        "empty_over_a_huge_value_with_a_lone_surrogate": None,
+    }
+
+
+def test_a_pattern_over_max_pattern_is_refused_whatever_it_holds() -> None:
+    assert iregexp.problem("a" * iregexp.MAX_PATTERN) is None
+    assert iregexp.problem("a" * (iregexp.MAX_PATTERN + 1)) == "constraint_regex_invalid"
+    assert iregexp.problem("\U0001F600" * (iregexp.MAX_PATTERN + 1)) == "constraint_regex_invalid"
+    assert iregexp.problem("\ud800") == "constraint_regex_invalid"
+
+
+@pytest.fixture
+def fresh_cache(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setattr(iregexp, "_CACHE", type(iregexp._CACHE)())
+    monkeypatch.setattr(iregexp, "_HELD", [0])
+
+
+def _consistent() -> bool:
+    return (iregexp._cached_states() == sum(c.states for c in iregexp._CACHE.values())
+            and len(iregexp._CACHE) <= iregexp.CACHE_SIZE and iregexp._cached_states() <= iregexp.CACHE_STATES)
+
+
+def test_a_hit_evicted_by_another_thread_between_lookup_and_promotion_is_still_a_hit(
+        fresh_cache: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    """A second thread floods the cache the moment the first one has found its entry. With the cache one critical
+    section the flood waits for the lookup to finish; without it the promotion finds the entry gone (KeyError)."""
+    target = "x"
+    assert iregexp.matches(target, "x") is True
+    base = type(iregexp._CACHE)
+
+    class Racer(base):  # type: ignore[valid-type, misc]
+        armed = True
+
+        def get(self, key: str, default: Any = None) -> Any:
+            found = super().get(key, default)
+            if self.armed and key == target and found is not None:
+                self.armed = False
+                flood = threading.Thread(target=lambda: [iregexp.matches(f"f{i}", "f") for i in range(iregexp.CACHE_SIZE + 50)])
+                flood.start()
+                flood.join(timeout=0.5)  # a locked cache keeps the flood out for this long; the join then gives up
+                racer_flood.append(flood)
+            return found
+
+    racer_flood: list[threading.Thread] = []
+    racer = Racer(iregexp._CACHE)
+    monkeypatch.setattr(iregexp, "_CACHE", racer)
+    assert iregexp.matches(target, "x") is True
+    for flood in racer_flood:
+        flood.join(timeout=30)
+    assert racer_flood and not racer_flood[0].is_alive()
+    assert _consistent()
+
+
+def test_two_cold_misses_of_one_pattern_charge_the_cache_once(fresh_cache: None, monkeypatch: pytest.MonkeyPatch) -> None:
+    pattern = "(a|b){10}c"
+    meeting = threading.Barrier(2, timeout=2)
+    real = iregexp._parse
+
+    def parse_together(text: str) -> Any:
+        tree = real(text)
+        try:
+            meeting.wait()  # both threads are past the lookup and holding a compiled copy
+        except threading.BrokenBarrierError:
+            pass  # a cache that compiles inside its lock lets only one thread in
+        return tree
+
+    monkeypatch.setattr(iregexp, "_parse", parse_together)
+    answers: list[bool | None] = []
+    threads = [threading.Thread(target=lambda: answers.append(iregexp.matches(pattern, "ababababab" + "c"))) for _ in range(2)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join(timeout=30)
+    assert answers == [True, True]
+    assert len(iregexp._CACHE) == 1
+    assert iregexp._cached_states() == iregexp._compile(pattern).states
+    assert _consistent()
+
+
+def test_many_threads_hammering_a_small_cache_keep_it_exact(fresh_cache: None) -> None:
+    patterns = [f"p{i}(a|b)" for i in range(iregexp.CACHE_SIZE + 64)]
+    failures: list[BaseException] = []
+
+    def hammer(seed: int) -> None:
+        try:
+            for step in range(1500):
+                i = (seed * 7919 + step * 31) % len(patterns)
+                assert iregexp.matches(patterns[i], f"p{i}a") is True
+        except BaseException as e:  # noqa: BLE001 - the thread's failure is the test's
+            failures.append(e)
+
+    switch = sys.getswitchinterval()
+    sys.setswitchinterval(1e-6)
+    try:
+        threads = [threading.Thread(target=hammer, args=(n,)) for n in range(8)]
+        for t in threads:
+            t.start()
+        for t in threads:
+            t.join(timeout=120)
+    finally:
+        sys.setswitchinterval(switch)
+    assert failures == []
+    assert _consistent()

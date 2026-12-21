@@ -3,8 +3,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
+import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { CACHE_SIZE, CACHE_STATES, CHAR_PROPS, Compiled, cachedStates, cacheEntries, MAX_DEPTH, MAX_PATTERN, MAX_POSITIONS, MAX_QUANT, MAX_QUANT_DIGITS, MAX_STATES, Refused, WORK_BUDGET, compile, matches, parse, problem, type Node } from "../src/iregexp.ts";
+import { fileURLToPath } from "node:url";
+import { CACHE_SIZE, CACHE_STATES, CHAR_PROPS, Compiled, INVALID, cachedStates, cacheEntries, MAX_DEPTH, MAX_PATTERN, MAX_POSITIONS, MAX_QUANT, MAX_QUANT_DIGITS, MAX_STATES, Refused, WORK_BUDGET, compile, matches, parse, problem, type Node } from "../src/iregexp.ts";
 import { IREGEXP_CATEGORIES, IREGEXP_SOURCE_SHA256, IREGEXP_TABLE_SHA256, IREGEXP_UNICODE } from "../src/iregexp-categories.ts";
 import { check, constraintProblem } from "../src/verify.ts";
 
@@ -83,17 +85,43 @@ test("an over-budget check is undecided, not false", () => {
 
 test("the cache is bounded and a miss changes nothing", () => {
   for (let i = 0; i < CACHE_SIZE + 40; i++) assert.equal(matches(`x${i}`, `x${i}`), true);
-  assert.equal(matches("x0", "x0"), true);
+  const held = cacheEntries();
+  assert.ok(held.length <= CACHE_SIZE, `${held.length} entries cached`);
+  assert.equal(cachedStates(), held.reduce((n, c) => n + c.states, 0));
+  assert.equal(matches("x0", "x0"), true);  // evicted: recompiled, same verdict
 });
 
 test("adversarial patterns finish in linear time", () => {
-  // Each runs on the longest value the budget admits (one code point less for the trailing c), so the matcher runs.
+  // Each runs on the longest value the budget admits, ending in a c that no pattern accepts, so every way of matching
+  // fails (a backtracker tries them all). A child with a deadline turns a hang into a failure.
   for (const p of ["(a|aa)*", "([\\p{L}a]|a)*", "(a?){64}a{64}", "(a*)*b"]) {
     const n = Math.floor(WORK_BUDGET / compile(p).states) - 1;
-    const t = performance.now();
-    assert.notEqual(matches(p, "a".repeat(n) + (p.endsWith("b") ? "c" : "")), null, p);
-    assert.ok(performance.now() - t < 5000, p);
+    const done = spawnSync(process.execPath, [fileURLToPath(new URL("./iregexp-linear-child.ts", import.meta.url)), p, String(n)],
+      { encoding: "utf8", timeout: 60_000 });
+    assert.equal(done.status, 0, `${p}: ${done.error ?? done.stderr}`);
+    assert.equal(done.stdout, "false", p);
   }
+});
+
+test("a huge pattern or value is judged before any input-sized copy", () => {
+  // The child runs under a 400 MB heap limit: a code point array of a 100 MB input (about 800 MB) cannot be built there.
+  const done = spawnSync(process.execPath, ["--max-old-space-size=400", fileURLToPath(new URL("./iregexp-memory-child.ts", import.meta.url))],
+    { encoding: "utf8", timeout: 300_000 });
+  assert.equal(done.status, 0, String(done.error ?? done.stderr.slice(-2000)));
+  assert.deepEqual(JSON.parse(done.stdout), {
+    problemOfAHugePattern: "constraint_regex_invalid",
+    matchesWithAHugePattern: "Error constraint_regex_invalid",
+    starOverAHugeValue: null,
+    emptyOverAHugeValue: false,
+    emptyOverAHugeValueWithALoneSurrogate: null,
+  });
+});
+
+test("a pattern over MAX_PATTERN code points is refused whatever it holds", () => {
+  assert.equal(problem("a".repeat(MAX_PATTERN)), null);
+  assert.equal(problem("a".repeat(MAX_PATTERN + 1)), INVALID);
+  assert.equal(problem("\u{1F600}".repeat(MAX_PATTERN + 1)), INVALID);  // 2050 code units, 1025 code points
+  assert.equal(problem("\ud800"), INVALID);
 });
 
 // Patterns that are short, under MAX_POSITIONS and far over MAX_STATES: each must be refused before any state is built.

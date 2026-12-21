@@ -144,6 +144,14 @@ _SPEC.loader.exec_module(R2)
 R2_STATES = 200_000  # the largest round 2 compile (states, and compiler visits) the reference runs
 
 
+def test_the_round_2_reference_reads_its_category_table() -> None:
+    """The reference loads the table only for a \\p class; a pattern with one used to raise AttributeError."""
+    assert R2.matches(r"(\p{L}(){0,1000}){9}", "aaaaaaaaa") is True
+    assert R2.matches(r"(\p{L}(){0,1000}){9}", "aaaaaaaa1") is False
+    assert R2.matches(r"\p{L}(\P{Lu}){0,1000}", "aab") is True
+    assert R2.matches(r"\p{L}(\P{Lu}){0,1000}", "aaB") is False
+
+
 def reference(pattern: str, value: str) -> bool:
     if pattern == "(((){0,1000}){0,1000}a)*":
         return set(value) <= {"a"}
