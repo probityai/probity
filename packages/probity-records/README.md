@@ -33,9 +33,7 @@ Each tool-call record carries two published contracts, and their published reade
 
 ## Signers and conditional append
 
-`verify_journal` names the key that signed each line ([who signed each line](docs/journal-signers.md)), and `journal.append(..., expect_head=...)` appends only if the head is still the one the caller read ([conditional append](docs/conditional-append.md)).
-
-A whole line the journal cannot chain after is refused by every caller until it is moved aside ([an unreadable line](docs/conditional-append.md#an-unreadable-line)).
+`verify_journal` names the key that signed each line ([who signed each line](docs/journal-signers.md)), and `journal.append(..., expect_head=...)` appends only if the head is still the one the caller read ([conditional append](docs/conditional-append.md); [unreadable lines](docs/conditional-append.md#an-unreadable-line)).
 
 ## Key custody and the customer-held witness key
 
