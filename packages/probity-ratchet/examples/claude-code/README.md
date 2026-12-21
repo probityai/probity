@@ -1,6 +1,6 @@
 # Ratchet guard as a Claude Code hook
 
-One guard, proven against session transcripts, then installed into Claude Code as a PreToolUse hook. The
+One guard, replayed against session transcripts, then installed into Claude Code as a PreToolUse hook. The
 guard here blocks force pushes to, and deletion of, `main` or `master`. The hook this package exports by
 default records every call for replay against the guard and allows it; a hook that denies the call before it
 runs needs an enforcing hook body (see "Enforcing hook bodies" below).
@@ -16,7 +16,7 @@ runs needs an enforcing hook body (see "Enforcing hook bodies" below).
 | `settings.json` | The `.claude/settings.json` fragment that installs it |
 | `build.py` | Rebuilds every file above: `uv run python examples/claude-code/build.py` |
 
-## Prove it on your own sessions first
+## Test it on your own sessions first
 
 ```bash
 uv run python -m ratchet.export.replay_transcripts --guard examples/claude-code/no_force_push_main.py \

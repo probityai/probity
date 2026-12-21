@@ -126,8 +126,8 @@
       "sha256": "9d4bd635ff3560fbf1458428d4e1c631e7ac9f85edaa4b45f3f176bc4f9a838f"
     },
     "src/probity_observer/identifiers.py": {
-      "git_blob_sha1": "e330227e9818a99d6457337b44ba0dc4c1facc05",
-      "sha256": "18f67826544a0b483621d8fd2a4a336ae6447556bd66c781610782d6c8e2bb32"
+      "git_blob_sha1": "ebfdfc2ed0d211464b6d0ca37d9577fb6130ea23",
+      "sha256": "867923147d2e7381650342926de153b513378032f7ff294900274d6251957a23"
     },
     "src/probity_observer/inspect_binding.py": {
       "git_blob_sha1": "97908a753e6ff7169f67780a3c3e7bd010f7eab2",

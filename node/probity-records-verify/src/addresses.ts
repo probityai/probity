@@ -73,15 +73,53 @@ export function parseNetwork(text: unknown): Network | null {
   return { ...address, len };
 }
 
-/** addresses.in_network: the same family, and the same bits up to the prefix; a prefix length outside the family's
- *  width is no network, so nothing is inside it. */
-export function inNetwork(address: Address, network: Network): boolean {
+/** addresses.EMBEDDING: the top 96 bits of the /96 prefixes whose last 32 bits are an IPv4 address a consumer
+ *  reaches: IPv4-mapped (::ffff:0:0/96), IPv4-compatible (::/96; :: and ::1 excepted) and NAT64 (64:ff9b::/96).
+ *  Any other form is judged as plain IPv6: 64:ff9b:1::/48 and other operator NAT64 prefixes, 6to4 (2002::/16), Teredo
+ *  (2001::/32) and ::ffff:0:0:0/96. A grant on a network that translates under its own prefix must refuse that prefix
+ *  by name (not cidr <prefix>). */
+export const EMBEDDING: readonly bigint[] = [0xffffn, 0n, 0x64ff9bn << 64n];
+const V4 = 0xffffffffn;
+const embeds = (top: bigint, v4: bigint): boolean => EMBEDDING.includes(top) && (top !== 0n || v4 >= 2n);
+
+/** addresses._v4_network: the IPv4 network of the hosts every address of the network names, or null when it holds an
+ *  IPv6-only address. */
+function v4Network(network: Network): Network | null {
+  if (network.bits === 32) return network;
+  if (network.len < 96 || !embeds(network.n >> 32n, network.n & V4)) return null;
+  return { bits: 32, n: network.n & V4, len: network.len - 96 };
+}
+
+/** addresses._aliases: every spelling of the host the address names. */
+function aliases(address: Address): Address[] {
+  let v4 = address.n;
+  if (address.bits === 128) {
+    if (!embeds(address.n >> 32n, address.n & V4)) return [address];
+    v4 = address.n & V4;
+  }
+  const out: Address[] = [{ bits: 32, n: v4 }];
+  for (const top of EMBEDDING) if (top !== 0n || v4 >= 2n) out.push({ bits: 128, n: (top << 32n) | v4 });
+  return out;
+}
+
+function inside(address: Address, network: Network): boolean {
   if (address.bits !== network.bits || network.len < 0 || network.len > address.bits) return false;
   const shift = BigInt(address.bits - network.len);
   return address.n >> shift === network.n >> shift;
 }
 
-/** addresses.network_within: every address of the child is one of the parent. */
+/** addresses.in_network: the address, or another spelling of its host (an IPv4 address and the IPv6 addresses of
+ *  EMBEDDING that carry it), has the network's bits up to its prefix; a prefix length outside the family's width is
+ *  no network, so nothing is inside it. */
+export function inNetwork(address: Address, network: Network): boolean {
+  return aliases(address).some((alias) => inside(alias, network));
+}
+
+/** addresses.network_within: every address inNetwork puts inside the child it also puts inside the parent. */
 export function networkWithin(child: Network, parent: Network): boolean {
-  return child.len >= parent.len && inNetwork(child, parent);
+  const child4 = v4Network(child), parent4 = v4Network(parent);
+  if (child4 !== null && parent4 !== null) return child4.len >= parent4.len && inside(child4, parent4);
+  if (child4 === null) return parent4 === null && child.len >= parent.len && inside(child, parent);
+  return EMBEDDING.some((top) => (top !== 0n || child4.n >= 2n) && child4.len + 96 >= parent.len
+    && inside({ bits: 128, n: (top << 32n) | child4.n }, parent));
 }

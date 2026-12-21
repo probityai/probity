@@ -8,10 +8,12 @@ reasons are in ``docs/trust-bundle.md``; the decision that made the anchor manif
 ``docs/one-name.md``.
 
 The time a statement was signed is never read from the statement: the signer chose it. ``verify_anchored`` trusts
-only an upper bound a witness quorum gives, the latest cosignature time on a c2sp.org tlog checkpoint whose tree holds
-the statement (``WitnessedTime``, an RFC 9162 inclusion proof). An anchor that is retired, whose window has an end,
-or whose key the signed revocation list names, verifies a statement only with such a bound inside its window and
-before the revocation.
+two upper bounds: the latest cosignature time a witness quorum gives on a c2sp.org tlog checkpoint whose tree holds
+the statement (``WitnessedTime``, an RFC 9162 inclusion proof), and the verifier's own ``now``. An anchor that is
+retired, whose window has an end, or whose key the signed revocation list names, verifies a statement only with a
+witnessed bound at or before ``notAfter`` and before the revocation. Nothing the verifier holds bounds the signing time
+from below, so ``notBefore`` can only refuse: a statement either bound shows existed before the window opened is
+refused, and an accepted statement is never shown to have been signed at or after ``notBefore``.
 """
 
 from __future__ import annotations
@@ -179,19 +181,28 @@ def _rfc3339(seconds: int) -> str:
 @dataclass(frozen=True)
 class AnchoredStatement:
     """A statement a pinned anchor signed. ``signed_no_later_than`` is the witnessed bound when one was given and
-    held, None otherwise."""
+    held, None otherwise. It bounds the signing time from above only: nothing here shows the statement was signed at
+    or after ``anchor.not_before``."""
 
     statement: Mapping[str, Any]
     anchor: Anchor
     signed_no_later_than: str | None
 
 
-def verify_anchored(envelope: Any, bundle: Any, *, revocations: RevocationState | None = None,
+def verify_anchored(envelope: Any, bundle: Any, *, now: int, revocations: RevocationState | None = None,
                     witnessed: WitnessedTime | None = None) -> AnchoredStatement:
-    """The statement of a DSSE ``envelope`` when an anchor of ``bundle`` signed it for its predicate type, within
-    the anchor's window and before any revocation of its key; ``AnchorRefused`` otherwise.
+    """The statement of a DSSE ``envelope`` when an anchor of ``bundle`` signed it for its predicate type, no later
+    than the end of the anchor's window and before any revocation of its key; ``AnchorRefused`` otherwise.
+
+    ``now`` is the verifier's clock in whole seconds since the Unix epoch, an ``int`` from 0 to 253402300799 (9999); any
+    other value (a float, a bool, None, or a clock read in milliseconds or nanoseconds) raises ``ValueError``. The
+    statement exists at ``now``, so a ``now`` before ``notBefore`` shows it was signed before the window opened, as
+    does a witnessed bound before ``notBefore``. A bound at or after ``notBefore`` does not show the statement was
+    signed after ``notBefore``: it bounds the signing time from above. No skew is applied to ``notBefore``.
 
     The key is found by trying every listed anchor key, never by the envelope's unsigned ``keyid``."""
+    if type(now) is not int or not 0 <= now <= 253_402_300_799:  # past year 9999 is ms, us or ns, not seconds
+        raise ValueError("now is whole seconds since the Unix epoch, from 0 to 253402300799")
     anchors: tuple[Anchor, ...] = bundle.anchors
     try:
         payload, signer = open_envelope(envelope, [a.public for a in anchors])
@@ -205,11 +216,15 @@ def verify_anchored(envelope: Any, bundle: Any, *, revocations: RevocationState 
     except JsonRefused as exc:
         raise AnchorRefused("anchor_statement_malformed", f"the signed payload is not admissible JSON: {exc.variant}") \
             from exc
-    if not isinstance(statement, Mapping) or statement.get("predicateType") not in anchor.predicate_types:
+    predicate_type = statement.get("predicateType") if isinstance(statement, Mapping) else None
+    if not isinstance(predicate_type, str) or predicate_type not in anchor.predicate_types:
         raise AnchorRefused("anchor_predicate_not_authorized", f"anchor {anchor.role} may not sign this type")
     revoked_at = None
     if revocations is not None and revocations.revoked("key", anchor.key_id):
         revoked_at = revocations.entries[("key", anchor.key_id)]["revokedAt"]  # the list's reader checked it is a time
+    if datetime.fromtimestamp(now, UTC) < ts(anchor.not_before):
+        raise AnchorRefused("anchor_signed_outside_window",
+                            f"the verifier's clock reads {_rfc3339(now)}, before notBefore {anchor.not_before}")
     bound = None if witnessed is None else witnessed_bound(envelope, witnessed)
     if bound is None:
         if anchor.status == "retired" or anchor.not_after is not None or revoked_at is not None:

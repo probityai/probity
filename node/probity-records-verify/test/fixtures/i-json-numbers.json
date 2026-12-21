@@ -1,0 +1,101 @@
+{
+  "about": "Received bytes and what both readers answer: the canonical bytes, or the refusal code. A number whose value has magnitude 2**53 or more has no one reading in every JSON reader, and a Unicode noncharacter is outside the profile, so the I-JSON profile (RFC 7493) refuses both on read; writers should put a large value, and every decimal amount, in a string.",
+  "cases": [
+    {
+      "raw": "9007199254740991",
+      "canonical": "9007199254740991"
+    },
+    {
+      "raw": "-9007199254740991",
+      "canonical": "-9007199254740991"
+    },
+    {
+      "raw": "{\"amount\":\"12345678901234567890.25\"}",
+      "canonical": "{\"amount\":\"12345678901234567890.25\"}"
+    },
+    {
+      "raw": "0.1",
+      "canonical": "0.1"
+    },
+    {
+      "raw": "1.5",
+      "canonical": "1.5"
+    },
+    {
+      "raw": "9007199254740992",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "9007199254740993",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "-9007199254740993",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "9007199254740992.0",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "1e16",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "1.5e300",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "{\"amount\":12345678901234567890}",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "[1,[2,{\"n\":18446744073709551616}]]",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "9007199254740991.5",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "-9007199254740991.5",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "{\"n\":9007199254740991.6}",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "-1e16",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "1E400",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "9007199254740991.49",
+      "canonical": "9007199254740991"
+    },
+    {
+      "raw": "\"a\\uffffb\"",
+      "refused": "jcs_refused:StringNotScalar"
+    },
+    {
+      "raw": "{\"\\ufdd0\":1}",
+      "refused": "jcs_refused:StringNotScalar"
+    },
+    {
+      "raw": "\"\\ud83f\\udffe\"",
+      "refused": "jcs_refused:StringNotScalar"
+    },
+    {
+      "raw": "[9007199254740991.5]",
+      "refused": "jcs_refused:UnsafeInteger"
+    },
+    {
+      "raw": "{\"a\":[1,[2,{\"b\":[-9007199254740991.5]}]]}",
+      "refused": "jcs_refused:UnsafeInteger"
+    }
+  ]
+}

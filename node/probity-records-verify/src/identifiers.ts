@@ -40,7 +40,7 @@ export function canonicalIdentifier<T>(s: T): T | string {
   return s;
 }
 
-/** True when `a` and `b` name one identifier under either recognised spelling. */
+/** True when `a` and `b` are text naming one identifier under either recognised spelling; false when either is not. */
 export function sameIdentifier(a: unknown, b: unknown): boolean {
-  return canonicalIdentifier(a) === canonicalIdentifier(b);
+  return typeof a === "string" && typeof b === "string" && canonicalIdentifier(a) === canonicalIdentifier(b);
 }

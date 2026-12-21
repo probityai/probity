@@ -199,7 +199,7 @@ paths = ["node/probity-records-verify/**", "packages/probity-records/src/**", "p
 tier = "fast"
 
 [jobs.records-identity]
-paths = ["actions/records-identity/**", "packages/probity-records/src/**", "packages/probity-records/pyproject.toml", "packages/probity-records/vectors/shared/identity.json"]
+paths = ["actions/records-identity/**", "packages/probity-records/src/**", "packages/probity-records/pyproject.toml", "packages/probity-records/uv.lock", "packages/probity-records/vectors/shared/identity.json"]
 tier = "fast"
 
 [jobs.observer-witness]

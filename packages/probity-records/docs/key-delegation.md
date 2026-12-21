@@ -29,7 +29,9 @@ certificate that names another hierarchy is refused, whatever its custody. Two d
 key refuse that key, in whatever order they are read.
 
 The scope (hierarchy, custody, tenant, window) is in the signed body, so a verifier compares it with the scope its
-own pin for that root gives. Nothing in the certificate selects a key, a hierarchy or a root: every pinned root is
+own pin for that root gives. `verify_journal` (per line, `signers`) and `check_signed_record` (`signer`) report the
+session key that signed, its root and this scope and window, so a caller can hold the actor a record claims to the key
+and tenant that signed it. Nothing in the certificate selects a key, a hierarchy or a root: every pinned root is
 tried, and the root that verifies must be the one `rootKeyId` names.
 
 ## The window is half-open
@@ -40,6 +42,14 @@ shares an instant with it. This is RFC 7519's reading of `exp` ("on or after whi
 window a probity record states. `Delegation.covers(at)` and `covers(delegation, at)` read `at` in the shared
 timestamp grammar (an explicit offset is required and may be other than `Z`); an `at` outside the grammar is not
 covered.
+
+Windows may overlap: nothing ties a certificate to its predecessor, and both verify while both are open. A key that
+signs live credentials, such as a stamp, needs the overlap. A stamp is accepted only while the verifier's own clock is
+inside the window, so one in flight at the predecessor's `notAfter` is refused, and so is every stamp for as long as
+the verifier's clock runs ahead of the signer's. Issue the successor with a `notBefore` that precedes the
+predecessor's `notAfter` by at least the transit time plus the largest clock difference between signer and verifier,
+and move to the successor's key once its `notBefore` has passed on both clocks
+([verified-identities.md](https://github.com/probityai/probity/blob/main/packages/probity-records/docs/verified-identities.md)).
 
 ## What a v1 certificate means
 

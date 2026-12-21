@@ -1,0 +1,59 @@
+{
+ "what": "OpenSSH ssh-agent SSH_AGENTC_SIGN_REQUEST (RFC 9987 5.6) for an ssh-ed25519 key over DSSE PAE bytes",
+ "agent": "OpenSSH_9.6p1 Ubuntu-3ubuntu13.20, OpenSSL 3.0.13 30 Jan 2024",
+ "seed_hex": "9d61b19deffd5a60ba844af492ec2cc44449c5697b326919703bac031cae7f60",
+ "seed_source": "RFC 8032 section 7.1 TEST 1 SECRET KEY",
+ "public_hex": "d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+ "key_blob_hex": "0000000b7373682d6564323535313900000020d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a",
+ "payload_type": "application/vnd.in-toto+json",
+ "payload_utf8": "{\"_type\":\"https://in-toto.io/Statement/v1\",\"predicateType\":\"https://example.invalid/ssh-agent-vector/v1\",\"subject\":[]}",
+ "pae_hex": "445353457631203238206170706c69636174696f6e2f766e642e696e2d746f746f2b6a736f6e20313138207b225f74797065223a2268747470733a2f2f696e2d746f746f2e696f2f53746174656d656e742f7631222c2270726564696361746554797065223a2268747470733a2f2f6578616d706c652e696e76616c69642f7373682d6167656e742d766563746f722f7631222c227375626a656374223a5b5d7d",
+ "request_hex": "0d000000330000000b7373682d6564323535313900000020d75a980182b10ab7d54bfed3c964073a0ee172f3daa62325af021a68f707511a000000a1445353457631203238206170706c69636174696f6e2f766e642e696e2d746f746f2b6a736f6e20313138207b225f74797065223a2268747470733a2f2f696e2d746f746f2e696f2f53746174656d656e742f7631222c2270726564696361746554797065223a2268747470733a2f2f6578616d706c652e696e76616c69642f7373682d6167656e742d766563746f722f7631222c227375626a656374223a5b5d7d00000000",
+ "response_hex": "0e000000530000000b7373682d65643235353139000000404aeec9b5264f93f344ed45e95ac87b6d38338eeb29cdc9c05908cb8cc93e931c0fbf8a5f127164630bd9906600a2864fd5552445816159a236523c759a526403",
+ "response_signature_algorithm": "ssh-ed25519",
+ "signature_hex": "4aeec9b5264f93f344ed45e95ac87b6d38338eeb29cdc9c05908cb8cc93e931c0fbf8a5f127164630bd9906600a2864fd5552445816159a236523c759a526403",
+ "signature_len": 64,
+ "cryptography_signature_hex": "4aeec9b5264f93f344ed45e95ac87b6d38338eeb29cdc9c05908cb8cc93e931c0fbf8a5f127164630bd9906600a2864fd5552445816159a236523c759a526403",
+ "agent_equals_cryptography": true,
+ "plain_ed25519_verify_of_agent_signature": true,
+ "second_message_verifies": true,
+ "identities_listed": [
+  {
+   "type": "ssh-ed25519",
+   "blob_sha256": "6db5e9b8a1bace1cdd9a7c6adb9e9396acc5073465d9fe8e3a0ef6d9c60d6d4f"
+  },
+  {
+   "type": "ssh-rsa",
+   "blob_sha256": "f0361e3a4bb574dc8662b70c986f61b0952f366d14f9cff4e006482e57221f22"
+  },
+  {
+   "type": "ecdsa-sha2-nistp256",
+   "blob_sha256": "d0a2999e6690e038558f215a21d59baf9aed00ced41dd3cf84167bfe0ecc43cb"
+  }
+ ],
+ "rsa_key_answer": {
+  "type": 14,
+  "signature_algorithm": "ssh-rsa"
+ },
+ "ecdsa_key_answer": {
+  "type": 14,
+  "signature_algorithm": "ecdsa-sha2-nistp256"
+ },
+ "absent_key_answer": {
+  "type": 5,
+  "len": 1
+ },
+ "ed25519_with_rsa_sha2_256_flag_answer": {
+  "type": 14,
+  "signature_algorithm": "ssh-ed25519"
+ },
+ "data_length_limit_answers": {
+  "262080": {
+   "type": 14,
+   "verifies": true
+  },
+  "262081": {
+   "closed": "BrokenPipeError: [Errno 32] Broken pipe"
+  }
+ }
+}
