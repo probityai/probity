@@ -6,7 +6,9 @@ the public text says they join, and hashes every file into the manifest. A mutat
 returns the verdict that change calls for, so every label is by construction. The generator draws these step
 kinds: ALLOW applied, ALLOW with a refused write, DENY, ABSTAIN, VERIFY refused by a person, VERIFY approved and
 carried out under ``<decision_ref>+approved#n`` against the decision's ``approved_writes``, a limit finding on an
-applied step, and a premise that holds, does not hold or could not be established. It does not draw rollbacks,
+applied step, and a premise that holds, does not hold or could not be established. For the approved step the public
+text gives the reference form, ``approved_writes`` and that each write is carried out once; its binding over no
+writes, its trace links, its row members and the two-minute delay are this generator's reading. It does not draw rollbacks,
 partly applied steps or workstation writes: the public text does not give the shape of their records, so a label
 for them would be a guess (see the generator exclusions of the item's spec).
 """
