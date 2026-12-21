@@ -567,6 +567,7 @@ class Journal:
             envelope = self._append_locked(guard, predicate_type, subject_name, subject_digest, body, docs, expected,
                                            erasing=erasing)  # fmt: skip
             line = self._cache.seq  # the erase line's: the cache is set to it under the lock
+            self._durable()  # an OSError here destroys nothing
             destroyed, incomplete = self._destroy(list(erasing))
         return Erasure(envelope, line, destroyed, incomplete, [])
 
@@ -602,12 +603,16 @@ class Journal:
             if pending:
                 lines = _written_lines(self.path)
                 writer = self._writer_keys()
+                floor = _latest_before(lines, max(pending))
                 for seq, handles in sorted(pending.items()):
-                    named = _signed_erase(lines[seq - 1] if seq <= len(lines) else b"", *writer)
-                    if named is None or not named.issuperset(handles):
+                    line = lines[seq - 1] if seq <= len(lines) else b""
+                    named, at = _signed_erase(line, *writer), _line_at(line)
+                    if named is None or not named.issuperset(handles) or at is None or at < floor[seq - 1]:
                         refusals.append((seq, "erase_unverified"))
                     else:
                         signed.extend(handles)
+            if signed:
+                self._durable()  # an OSError here destroys nothing
             destroyed, incomplete = self._destroy(sorted(signed))
         done = Erasure(None, None, destroyed, sorted([*incomplete, *unanswered]), refusals)
         if refused is not None:
@@ -628,6 +633,16 @@ class Journal:
                 continue
             destroyed.append(h)
         return destroyed, incomplete
+
+    def _durable(self) -> None:
+        """Before any key is destroyed: fsync the journal file and then its directory, whoever wrote the line and
+        whether or not a call of this object created the file, so the erase line a destroy rests on is on disk."""
+        fd = os.open(self.path, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+        fsync_directory(self.directory)
 
     def _writer_keys(self) -> tuple[list[Any], dict[str, Delegation]]:
         """The journal's writer key, under which an erase line must verify before any key it names is destroyed: the
@@ -776,6 +791,25 @@ class Journal:
 
 
 _GAP_INVALID = "journal_gap_invalid: dropped >= 1, 0 <= afterSeq <= the last line, a reason"
+
+
+def _line_at(line: bytes) -> int | None:
+    """The ``at`` a whole line states, in ns, or None when it states none that reads."""
+    try:
+        return _at_ns(admitted_loads(unb64(admitted_loads(line)["payload"]))["predicate"]["at"])
+    except Exception:  # noqa: BLE001 - any bytes may stand at an admitted seq
+        return None
+
+
+def _latest_before(lines: list[bytes], count: int) -> list[int]:
+    """For each of the first ``count`` lines, the latest ``at`` of the lines before it (0 for the first). An erase
+    line stamped earlier was not stamped by an honest writer (``_stamp`` never goes back): its signer chose its own
+    time, so the window that time falls in proves nothing, and the line destroys no key (``erase_unverified``)."""
+    floor, latest = [], 0
+    for line in lines[:count]:
+        floor.append(latest)
+        latest = max(latest, _line_at(line) or 0)
+    return floor
 
 
 def _signed_erase(line: bytes, roots: list[Any], delegations: Mapping[str, Delegation]) -> set[str] | None:
