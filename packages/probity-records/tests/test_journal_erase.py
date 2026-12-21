@@ -1160,6 +1160,106 @@ def test_an_erase_whose_own_line_does_not_verify_is_refused_before_it_is_written
     assert len(s.store.key(h)) == 32
 
 
+# ---- the erase line is durable before any destroy, and a back-dated erase line destroys nothing ---------------------
+def _fsyncs(monkeypatch: pytest.MonkeyPatch, events: list[str], fail: Path | None = None) -> None:
+    """Record the path of every fsync in ``events``; an fsync of ``fail`` raises an I/O error."""
+    real = os.fsync
+
+    def fsync(fd: int) -> None:
+        where = os.readlink(f"/proc/self/fd/{fd}")
+        if fail is not None and where == str(fail.resolve()):
+            raise OSError(5, "Input/output error")
+        events.append(where)
+        real(fd)
+
+    monkeypatch.setattr(os, "fsync", fsync)
+
+
+def test_finish_erasures_syncs_the_journal_and_its_directory_before_any_destroy(tmp_path: Path,
+                                                                                monkeypatch: pytest.MonkeyPatch) -> None:
+    keys = _MemoryKeys()
+    s = _Setup(tmp_path, keys=keys)
+    h = keys.create()
+    keys.fail_destroy = True
+    _erase(s.journal, [h])
+    keys.fail_destroy = False
+    events: list[str] = []
+    real_destroy = keys.destroy
+    monkeypatch.setattr(keys, "destroy", lambda handle: events.append("destroy") or real_destroy(handle))
+    with monkeypatch.context() as m:
+        _fsyncs(m, events, fail=s.journal.path)
+        with pytest.raises(OSError):
+            s.journal.finish_erasures()
+    assert h in keys.keys and "destroy" not in events  # a line no fsync vouched for destroys nothing
+    with monkeypatch.context() as m:
+        _fsyncs(m, events)
+        assert s.journal.finish_erasures().destroyed == [h]
+    journal, directory = str(s.journal.path.resolve()), str(s.journal.directory.resolve())
+    assert events.index(journal) < events.index(directory) < events.index("destroy"), events
+
+
+def test_an_erase_after_a_call_that_created_the_file_and_failed_syncs_the_directory(
+        tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    class _Locked:
+        def __init__(self) -> None:
+            self.inner, self.locked = Signer.generate(), True
+            self.public, self.key_id = self.inner.public, self.inner.key_id
+
+        def public_pem(self) -> bytes:
+            return self.inner.public_pem()
+
+        def sign(self, data: bytes) -> bytes:
+            if self.locked:
+                raise RuntimeError("the agent is locked")
+            return self.inner.sign(data)
+
+    keys = _MemoryKeys()
+    s = _Setup(tmp_path, keys=keys, signer=_Locked())
+    h = keys.create()
+    with pytest.raises(RuntimeError):
+        s.journal.append(TYPE, "note", "0" * 64, {"n": 1})
+    s.signer.locked = False
+    events: list[str] = []
+    real_destroy = keys.destroy
+    monkeypatch.setattr(keys, "destroy", lambda handle: events.append("destroy") or real_destroy(handle))
+    _fsyncs(monkeypatch, events)
+    assert _erase(s.journal, [h]).destroyed == [h]
+    directory = str(s.journal.directory.resolve())
+    assert directory in events and events.index(directory) < events.index("destroy"), events
+
+
+def test_an_erase_line_stamped_before_the_line_before_it_destroys_nothing(tmp_path: Path) -> None:
+    keys = _MemoryKeys()
+    root = Signer.generate()
+    old = delegate(root, _SCOPE, now=_START - timedelta(days=3), lifetime=timedelta(hours=1))  # long expired
+    early = FixedClock(from_datetime(_START - timedelta(days=3) + timedelta(minutes=5)))
+    Journal(tmp_path / "journal", old, clock=early, subject_keys=keys)  # its certificate is in the key file
+    s = _Setup(tmp_path, keys=keys, signer=delegate(root, _SCOPE, now=_START))
+    value, (h,) = s.seal(keys.create())
+    s.note(value)  # a line the live writer stamped now
+    own, s.journal.signer = s.journal.signer, old
+    try:
+        with s.journal._lock():
+            state, _ = s.journal._refresh()
+        s.journal._stamped = 0  # sign the line inside the expired key's old window
+        back = state._replace(last_at=0)
+        early_at = FixedClock(from_datetime(_START - timedelta(days=3) + timedelta(minutes=30)))
+        s.journal.clock, clock = early_at, s.journal.clock
+        _, line = s.journal._line(ERASE, "subject", "0" * 64, {"reason": "r", "erases": _member(
+            h, store={"backend": "memory"})}, back)  # fmt: skip
+        s.journal.clock = clock
+    finally:
+        s.journal.signer = own
+    with s.journal.path.open("ab") as fh:
+        fh.write(line)
+    s.journal._stamped = 0
+    done = s.journal.finish_erasures()
+    assert (done.destroyed, done.refused) == ([], [(2, "erase_unverified")]) and h in keys.keys
+    report = verify_journal(s.journal.directory, [root.public_pem()], None, trust=WAIVED, subject_keys=keys)
+    assert report["verdict"] == "FAIL" and f"erasure_incomplete:{h}" in report["failures"], report["failures"]
+    assert _subjects(report)[h]["status"] == "erasure_incomplete"
+
+
 # ---- registry and no-skip rows -------------------------------------------------------------------------------------
 _TOUCHED_TESTS = ("test_journal_erase.py", "test_refusal_registry.py", "test_reader_text.py")
 _SKIPS = {"skip", "skipif", "xfail", "importorskip"}
