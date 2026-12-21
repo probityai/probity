@@ -62,6 +62,7 @@ from .journal import (
                    NOT_RUN_RETRY,
                    RECONCILED_RETRY,
                    RETRY_REASONS,
+                   Erasure,
                    Journal,
                    JournalAppendInadmissible,
                    JournalHead,
@@ -128,6 +129,7 @@ from .revocation import (
                    verify_revocation_head,
 )
 from .sealed import (
+                   ErasureRefused,
                    FileSubjectKeys,
                    SealedValue,
                    SealedValueRefused,
@@ -196,6 +198,8 @@ __all__ = [
                    "Delegation",
                    "DelegationScope",
                    "DpopProof",
+                   "Erasure",
+                   "ErasureRefused",
                    "FieldMap",
                    "FileSubjectKeys",
                    "GcpKmsKey",

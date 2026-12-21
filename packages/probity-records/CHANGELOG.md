@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- **A subject is erased inside the signed journal.** `Journal.erase` appends the caller's signed statement as an erase line whose reserved member `erases` names the handles and the key store's provenance; the line is durable before any key is destroyed, a failed destroy is returned in `Erasure.incomplete` and `Journal.finish_erasures` rolls it forward. Refusals raise `ErasureRefused` (registered code `erasure_refused`) with nothing written. The writer refuses a line whose `erases` member is malformed or names an erased handle as `journal_line_unreadable` with reason `erases`, and refuses a value under an erased handle (`subject_erased`). See docs/erasure.md. This ships in the next minor release.
 - **A signing key held in ssh-agent.** `SshAgentKey(public, socket=None, timeout=10.0, clock=SystemClock())` signs
   through an ssh-agent (RFC 9987) with a plain `ssh-ed25519` key the caller pins, as an `Ed25519PublicKey` or one
   OpenSSH public key line; the signature is the key's RFC 8032 Ed25519 signature, so every verifier accepts it

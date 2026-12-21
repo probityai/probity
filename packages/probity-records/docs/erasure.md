@@ -98,6 +98,12 @@ only, content erased at <time>`.
 `disclose` releases one committed field: its value and `k_field`, never the subject key. `verify_disclosure` checks
 it against the commitment.
 
+## Erasing a subject inside the journal
+
+`Journal.erase(predicate_type, subject_name, subject_digest, predicate, handles, *, expect_head=None)` appends the caller's own signed statement as an erase line. The journal adds the reserved member `erases = {"handles": [the handles, sorted], "keyStore": <the key store's provenance>}`, writes and fsyncs the line under the journal lock, and only then destroys each key. A destroy that fails is returned in `Erasure.incomplete`, never raised, and `Journal.finish_erasures()` destroys it later. A value under an erased handle is refused (`subject_erased`) from the erase line on, whether or not its key is destroyed yet. Who may erase is the caller's rule: the line is signed by the journal's key, so a caller whose rule makes erasure a human act signs it with that human's key (an `SshAgentKey`, or `Journal.rotate` to one first).
+
+An erase is refused with `ErasureRefused` (code `erasure_refused`) and nothing written when its handles are not an exact list or tuple of distinct handles, its type is one `verify_journal` re-checks in clear, no key store is given, an earlier erase line names a handle, or the store does not answer a key present. A line whose `erases` member is outside that form, or names an erased handle, stops the writer (`journal_line_unreadable`, reason `erases`).
+
 ## References inside signed bodies
 
 A value inside a body its subject signs (an approver named in its own signed vote) cannot be pseudonymised after
