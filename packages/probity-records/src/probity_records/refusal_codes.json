@@ -2409,6 +2409,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_head_mismatch"
   },
   {
+   "code": "journal_predicate_reserved_member",
+   "check": "journal.append",
+   "meaning": "a caller's predicate carries a member the journal writes itself (sealedValues or erases); refused before the journal is opened, and nothing was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_predicate_reserved_member"
+  },
+  {
    "code": "journal_torn_tail_invalid",
    "check": "journal.verify",
    "meaning": "a torn-tail line is not exactly its members: a byte count of at least one, the removed bytes' SHA-256, and a position before itself",
@@ -4953,6 +4959,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/screen_held"
   },
   {
+   "code": "sealed_value_refused",
+   "check": "journal.append",
+   "meaning": "a sealed value is outside the accepted form or does not open under the keys its handles name (the detail is the rule it breaks, such as handle_malformed, block:<code> or open:<code>); Journal.append raises it and writes nothing",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/sealed_value_refused"
+  },
+  {
    "code": "sender_not_executing",
    "check": "mesh.permit",
    "meaning": "a message claims a sender that is not the agent executing",
@@ -5299,6 +5311,12 @@
    "check": "sealed.keys",
    "meaning": "a key store never minted the subject key a handle names, or the handle is not an exact string of 32 lower-case hex characters; the store is never asked for such a handle",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_unknown"
+  },
+  {
+   "code": "subject_keys_inside_journal",
+   "check": "journal.append",
+   "meaning": "a file key store whose path is inside the journal directory, which is copied and committed whole; refused when the journal is opened",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_keys_inside_journal"
   },
   {
    "code": "subject_keys_unavailable",

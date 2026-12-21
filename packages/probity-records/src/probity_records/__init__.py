@@ -127,9 +127,12 @@ from .revocation import (
 )
 from .sealed import (
                    FileSubjectKeys,
+                   SealedValue,
+                   SealedValueRefused,
                    SubjectKeyError,
                    SubjectKeyReader,
                    SubjectKeys,
+                   seal_value,
 )
 from .server_nonce import ReplicaNonce
 from .signing import (
@@ -202,6 +205,8 @@ __all__ = [
                    "ReplicaNonce",
                    "RevocationError",
                    "RevocationState",
+                   "SealedValue",
+                   "SealedValueRefused",
                    "Signer",
                    "SigningError",
                    "SigningKey",
@@ -262,6 +267,7 @@ __all__ = [
                    "request_hash",
                    "route_by_risk",
                    "seal_export",
+                   "seal_value",
                    "sha256_hex",
                    "sign_approval",
                    "sign_dpop",

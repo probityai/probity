@@ -1,4 +1,14 @@
-"""Subject keys for sealed values: the stores a journal reads a person's key through, held outside the journal.
+"""Sealed values inside the signed journal, and the subject keys that open them, held outside the journal.
+
+A sealed value is one JSON object a caller seals once and places anywhere in a journal line's predicate::
+
+    {"format": "probity-sealed-value/v1", "handles": {role: handle}, "kept": {path: value},
+     "erasure": <the record envelope v2 block erasure.seal returns>, "ciphertexts": {sha256: base64}}
+
+``ciphertexts`` holds the blobs (nonce || ciphertext) inline as padded standard base64, so the line's signature covers
+the ciphertext bytes and destroying a key changes no signed byte. The journal admits a value only when its members, as
+given, are in the accepted form and it opens under the keys its handles name, and writes the pointers of a line's values
+in its reserved predicate member ``sealedValues``.
 
 A subject key is the 32-byte key record envelope v2 derives one person's field keys from (docs/erasure.md). A handle
 names it: 32 lower-case hex characters a key store minted at random, written in clear wherever the key is used, so a
@@ -13,19 +23,33 @@ destroys that handle's key.
 
 from __future__ import annotations
 
+import base64
 import fcntl
+import hashlib
 import json
 import os
 import re
 import stat
-from collections.abc import Iterator, Mapping, Sequence
+from collections.abc import Callable, Iterator, Mapping, Sequence
 from contextlib import contextmanager
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Final, Protocol, runtime_checkable
 
 from . import erasure
-from .core import admitted_loads
+from .core import admitted_loads, decimal, unb64
+from .erasure import EnvelopeError, Opened, Schema
 
+FORMAT: Final = "probity-sealed-value/v1"
+#: The predicate members the journal writes: a caller's predicate never carries them.
+SEALED_VALUES: Final = "sealedValues"
+RESERVED: Final = (SEALED_VALUES, "erases")
+#: Members the journal sets on every line: no value is placed under one.
+JOURNAL_MEMBERS: Final = frozenset({"at", "prev", "seq"})
+_VALUE_MEMBERS: Final = frozenset({"format", "handles", "kept", "erasure", "ciphertexts"})
+_SEALED_OVERHEAD: Final = erasure.NONCE_BYTES + erasure.TAG_BYTES
+#: Nesting past this is not a sealed value's (jcs-admit's reader refuses past 128 levels in the whole line).
+_MAX_DEPTH: Final = 64
 KEYS_FORMAT: Final = "probity-subject-keys/v1"
 HANDLE_BYTES: Final = 16
 KEY_BYTES: Final = erasure.KEY_BYTES
@@ -241,3 +265,271 @@ class FileSubjectKeys:
             if handle not in keys:
                 raise SubjectKeyError(UNKNOWN, handle)
             self._write({h: k for h, k in keys.items() if h != handle}, [*destroyed, handle])
+
+
+# ---- the sealed value ----------------------------------------------------------------------------------------------
+class SealedValueRefused(ValueError):
+    """A sealed value the journal refuses: ``reason`` names the rule (``handle_malformed``, ``block:<code>``,
+    ``open:<code>`` and the rest of docs/erasure.md), and nothing was written."""
+
+    def __init__(self, reason: str, detail: str = "") -> None:
+        super().__init__(f"sealed_value_refused: {reason}" + (f" ({detail})" if detail else ""))
+        # pickle and copy restore these two members after rebuilding the exception from its message
+        self.reason = reason
+        self.detail = detail
+
+
+@dataclass(frozen=True)
+class SealedValue:
+    """One sealed value. The constructor takes any members and checks nothing; ``from_json`` admits only the accepted
+    form, and the journal judges a value's members as given before it writes, so a value built by hand is judged where
+    it is used."""
+
+    handles: Any
+    kept: Any
+    erasure: Any
+    ciphertexts: Any
+    format: Any = FORMAT
+    _extra: Mapping[str, Any] = field(default_factory=dict, repr=False)
+
+    def members(self) -> dict[str, Any]:
+        """The value's members exactly as given (no copy, no conversion): what ``check_value`` judges."""
+        return {**self._extra, "format": self.format, "handles": self.handles, "kept": self.kept,
+                "erasure": self.erasure, "ciphertexts": self.ciphertexts}
+
+    def to_json(self) -> dict[str, Any]:
+        """The value's JSON object, a fresh copy, once ``check_value`` admits its members as given; else
+        ``SealedValueRefused`` naming the first rule they break."""
+        doc = self.members()
+        check_value(doc)
+        return json.loads(json.dumps(doc, allow_nan=False))  # type: ignore[no-any-return]
+
+    @classmethod
+    def from_json(cls, doc: Any) -> SealedValue:
+        """The value of a JSON object in the accepted form, judged as given; ``SealedValueRefused`` naming the first
+        rule it breaks."""
+        check_value(doc)
+        return cls(doc["handles"], doc["kept"], doc["erasure"], doc["ciphertexts"])
+
+
+def _exact_json(value: Any, depth: int = 0) -> bool:
+    """``value`` is JSON the format holds, each part of its exact type: dict with str keys, list, str, int, bool or None
+    (never a subclass, a tuple, bytes, a set or a float), so a JSON round trip changes nothing and what is judged is
+    what is written."""
+    kind = type(value)
+    if kind is str or kind is bool or kind is int or value is None:
+        return True
+    if depth > _MAX_DEPTH:
+        return False
+    if kind is dict:
+        return all(type(k) is str and _exact_json(v, depth + 1) for k, v in value.items())
+    if kind is list:
+        return all(_exact_json(v, depth + 1) for v in value)
+    return False
+
+
+def check_value(doc: Any) -> None:
+    """Admit one sealed value's JSON object, or raise ``SealedValueRefused`` with the first reason in this order:
+    ``value_shape``, ``block:<code>``, ``handles_roles_mismatch``, ``handle_malformed``, ``handle_shared``,
+    ``kept_mismatch``, ``ciphertexts_mismatch``, ``ciphertext_encoding``, ``ciphertext_digest``,
+    ``ciphertext_length``, ``ciphertext_padding``.
+
+    ``doc`` is judged as given, never after a JSON round trip: a member the round trip would change (a tuple, bytes, a
+    ``str`` subclass, a float) is refused by its own rule, a handle as ``handle_malformed``, a ciphertext text as
+    ``ciphertext_encoding`` and anything else as ``value_shape``."""
+    if (type(doc) is not dict or not all(type(name) is str for name in doc)  # by type, before set() hashes a name
+            or set(doc) != _VALUE_MEMBERS or type(doc["format"]) is not str
+            or doc["format"] != FORMAT or not all(type(doc[m]) is dict for m in ("handles", "kept", "ciphertexts"))
+            or not all(type(name) is str for m in ("handles", "ciphertexts") for name in doc[m])
+            or not all(_exact_json(doc[m]) for m in ("kept", "erasure"))):  # fmt: skip
+        raise SealedValueRefused("value_shape")
+    block = doc["erasure"]
+    if type(block) is not dict:
+        raise SealedValueRefused("block:not_envelope_v2")
+    try:
+        erasure.check_block(block)
+    except EnvelopeError as exc:
+        raise SealedValueRefused(f"block:{exc.code}") from None
+    entries = block["ciphertexts"]
+    handles = doc["handles"]
+    if set(handles) != {e["subject"] for e in entries}:
+        raise SealedValueRefused("handles_roles_mismatch")
+    for role in sorted(handles):
+        if not is_handle(handles[role]):
+            raise SealedValueRefused("handle_malformed", role)
+    if len(set(handles.values())) != len(handles):
+        raise SealedValueRefused("handle_shared")
+    if set(doc["kept"]) != {p for p, c in block["classes"].items() if c == erasure.KEPT}:
+        raise SealedValueRefused("kept_mismatch")
+    texts = doc["ciphertexts"]
+    if set(texts) != {e["sha256"] for e in entries}:
+        raise SealedValueRefused("ciphertexts_mismatch")
+    for entry in entries:
+        text = texts[entry["sha256"]]
+        try:
+            if type(text) is not str:  # unb64 reads any str subclass: only the exact type is the format's text
+                raise ValueError("not an exact str")
+            blob = unb64(text)
+        except ValueError:
+            raise SealedValueRefused("ciphertext_encoding", entry["subject"]) from None
+        if hashlib.sha256(blob).hexdigest() != entry["sha256"]:
+            raise SealedValueRefused("ciphertext_digest", entry["subject"])
+        if len(blob) != entry["bytes"]:
+            raise SealedValueRefused("ciphertext_length", entry["subject"])
+        if len(blob) <= _SEALED_OVERHEAD or (len(blob) - _SEALED_OVERHEAD) % erasure.PAD:
+            raise SealedValueRefused("ciphertext_padding", entry["subject"])
+
+
+def seal_value(schema: Schema, record: Mapping[str, Any], subjects: Mapping[str, Any], keys: SubjectKeyReader, *,
+               subject_role: str | None = None, leaf: bytes | None = None,
+               nonce: Mapping[tuple[str, str], bytes] | None = None) -> SealedValue:
+    """Seal ``record`` under the keys of ``subjects`` (role -> handle), read from ``keys``. A client seals once and
+    keeps the value: sealing again draws a new leaf and nonce and gives other bytes, so a retry re-sends the same
+    value. ``subject_role`` None means the one role of ``subjects``; with two or more it must name one of them. The
+    statement-subject commitment ``erasure.seal`` computes is dropped: the caller names the line's subject.
+
+    A handle that is not an exact str of 32 lower-case hex is ``SealedValueRefused`` ``handle_malformed`` before any
+    key is read. ``EnvelopeError`` from ``erasure.seal`` passes through; ``SubjectKeyError`` when a key cannot be read;
+    ``leaf`` and ``nonce`` are fixed only by vectors."""
+    roles = sorted(subjects)
+    for role in roles:
+        if not is_handle(subjects[role]):
+            raise SealedValueRefused("handle_malformed", role)
+    if subject_role is None and len(roles) == 1:
+        subject_role = roles[0]
+    elif (subject_role is None and len(roles) > 1) or (subject_role is not None and subject_role not in subjects):
+        raise SealedValueRefused("subject_role_missing", "name the statement's subject role among the subjects")
+    role_keys = {}
+    for role in roles:
+        key = read_key(keys, subjects[role])
+        if not isinstance(key, bytes):
+            raise SubjectKeyError(key, subjects[role])
+        role_keys[role] = key
+    sealed = erasure.seal(schema, record, role_keys, record, subject_role, leaf=leaf, nonce=nonce)
+    value = SealedValue(dict(subjects), sealed.kept, sealed.erasure,
+                        {d: base64.b64encode(b).decode("ascii") for d, b in sealed.blobs.items()})
+    check_value(value.members())
+    return value
+
+
+def open_value(value: SealedValue | Mapping[str, Any], keys: Mapping[str, bytes]) -> Opened:
+    """``erasure.open_sealed`` over one admitted value (``check_value`` passed) with role keys; a role with no key
+    reads erased. ``EnvelopeError`` when the value does not open under those keys."""
+    doc = value.to_json() if isinstance(value, SealedValue) else value
+    blobs = {d: unb64(t) for d, t in doc["ciphertexts"].items()}
+    return erasure.open_sealed(doc["kept"], doc["erasure"], blobs, keys)
+
+
+# ---- where values sit ----------------------------------------------------------------------------------------------
+def pointer(path: Sequence[str | int]) -> str:
+    """The RFC 6901 pointer of ``path`` (member names and list indexes)."""
+    return "".join("/" + (str(p) if isinstance(p, int) else p.replace("~", "~0").replace("/", "~1")) for p in path)
+
+
+def _segments(text: str) -> list[str] | None:
+    """The unescaped segments of an RFC 6901 pointer other than the root, None when it is not one (an escape other
+    than ``~0`` and ``~1``)."""
+    if not text.startswith("/"):
+        return None
+    out = []
+    for raw in text[1:].split("/"):
+        if re.search(r"~(?![01])", raw):
+            return None
+        out.append(raw.replace("~1", "/").replace("~0", "~"))
+    return out
+
+
+def resolve(predicate: Any, text: str) -> tuple[bool, Any]:
+    """(True, the value at the pointer) when it resolves; an array index is ``0`` or ``[1-9][0-9]*``, never ``-``."""
+    segments = _segments(text)
+    if segments is None:
+        return False, None
+    node = predicate
+    for seg in segments:
+        if isinstance(node, dict):
+            if seg not in node:
+                return False, None
+            node = node[seg]
+        elif isinstance(node, list):
+            if not re.fullmatch(r"0|[1-9][0-9]{0,14}", seg) or decimal(seg) >= len(node):
+                return False, None
+            node = node[decimal(seg)]
+        else:
+            return False, None
+    return True, node
+
+
+def _walk(node: Any, path: tuple[str | int, ...], visit: Callable[[tuple[str | int, ...], Any], bool]) -> None:
+    """Visit every object member value and list item under ``node``; ``visit`` returns False to stop descending."""
+    items = node.items() if isinstance(node, Mapping) else enumerate(node) if isinstance(node, list | tuple) else ()
+    for key, value in items:
+        here = (*path, key)
+        if visit(here, value):
+            _walk(value, here, visit)
+
+
+def is_look_alike(value: Any) -> bool:
+    """An object that claims the sealed form by its member ``format``, or whose ``format`` is a text of a type other
+    than exactly ``str``: a subclass compares and hashes as it likes but is written as its text, so what it claims
+    cannot be told before it is written, and it is refused as one."""
+    if not isinstance(value, Mapping) or "format" not in value:
+        return False
+    text = value["format"]
+    return isinstance(text, str) and (type(text) is not str or text == FORMAT)
+
+
+def look_alikes(predicate: Any, declared: Sequence[str]) -> list[str]:
+    """The pointers of every object outside the declared ones (and outside their subtrees) that claims the sealed
+    form: never read as data, refused ``undeclared``."""
+    covered = set(declared)
+    found: list[str] = []
+
+    def visit(path: tuple[str | int, ...], value: Any) -> bool:
+        where = pointer(path)
+        if where in covered:
+            return False
+        if is_look_alike(value):
+            found.append(where)
+        return True
+
+    _walk(predicate, (), visit)
+    return sorted(found)
+
+
+def place(predicate: Mapping[str, Any]) -> tuple[Any, list[tuple[str, SealedValue]], list[str]]:
+    """The caller's predicate with its objects and lists copied and each ``SealedValue`` left in place, the values by
+    pointer (sorted by code point) and the pointers of plain objects that claim the sealed form. The journal judges
+    the copy (member names, look-alikes) and each value's members as given, then writes ``written(tree)``, so what is
+    judged is what is written. A member name that is not exactly ``str`` is refused ``value_shape`` by its type before
+    it is hashed or compared: a subclass can hide a reserved name or ``format`` from both and is written as plain text."""
+    values: list[tuple[str, SealedValue]] = []
+
+    def build(node: Any, path: tuple[str | int, ...]) -> Any:
+        if isinstance(node, SealedValue):
+            values.append((pointer(path), node))
+            return node
+        if isinstance(node, Mapping):
+            copied: dict[str, Any] = {}
+            for name, value in node.items():
+                if type(name) is not str:
+                    raise SealedValueRefused("value_shape", pointer(path))
+                copied[name] = build(value, (*path, name))
+            return copied
+        if isinstance(node, list | tuple):
+            return [build(v, (*path, n)) for n, v in enumerate(node)]
+        return node
+
+    out = build(predicate, ())
+    values.sort(key=lambda pv: pv[0])
+    return out, values, look_alikes(out, [p for p, _ in values])
+
+
+def written(node: Any) -> Any:
+    """``node`` (``place``'s tree) with each admitted ``SealedValue`` replaced by its JSON copy."""
+    if isinstance(node, SealedValue):
+        return node.to_json()
+    if isinstance(node, dict):
+        return {k: written(v) for k, v in node.items()}
+    if isinstance(node, list):
+        return [written(v) for v in node]
+    return node
