@@ -854,9 +854,11 @@ _RUNTIME_GATE_MEANING_TEXTS = {
     ),
     "journal_line_unreadable": (
         "a whole line of the journal after the last line this writer admitted does not parse as a signed statement, "
-        "or its seq is not one more than the line before or its prev not that line's SHA-256; Journal.head, "
-        "Journal.append, Journal.gap and Journal.checkpoint raise it and witness.LagGate returns it, nothing is "
-        "written, and every later call refuses the same way until the bytes are resolved"
+        "its seq is not one more than the line before or its prev not that line's SHA-256, or its erases member is "
+        "not one the writer admits; Journal.head, Journal.append, Journal.gap, Journal.checkpoint, Journal.erase and "
+        "Journal.finish_erasures raise it and witness.LagGate returns it, nothing is written (Journal.finish_erasures "
+        "first destroys the keys the admitted lines erase), and every later call refuses the same way until the "
+        "bytes are resolved"
     ),
 }  # fmt: skip
 
@@ -919,7 +921,8 @@ _REFUSING_READERS = {
     "authority_chain_violation": ("mesh.route", ("router refuses a delivery", "tool gate refuses a tool call")),
     "jcs_refused": ("journal.verify", ("verify_journal", "check_signed_record")),
     "journal_line_unreadable": ("journal.append", ("Journal.head", "Journal.append", "Journal.gap",
-                                                   "Journal.checkpoint", "LagGate")),
+                                                   "Journal.checkpoint", "Journal.erase", "Journal.finish_erasures",
+                                                   "LagGate")),
 }  # fmt: skip
 
 _JOURNAL_APPEND_INADMISSIBLE = (
@@ -1116,3 +1119,31 @@ def test_each_sealed_value_code_names_its_check_and_every_reader(code: str) -> N
     assert entry.check == check
     for reader in readers:
         assert reader in entry.meaning, (code, reader)
+
+
+#: The erase line's code: the module that raises or reports each, its check, every reader its meaning names, and
+#: every detail it carries.
+_ERASE_LINE_CODES = {
+    "erasure_refused": ("sealed", "journal.erase", ("Journal.erase", "verify_journal", "handles_malformed",
+                                                    "checked_type", "subject_keys_absent", "subject_already_erased",
+                                                    "subject_key_destroyed", "subject_key_unknown",
+                                                    "subject_keys_unavailable", "erases_malformed",
+                                                    "Journal.finish_erasures", "erase_unverified", "erase_not_read")),
+}  # fmt: skip
+
+
+def test_erasure_refused_is_registered_iff_raised_and_names_its_readers() -> None:
+    src = Path(refusal_lint.__file__).parent
+    by_module = {p.stem: _codes_in(p) for p in sorted(src.glob("*.py"))}
+    registered = {entry["code"] for entry in REGISTRY["codes"]}
+    raised: set[str] = set().union(*by_module.values())
+    for code, (module, check, named) in _ERASE_LINE_CODES.items():
+        assert code in registered and code in raised, code
+        assert code in by_module[module], f"{code} is not raised by {module}"
+        entry = refusal_codes.lookup(code)
+        assert entry.check == check
+        for text in named:
+            assert text in entry.meaning, (code, text)
+    unreadable = refusal_codes.lookup("journal_line_unreadable").meaning
+    for reader in ("Journal.erase", "Journal.finish_erasures"):
+        assert reader in unreadable, reader

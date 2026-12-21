@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Final, NamedTuple, Protocol, runtime_checkable
 
 from . import erasure
-from .core import admitted_loads, decimal, unb64
+from .core import admitted_loads, decimal, unb64, write_all
 from .erasure import EnvelopeError, Opened, Schema
 from .identifiers import identifier, same_identifier
 
@@ -49,7 +49,10 @@ CHECKED_TYPES: Final = tuple(identifier(f"agent-evidence-vectors/predicate/v1/{n
     "tool-call-journal-checkpoint"))  # fmt: skip
 #: The predicate members the journal writes: a caller's predicate never carries them.
 SEALED_VALUES: Final = "sealedValues"
-RESERVED: Final = (SEALED_VALUES, "erases")
+#: The member of an erase line naming the handles it erases and the key store's provenance (``Journal.erase``).
+ERASES: Final = "erases"
+RESERVED: Final = (SEALED_VALUES, ERASES)
+ERASES_STORE: Final = "keyStore"
 #: Members the journal sets on every line: no value is placed under one.
 JOURNAL_MEMBERS: Final = frozenset({"at", "prev", "seq"})
 _VALUE_MEMBERS: Final = frozenset({"format", "handles", "kept", "erasure", "ciphertexts"})
@@ -227,12 +230,7 @@ class FileSubjectKeys:
         try:
             fd = os.open(temp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
             try:
-                written = 0
-                while written < len(data):  # os.write may write fewer bytes (a full disk, a file size limit)
-                    count = os.write(fd, data[written:])
-                    if count <= 0:  # no progress is a failed write: the old store stays whole
-                        raise OSError("short write to the key store's temporary file")
-                    written += count
+                write_all(fd, data)  # a short write raises: the old store stays whole
                 os.fsync(fd)
             finally:
                 os.close(fd)
@@ -274,6 +272,39 @@ class FileSubjectKeys:
             if handle not in keys:
                 raise SubjectKeyError(UNKNOWN, handle)
             self._write({h: k for h, k in keys.items() if h != handle}, [*destroyed, handle])
+
+
+class ErasureRefused(ValueError):
+    """An erase the journal refuses before its line is written: ``reason`` names the rule (``handles_malformed``,
+    ``checked_type``, ``subject_keys_absent``, ``subject_already_erased``, the store's answer for a handle, or
+    ``erase_unverified`` for a line whose signature does not verify under the journal's writer key), and nothing was
+    written or destroyed."""
+
+    def __init__(self, reason: str, detail: str = "") -> None:
+        super().__init__(f"erasure_refused: {reason}" + (f" ({detail})" if detail else ""))
+        # pickle and copy restore these two members after rebuilding the exception from its message
+        self.reason = reason
+        self.detail = detail
+
+
+def erases_refusal(member: Any, checked: bool, erased: Mapping[str, Any]) -> str | None:
+    """The one rule the writer's fold and verify_journal apply to a line's ``erases`` member: None when it is admitted,
+    else the refusal ``erasure_refused:<detail>``. Admitted: the line's predicate type is not one verify_journal
+    re-checks in clear (``checked_type``); the member is an object with exactly ``handles`` and ``keyStore``,
+    ``handles`` a non-empty list of distinct handles sorted by code point and ``keyStore`` an object of str names and
+    str values, each of its exact type (``erases_malformed``); no handle is in ``erased``, the handles earlier lines
+    erased (``subject_already_erased``)."""
+    if checked:
+        return "erasure_refused:checked_type"
+    if (type(member) is not dict or not all(type(name) is str for name in member)
+            or set(member) != {"handles", ERASES_STORE} or type(member["handles"]) is not list
+            or not member["handles"] or not all(is_handle(h) for h in member["handles"])
+            or member["handles"] != sorted(set(member["handles"])) or type(member[ERASES_STORE]) is not dict
+            or not all(type(k) is str and type(v) is str for k, v in member[ERASES_STORE].items())):  # fmt: skip
+        return "erasure_refused:erases_malformed"
+    if any(h in erased for h in member["handles"]):
+        return "erasure_refused:subject_already_erased"
+    return None
 
 
 # ---- the sealed value ----------------------------------------------------------------------------------------------
