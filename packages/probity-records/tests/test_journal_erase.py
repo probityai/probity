@@ -416,17 +416,18 @@ def test_a_short_append_or_torn_tail_line_raises_and_the_next_call_recovers(tmp_
         with pytest.raises(OSError):
             s.note(value)
     assert s.journal.head().seq == 0  # a short append is not a line
-    s.note(value)
+    s.note(value)  # the next append states the half line as a torn tail, cuts it, then writes
+    assert [p.get("afterSeq") for p in s.predicates()] == [0, None]
     with s.journal.path.open("ab") as fh:
         fh.write(b'{"torn":')  # a writer killed mid-append
     with monkeypatch.context() as m:
         _short_writes(m, s.journal.path, "zero")  # the first write is the line stating the torn tail
         with pytest.raises(OSError):
             _erase(s.journal, [h])
-    assert len(s.store.key(h)) == 32 and s.journal.head().seq == 1
+    assert len(s.store.key(h)) == 32 and s.journal.head().seq == 2
     assert _erase(s.journal, [h]).destroyed == [h]
-    assert s.predicates()[1]["afterSeq"] == 1  # the half line the failed call left is stated, then cut
-    assert [p["seq"] for p in s.predicates()] == [1, 2, 3]
+    assert [p.get("afterSeq") for p in s.predicates()] == [0, None, 2, None]  # the failed call's half line is stated
+    assert [p["seq"] for p in s.predicates()] == [1, 2, 3, 4]
 
 
 def test_a_short_write_of_a_session_key_certificate_raises_and_a_retry_records_it(
