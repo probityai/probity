@@ -63,6 +63,7 @@ from probity_records import witness as w
 from probity_records.clock import FixedClock
 from probity_records.core import admitted_loads, statement
 from probity_records.journal import GAP_TYPE, GENESIS, TORN_TAIL_TYPE, timestamp
+from probity_records.sealed import SealedValueRefused
 
 # ---- the reported defect --------------------------------------------------------------------------------------------
 
@@ -371,7 +372,6 @@ def test_a_line_no_reader_admits_is_refused_before_anything_is_written(tmp_path:
         "unsafe": ({"v": 2**53}, "UnsafeInteger"),
         "set": ({"v": {1, 2}}, "not_json:TypeError"),
         "bytes": ({"v": b"x"}, "not_json:TypeError"),
-        "int key": ({1: "v", "a": "b"}, "not_json:TypeError"),
     }
     for name, (predicate, detail) in cases.items():
         directory = tmp_path / name.replace(" ", "-")
@@ -379,6 +379,13 @@ def test_a_line_no_reader_admits_is_refused_before_anything_is_written(tmp_path:
         exc = _inadmissible(lambda j=journal, p=predicate: j.append(TYPE, "s", "0" * 64, p))
         assert detail in str(exc), (name, str(exc))
         assert not _file(directory).exists() and not (directory / LOCK_FILE).exists(), name
+    # a member name that is not text is refused by the key-free checks that run first (value_shape), still before the
+    # lock file is opened or anything is written
+    directory = tmp_path / "int-key"
+    journal = Journal(directory, signer, clock=CLOCK)
+    with pytest.raises(SealedValueRefused, match="value_shape"):
+        journal.append(TYPE, "s", "0" * 64, {1: "v", "a": "b"})
+    assert not _file(directory).exists() and not (directory / LOCK_FILE).exists()
     # a torn tail is not cut by a refused append
     directory = tmp_path / "torn"
     journal = Journal(directory, signer, clock=CLOCK)
