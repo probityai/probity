@@ -16,7 +16,7 @@ dependencies = [
     "cryptography>=50,<51",
     "jcs-admit~=0.1.1",
     "agent-evidence-verify>=0.9.0,<0.16",
-    "agent-evidence-vectors>=0.38.0,<0.41",
+    "agent-evidence-vectors>=0.38.0,<0.42",
 ]
 keywords = ["ai-agents", "dsse", "in-toto", "approvals", "tool-calls", "audit"]
 

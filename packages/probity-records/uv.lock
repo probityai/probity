@@ -8,11 +8,11 @@ resolution-markers = [
 
 [[package]]
 name = "agent-evidence-vectors"
-version = "0.40.0"
+version = "0.41.0"
 source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/ef/35/f1f7718218925ec2f26f058cb64df3d780f6270eb84ed073d8d03cf78b2b/agent_evidence_vectors-0.40.0.tar.gz", hash = "sha256:2f69a97b4eecea5dd270a14906dc68615f04bfd85b4f9121290ccc951601bb2f", size = 6457638, upload-time = "2026-12-04T14:55:21.189Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/80/96/eb476aeef7b5d2016faef06197b6f466cf72b589ec2131e8c016defc99a2/agent_evidence_vectors-0.41.0.tar.gz", hash = "sha256:d1d666fffdaae97d8cb2dc80034160d407c9dedf539e822d64eaae11150375a5", size = 6458612, upload-time = "2026-12-06T20:56:15.517Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/25/02/1eaf7adfae1bf51c77d0e5473bb16f65a58022c37667de5f800b7c3c912d/agent_evidence_vectors-0.40.0-py3-none-any.whl", hash = "sha256:eca09b30fede42e949c4bacc857b1d2e0931ed5c5c986a2fbd9f02d1eecf15c6", size = 16514755, upload-time = "2026-12-04T14:55:18.45Z" },
+    { url = "https://files.pythonhosted.org/packages/d4/9c/4f81bb8b0222f5c1e91e008c02ae9c507f78f4c11dbf697f580f93de4ac3/agent_evidence_vectors-0.41.0-py3-none-any.whl", hash = "sha256:87401778441ce40c6d6393d362c7443606258594b78bf3236a84d4b1ab04e93b", size = 16516480, upload-time = "2026-12-06T20:56:12.62Z" },
 ]
 
 [[package]]
@@ -665,7 +665,7 @@ dev = [
 
 [package.metadata]
 requires-dist = [
-    { name = "agent-evidence-vectors", specifier = ">=0.38.0,<0.41" },
+    { name = "agent-evidence-vectors", specifier = ">=0.38.0,<0.42" },
     { name = "agent-evidence-verify", specifier = ">=0.9.0,<0.16" },
     { name = "cel-expr-python", specifier = "==0.1.3" },
     { name = "cryptography", specifier = ">=50,<51" },

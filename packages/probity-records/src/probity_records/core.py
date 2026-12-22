@@ -11,6 +11,7 @@ import binascii
 import hashlib
 import hmac
 import json
+import os
 import re
 from dataclasses import dataclass
 from typing import Any, Final
@@ -322,6 +323,28 @@ def call_args_of(evidence: Any) -> tuple[bytes, Any]:
         return b"", None
     raw = unb64(evidence["argsB64"])
     return raw, (admitted_loads(raw) if raw else None)
+
+
+def write_all(fd: int, data: bytes) -> None:
+    """Write every byte of ``data`` to ``fd`` or raise ``OSError``: ``os.write`` may write fewer bytes than asked (a full
+    disk, a file size or quota limit) without raising, and a caller that goes on after it acts on bytes that are not on
+    disk. A write that makes no progress raises."""
+    view, written = memoryview(data), 0
+    while written < len(view):
+        count = os.write(fd, view[written:])
+        if count <= 0:
+            raise OSError(f"short write: {written} of {len(view)} bytes written")
+        written += count
+
+
+def fsync_directory(directory: str | os.PathLike[str]) -> None:
+    """Make a file this process created in ``directory`` durable by name: fsyncing the file alone leaves its directory
+    entry in the page cache, so a crash can lose the whole file."""
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def sign_envelope(signer: Any, payload: bytes, payload_type: str = IN_TOTO_PAYLOAD_TYPE) -> dict[str, Any]:
