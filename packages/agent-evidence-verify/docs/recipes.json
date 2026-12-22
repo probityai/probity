@@ -112,6 +112,11 @@
       "sha256": "e35e29b6c8bc8ff8a6713132d4cf428e8c644eebc307d91edc7d202d9fcbd849"
     },
     {
+      "path": "src/agent_evidence_verify/adapters/adc_bundle.py",
+      "bytes": 61523,
+      "sha256": "9174149bca3774e58acb9fb280b5447b85326573fa28f7fb61de05f0d5ec74ef"
+    },
+    {
       "path": "src/agent_evidence_verify/adapters/aep_package.py",
       "bytes": 25278,
       "sha256": "e7a0a091a4f61d942a6397dfa8e2ed6730931b6254475084460c32e54bec0897"
@@ -353,7 +358,7 @@
     },
     {
       "path": "src/agent_evidence_verify/cli.py",
-      "bytes": 5743,
+      "bytes": 5972,
       "sha256": "e24e2f171bfabfde66762a75da0bd6f4167ee9086a06bd7f6bf8a7b192995ddd"
     },
     {
@@ -408,8 +413,8 @@
     },
     {
       "path": "src/agent_evidence_verify/ijson.py",
-      "bytes": 9787,
-      "sha256": "aabfde30fd9200821eacaef0910a31d43e51b011c24fbc0876e69e8f746e7bf6"
+      "bytes": 10069,
+      "sha256": "9cd7e795bbb5b1382da4ced091c4409a07c35e93a42c1712e16d49436f85cc34"
     },
     {
       "path": "src/agent_evidence_verify/index.py",

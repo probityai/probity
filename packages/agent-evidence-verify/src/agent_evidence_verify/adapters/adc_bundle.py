@@ -10,8 +10,8 @@ input, names a read-only directory that holds one bundle, and prints one of thre
 ``cannot_tell``   evidence a verdict needs is missing, or the bundle is outside the shapes this reader
                   accepts. Its absence proves nothing either way, so it is never ``consistent``.
 
-This is an independent implementation. It is written from the public description of the evidence model
-alone; nothing of the owner's verifier is read, imported or copied. The records are the simulator's own,
+This is an independent implementation, written from the public description of the evidence model; nothing of
+the owner's verifier is imported or copied (docs/adc-bundle.md, "Provenance"). The records are the simulator's own,
 unsigned records of a simulated plant: records that agree are not proof that anything was carried out,
 and a step removed from every record with its ids, sequence numbers, counts and the manifest all
 renumbered to match shows nothing in the bundle (a declared limit, never claimed as detected).
@@ -55,6 +55,11 @@ BROKEN = "RECORDS_DISAGREE"
 MAX_REQUEST_BYTES = 64 * 1024
 MAX_FILE_BYTES = 128 * 1024 * 1024
 MAX_ROWS = 2_000_000
+#: The whole bundle: its files are read one after another, and only the ones the reader parses are kept.
+MAX_BUNDLE_BYTES = 512 * 1024 * 1024
+MAX_FILES = 256
+#: A finding quotes the records, so its text is cut here: the answer stays small whatever the bundle holds.
+MAX_DETAIL = 400
 
 # ---- the closed vocabulary (C2) -------------------------------------------------------------------------------------
 # Every word below is one the public evidence-model text, its three decision records on records another system
@@ -63,6 +68,8 @@ GATE_VERDICTS = frozenset({"ALLOW", "DENY", "VERIFY", "ABSTAIN"})
 OUTCOME_WORDS = frozenset({"APPLIED", "NOT_EXECUTED", "REJECTED", "ROLLED_BACK", "PARTIALLY_APPLIED", "UNKNOWN"})
 #: Outcomes that carried a write out in whole or in part (the public text's EXECUTED_OUTCOMES).
 EXECUTED_OUTCOMES = frozenset({"APPLIED", "ROLLED_BACK", "PARTIALLY_APPLIED"})
+#: Outcomes of a step whose writes were undone, in whole or in part. So is REJECTED after an accepted write.
+UNDONE_OUTCOMES = frozenset({"ROLLED_BACK", "PARTIALLY_APPLIED"})
 RECEIPT_SCHEMAS = frozenset({"adc-outcome-receipt/1", "adc-outcome-receipt/2"})
 BINDING_PROFILE = "adc-action-binding/1"
 TRACE_STEPS = frozenset({"proposal", "decision", "command", "outcome"})
@@ -89,7 +96,8 @@ REQUIRED_RECORD_FILES = ("decisions.jsonl", "change_log.jsonl", "action_trace.js
                          "state_hashes.jsonl", "metrics.json")
 GATE_EVIDENCE = "gate_evidence.json"
 TEXT_FILES = ("action_trace.md",)
-KNOWN_FILES = frozenset({"manifest.json", *RECORD_FILES, "metrics.json", GATE_EVIDENCE, *TEXT_FILES})
+PARSED_FILES = frozenset({*RECORD_FILES, "metrics.json", GATE_EVIDENCE})
+KNOWN_FILES = frozenset({"manifest.json", *PARSED_FILES, *TEXT_FILES})
 
 
 class Outside(Exception):
@@ -121,10 +129,10 @@ class Report:
     coverage: dict[str, int] = field(default_factory=dict)
 
     def disagree(self, check: str, detail: str) -> None:
-        self._add(Finding(INCONSISTENT, check, detail))
+        self._add(Finding(INCONSISTENT, check, _cut(detail)))
 
     def missing(self, check: str, detail: str) -> None:
-        self._add(Finding(CANNOT_TELL, check, detail))
+        self._add(Finding(CANNOT_TELL, check, _cut(detail)))
 
     def _add(self, finding: Finding) -> None:
         if finding.check in {"C3", "C4", "C5"} and finding.check not in VERDICT_BEARING:
@@ -135,6 +143,10 @@ class Report:
     def not_made(self, what: str) -> None:
         if what not in self.not_checked:
             self.not_checked.append(what)
+
+
+def _cut(detail: str) -> str:
+    return detail if len(detail) <= MAX_DETAIL else f"{detail[:MAX_DETAIL]}... ({len(detail)} characters)"
 
 
 # ---- small strict helpers -------------------------------------------------------------------------------------------
@@ -219,7 +231,8 @@ class Bundle:
 
 def _read_exact(path: Path) -> bytes:
     """A regular file's bytes, read without following a link and refusing one past the size cap."""
-    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0)
+    # O_NONBLOCK: a pipe put in the file's place after the directory was listed is refused below, never waited on.
+    flags = os.O_RDONLY | getattr(os, "O_NOFOLLOW", 0) | getattr(os, "O_CLOEXEC", 0) | getattr(os, "O_NONBLOCK", 0)
     fd = os.open(path, flags)
     try:
         info = os.fstat(fd)
@@ -286,20 +299,23 @@ def _parse_lines(data: bytes, what: str) -> list[dict[str, Any]]:
 def _scan_directory(root: Path) -> list[str]:
     """The names in the bundle directory; every one a plain name of a regular file, or the bundle is outside."""
     try:
-        info = os.lstat(root)
+        info = os.stat(root, follow_symlinks=False)
     except OSError as exc:
         raise Outside("bundle-unreadable", f"the bundle path cannot be read ({exc.strerror or 'error'})") from exc
+    except ValueError as exc:  # a NUL, or a character the file system's encoding does not have
+        raise Outside("bundle-unreadable", "the bundle path is not one the system can name") from exc
     if not stat.S_ISDIR(info.st_mode):
         raise Outside("bundle-not-a-directory", "the bundle path is not a directory")
     names: list[str] = []
     try:
-        with os.scandir(root) as entries:
-            for entry in entries:
-                if not _NAME.fullmatch(entry.name) or entry.name.endswith("."):
-                    raise Outside("file-name", f"a name in the bundle is not a plain file name: {entry.name!r}")
-                if not entry.is_file(follow_symlinks=False):
-                    raise Outside("not-a-regular-file", f"{entry.name!r} is a link, a directory or another kind of entry")
-                names.append(entry.name)
+        for entry in root.iterdir():
+            if not _NAME.fullmatch(entry.name) or entry.name.endswith("."):
+                raise Outside("file-name", f"a name in the bundle is not a plain file name: {entry.name!r}")
+            if not stat.S_ISREG(os.stat(entry, follow_symlinks=False).st_mode):
+                raise Outside("not-a-regular-file", f"{entry.name!r} is a link, a directory or another kind of entry")
+            names.append(entry.name)
+            if len(names) > MAX_FILES:
+                raise Outside("bundle-too-large", f"the bundle holds more than {MAX_FILES} files")
     except OSError as exc:
         raise Outside("bundle-unreadable", f"the bundle directory cannot be listed ({exc.strerror or 'error'})") from exc
     return sorted(names)
@@ -309,7 +325,9 @@ def open_bundle(root: Path) -> Bundle:
     names = _scan_directory(root)
     if "manifest.json" not in names:
         raise Outside("manifest-missing", "the bundle has no manifest.json")
-    manifest = _parse(_read_exact(root / "manifest.json"), "manifest.json")
+    manifest_bytes = _read_exact(root / "manifest.json")
+    total = len(manifest_bytes)
+    manifest = _parse(manifest_bytes, "manifest.json")
     if not isinstance(manifest, dict):
         raise Outside("manifest-shape", "manifest.json is not a JSON object")
     version = manifest.get("schema_version")
@@ -330,7 +348,10 @@ def open_bundle(root: Path) -> Bundle:
         if name == "manifest.json":
             continue
         data = _read_exact(root / name)
-        raw[name] = data
+        total += len(data)
+        if total > MAX_BUNDLE_BYTES:
+            raise Outside("bundle-too-large", f"the bundle is larger than {MAX_BUNDLE_BYTES} bytes")
+        raw[name] = data if name in PARSED_FILES else b""  # the digest is all that is read of any other file
         if name in files and hashlib.sha256(data).hexdigest() != files[name]:
             changed.append(name)
     for name in sorted(files):
@@ -352,6 +373,8 @@ class Records:
     escalations: list[dict[str, Any]]
     metrics: dict[str, Any]
     has_bindings: bool
+    #: The decision_ref of each step that was undone: see ``_undone_steps``.
+    undone: frozenset[str] = frozenset()
 
 
 def _validate_decision(row: dict[str, Any]) -> None:
@@ -540,12 +563,29 @@ def read_records(bundle: Bundle, report: Report) -> Records:
     # Every receipt carries a binding by its schema, so receipts mark the records as bound as much as the manifest
     # or a decision does: the linking members cannot all be stripped from the other records unseen.
     has_bindings = (
-        (isinstance(records_block, dict) and bool(records_block))
+        (isinstance(records_block, dict) and any(records_block.get(k) for k in ("action_binding", "outcome_receipt")))
         or any("action_binding" in r for r in decisions)
         or any("action_binding" in r for r in change_log)
         or bool(receipts)
     )
-    return Records(decisions, change_log, receipts, trace, escalations, metrics_obj, has_bindings)
+    return Records(decisions, change_log, receipts, trace, escalations, metrics_obj, has_bindings,
+                   _undone_steps(decisions, change_log))
+
+
+def _undone_steps(decisions: list[dict[str, Any]], change_log: list[dict[str, Any]]) -> frozenset[str]:
+    """The steps whose writes were undone, in whole or in part: the outcome says so, or a write of a REJECTED step was
+    accepted first. The public text says an undo counts only when read back and does not give the shape of the rows an
+    undo leaves, so this reader compares none of such a step's writes and answers ``cannot_tell`` for the bundle: to
+    call the undo rows a disagreement would accuse the bundle that shows its undo and pass the one that hides it."""
+    accepted = {_step_ref(r["decision_ref"]) for r in change_log if r["accepted"]}
+    refused = {_step_ref(r["decision_ref"]) for r in change_log if not r["accepted"]}
+    return frozenset(d["decision_ref"] for d in decisions if d["verdict"] in ("ALLOW", "VERIFY") and (
+        d["outcome"] in UNDONE_OUTCOMES or (d["outcome"] == "REJECTED" and d["decision_ref"] in accepted & refused)))
+
+
+def _step_ref(ref: str | None) -> str | None:
+    """The part of a change-log reference before its first ``#`` or ``+``: the decision_ref it starts with."""
+    return None if ref is None else re.split(r"[#+]", ref, maxsplit=1)[0]
 
 
 # ---- the checks -----------------------------------------------------------------------------------------------------
@@ -633,8 +673,17 @@ def _check_decisions(rec: Records, rep: Report) -> dict[str, dict[str, Any]]:
         seen_ids.add(row["proposal_id"])
         if row["outcome"] in EXECUTED_OUTCOMES and row["verdict"] in ("DENY", "ABSTAIN"):
             rep.disagree("S2", f"{row['proposal_id']}: a {row['verdict']} was carried out as {row['outcome']}")
+        elif row["outcome"] != "NOT_EXECUTED" and row["verdict"] in ("DENY", "ABSTAIN"):
+            rep.missing("S2", f"{row['proposal_id']}: a {row['verdict']} carried nothing out, and the public text does not say what "
+                              f"its outcome {row['outcome']} means")
         if row["outcome"] == "NOT_EXECUTED" and row["verdict"] == "ALLOW":
             rep.disagree("S2", f"{row['proposal_id']}: an ALLOW with outcome NOT_EXECUTED")
+        if row["outcome"] in EXECUTED_OUTCOMES and row["verdict"] == "VERIFY":
+            required = row.get("required_approvers")
+            least = max(1, required) if _is_int(required) else 1
+            if len(row["approvers"]) < least:
+                rep.disagree("S2", f"{row['proposal_id']}: carried out on approval, with {len(row['approvers'])} approvers "
+                                   f"where it takes {least}")
         if "action_binding" in row:
             if not _BINDING.fullmatch(row["action_binding"]):
                 rep.disagree("S2", f"{row['proposal_id']}: action_binding is not sha256:<64 hex>")
@@ -671,6 +720,8 @@ def _check_change_log(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any
         if ref is None:
             unbound.append(row)
             continue
+        if _step_ref(ref) in rec.undone:
+            continue  # not compared, and the verdict says so: see _undone_steps
         base, approved, index = split_ref(ref)
         decision = by_ref.get(base)
         if decision is None:
@@ -748,43 +799,74 @@ def _check_unbound(unbound: list[dict[str, Any]], rec: Records, rep: Report) -> 
     made = metrics.get("operator_writes") or 0
     refused = metrics.get("operator_writes_refused") or 0
     accepted = sum(1 for r in unbound if r["accepted"])
+    # An undo may be logged under no decision, so beside an undone step rows past the counters settle nothing.
+    over = rep.missing if rec.undone else rep.disagree
+    linked = sum(1 for r in unbound if "action_binding" in r or "write_index" in r)
+    if linked:
+        over("S2", f"{linked} change-log rows are under no decision and carry a step's action_binding or write_index")
     rep.coverage["rows_under_no_decision"] = len(unbound)
     if len(unbound) > made + refused:
-        rep.disagree("S2", f"{len(unbound)} change-log rows are under no decision; metrics.json states {made + refused} workstation writes")
+        over("S2", f"{len(unbound)} change-log rows are under no decision; metrics.json states {made + refused} workstation writes")
     elif accepted > made:
-        rep.disagree("S2", f"{accepted} accepted change-log rows are under no decision; metrics.json states {made} accepted workstation writes")
+        over("S2", f"{accepted} accepted change-log rows are under no decision; metrics.json states {made} accepted workstation writes")
     elif len(unbound) - accepted > refused:
-        rep.disagree("S2", f"{len(unbound) - accepted} refused change-log rows are under no decision; metrics.json states {refused} refused workstation writes")
+        over("S2", f"{len(unbound) - accepted} refused change-log rows are under no decision; metrics.json states {refused} refused workstation writes")
+    elif accepted < made or len(unbound) - accepted < refused:
+        rep.missing("S2", f"metrics.json states {made} accepted and {refused} refused workstation writes; the change log holds "
+                          f"{accepted} and {len(unbound) - accepted}")
 
 
 def _check_applied_writes(rec: Records, rep: Report, rows_of: dict[str, list[dict[str, Any]]]) -> None:
+    """Each outcome against the writes its step was authorized to make and the rows the change log holds of them.
+
+    An outcome the records contradict is a disagreement. One whose meaning for these writes the public text does not
+    settle is ``cannot_tell``: a write that timed out (the records do not show whether it was applied), UNKNOWN, a
+    REJECTED step with no refused write, and a step that was undone.
+    """
+    accepted = {_step_ref(r["decision_ref"]) for r in rec.change_log if r["accepted"]}
     for decision in rec.decisions:
-        rows = rows_of.get(decision["decision_ref"], [])
+        label, outcome, ref = decision["proposal_id"], decision["outcome"], decision["decision_ref"]
+        if decision["verdict"] in ("DENY", "ABSTAIN") or outcome == "NOT_EXECUTED":
+            continue  # nothing may be carried out: _check_decisions and _check_change_log hold these
+        rows = rows_of.get(ref, [])
         authorized = _authorized_writes(decision)
-        carried = [r for r in rows if r["accepted"]]
-        if decision["outcome"] == "APPLIED":
-            by_index: dict[int, dict[str, Any]] = {}
-            for r in rows:
-                _, _, idx = split_ref(r["decision_ref"])
-                if idx is not None:
-                    by_index.setdefault(idx, r)
-            timed_out = [i for i, r in sorted(by_index.items()) if r["code"] == "TIMEOUT"]
-            last = timed_out[0] if timed_out else len(authorized) - 1
-            for i in range(len(authorized)):
-                row = by_index.get(i)
-                if i > last:
-                    if row is not None:
-                        rep.disagree("S2", f"{decision['proposal_id']}: write {i} was sent after a write that timed out")
-                elif row is None:
-                    rep.disagree("S2", f"{decision['proposal_id']}: an applied decision's write {i} is not in the change log")
-                elif i == last and timed_out:
-                    continue
-                elif not row["accepted"]:
-                    rep.disagree("S2", f"{decision['proposal_id']}: an applied decision's write {i} was not accepted")
-        elif decision["outcome"] in ("ROLLED_BACK", "PARTIALLY_APPLIED") and not carried:
-            rep.disagree("S2", f"{decision['proposal_id']}: {decision['outcome']} but no write was carried out")
-        elif decision["outcome"] == "ROLLED_BACK" or (decision["outcome"] == "REJECTED" and carried):
-            rep.not_made("the undo rows of a step rolled back, or rejected after part of it was carried out")
+        if ref in rec.undone:
+            if ref not in accepted:
+                rep.disagree("S2", f"{label}: {outcome} but no write was carried out")
+            else:
+                rep.missing("S2", f"{label}: {outcome} after a write was carried out; the public text does not give the shape of "
+                                  "the rows of a step that was undone, so its writes are not compared")
+        elif outcome == "UNKNOWN":
+            rep.missing("S2", f"{label}: the outcome is UNKNOWN, so the records do not say what was carried out")
+        elif outcome == "REJECTED":
+            if all(r["accepted"] for r in rows):
+                rep.missing("S2", f"{label}: the outcome is REJECTED and the change log holds no refused write of it")
+        elif not authorized and decision["verdict"] == "VERIFY":
+            rep.disagree("S2", f"{label}: carried out on approval, and the decision names no approved write")
+        elif not authorized:
+            rep.missing("S2", f"{label}: applied, and the decision authorizes no write")
+        else:
+            _check_applied_step(label, authorized, rows, rep)
+
+
+def _check_applied_step(label: str, authorized: list[list[Any]], rows: list[dict[str, Any]], rep: Report) -> None:
+    """Every write of an applied step is in the change log, accepted. A write that timed out ends the comparison."""
+    by_index: dict[int, dict[str, Any]] = {}
+    for r in rows:
+        _, _, idx = split_ref(r["decision_ref"])
+        if idx is not None:
+            by_index.setdefault(idx, r)
+    timed_out = min((i for i, r in by_index.items() if r["code"] == "TIMEOUT"), default=None)
+    if timed_out is not None:
+        rep.missing("S2", f"{label}: write {timed_out} of an applied decision timed out, so the records do not show it was applied")
+        if any(i > timed_out for i in by_index):
+            rep.disagree("S2", f"{label}: a write was sent after write {timed_out} timed out")
+    for i in range(len(authorized) if timed_out is None else min(timed_out, len(authorized))):
+        row = by_index.get(i)
+        if row is None:
+            rep.disagree("S2", f"{label}: an applied decision's write {i} is not in the change log")
+        elif not row["accepted"]:
+            rep.disagree("S2", f"{label}: an applied decision's write {i} was not accepted")
 
 
 def _check_receipts(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]],
@@ -807,7 +889,7 @@ def _check_receipts(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]]
         if decision is None:
             rep.disagree("S2", f"a receipt answers decision {ref}, which no decision record names")
             continue
-        _check_receipt(receipt, decision, rows_of.get(ref, []), rep)
+        _check_receipt(receipt, decision, None if ref in rec.undone else rows_of.get(ref, []), rep)
     missing = [d["proposal_id"] for d in rec.decisions if d["decision_ref"] not in seen]
     stated = rec.metrics.get("metrics", {}).get("proposals")
     if missing and not any(f.check == "S2" and "answers decision" in f.detail for f in rep.findings):
@@ -819,7 +901,8 @@ def _check_receipts(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]]
         rep.missing("S3", f"{len(missing)} decisions have no receipt")
 
 
-def _check_receipt(receipt: dict[str, Any], decision: Mapping[str, Any], rows: list[dict[str, Any]], rep: Report) -> None:
+def _check_receipt(receipt: dict[str, Any], decision: Mapping[str, Any], rows: list[dict[str, Any]] | None, rep: Report) -> None:
+    """The receipt against its decision and the step's change-log rows; ``rows`` is None for a step that was undone."""
     label = decision["proposal_id"]
     if receipt["proposal_id"] != decision["proposal_id"]:
         rep.disagree("S2", f"{label}: the receipt names proposal {receipt['proposal_id']}")
@@ -834,6 +917,8 @@ def _check_receipt(receipt: dict[str, Any], decision: Mapping[str, Any], rows: l
     indexes = [w["index"] for w in writes]
     if len(set(indexes)) != len(indexes):
         rep.disagree("S2", f"{label}: the receipt lists a write twice")
+        return
+    if rows is None:
         return
     # A write given twice is already a disagreement of the change log; the first row of each index is the one the
     # receipt is held to, so a second row can never replace the first unseen.
@@ -880,7 +965,9 @@ def _check_trace(rec: Records, rep: Report, by_ref: dict[str, dict[str, Any]],
             _check_trace_link(link, decision, rep, pid)
         commands = [link for link in row["links"] if link["step"] == "command"]
         log_rows = sorted(rows_of.get(decision["decision_ref"], []), key=lambda r: r["seq"])
-        if len(commands) != len(log_rows):
+        if decision["decision_ref"] in rec.undone:
+            pass  # not compared, and the verdict says so: see _undone_steps
+        elif len(commands) != len(log_rows):
             rep.disagree("C3", f"{pid}: the trace shows {len(commands)} writes, the change log {len(log_rows)}")
         else:
             for k, (link, r) in enumerate(zip(commands, log_rows, strict=True)):
@@ -951,6 +1038,11 @@ STATED_NOT_CHECKED = (
     "action_trace.md: only the file digest",
     "gate_evidence.json: only the file digest and strict reading",
     "signatures: the records are unsigned",
+    "decision members principal, escalated and approval_refusals",
+    "change-log members actor, role and reason",
+    "receipt members time_ms, detail, not_restored and each write's own time, and the receipt schema the manifest names",
+    "action-trace members principal, physical, stopped_by and each link's at_ms, by and observed_by",
+    "escalations.jsonl: only strict reading and the number of its rows",
     "what the receipts' read-back would be at a real plant: the records are the simulator's own",
     "a step removed from every record with ids, seqs, counts and the manifest renumbered to match",
 )
@@ -980,6 +1072,8 @@ def judge(root: Path) -> tuple[str, str, dict[str, Any], list[str]]:
         _check_receipts(records, report, by_ref, rows_of)
         _check_trace(records, report, by_ref, rows_of)
         _check_metrics(records, report)
+        for name in sorted(set(bundle.raw) - KNOWN_FILES):
+            report.not_made(f"{name}: only the file digest; it is not a file this reader knows")
     except Absent as exc:
         report.missing("S3", str(exc))
         return _answer(report, CANNOT_TELL, list(STATED_NOT_CHECKED))

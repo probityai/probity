@@ -15,6 +15,10 @@
   bound bundle carries `action_binding`, `write_index` and `requested`; action-trace links are type-checked and read
   in order. A carriage return anywhere in a line, a trailing newline in a name, digest, binding or proposal id, a
   manifest that says its records are signed, and one that states `records.counts` are outside the accepted set.
+  A step that was undone, a write that timed out and an outcome its own writes do not bear out are `cannot_tell`.
+- A JSON number whose exponent is past what `decimal` holds (`1e-9999999999999999999`) is refused as
+  `value-not-representable` by the strict JSON reader, in every command. It raised `decimal.InvalidOperation`, so a
+  record that held one ended the command with a traceback and exit 1 instead of an answer.
 
 ## 0.14.0 (2026-12-10)
 
