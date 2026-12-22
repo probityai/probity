@@ -28,7 +28,7 @@ from __future__ import annotations
 import json
 import math
 from collections.abc import Callable
-from decimal import Decimal
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 #: Exact integers in an I-JSON number: RFC 7493 section 2.2.
@@ -90,7 +90,11 @@ def _finite_float(text: str) -> float:
     value = float(text)
     if not math.isfinite(value):
         raise IJSONError("value-not-representable", f"{text} is not a finite double")
-    if Decimal(text) != Decimal(repr(value)):
+    try:
+        exact = Decimal(text) == Decimal(repr(value))
+    except InvalidOperation as exc:  # an exponent past what Decimal holds, where float answers 0.0
+        raise IJSONError("value-not-representable", f"a number of {len(text)} characters has an exponent out of range") from exc
+    if not exact:
         raise IJSONError("value-not-representable",
                          f"{text} reads as the double {value!r}, another number")
     return value
