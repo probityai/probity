@@ -28,7 +28,7 @@ PY_STRICT = ("addresses", "authority_registry", "certificate", "constraints", "h
 #: Files that read no received value: builders of the shared vectors, the lints, the command line, the registry of codes.
 PY_NOT_READERS = ("__init__", "__main__", "authority_fuzz_vectors", "authority_registry_vectors", "authority_vectors", "canonical_identity_vectors", "clock_lint", "clock_tripwire",
                   "delegation_vectors", "digests_vectors", "erasure_vectors", "grant_body_vectors", "identity_vectors", "passport_check_vectors",
-                  "refusal_codes", "refusal_lint", "verified_identities_vectors")  # fmt: skip
+                  "refusal_codes", "refusal_lint", "regex_vectors", "verified_identities_vectors")  # fmt: skip
 #: Every other Python file, with the findings it has today. The count is exact: a file that loses a call lowers its pin in the same change. ``core`` keeps one
 #: ``int``: ``decimal``, the one function that turns grammar-matched digits into a number. The older record readers
 #: (journal, quorum, authority, governance, oidc_approval, otel, exports) still turn received members into text; they
@@ -49,6 +49,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'grants': {'int()': 1},
     'identifiers': {},
     'identity': {'str()': 2},
+    'iregexp': {'int()': 1},  # a quantifier's digits, matched as ASCII and at most four
     'journal': {'int()': 1, 'platform parser': 2, 'str()': 13, 'strip()': 4},  # _shown: a long seq shown bounded
     'oidc_approval': {'platform parser': 2, 'str()': 4},
     'otel': {'int()': 10, 'lower()': 2, 'platform parser': 2, 'str()': 24, 'strip()': 1},
@@ -73,6 +74,8 @@ TS_PINNED: dict[str, dict[str, int]] = {
     'delegation.ts': {},
     'identifiers.ts': {},
     'identity.ts': {'parseInt()': 1, 'toLowerCase()': 1},
+    'iregexp-categories.ts': {},
+    'iregexp.ts': {'Number()': 1},  # a quantifier's digits, matched as ASCII and at most four
     'revocation.ts': {'Date': 1},
     'sf.ts': {'Number()': 1, 'String()': 1},
     'verify.ts': {'Date': 1, 'Number()': 4, 'String()': 34},  # exactNumber: a bigint second it computed, never text

@@ -417,6 +417,8 @@ NOT_LINTED = {
     "identity_vectors": "generates vectors from the checks",
     "passport_check_vectors": "generates vectors from the checks",
     "otel": "the audit-log stream, a record format check outside identity and authority",
+    "iregexp": "the regex matcher; it names one code, constraint_regex_invalid, which constraints reports and the registry holds",
+    "regex_vectors": "generates vectors from RFC 9485 and the pinned Unicode table",
     "receipt_map": "the receipt map's proofs, a log check outside identity and authority",
     "records": "record builders; the readers they call are linted where they live",
     "refusal_codes": "the registry itself",

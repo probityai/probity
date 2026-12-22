@@ -128,7 +128,8 @@ def test_adversarial_patterns_finish_in_linear_time(pattern: str) -> None:
     fails (a backtracker tries them all). A child with a deadline turns a hang into a failure, not into a stuck run."""
     length = iregexp.WORK_BUDGET // iregexp._compile(pattern).states - 1
     code = "import sys; from probity_records import iregexp; print(iregexp.matches(sys.argv[1], 'a' * int(sys.argv[2]) + '!'))"
-    done = subprocess.run([sys.executable, "-c", code, pattern, str(length)], capture_output=True, text=True, timeout=60)
+    done = subprocess.run([sys.executable, "-c", code, pattern, str(length)], capture_output=True, text=True, timeout=60,
+                          check=False)
     assert done.returncode == 0, done.stderr[-2000:]
     assert done.stdout.strip() == "False"
 
@@ -332,7 +333,7 @@ print(json.dumps(out))
 def test_a_huge_pattern_or_value_is_judged_before_any_input_sized_copy() -> None:
     """With the address space held 64 MB over what the 100 MB inputs already take, no limit check may first build a
     code point list or an encoded copy of the whole input. Each answer is the one the limits give."""
-    done = subprocess.run([sys.executable, "-c", _MEMORY_CHILD], capture_output=True, text=True, timeout=300)
+    done = subprocess.run([sys.executable, "-c", _MEMORY_CHILD], capture_output=True, text=True, timeout=300, check=False)
     assert done.returncode == 0, done.stderr[-2000:]
     assert json.loads(done.stdout) == {
         "problem_of_a_huge_pattern": "constraint_regex_invalid",
