@@ -26,7 +26,7 @@ from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from .core import JsonRefused, Signer, _b64, admitted_loads, call_args_of
+from .core import JsonRefused, Signer, _b64, admitted_loads, call_args_of, unb64
 from .grants import issue_grant, raw_public
 from .possession import cnf_for_signer
 
@@ -325,7 +325,7 @@ REFUSED_SCALAR = {"refused": "jcs_refused:StringNotScalar"}
 def received(case: dict[str, Any]) -> tuple[list[Any], Any]:
     """A call case's grant chain and arguments, read from the received bytes when the case carries them. Raises
     ``JsonRefused`` when jcs-admit refuses the bytes. The TypeScript twin's shared test reads a case the same way."""
-    chain = [admitted_loads(base64.b64decode(t, validate=True)) for t in case["chainB64"]] if "chainB64" in case \
+    chain = [admitted_loads(unb64(t)) for t in case["chainB64"]] if "chainB64" in case \
         else case["chain"]
     args = call_args_of({"argsB64": case["argsB64"]})[1] if "argsB64" in case else case["args"]
     return chain, args
