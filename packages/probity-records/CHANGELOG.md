@@ -7,15 +7,19 @@
   past U+FFFF, and which a crafted pattern could hold for a very long time. `iregexp.py` and its twin `iregexp.ts` match
   in time linear in the value, with Unicode categories pinned to Unicode 18.0.0. A pattern outside the grammar or the
   limits is `constraint_regex_invalid`; a value that costs more than the work budget, or holds a lone surrogate, is
-  undecided, so the call is refused, under `not` too. **Upgrade both readers together, and issue again every grant that
-  uses one of these forms**, since a grant that carries one is now refused whole: `\d`, `\w`, `\s`, `\b` and `\$`;
-  `(?:...)`, named groups, lookaround, flags and back references; lazy and possessive repeats; and a bare `^` or `$`.
-  RFC 9485 reads those last two as ordinary characters, which would have turned `not ^rm .*$` from a refusal of
-  `rm -rf /` into an allow, so they are refused instead: a match is always of the whole value, so drop them, or write
-  `\^` and `[$]` for the characters. One change is not refused: `.` no longer matches a carriage return in the Python
-  reader, as it never did in the TypeScript one, so `not .*rm.*` now admits a value where `rm` follows one; write
-  `(.|\r|\n)*` for any text. Shared vectors: `regex.json` is new, as are `GBR1` to `GBR5` in `grant_bodies.json` and the
-  `GCR` cases in `grant_calls.json`; a second reader must learn all three.
+  undecided, so the call is refused, under `not` too. **Upgrade both readers together, and run `iregexp.problem` over
+  every pattern in an issued grant**: a grant that carries a refused form is now refused whole and has to be issued
+  again. Refused forms include every escape I-Regexp lacks (`\d`, `\w`, `\s`, `\b`, `\/`, `\$`, `\x41` and their like);
+  `(?:...)`, named groups, lookaround, flags and back references; lazy and possessive repeats, `{,n}` and a repeat past
+  1000; a bare `]`, `{` or `}`; and a bare `^` or `$`. RFC 9485 reads those last two as ordinary characters, which would
+  have turned `not ^rm .*$` from a refusal of `rm -rf /` into an allow, so they are refused instead: a match is always
+  of the whole value, so drop them, or write `\^` and `[$]` for the characters. **Some patterns are read differently and
+  not refused; check them under `not`, where a value that no longer matches is admitted.** In the Python reader `.` no
+  longer matches a carriage return, so `not .*rm.*` admits a value where `rm` follows one; write `(.|\r|\n)*` for any
+  text. In the TypeScript reader `.` now matches U+2028 and U+2029, a character past U+FFFF is one character and not
+  two, and `\p{L}` is a property and not the text `p{L}`; the Python reader already read the first two so. Shared
+  vectors: `regex.json` is new, as are `GBR1` to `GBR5` in `grant_bodies.json` and the `GCR` cases in
+  `grant_calls.json`; a second reader must learn all three.
 
 ## 0.19.0 (2026-12-21)
 
