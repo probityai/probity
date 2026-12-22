@@ -23,14 +23,17 @@ function jcsMain(target: string | undefined, path: string | undefined): number {
   }
   let raw: Buffer;
   try { raw = readFileSync(path); } catch (e) { console.error(`NOT RUN: ${(e as Error).message}`); return 2; }
+  // Both targets are plain RFC 8785, as the corpus scores them: an Agent Card is not a record, so the I-JSON
+  // profile the record readers apply (a number of magnitude 2**53 or more refused) does not apply here.
+  const plain = { iJson: false };
   let out: Buffer;
   try {
-    if (target === "rfc8785") out = canonicalOfReceived(raw);
+    if (target === "rfc8785") out = canonicalOfReceived(raw, plain);
     else {
       // The bytes an Agent Card signature covers: the card without its top-level signatures member.
-      const card = parseReceived(raw);
+      const card = parseReceived(raw, plain);
       if (card !== null && typeof card === "object" && !Array.isArray(card)) delete card.signatures;
-      out = canonicalBytes(card);
+      out = canonicalBytes(card, plain);
     }
   } catch (e) { console.log(JSON.stringify({ refused: (e as Error).message })); return 1; }
   console.log(JSON.stringify({ canonical_utf8_hex: out.toString("hex") }));

@@ -7,6 +7,7 @@ same public key with any Ed25519 verifier (Python, Rust, Go, TypeScript) and not
 - ``VaultTransitKey``: HashiCorp Vault (or OpenBao) transit engine, ``ed25519`` key type.
 - ``AwsKmsKey``: AWS KMS, key spec ``ECC_NIST_EDWARDS25519``, algorithm ``ED25519_SHA_512``.
 - ``GcpKmsKey``: Google Cloud KMS, algorithm ``EC_SIGN_ED25519``.
+- ``SshAgentKey``: a plain ``ssh-ed25519`` key held in an ssh-agent, over its Unix socket (RFC 9987).
 - ``delegate``: a short-lived session key in the signing process's memory, certified by any of the
   above for one scope (``DelegationScope``: hierarchy, custody, tenant, declared window). A KMS round
   trip per permit costs a network call and a fee, and AWS caps a raw Ed25519 message at 4096 bytes; the
@@ -21,8 +22,12 @@ which the journal's checkpoint and every permit carry and an auditor compares wi
 
 from __future__ import annotations
 
+import base64
+import hashlib
 import json
+import math
 import os
+import socket as _socket
 import urllib.request
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
@@ -40,6 +45,7 @@ from cryptography.hazmat.primitives.serialization import (
     load_der_public_key,
 )
 
+from .clock import NS_PER_S, Clock, SystemClock
 from .core import _b64, admitted_loads, canonical, key_id, load_public, unb64
 from .grants import ts as _instant
 
@@ -69,6 +75,7 @@ WINDOW_MAX_S = 2**53 - 1
 MICROS_PER_S = 1_000_000
 _MICROSECOND = timedelta(microseconds=1)
 AWS_RAW_LIMIT = 4096
+_SYSTEM_CLOCK = SystemClock()
 
 
 class SigningError(RuntimeError):
@@ -270,6 +277,257 @@ class GcpKmsKey(_PinnedKey):
     def sign(self, data: bytes) -> bytes:
         out = self.client.asymmetric_sign(request={"name": self.name, "data": data})
         return self._checked(data, lambda: _octets(out.signature))
+
+
+#: RFC 9987 message numbers this backend sends and reads.
+_SSH_AGENTC_REQUEST_IDENTITIES, _SSH_AGENT_IDENTITIES_ANSWER = 11, 12
+_SSH_AGENTC_SIGN_REQUEST, _SSH_AGENT_SIGN_RESPONSE = 13, 14
+_SSH_ED25519 = b"ssh-ed25519"
+#: OpenSSH's ssh-agent closes a connection whose message length exceeds this (ssh-agent.c AGENT_MAX_LEN, 256 KiB);
+#: an answer this backend reads is held to it too.
+SSH_AGENT_MAX_LEN = 262144
+#: The most data one sign request carries: the request is the type byte, string(51-byte blob), string(data) and the
+#: uint32 flags, and the whole of it is at most SSH_AGENT_MAX_LEN.
+SSH_AGENT_DATA_MAX = SSH_AGENT_MAX_LEN - 1 - 4 - 51 - 4 - 4
+#: The most identities an answer may list.
+SSH_AGENT_IDENTITIES_MAX = 2048
+SSH_AGENT_TIMEOUT_MAX_S = 600
+#: Every reason ``SshAgentRefused`` names.
+SSH_AGENT_REASONS = ("key_not_ed25519", "argument_invalid", "agent_unreachable", "key_absent", "agent_refused",
+                     "message_too_large", "response_malformed", "signature_unverified")
+
+
+class SshAgentRefused(SigningError):
+    """``SshAgentKey`` refused a pin, an argument or an agent's answer. ``code`` is ``SSH_AGENT_REFUSED``; ``reason``
+    is one of ``SSH_AGENT_REASONS``; the message starts ``ssh_agent_refused: <reason>: ``."""
+
+    code = "SSH_AGENT_REFUSED"
+
+    def __init__(self, reason: str, detail: str) -> None:
+        if reason not in SSH_AGENT_REASONS:
+            raise ValueError(f"no ssh-agent refusal reason {reason!r}")
+        self.reason = reason
+        super().__init__(f"ssh_agent_refused: {reason}: {detail}")
+
+
+def _sstr(data: bytes) -> bytes:
+    return len(data).to_bytes(4, "big") + data
+
+
+def _ed25519_blob(raw: bytes) -> bytes:
+    return _sstr(_SSH_ED25519) + _sstr(raw)
+
+
+class _Frame:
+    """A cursor over one received message: every read stays inside it or raises ``response_malformed``."""
+
+    def __init__(self, data: bytes, what: str) -> None:
+        self.data, self.at, self.what = data, 0, what
+
+    def uint32(self) -> int:
+        if self.at + 4 > len(self.data):
+            raise SshAgentRefused("response_malformed", f"{self.what}: a length runs past the message")
+        value = int.from_bytes(self.data[self.at:self.at + 4], "big")
+        self.at += 4
+        return value
+
+    def string(self) -> bytes:
+        n = self.uint32()
+        if n > len(self.data) - self.at:
+            raise SshAgentRefused("response_malformed", f"{self.what}: a string runs past the message")
+        value = self.data[self.at:self.at + n]
+        self.at += n
+        return value
+
+    def end(self) -> None:
+        if self.at != len(self.data):
+            raise SshAgentRefused("response_malformed", f"{self.what}: {len(self.data) - self.at} bytes trail it")
+
+
+def _printable_comment(text: str) -> bool:
+    return bool(text) and text[0] != " " and text[-1] != " " and all(" " <= c <= "~" for c in text)
+
+
+def _timeout_ok(timeout: Any) -> bool:
+    """A number of seconds above 0 and at most SSH_AGENT_TIMEOUT_MAX_S. An int is compared as an int: math.isfinite
+    converts to float first, and an int past the float range would raise OverflowError."""
+    if isinstance(timeout, bool) or not isinstance(timeout, (int, float)):
+        return False
+    if isinstance(timeout, float) and not math.isfinite(timeout):
+        return False
+    return 0 < timeout <= SSH_AGENT_TIMEOUT_MAX_S
+
+
+_ED25519_P = (1 << 255) - 19
+# The y coordinate of every point of order 1, 2, 4 and 8 on edwards25519 (either sign of x). A key at one of them
+# has a signature that verifies over every message, so no pin may be one.
+_SMALL_ORDER_Y = frozenset({
+    0, 1, _ED25519_P - 1,
+    int.from_bytes(bytes.fromhex("c7176a703d4dd84fba3c0b760d10670f2a2053fa2c39ccc64ec7fd7792ac037a"), "little"),
+    int.from_bytes(bytes.fromhex("26e8958fc2b227b045c3f489f2ef98f0d5dfac05d3c63339b13802886d53fc05"), "little"),
+})
+
+
+def _weak_ed25519_point(raw: bytes) -> bool:
+    """True for a non-canonical y (not below p) or a small-order point."""
+    y = int.from_bytes(raw, "little") & ((1 << 255) - 1)
+    return y >= _ED25519_P or y in _SMALL_ORDER_Y
+
+
+def _ssh_pin(public: Any) -> bytes:
+    """The 32 raw bytes of the pinned key: an ``Ed25519PublicKey``, or one OpenSSH line ``ssh-ed25519 SP base64
+    [SP comment] [LF]`` whose blob is exactly string ssh-ed25519 || string(32 bytes). Anything else, and a small-order
+    or non-canonical point, is ``key_not_ed25519``."""
+    raw = _ssh_pin_bytes(public)
+    if _weak_ed25519_point(raw):
+        raise SshAgentRefused("key_not_ed25519", "the pin is a small-order or non-canonical Ed25519 point")
+    return raw
+
+
+def _ssh_pin_bytes(public: Any) -> bytes:
+    if isinstance(public, Ed25519PublicKey):
+        return public.public_bytes(Encoding.Raw, PublicFormat.Raw)
+    if not isinstance(public, str):
+        raise SshAgentRefused("key_not_ed25519", f"a pin is an Ed25519PublicKey or an OpenSSH line, not "
+                                                 f"{type(public).__name__}")
+    line = public.removesuffix("\n")
+    if not all(" " <= c <= "~" for c in line):
+        raise SshAgentRefused("key_not_ed25519", "a pin line is printable ASCII with at most one final line feed")
+    fields = line.split(" ", 2)
+    if len(fields) < 2 or fields[0] != "ssh-ed25519" or (len(fields) == 3 and not _printable_comment(fields[2])):
+        raise SshAgentRefused("key_not_ed25519", "a pin line is 'ssh-ed25519 <base64> [comment]', one space apart")
+    try:
+        blob = unb64(fields[1])
+    except ValueError:
+        raise SshAgentRefused("key_not_ed25519", "the pin line's key is not canonical base64") from None
+    if len(blob) != 51 or blob != _ed25519_blob(blob[19:]):
+        raise SshAgentRefused("key_not_ed25519", "the pin line's blob is not one plain ssh-ed25519 key")
+    return blob[19:]
+
+
+@dataclass(init=False, eq=False, repr=False)
+class SshAgentKey(_PinnedKey):
+    """A plain ``ssh-ed25519`` key held in an ssh-agent (RFC 9987), reached over its Unix socket.
+
+    ``public`` is the pin, given by the caller and never discovered from the agent: an ``Ed25519PublicKey`` or one
+    OpenSSH public key line. ``socket`` is the agent's socket path, or ``None`` for ``SSH_AUTH_SOCK``, read once here.
+    ``timeout`` (seconds, above 0 and at most 600) bounds each call as a whole, on ``clock``'s monotonic time.
+
+    The constructor asks the agent for its identities and refuses unless the pinned key's blob is listed. Each
+    ``sign`` opens one connection and sends one request with flags 0; the answer must be one ssh-ed25519 signature of
+    exactly 64 bytes that verifies over exactly the data under the pin. Every refusal is ``SshAgentRefused``. Other key
+    types (RSA, ECDSA, the ``sk-`` security key types, Ed448, certificates) are refused before anything is sent.
+
+    The signature claims that a holder of the key's agent signed. It says nothing of who was present or whether anyone
+    confirmed the request (docs/key-custody.md).
+    """
+
+    socket: str
+    timeout: float
+    clock: Clock
+
+    def __init__(self, public: Any, socket: Any = None, timeout: Any = 10.0, clock: Any = _SYSTEM_CLOCK) -> None:
+        raw = _ssh_pin(public)
+        if socket is not None and (not isinstance(socket, str) or not socket):
+            raise SshAgentRefused("argument_invalid", "socket is a non-empty str, or None for SSH_AUTH_SOCK")
+        if not _timeout_ok(timeout):
+            raise SshAgentRefused("argument_invalid", f"timeout is a number of seconds above 0 and at most "
+                                                      f"{SSH_AGENT_TIMEOUT_MAX_S}")
+        if not isinstance(clock, Clock):
+            raise SshAgentRefused("argument_invalid", "clock is a probity_records.clock.Clock")
+        if socket is None:
+            socket = os.environ.get("SSH_AUTH_SOCK") or None
+            if socket is None:
+                raise SshAgentRefused("agent_unreachable", "no socket given and SSH_AUTH_SOCK is unset or empty")
+        self.socket, self.timeout, self.clock = socket, timeout, clock
+        self._public = Ed25519PublicKey.from_public_bytes(raw)
+        self._blob = _ed25519_blob(raw)
+        self._timeout_ns = round(timeout * NS_PER_S)
+        answer = _Frame(self._call(bytes([_SSH_AGENTC_REQUEST_IDENTITIES]), "the identities answer"),
+                        "the identities answer")
+        if answer.data[0] != _SSH_AGENT_IDENTITIES_ANSWER:
+            raise SshAgentRefused("agent_refused", f"the agent answered type {answer.data[0]} to a request for "
+                                                   "its identities")
+        answer.at = 1
+        count = answer.uint32()
+        if count > SSH_AGENT_IDENTITIES_MAX:
+            raise SshAgentRefused("response_malformed", f"the agent lists more than {SSH_AGENT_IDENTITIES_MAX} keys")
+        listed = []
+        for _ in range(count):
+            listed.append(answer.string())
+            answer.string()  # the comment: framing only, never read
+        answer.end()
+        if self._blob not in listed:
+            raise SshAgentRefused("key_absent", "the agent does not hold the pinned ssh-ed25519 key")
+
+    @property
+    def provenance(self) -> Mapping[str, Any]:
+        digest = base64.b64encode(hashlib.sha256(self._blob).digest()).decode("ascii").rstrip("=")
+        return {"backend": "ssh-agent", "key": f"SHA256:{digest}"}
+
+    def sign(self, data: bytes) -> bytes:
+        if type(data) is not bytes:
+            raise SshAgentRefused("argument_invalid", f"data is bytes, not {type(data).__name__}")
+        if len(data) > SSH_AGENT_DATA_MAX:
+            raise SshAgentRefused("message_too_large", f"an agent signs at most {SSH_AGENT_DATA_MAX} bytes; this "
+                                                       f"message is {len(data)}")
+        request = bytes([_SSH_AGENTC_SIGN_REQUEST]) + _sstr(self._blob) + _sstr(data) + bytes(4)
+        answer = _Frame(self._call(request, "the sign answer"), "the sign answer")
+        if answer.data[0] != _SSH_AGENT_SIGN_RESPONSE:
+            raise SshAgentRefused("agent_refused", f"the agent answered type {answer.data[0]} to the sign request")
+        answer.at = 1
+        inner = _Frame(answer.string(), "the signature blob")
+        answer.end()
+        if inner.string() != _SSH_ED25519:
+            raise SshAgentRefused("response_malformed", "the signature is not named exactly ssh-ed25519")
+        signature = inner.string()
+        if len(signature) != 64:
+            raise SshAgentRefused("response_malformed", f"an ssh-ed25519 signature is 64 bytes, not {len(signature)}")
+        inner.end()
+        try:
+            return self._checked(data, lambda: signature)
+        except SigningError:
+            raise SshAgentRefused("signature_unverified", "the pinned key does not accept the agent's signature over "
+                                                          "the data sent") from None
+
+    def _call(self, message: bytes, what: str) -> bytes:
+        """One connection, one request, one whole answer, inside one deadline from the injected clock. The answer's
+        body is returned: at least the type byte, at most SSH_AGENT_MAX_LEN bytes."""
+        deadline = self.clock.monotonic() + self._timeout_ns
+
+        def budget(conn: _socket.socket) -> None:
+            left = deadline - self.clock.monotonic()
+            if left <= 0:
+                raise TimeoutError
+            conn.settimeout(left / NS_PER_S)
+
+        def read(conn: _socket.socket, n: int) -> bytes:
+            got = bytearray()
+            while len(got) < n:
+                budget(conn)
+                chunk = conn.recv(min(n - len(got), 65536))
+                if not chunk:
+                    raise ConnectionError("the agent closed the connection")
+                got += chunk
+            return bytes(got)
+
+        try:
+            with _socket.socket(_socket.AF_UNIX, _socket.SOCK_STREAM) as conn:
+                budget(conn)
+                conn.connect(self.socket)
+                budget(conn)
+                conn.sendall(_sstr(message))
+                length = int.from_bytes(read(conn, 4), "big")
+                if not 1 <= length <= SSH_AGENT_MAX_LEN:
+                    raise SshAgentRefused("response_malformed", f"{what} has a length of {length}, outside 1 to "
+                                                                f"{SSH_AGENT_MAX_LEN}")
+                return read(conn, length)
+        except SshAgentRefused:
+            raise
+        except TimeoutError:
+            raise SshAgentRefused("agent_unreachable", f"no whole answer within {self.timeout} s") from None
+        except (OSError, ValueError) as exc:
+            raise SshAgentRefused("agent_unreachable", f"the agent's socket failed: {type(exc).__name__}") from None
 
 
 def _ts(moment: datetime) -> str:

@@ -57,7 +57,7 @@ def test_each_vector_passes_or_fails_as_declared(vector: dict[str, Any]) -> None
 
 def test_the_vectors_are_the_generators_output_and_cover_both_verdicts() -> None:
     assert json.loads(json.dumps(av.vectors())) == VECTORS
-    assert len(VECTORS) == 37
+    assert len(VECTORS) == 39
     assert {v["expected"]["verdict"] for v in VECTORS} == {"pass", "fail"}
     assert all(refusal_codes.is_registered(v["expected"]["code"]) for v in VECTORS if "code" in v["expected"])
 
@@ -164,6 +164,32 @@ def test_a_malformed_listing_is_refused(change: dict[str, Any]) -> None:
     expected = "registry_statement_unknown" if change.get("_type", "").startswith(ar.STATEMENT_FAMILY) \
         or "kind" in change else "registry_statement_malformed"
     assert code_of(av.bundle([_statement_leaf(s)], 0, full=False)) == expected
+
+
+NO_STRINGS = pytest.mark.parametrize("value", [["tool"], {"kind": "tool"}, None, 1],
+                                     ids=["list", "object", "null", "int"])
+
+
+@NO_STRINGS
+def test_a_component_kind_that_is_no_string_is_malformed_not_raised(value: Any) -> None:
+    """A list or an object raised ``TypeError`` from the set lookup, before any signature check, so one such leaf
+    by any key broke the verdict on every other listing in the log."""
+    s = _listing_statement()
+    s["subject"] = {**s["subject"], "component_kind": value}
+    leaf = av.signed_leaf(ar.PAYLOAD_TYPE, s, av.STRANGER)
+    assert code_of(av.bundle([leaf], 0, full=False)) == "registry_statement_malformed"
+    gw = av.listing("gw")
+    assert ar.replay([gw, leaf], av.ORIGIN, OPS).ignored == [(1, "registry_statement_malformed")]
+    assert verify(av.bundle([gw, leaf], 0)).grade == ar.GRADE_IN_FORCE
+
+
+@NO_STRINGS
+def test_a_withdrawal_reason_that_is_no_string_is_malformed_not_raised(value: Any) -> None:
+    gw = av.listing("gw")
+    s = json.loads(base64.b64decode(_env(av.withdrawal(gw, av.OPERATOR))["payload"]))
+    leaf = _statement_leaf({**s, "reason": value}, av.OPERATOR)
+    assert ar.replay([gw, leaf], av.ORIGIN, OPS).ignored == [(1, "registry_statement_malformed")]
+    assert verify(av.bundle([gw, leaf], 0)).grade == ar.GRADE_IN_FORCE
 
 
 def test_a_payload_that_is_not_canonical_json_is_refused() -> None:

@@ -197,6 +197,19 @@ def signed_leaf(payload_type: str, statement: dict[str, Any], signer: Ed25519Pri
                        "signatures": [{"keyid": keyid or _kid(signer), "sig": base64.b64encode(sig).decode()}]})
 
 
+def malformed(leaf: bytes, path: Sequence[str], value: Any, signer: Ed25519PrivateKey) -> bytes:
+    """The statement of ``leaf`` with the member at ``path`` set to ``value``, signed again by ``signer``."""
+    import json
+
+    statement = json.loads(unb64(json.loads(leaf)["payload"]))
+    *parents, last = path
+    target = statement
+    for name in parents:
+        target = target[name]
+    target[last] = value
+    return signed_leaf(PAYLOAD_TYPE, statement, signer)
+
+
 def unknown_statement(signer: Ed25519PrivateKey, form: str = "version") -> bytes:
     payload_type, statement = UNKNOWN_FORMS[form]
     return signed_leaf(payload_type, statement, signer)
@@ -368,4 +381,12 @@ def vectors() -> list[dict[str, Any]]:
               bundle([gw, tool, unknown_statement(TOOL)], 0), _pass("in_force")),
         _case("REG-37", "full log: an unknown statement signed by the listing's own key, after the listing",
               bundle([gw, tool, unknown_statement(GW)], 0), _fail("registry_statement_unknown")),
+        _case("REG-38", "full log: a listing whose component_kind is a list, not a string, is malformed and has no "
+                        "effect on the listing in force",
+              bundle([gw, tool, malformed(listing("tool", version="1.1.0"), ("subject", "component_kind"),
+                                          ["tool"], STRANGER)], 0), _pass("in_force")),
+        _case("REG-39", "full log: an operator withdrawal whose reason is a list, not a string, is malformed and has "
+                        "no effect",
+              bundle([gw, tool, malformed(w_operator, ("reason",), ["nonconformant"], OPERATOR)], 0),
+              _pass("in_force")),
     ]

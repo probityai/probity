@@ -11,10 +11,10 @@ holder = "3fe517c38790e4f41996954ce325e55222a67317b70df859308ec8c18c25130c"
 class = "dataflow"
 reason = "typ is header.get('typ') of a header that _admitted parsed and _ijson bounded, so a value that is not a string is an int, a float, a bool, a list or a dict (None is excluded by the guard). str() of each starts with a digit, a minus sign, T, F, [ or {, and ascii_lower maps only A to Z, while every member of TYPS starts with a or j. So ascii_lower(str(typ)) in TYPS is False exactly where isinstance(typ, str) is False, and for a string the two expressions are one. _ijson caps integers at 2**53-1, so str never meets the digit limit."
 premises = [
-  { path = "src/probity_records/ai_passport.py", scope = "_admitted", digest = "81848cf8d0df8e2668e86dc60caec6ad328a79b60418d44a81987032873b74cf" },
+  { path = "src/probity_records/ai_passport.py", scope = "_admitted", digest = "b3dbc0a6f6efca58fdd25ec377b6c3ea39d7ae4152d5eeaeca36603f64f99011" },
   { path = "src/probity_records/ai_passport.py", scope = "_ijson", digest = "3a8acc28e157832f0462c8514e56458708718e15522eec1f6f2602fc2f768a07" },
   { path = "src/probity_records/ai_passport.py", scope = "TYPS", digest = "8639557205a0afe6c8025cb6ff78433dff8ea13315472dfb8827cb99505532b9" },
-  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "34e7856da530354fcc5ee509f9fdada1c73536a1ba568a71b71fb62e1ef475de" },
   { path = "src/probity_records/core.py", scope = "ascii_lower", digest = "cef76f8b67a4164a9a34044cb2fdfb9774566399eed671233599bcc005e0e99c" },
   { dist = "jcs-admit", version = "0.1.1" },
 ]
@@ -25,13 +25,13 @@ path = "src/probity_records/ai_passport.py"
 scope = "_admitted"
 before = "4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9"
 after = "619b1ba17bdb9b17ec7fbf0c19088476101aeaa0b6edeb72c91fd8cbdad55549"
-holder = "81848cf8d0df8e2668e86dc60caec6ad328a79b60418d44a81987032873b74cf"
+holder = "b3dbc0a6f6efca58fdd25ec377b6c3ea39d7ae4152d5eeaeca36603f64f99011"
 class = "caller-precondition"
 reason = "At one byte over the limit the explicit check no longer fires, and admitted_loads(max_bytes=limit) refuses the same buffer, because jcs-admit's bound is len > max_bytes. The exception differs (JsonRefused against ValueError), but the one caller, _signature, catches ValueError and returns one fixed text, so the verdict, the reason and the signed bytes are the same. A direct call of _admitted tells the two apart, which is why the set of callers is pinned."
 premises = [
   { path = "src/probity_records/ai_passport.py", scope = "_signature", digest = "3fe517c38790e4f41996954ce325e55222a67317b70df859308ec8c18c25130c" },
-  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
-  { path = "src/probity_records/core.py", scope = "_jcs", digest = "c065ab468e327005df28894479ea6c5882f91ab313b586e5f95dd1e1fd379d6f" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "34e7856da530354fcc5ee509f9fdada1c73536a1ba568a71b71fb62e1ef475de" },
+  { path = "src/probity_records/core.py", scope = "_jcs", digest = "b23852ec3d6fbbe121c8259fd940e6f5f2cd97aaa2bae40623507004ab70d8c5" },
   { dist = "jcs-admit", version = "0.1.1" },
 ]
 callsites = { "_admitted" = ["ai_passport:_signature"] }
@@ -42,13 +42,13 @@ path = "src/probity_records/ai_passport.py"
 scope = "_admitted"
 before = "4346f619b28f95ec1d9ab0f2d8a07fcab15b2981dcb7583eb2fd6d3f814edec9"
 after = "d721c43df3dde7c01589b0f0598e4249d186c2702bb0c6803f458d6076286226"
-holder = "81848cf8d0df8e2668e86dc60caec6ad328a79b60418d44a81987032873b74cf"
+holder = "b3dbc0a6f6efca58fdd25ec377b6c3ea39d7ae4152d5eeaeca36603f64f99011"
 class = "caller-precondition"
 reason = "The same as the mutant that moves the bound by one, for every length above the limit: jcs-admit receives the whole buffer and refuses it with a ValueError that _signature maps to the same fixed text. The only difference is the cost of one copy of an oversized buffer, which is no verdict; the guard stays for that reason."
 premises = [
   { path = "src/probity_records/ai_passport.py", scope = "_signature", digest = "3fe517c38790e4f41996954ce325e55222a67317b70df859308ec8c18c25130c" },
-  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
-  { path = "src/probity_records/core.py", scope = "_jcs", digest = "c065ab468e327005df28894479ea6c5882f91ab313b586e5f95dd1e1fd379d6f" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "34e7856da530354fcc5ee509f9fdada1c73536a1ba568a71b71fb62e1ef475de" },
+  { path = "src/probity_records/core.py", scope = "_jcs", digest = "b23852ec3d6fbbe121c8259fd940e6f5f2cd97aaa2bae40623507004ab70d8c5" },
   { dist = "jcs-admit", version = "0.1.1" },
 ]
 callsites = { "_admitted" = ["ai_passport:_signature"] }
@@ -114,7 +114,7 @@ reason = "passport_check_identity_unresolved is spelled once in passport_check, 
 premises = [
   { path = "src/probity_records/passport_check.py", scope = "decide", digest = "ace4b0018ba7211398206d114d5bc96832bdcdcd996d273bc23328b40e82f0e7" },
   { path = "src/probity_records/passport_check.py", scope = "answer_of", digest = "c53c79481246a42e9ffed63b9789babe8bafdca0252b7d0081beaebe861490d6" },
-  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "2d16f8c591ea68f3b6b68dbb60099c7e009c598ba755e15f091e2f05fd92033a" },
+  { path = "src/probity_records/core.py", scope = "admitted_loads", digest = "34e7856da530354fcc5ee509f9fdada1c73536a1ba568a71b71fb62e1ef475de" },
 ]
 witness = "w145_an_unresolved_identity_is_read_from_an_object"
 

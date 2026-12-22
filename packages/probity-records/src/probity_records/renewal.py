@@ -25,8 +25,9 @@ exact claim is: "a copied software key is detected within one lease period (<= 6
 is alive". It says nothing about a copy that renews alone after the legitimate instance has stopped.
 
 The offline half. ``verify_chain`` reads only certificates, requests, the authority's refusals and a pinned
-authority root, never a key a record selects: each request is checked under the keys the instance's certificates
-certify, and it reports the chain's length or the fork it found. A request a root-signed refusal with a code in
+authority root, never a key a record selects: each request is checked under the key current at its counter (the one
+certified at the greatest counter below it, and on the chain the successor the last rotation named), and it reports
+the chain's length or the fork it found. A request a root-signed refusal with a code in
 ``DEAD_CODES`` names is set aside first: its holder built another in its place, so the two are not a fork. With
 ``LogFacts`` (the log's acknowledgement epoch, its newest time, the skew bound and the requests it judged live) a
 request the facts prove dead is set aside too. Facts are a trust input as strong as the pinned roots, because forged
@@ -48,6 +49,7 @@ refusal. The codes an authority signs in a refusal are registered under ``lifecy
 from __future__ import annotations
 
 import base64
+import copy
 import re
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import dataclass
@@ -189,7 +191,9 @@ def _parts(signed: Any) -> tuple[dict[str, Any], bytes]:
     ):
         raise RenewalError("renewal_record_malformed", "a signed record is {body, sig}")
     _string_names(signed["body"])
-    return dict(signed["body"]), unb64(signed["sig"])
+    # A deep copy: the body checked, signed over and returned shares no object with the caller's input, so a later
+    # change to that input cannot change what a reader returned as signed.
+    return copy.deepcopy(dict(signed["body"])), unb64(signed["sig"])
 
 
 def open_signed(signed: Any, domain: bytes, public: Ed25519PublicKey) -> dict[str, Any]:
@@ -503,29 +507,36 @@ def open_grant(signed: Any, roots: Sequence[Ed25519PublicKey]) -> dict[str, Any]
     )
 
 
-def granted_successor(grant_body: Mapping[str, Any], req: Request,
-                      roots: Sequence[Ed25519PublicKey]) -> Certificate | None:  # fmt: skip
-    """The successor certificate a grant carries for ``req``, opened under ``roots``, or ``None`` for a plain renewal.
+def granted_successor(signed_grant: Any, req: Request,
+                      roots: Sequence[Ed25519PublicKey]) -> tuple[dict[str, Any], Certificate | None]:  # fmt: skip
+    """The grant body a pinned root signed for ``req``, and the successor certificate it carries (``None`` for a plain
+    renewal), both opened under ``roots``.
+
+    The grant is opened here, as ``open_grant`` opens it, so its binding to the request is the authority's signed
+    word: a bare body is ``renewal_record_malformed``, and a grant no pinned root signed, or edited since, is
+    ``renewal_signature_unverified``; one a pinned root signed whose ``authority`` names another key is
+    ``renewal_authority_mismatch``. The holder reads the lease and epoch from the body returned, a copy that shares
+    nothing with ``signed_grant``.
 
     A grant answers a rotation with the certificate of exactly the key the request names, at the request's counter
     and for its instance, and answers a plain renewal with none. A grant that answers another request (its
     ``requestDigest``, ``instance`` or ``counter`` is not the request's), a certificate where none was asked, none
     where one was, or one for another key, counter or instance is ``renewal_grant_successor_mismatch``: the holder
     never takes up a key it did not ask for, and never keeps renewing a key it asked to retire."""
-    body = check_grant_body(grant_body)
+    body = open_grant(signed_grant, roots)
     if (body["requestDigest"], body["instance"], body["counter"]) != (req.digest, req.instance, req.counter):
         raise RenewalError("renewal_grant_successor_mismatch", "the grant answers another request")
     signed = body["certificate"]
     if signed is None:
         if req.successor is not None:
             raise RenewalError("renewal_grant_successor_mismatch", "the request names a successor and the grant none")
-        return None
+        return body, None
     cert = open_certificate(signed, roots)
     if req.successor is None or raw_public(cert.key) != req.successor:
         raise RenewalError("renewal_grant_successor_mismatch", "the grant certifies a key the request did not name")
     if cert.counter != req.counter or cert.instance != req.instance:
         raise RenewalError("renewal_grant_successor_mismatch", "the successor's certificate is for another renewal")
-    return cert
+    return body, cert
 
 
 # ---------- refusal ----------
@@ -575,7 +586,9 @@ def open_refusal(signed: Any, roots: Sequence[Ed25519PublicKey]) -> dict[str, An
 
 @dataclass(frozen=True)
 class Fork:
-    """Two different requests that both continue the same ``previous``: one key held by two parties."""
+    """Two different requests that both continue the same ``previous``: one key held by two parties. When the
+    authority certified a successor at a counter whose request on the chain named another successor, or none, the
+    pair is that request and the certificate it did not name: a second request at that counter was granted."""
 
     instance: str
     previous: str
@@ -653,11 +666,16 @@ def verify_chain(certificates: Iterable[Any], requests: Iterable[Any], roots: Se
     replay is one request). ``refusals`` are the authority's signed refusals: a request one of them makes dead (a code
     in ``DEAD_CODES``) is set aside before siblings are compared, because its holder built another in its place. With
     ``facts`` derived from the authority's log the verifier holds, a request the facts prove dead is set aside too;
-    facts are a trust input like ``roots`` (see ``LogFacts``). A request whose signature no key of the instance
-    verifies, a request outside every key's half-open window at its own ``issuedAt``, a request for another instance,
-    a counter that is not one more than its predecessor's, a request that continues nothing the chain holds (a child
-    of a dead request included), or a refusal no pinned root signed is a ``RenewalError``; two different live
-    requests on one ``previous`` is a ``Fork``, not an error.
+    facts are a trust input like ``roots`` (see ``LogFacts``). Request n verifies only under the key current at its
+    counter: the one certified at the greatest counter below n, and on the chain the issuing key until a rotation
+    request, then only the successor that request named. A retired key never extends the chain, even when the
+    successor's certificate is not at hand, and a successor never signs a request from before its rotation. A request
+    no current key verifies, a request outside its key's half-open window at its own ``issuedAt``, a request for
+    another instance, a counter that is not one more than its predecessor's, a request that continues nothing the
+    chain holds (a child of a dead request included), or a refusal no pinned root signed is a ``RenewalError``. Every
+    live request on one ``previous`` is checked for its counter and its key before siblings are compared; two that
+    pass are a ``Fork``, not an error, and so is a successor certified at a counter whose request on the chain named
+    another successor or none.
     """
     certs = [open_certificate(c, roots) for c in certificates]
     instances = {c.instance for c in certs}
@@ -674,18 +692,29 @@ def verify_chain(certificates: Iterable[Any], requests: Iterable[Any], roots: Se
     start = first[0].digest
     dead = _set_aside(refusals, facts, roots, instance)
     by_digest: dict[str, Request] = {}
+    signer: dict[str, Certificate] = {}
     for raw in requests:
-        shaped = _signed_by_instance(raw, certs)
+        shaped, cert = _signed_by_instance(raw, certs)
         if shaped.instance != instance:
             raise RenewalError("renewal_instance_mismatch", "a request for another instance")
         if not dead(shaped):
-            by_digest[shaped.digest] = shaped
+            by_digest[shaped.digest], signer[shaped.digest] = shaped, cert
+    successors: dict[int, dict[str, Certificate]] = {}
+    for c in certs:
+        if c.counter > 0:
+            successors.setdefault(c.counter, {})[c.digest] = c
     children: dict[str, list[Request]] = {}
     for req in by_digest.values():
         children.setdefault(req.previous, []).append(req)
     last, length = start, 0
+    current: Certificate | None = first[0]
     while last in children:
         siblings = children[last]
+        if any(r.counter != length + 1 for r in siblings):
+            raise RenewalError("renewal_counter_gap", "a counter is not one more than its predecessor's")
+        # Keys, not certificates: one successor key certified twice at its counter is one current key.
+        if current is None or any(raw_public(signer[r.digest].key) != raw_public(current.key) for r in siblings):
+            raise RenewalError("renewal_signature_unverified", "a request not signed by the instance's current key")
         if len(siblings) > 1:
             a, b = sorted(siblings, key=lambda r: r.digest)[:2]
             return Chain(
@@ -695,21 +724,32 @@ def verify_chain(certificates: Iterable[Any], requests: Iterable[Any], roots: Se
                 Fork(instance, last, length + 1, a.digest, b.digest),
             )
         nxt = siblings[0]
-        if nxt.counter != length + 1:
-            raise RenewalError("renewal_counter_gap", "a counter is not one more than its predecessor's")
+        certified = successors.get(nxt.counter, {})
+        unnamed = sorted(d for d, c in certified.items() if raw_public(c.key) != nxt.successor)
+        if unnamed:
+            one, two = sorted((nxt.digest, unnamed[0]))
+            return Chain(instance, length, last, Fork(instance, last, nxt.counter, one, two))
+        if nxt.successor is not None:
+            # A rotation retires the current key whether or not its successor's certificate is at hand: a request
+            # after it verifies only under that certificate.
+            current = next(iter(certified.values()), None)
         last, length = nxt.digest, length + 1
     if length != len(by_digest):
         raise RenewalError("renewal_request_orphaned", "a request continues nothing the chain holds")
     return Chain(instance, length, last, None)
 
 
-def _signed_by_instance(raw: Any, certs: Sequence[Certificate]) -> Request:
+def _signed_by_instance(raw: Any, certs: Sequence[Certificate]) -> tuple[Request, Certificate]:
+    """The request and the certificate whose key verified it. Request n is checked only under the keys certified at
+    the greatest counter below n, and only those whose window covers its ``issuedAt``: a key retired by a later
+    certificate never verifies a later request, and a successor never verifies one from before its own rotation."""
     body, _ = _parts(raw)
-    issued = body.get("issuedAt")
-    at = issued if isinstance(issued, int) and not isinstance(issued, bool) else -1
-    keys = [c.key for c in certs if c.covers(at)]
-    shaped, _ = open_request(raw, keys)
-    return shaped
+    shaped = check_request_body(body)
+    below = [c.counter for c in certs if c.counter < shaped.counter]
+    current = max(below, default=-1)
+    candidates = [c for c in certs if c.counter == current and c.covers(shaped.issued_at)]
+    _, key = open_request(raw, [c.key for c in candidates])
+    return shaped, next(c for c in candidates if c.key is key)
 
 
 def fork_proven(first: Any, second: Any, certificates: Iterable[Any], roots: Sequence[Ed25519PublicKey],
@@ -717,13 +757,18 @@ def fork_proven(first: Any, second: Any, certificates: Iterable[Any], roots: Seq
     """The fork two signed requests prove, or ``None``: both verify under the instance's certified keys, name the
     same instance and the same ``previous``, are different requests, and neither is a request the authority made
     dead (a root-signed refusal in ``refusals`` with a code in ``DEAD_CODES`` names it, or ``facts``, derived from the
-    authority's log the verifier holds, prove it)."""
+    authority's log the verifier holds, prove it). Two such requests with different counters are
+    ``renewal_counter_gap``, as in ``verify_chain``: one of them does not continue ``previous``. With no chain at
+    hand, each request is bound only to the certificates given: a retired key's pair verifies when its successor's
+    certificate is withheld, so the caller passes every certificate the authority issued the instance."""
     certs = [open_certificate(c, roots) for c in certificates]
-    a, b = _signed_by_instance(first, certs), _signed_by_instance(second, certs)
+    (a, _), (b, _) = _signed_by_instance(first, certs), _signed_by_instance(second, certs)
     dead = _set_aside(refusals, facts, roots, a.instance)  # every refusal is opened, so a forged one is never ignored
     if a.instance != b.instance or a.previous != b.previous or a.digest == b.digest:
         return None
     if dead(a) or dead(b):
         return None
+    if a.counter != b.counter:
+        raise RenewalError("renewal_counter_gap", "two requests on one previous carry different counters")
     one, two = sorted((a, b), key=lambda r: r.digest)
-    return Fork(a.instance, a.previous, min(a.counter, b.counter), one.digest, two.digest)
+    return Fork(a.instance, a.previous, a.counter, one.digest, two.digest)

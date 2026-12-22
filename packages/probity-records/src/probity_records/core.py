@@ -11,6 +11,7 @@ import binascii
 import hashlib
 import hmac
 import json
+import os
 import re
 from dataclasses import dataclass
 from typing import Any, Final
@@ -74,23 +75,26 @@ class JsonRefused(ValueError):
 
 
 def _jcs(raw: bytes, *, max_depth: int = jcs_admit.DEFAULT_MAX_DEPTH,
-         max_bytes: int | None = jcs_admit.DEFAULT_MAX_BYTES) -> bytes:  # fmt: skip
-    """jcs-admit over ``raw``; a refusal is ``JsonRefused``."""
+         max_bytes: int | None = jcs_admit.DEFAULT_MAX_BYTES, i_json: bool = False) -> bytes:  # fmt: skip
+    """jcs-admit over ``raw``; a refusal is ``JsonRefused``. ``i_json`` applies the I-JSON profile (RFC 7493) as the
+    TypeScript twin's ``admit_ijson`` does: an integer token of magnitude 2**53 or more (``UnsafeInteger``; RFC 8785
+    prints it as a double, so it has no one reading) and a Unicode noncharacter (``StringNotScalar``) are refused."""
     try:
-        return jcs_admit.admit_with(raw, max_depth=max_depth, max_bytes=max_bytes)
+        return jcs_admit.admit_with(raw, max_depth=max_depth, max_bytes=max_bytes, safe_integers=i_json,
+                                    reject_noncharacters=i_json)
     except jcs_admit.JcsError as exc:
         raise JsonRefused(exc.variant) from exc
 
 
 def canonical(value: Any) -> bytes:
-    """The RFC 8785 bytes of a JSON value; an integer JCS cannot print exactly is refused.
+    """The RFC 8785 bytes of a JSON value under the I-JSON profile: a number of magnitude 2**53 or more is refused.
 
     The value is serialized with ASCII escapes, so a lone surrogate reaches jcs-admit as an escape
     and is refused there with the same typed code as in the TypeScript twin.
     """
     _refuse_inexact_ints(value)
     raw = json.dumps(value, ensure_ascii=True, allow_nan=False, separators=(",", ":"))
-    return _jcs(raw.encode("ascii"))
+    return _jcs(raw.encode("ascii"), i_json=True)
 
 
 def value_key(value: Any) -> bytes:
@@ -106,7 +110,7 @@ def value_key(value: Any) -> bytes:
 
 
 def admitted_loads(raw: bytes | str, *, max_depth: int = jcs_admit.DEFAULT_MAX_DEPTH,
-                   max_bytes: int | None = jcs_admit.DEFAULT_MAX_BYTES) -> Any:  # fmt: skip
+                   max_bytes: int | None = jcs_admit.DEFAULT_MAX_BYTES, i_json: bool = True) -> Any:  # fmt: skip
     """Parse RECEIVED bytes after jcs-admit has read them raw: the package's one reader of untrusted JSON.
 
     A duplicate member, invalid UTF-8, a lone surrogate (raw or escaped), NaN, a number no double holds and nesting
@@ -114,10 +118,33 @@ def admitted_loads(raw: bytes | str, *, max_depth: int = jcs_admit.DEFAULT_MAX_D
     duplicate, recurse past the interpreter's limit or decode the bytes into something other than what was signed.
     A value this returns therefore encodes as UTF-8 and re-serializes without error. ``max_bytes`` None removes the
     size cap for a caller that bounds its input itself. The TypeScript twin's ``parseReceived`` does the same.
+
+    The bytes are read under the I-JSON profile (RFC 7493): a number whose value has magnitude 2**53 or more is refused
+    as ``jcs_refused:UnsafeInteger``, since 2**53 and 2**53 + 1 share one canonical form, and a Unicode noncharacter as
+    ``jcs_refused:StringNotScalar``. Writers should put a large value, and every decimal amount, in a string.
+    ``i_json=False`` skips the profile for a caller that applies its own (the AI Passport reader's ``_ijson``) or reads
+    older bytes itself; no verifier offers it as an option.
     """
     data = raw.encode("utf-8", "surrogatepass") if isinstance(raw, str) else bytes(raw)
-    _jcs(data, max_depth=max_depth, max_bytes=max_bytes)
-    return json.loads(data)
+    _jcs(data, max_depth=max_depth, max_bytes=max_bytes, i_json=i_json)
+    value = json.loads(data)
+    if i_json:
+        _refuse_unsafe_doubles(value)
+    return value
+
+
+def _refuse_unsafe_doubles(value: Any) -> None:
+    """Refuse a parsed number whose double has magnitude 2**53 or more: jcs-admit tests integer tokens, and a fraction
+    such as ``9007199254740991.5`` parses to 2**53. The TypeScript twin's ``parseReceived`` walks the same way."""
+    stack = [value]
+    while stack:
+        item = stack.pop()
+        if isinstance(item, float) and abs(item) >= 2.0**53:
+            raise JsonRefused("UnsafeInteger")
+        if isinstance(item, dict):
+            stack.extend(item.values())
+        elif isinstance(item, list):
+            stack.extend(item)
 
 
 def is_utf8_text(text: Any) -> bool:
@@ -296,6 +323,28 @@ def call_args_of(evidence: Any) -> tuple[bytes, Any]:
         return b"", None
     raw = unb64(evidence["argsB64"])
     return raw, (admitted_loads(raw) if raw else None)
+
+
+def write_all(fd: int, data: bytes) -> None:
+    """Write every byte of ``data`` to ``fd`` or raise ``OSError``: ``os.write`` may write fewer bytes than asked (a full
+    disk, a file size or quota limit) without raising, and a caller that goes on after it acts on bytes that are not on
+    disk. A write that makes no progress raises."""
+    view, written = memoryview(data), 0
+    while written < len(view):
+        count = os.write(fd, view[written:])
+        if count <= 0:
+            raise OSError(f"short write: {written} of {len(view)} bytes written")
+        written += count
+
+
+def fsync_directory(directory: str | os.PathLike[str]) -> None:
+    """Make a file this process created in ``directory`` durable by name: fsyncing the file alone leaves its directory
+    entry in the page cache, so a crash can lose the whole file."""
+    fd = os.open(directory, os.O_RDONLY | os.O_DIRECTORY)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
 
 
 def sign_envelope(signer: Any, payload: bytes, payload_type: str = IN_TOTO_PAYLOAD_TYPE) -> dict[str, Any]:

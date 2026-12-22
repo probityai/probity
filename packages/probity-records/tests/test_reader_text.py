@@ -49,7 +49,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'grants': {'int()': 1},
     'identifiers': {},
     'identity': {'str()': 2},
-    'journal': {'int()': 1, 'platform parser': 2, 'str()': 12, 'strip()': 4},
+    'journal': {'int()': 1, 'platform parser': 2, 'str()': 13, 'strip()': 4},  # _shown: a long seq shown bounded
     'oidc_approval': {'platform parser': 2, 'str()': 4},
     'otel': {'int()': 10, 'lower()': 2, 'platform parser': 2, 'str()': 24, 'strip()': 1},
     'quorum': {'str()': 1},
@@ -59,6 +59,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'renewal': {'int()': 1, 'str()': 3},
     'revocation': {'platform parser': 1, 'str()': 4},
     'signing': {'int()': 1, 'str()': 3},
+    'sealed': {'str()': 1},  # pointer: a list index written as its decimal digits in an RFC 6901 pointer
     'walk': {},
     'witness': {'int()': 2, 'isdigit()': 2, 'strip()': 1},
 }
@@ -74,7 +75,7 @@ TS_PINNED: dict[str, dict[str, int]] = {
     'identity.ts': {'parseInt()': 1, 'toLowerCase()': 1},
     'revocation.ts': {'Date': 1},
     'sf.ts': {'Number()': 1, 'String()': 1},
-    'verify.ts': {'Date': 1, 'Number()': 4, 'String()': 35},  # exactNumber: a bigint second it computed, never text
+    'verify.ts': {'Date': 1, 'Number()': 4, 'String()': 34},  # exactNumber: a bigint second it computed, never text
     'webbotauth.ts': {'Date': 3, 'Number()': 1, 'String()': 1, '\\d in a pattern': 6, 'net address parser': 1, 'parseInt()': 1,
                       'toLowerCase()': 11, 'trim()': 1},
 }

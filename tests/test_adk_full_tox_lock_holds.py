@@ -10,6 +10,10 @@ credentials validate the source credentials' ``universe_domain`` at construction
 ``TestEventarcClient.test_get_credential_id`` passes a bare mock there, so all five legs failed on it and dropped a
 pull request again. The job holds each package at the version
 in the last green run's lock with ``uv lock --upgrade-package``, which tox's ``uv sync --locked`` accepts.
+google-cloud-bigquery 3.47.2 (2026-12-18) dropped the ``str`` check in ``_helpers._validate_universe``, which its
+``Client`` calls, so the selected commit's mocked-credentials BigQuery tests failed on every leg. Its last green
+version, 3.47.1, needs Python 3.11, so an exact pin left the py310 split unresolvable; that hold is a ceiling,
+``<3.47.2``, which each split resolves to its own newest version below the bad release.
 
 These checks read the workflow with a YAML parser and the step's shell words with ``shlex``, so a hold survives a
 reflow of the command and a comment that merely names a version does not count as one.
@@ -27,7 +31,12 @@ ROOT = Path(__file__).resolve().parent.parent
 JOB = "observer-adk-current-consumer-upstream-full-tox"
 LOCK_STEP = "Generate the missing upstream dependency lock without changing tox"
 TOX_STEP = "Run unchanged tox on the recorded patched ADK source and sample"
-HOLDS = {"daytona": "0.233.0", "httpx2": "2.16.2", "google-auth": "2.63.1"}
+HOLDS = {
+    "daytona": "==0.233.0",
+    "httpx2": "==2.16.2",
+    "google-auth": "==2.63.1",
+    "google-cloud-bigquery": "<3.47.2",
+}
 
 
 def _steps() -> list[dict]:
@@ -52,7 +61,7 @@ def _lock_words() -> list[str]:
 def test_the_lock_step_holds_each_unbounded_dependency_at_its_last_green_version():
     words = _lock_words()
     held = [words[i + 1] for i, word in enumerate(words) if word == "--upgrade-package"]
-    assert sorted(held) == sorted(f"{name}=={version}" for name, version in HOLDS.items())
+    assert sorted(held) == sorted(f"{name}{spec}" for name, spec in HOLDS.items())
 
 
 def test_a_hold_is_a_package_pin_and_never_a_global_date_ceiling():

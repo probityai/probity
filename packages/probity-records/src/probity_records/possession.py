@@ -769,7 +769,8 @@ def possession_record(proof: DpopProof | MessageSignatureProof | CertificateProo
 
 #: The members of each method's record, then those a record written before records named their profile carries
 #: (read, labelled "binding not recorded"); an httpsig record has no earlier form. The earlier DPoP form carries no
-#: ``checked``: its call-site check alone still reads the journal's ``at`` (``authority._iat_problem``).
+#: ``checked``: its call-site check reads the journal's ``at`` as an upper bound of the check
+#: (``authority._iat_problem``).
 _RECORD_MEMBERS = {"dpop": {"binding", "checked", "freshness", "iat", "jkt", "jti", "method"},
                    "httpsig": {"binding", "checked", "freshness", "iat", "jkt", "jti", "method"},
                    "mtls": {"binding", "method", "x5t#S256"}}

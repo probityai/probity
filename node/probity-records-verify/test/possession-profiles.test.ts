@@ -30,8 +30,10 @@ test("a record names its binding and freshness, and a mismatched pair is refused
   assert.equal(possessionRecordProblem({ ...DPOP, freshness: "soon" }, { jkt: JKT }), "possession_record_malformed");
   const { freshness: _f, ...noFreshness } = DPOP;
   assert.equal(possessionRecordProblem(noFreshness, { jkt: JKT }), "possession_record_malformed");
-  // A checked that is not an exact integer, read through the production loader, or absent, is malformed (I7).
-  for (const spelling of ["1.0", "1e3", '"1"', "true", "null", "9007199254740992"]) {
+  // A checked that is not an exact integer, read through the production loader, or absent, is malformed (I7); the
+  // loader itself refuses 2**53, which is outside the I-JSON profile.
+  assert.throws(() => parseReceived(Buffer.from(JSON.stringify({ ...DPOP, checked: 0 }).replace('"checked":0', '"checked":9007199254740992'))), /UnsafeInteger/);
+  for (const spelling of ["1.0", "1e3", '"1"', "true", "null"]) {
     const read = parseReceived(Buffer.from(JSON.stringify({ ...DPOP, checked: 0 }).replace('"checked":0', `"checked":${spelling}`)));
     assert.equal(possessionRecordProblem(read, { jkt: JKT }), "possession_record_malformed", spelling);
     // Read the httpsig spelling from its own bytes: a spread copy drops the side table parsePy keeps of float spellings.

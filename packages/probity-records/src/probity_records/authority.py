@@ -75,12 +75,17 @@ class Trust:
     #: The auditor's explicit statement that no revocation chain is checked. Without a chain and without it, every
     #: revocation check is unestablished (``revocation_not_pinned``), never skipped in silence.
     waive_revocation: bool = False
+    #: The auditor's explicit statement that sealed values are not opened (no key store is given): without a key store
+    #: and without it, a journal holding sealed values is unestablished (``sealed_not_opened``), never PASS.
+    waive_sealed_opening: bool = False
 
     def __post_init__(self) -> None:
         # What the auditor pins is typed, never coerced: a text "false" or a 0 is not a waiver and a True is not a
         # skew, so a pin that is not what it says is refused at construction, never read as its truthiness.
         if type(self.waive_revocation) is not bool:
             raise TypeError("waive_revocation is a bool: the auditor's explicit statement, never a truthy value")
+        if type(self.waive_sealed_opening) is not bool:
+            raise TypeError("waive_sealed_opening is a bool: the auditor's explicit statement, never a truthy value")
         skew_problem(self.possession_skew_seconds)  # 0 to 2**53 - 1, as both readers hold it exactly
         if self.identity_profile not in IDENTITY_PROFILES:
             raise ValueError(f"identity_profile_unknown: {IDENTITY_PROFILES}")
@@ -145,9 +150,15 @@ def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
     record no online check could have written is refused, whatever the journal did. The replay memory
     (``duplicate_proofs``) finds every second spend of one proof by itself; this window audits each record.
 
-    The one named residual is the earlier DPoP form ``{iat, jkt, jti, method}``, which carries no ``checked``: it keeps
-    the base rule ``|iat - at| <= skew`` against the record's own ``at``, so an honest record of that form whose write
-    was held more than ``skew`` seconds past its check is still refused. A later release retires the form.
+    The earlier DPoP form ``{iat, jkt, jti, method}`` carries no ``checked``, so only the record's own ``at`` is left,
+    and it bounds the check from one side: the journal stamps a line at ``max(now, latest at in the file)``, so a held
+    write or a second writer whose clock runs ahead puts ``at`` at or after the check. A check at or before ``at``
+    admits only ``iat <= at + skew``, so that form is refused iff ``iat - at > skew``. How far ``at`` lies past ``iat``
+    is no evidence (an honest write held an hour looks like an hour-old proof), so it refuses nothing; a captured proof
+    spent again is found by ``duplicate_proofs``, which reads no clock. One false refusal remains, and it fails closed:
+    a wall clock stepped back between the check and the write past every ``at`` in the file (or a journal clock that
+    lags the check's) puts ``at`` before the check, and an honest proof whose ``iat`` the check admitted ahead of it is
+    refused once ``iat - at > skew``.
 
     Called only once ``verify_grant_allow`` returned a ``grantDigest``, which it never does for an ``at`` outside the
     timestamp grammar (``grant_use_time_invalid``), and once ``possession_record_problem`` accepted the record, so
@@ -158,8 +169,8 @@ def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
     if "checked" in record:
         lo, hi = admit_window(method, record["iat"], skew)
         return None if lo <= record["checked"] <= hi else "possession_iat_outside_skew"
-    apart = abs(record["iat"] * 1_000_000 - micros(at))
-    return "possession_iat_outside_skew" if apart > skew * 1_000_000 else None
+    ahead = record["iat"] * 1_000_000 - micros(at)
+    return "possession_iat_outside_skew" if ahead > skew * 1_000_000 else None
 
 
 def _check_grant(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust: Trust, at: str,
@@ -234,6 +245,22 @@ def _check_exception(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust
 
 CHECKS: dict[str, Callable[..., None]] = {GRANT_ALLOW: _check_grant, QUORUM_ALLOW: _check_quorum,
                                           governance.EXCEPTION_ALLOW: _check_exception}
+
+#: The members of a tool-call record that a reader looks up or matches against another record's: each is text, null
+#: or absent. Any other value has no comparison both readers make alike (Python cannot hash a list or an object, and
+#: TypeScript compares one by identity), so the record is refused before any check reads it.
+TEXT_MEMBERS = ("permitId", "reason")
+
+
+def member_problem(statement: Mapping[str, Any]) -> str | None:
+    """Why a tool-call statement is refused before any check reads it: ``record_member_invalid:<member>`` for the
+    first of ``TEXT_MEMBERS`` that is neither text nor null. ``journal`` and ``check_signed_record`` both run this, at
+    the point where each first takes the predicate from the signed JSON, so the two never read such a record apart."""
+    pred = statement.get("predicate", {})
+    if not same_identifier(statement.get("predicateType"), TOOL_CALL_RECORD) or not isinstance(pred, Mapping):
+        return None
+    return next((f"record_member_invalid:{member}" for member in TEXT_MEMBERS
+                 if pred.get(member) is not None and not isinstance(pred[member], str)), None)
 
 
 def check_authority(pred: Mapping[str, Any], trust: Trust | None, problems: list[str], where: str) -> bool:
@@ -409,6 +436,9 @@ def _judge_statement(payload: bytes, signer_id: str, signer: dict[str, Any], cer
     pred = statement.get("predicate") if isinstance(statement, dict) else None
     if not isinstance(pred, dict):
         return deny(["record_statement_malformed"], signer)
+    member = member_problem(statement)
+    if member is not None:
+        return deny([member], signer)
     try:
         ts(pred.get("at"))
     except ValueError:
