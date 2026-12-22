@@ -58,6 +58,9 @@ const UNION: Record<string, string[]> = {
 const cp = (c: string): number => c.codePointAt(0)!;
 // Not NormalChar: ( ) * + . ? [ \ ] { | }. Inside a class, - [ \ ] are not CCchar.
 const NOT_NORMAL = new Set([..."()*+.?[\\]{|}"].map(cp));
+// NormalChar in RFC 9485 and refused outside a class, as iregexp.py says: a host engine reads both as anchors, so a
+// constraint written for one would change its meaning without a word, and under ``not`` admit what it refused.
+const ANCHORS = new Set([..."^$"].map(cp));
 const NOT_CC = new Set([..."-[\\]"].map(cp));
 const ESC = new Map<number, number>([..."()*+-.?[\\]^{|}"].map((c): [number, number] => [cp(c), cp(c)]));
 ESC.set(cp("n"), 10); ESC.set(cp("r"), 13); ESC.set(cp("t"), 9);
@@ -209,7 +212,7 @@ class Parser {
       const e = this.singleEsc();
       return [["m", matcher(false, [[e, e]], [])], 1, 1];
     }
-    if (NOT_NORMAL.has(c)) throw new Refused();
+    if (NOT_NORMAL.has(c) || ANCHORS.has(c)) throw new Refused();
     this.i++;
     return [["m", matcher(false, [[c, c]], [])], 1, 1];
   }

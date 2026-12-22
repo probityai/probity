@@ -234,6 +234,8 @@ def bodies() -> list[dict[str, Any]]:
          _arg({"type": "regex", "regex": "\\p{Cs}"}), ARG + "constraint_regex_invalid"),
         ("GBR4", "a regex constraint with a named group", _arg({"type": "regex", "regex": "(?P<n>a)"}),
          ARG + "constraint_regex_invalid"),
+        ("GBR5", "a regex under not with the anchors of a host engine: refused, never read as characters",
+         _arg({"type": "not", "of": {"type": "regex", "regex": "^rm .*$"}}), ARG + "constraint_regex_invalid"),
     ]
     return [{"id": vid, "description": d, "body": body, "expected": expected} for vid, d, body, expected in cases]
 

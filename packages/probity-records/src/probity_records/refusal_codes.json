@@ -809,7 +809,7 @@
   {
    "code": "constraint_regex_invalid",
    "check": "grants.constraint",
-   "meaning": "a regex constraint does not compile",
+   "meaning": "a regex constraint is not an I-Regexp (RFC 9485) within the verifier's limits, or holds a bare ^ or $",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/constraint_regex_invalid"
   },
   {

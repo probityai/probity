@@ -33,9 +33,9 @@ ONLY_TEST = {
 # What a failed test looks like in each runner's output: pytest -q prints "FAILED path::test - message"; the Node TAP reporter
 # prints "not ok N - name" for a test, and the same line with the file's path as its name for a file that did not load.
 FAILED_TEST = {
-    "py": re.compile(r"^FAILED \S+::", re.M),
-    "child": re.compile(r"^FAILED \S+::", re.M),
-    "ts": re.compile(r"^[ \t]*not ok \d+ - (?!\S+\.ts$)", re.M),
+    "py": re.compile(r"^FAILED \S+::", re.MULTILINE),
+    "child": re.compile(r"^FAILED \S+::", re.MULTILINE),
+    "ts": re.compile(r"^[ \t]*not ok \d+ - (?!\S+\.ts$)", re.MULTILINE),
 }
 
 # (twin, name, text, mutated text): one rule each.
@@ -51,6 +51,10 @@ MUTANTS = [
     ("py", "flip-complement", "return _ALL ^ mask if flip else mask", "return mask"),
     ("py", "merge-wider-end", "his[-1] = max(his[-1], hi)", "his[-1] = hi"),
     ("py", "class-negation", "        return found != neg\n", "        return found\n"),
+    ("py", "anchors-refused", "if c in _NOT_NORMAL or c in _ANCHORS:", "if c in _NOT_NORMAL:"),
+    ("py", "merge-gap", "if his and lo <= his[-1] + 1:", "if his and lo <= his[-1] + 2:"),
+    ("py", "reversed-range", "if got is None or got < lo:", "if got is None or got < lo - 1:"),
+    ("py", "open-repeat-positions", "pos, states = p * (lo + 1), max(lo, 1) * s + 1", "pos, states = p * lo, max(lo, 1) * s + 1"),
     ("py", "zero-state-rewrite", "if s == 0 or hi == 0:", "if False:"),
     ("py", "zero-item-drop", "            if s:  # a 0-state", "            if True:  # a 0-state"),
     ("py", "one-branch-alt", "(branches[0] if len(branches) == 1 else", "(\"alt\", branches) if True else ("),
@@ -79,6 +83,7 @@ MUTANTS = [
     ("ts", "budget-on-states", "if (compiled.states * cps.length > WORK_BUDGET)", "if (cps.length > WORK_BUDGET)"),
     ("ts", "flip-complement", "return flip ? ALL ^ m : m;", "return m;"),
     ("ts", "merge-wider-end", "his[his.length - 1] = Math.max(his[his.length - 1], hi);", "his[his.length - 1] = hi;"),
+    ("ts", "anchors-refused", "if (NOT_NORMAL.has(c) || ANCHORS.has(c))", "if (NOT_NORMAL.has(c))"),
     ("ts", "zero-state-rewrite", "if (s === 0 || hi === 0) return", "if (false) return"),
     ("ts", "zero-item-drop", "if (s) items.push(node);", "items.push(node);"),
     ("ts", "one-branch-alt", "branches.length === 1 ? branches[0] :", "false ? branches[0] :"),

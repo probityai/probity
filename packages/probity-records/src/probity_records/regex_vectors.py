@@ -77,14 +77,16 @@ def _refused() -> list[tuple[str, str | list[list[Any]]]]:
     ]
     classes = [
         r"[\--\/]", "[^]", "[]", "[a-b-c]", "[--a]", "[z-a]", r"[a-\p{L}]", r"[\p{L}-z]", "[a-[b]]", "[[a]]", "[a",
-        "a]", r"[\d]",
+        "a]", r"[\d]", "[b-a]",
     ]
+    anchors = ["^a$", "^a", "a$", "^", "$", "(^a|b$)", "a|^b", "^rm .*$", "a{2}$", "^*"]
     brackets = ["(", ")", "(a", "a)", "{", "}", "|*"]
     out: list[tuple[str, str | list[list[Any]]]] = [("a property written in a form I-Regexp does not have", p) for p in prop]
     out += [("an escape that only a host engine reads", p) for p in escapes]
     out += [("a group form or flag that I-Regexp does not have", p) for p in groups]
     out += [("a quantifier that is malformed or over a limit", p) for p in quant]
     out += [("a malformed character class", p) for p in classes]
+    out += [("an anchor of a host engine, which RFC 9485 reads as a character: refused, never read as either", p) for p in anchors]
     out += [("an unbalanced or stray bracket", p) for p in brackets]
     out += [
         ("1025 code points, one over the pattern limit", [["a", MAX_PATTERN + 1]]),
@@ -101,6 +103,7 @@ def _refused() -> list[tuple[str, str | list[list[Any]]]]:
         ("ten branches, nine empty, repeated 1000 times: 1000 positions and 10,000 states", "(a|||||||||){1000}"),
         ("an empty alternation in three levels of exact repeats: 1,000,000,000 states", "(((|){1000}){1000}){1000}"),
         ("one state over the state limit, under the position limit", OVER_STATES),
+        ("one position over the position limit: an open repeat counts its operand once more than its least", "(ab){1000,}(ab){1000,}" + "a" * 93),
     ]
     return out
 
@@ -158,9 +161,10 @@ def _check_cases() -> list[dict[str, Any]]:
     add(r"\p{Lu}", "\u1c89", True)
     add(r"\P{Cn}", "\u1c89", True)
     # Group S: literal semantics where host engines disagree with I-Regexp
-    add("^a$", "^a$", True)
-    add("^a$", "a", False)
-    add("a$", "a\n", False)
+    add(r"\^a[$]", "^a$", True)  # the way to write the characters: a bare ^ or $ is refused
+    add(r"\^a[$]", "a", False)
+    add("[$^]", "^", True)
+    add("a", "a\n", False)
     add(".", "\n", False)
     add(".", "\r", False)
     add(".", "\u2028", True)
@@ -178,6 +182,7 @@ def _check_cases() -> list[dict[str, Any]]:
     add("[a-zc]", "x", True)  # a member inside an earlier range: merging keeps the wider end
     add("[c-ea-z]", "y", True)
     add("[a-cd-f]", "d", True)  # adjacent ranges
+    add("[ac]", "b", False)  # a gap of one code point is no part of the class
     add("[^a-cd-f]", "g", True)
     add(r"[\p{Lu}\P{Lu}]", "1", True)  # a property and its complement cover every scalar value
     add(r"[^\p{L}\P{L}]", "a", False)
@@ -265,6 +270,8 @@ def _judge_cases() -> list[dict[str, Any]]:
         ({"type": "all", "of": [star, {"type": "wildcard"}]}, {"value_rep": star_over}, False),
         ({"type": "not", "of": {"type": "not", "of": star}}, {"value_rep": star_over}, False),
         ({"type": "not", "of": star}, {"value": "b"}, True),
+        ({"type": "not", "of": {"type": "regex", "regex": "rm .*"}}, {"value": "rm -rf /"}, False),
+        ({"type": "not", "of": {"type": "regex", "regex": ".*rm.*"}}, {"value": "x\rrm"}, True),  # . matches no CR
     ]
     return [{"constraint": c, "expect": e, **v} for c, v, e in rows]
 

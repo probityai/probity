@@ -3,8 +3,12 @@
 The ``regex`` constraint is a signed value, so it must mean the same thing to every verifier. Host engines do not
 agree on ``\\d``, named groups, lookaround, ``$``, astral code points or ``\\p``, and their Unicode tables drift with
 the runtime. This module is the one definition: ``problem`` accepts exactly RFC 9485 Figure 1 (plus the prose rule
-that bans ``[^]``) within the limits below, and ``matches`` runs a Thompson NFA (a Pike VM, no backtracking) over code
-points. The only Unicode data it reads is ``iregexp_categories.json``, generated from UCD 18.0.0 by
+that bans ``[^]``) within the limits below, less one form: a ``^`` or ``$`` that stands for itself outside a class is
+refused. RFC 9485 reads both as ordinary characters and a host engine reads them as anchors, so a constraint written
+for a host engine would keep its text and change its meaning, and under ``not`` the change admits what it refused:
+``not ^rm .*$`` refused ``rm -rf /`` and would now admit it. ``\\^``, ``[$]`` and a class holding either write the
+characters. A match is always of the whole value, so no anchor is ever needed. ``matches`` runs a Thompson NFA (a Pike
+VM, no backtracking) over code points. The only Unicode data it reads is ``iregexp_categories.json``, generated from UCD 18.0.0 by
 ``scripts/gen_iregexp_tables.py`` and shared byte for byte with the TypeScript twin (``src/iregexp.ts``). The pin and
 every constant below are part of the constraint's definition; no release changes them.
 
@@ -36,7 +40,8 @@ check is states times the value's code points. ``matches`` answers ``None`` (und
 exceeds ``WORK_BUDGET`` or when the value holds a lone surrogate, so ``not`` never turns a refusal to decide into an
 admit. No limit is checked after an allocation the size of its input: the pattern's length is judged before its code
 points are listed, and the value's length before the value is scanned (a value is scanned in slices, so a 100 MB value
-costs no 100 MB copy). The compile cache is shared by threads and guarded by one lock.
+costs no 100 MB copy). The budget is one regex's: a constraint that holds many is judged regex by regex, so its cost
+grows with the number the grant carries. The compile cache is shared by threads and guarded by one lock.
 """
 
 from __future__ import annotations
@@ -69,6 +74,7 @@ _UNION = {
 }
 # Code points that are not NormalChar: ( ) * + . ? [ \ ] { | }. Inside a class: - [ \ ] are not CCchar.
 _NOT_NORMAL = frozenset(map(ord, "()*+.?[\\]{|}"))
+_ANCHORS = frozenset(map(ord, "^$"))  # NormalChar in RFC 9485 and refused here: see the module docstring
 _NOT_CC = frozenset(map(ord, "-[\\]"))
 _ESC = {ord(c): ord(c) for c in "()*+-.?[\\]^{|}"} | {ord("n"): 10, ord("r"): 13, ord("t"): 9}
 _CHAR, _SPLIT, _MATCH, _LIT = 0, 1, 2, 3
@@ -259,7 +265,7 @@ class _Parser:
                 return ("m", _matcher(False, [], [self.cat_esc()])), 1, 1
             cp = self.single_esc()
             return ("m", _matcher(False, [(cp, cp)], [])), 1, 1
-        if c in _NOT_NORMAL:
+        if c in _NOT_NORMAL or c in _ANCHORS:
             raise _Refused
         self.i += 1
         return ("m", _matcher(False, [(c, c)], [])), 1, 1
