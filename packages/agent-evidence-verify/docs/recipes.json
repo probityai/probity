@@ -113,8 +113,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/adc_bundle.py",
-      "bytes": 61523,
-      "sha256": "9174149bca3774e58acb9fb280b5447b85326573fa28f7fb61de05f0d5ec74ef"
+      "bytes": 63182,
+      "sha256": "1616fb0ef34cbc45e01f3b94f2d2f070c79adbc61e2da4c741b52f0c8a37c60c"
     },
     {
       "path": "src/agent_evidence_verify/adapters/aep_package.py",

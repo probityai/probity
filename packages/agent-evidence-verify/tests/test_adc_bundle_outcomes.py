@@ -422,3 +422,85 @@ def test_a_file_past_its_own_cap_is_outside(tmp_path: Path, monkeypatch: pytest.
     root = bundle(tmp_path, "applied").root
     monkeypatch.setattr(adc_bundle, "MAX_FILE_BYTES", max(p.stat().st_size for p in root.iterdir()) - 1)
     assert check(root)["native"]["shape"] == "file-too-large"
+
+
+# ---- the second review's cases ----------------------------------------------------------------------------------------------
+
+
+@pytest.mark.parametrize("ref", ["dec+1", "dec#1", "dec+approved", "+", "#0"])
+def test_a_decision_ref_that_reads_two_ways_is_outside(tmp_path: Path, ref: str) -> None:
+    step = bundle(tmp_path, "applied")
+    old = step.decision["decision_ref"]
+    for row in step.log():
+        row["decision_ref"] = row["decision_ref"].replace(old, ref)
+    step.decision["decision_ref"] = step.receipt["decision_ref"] = step.links[1]["decision_ref"] = ref
+    assert step.save()["native"]["shape"] == "decision-ref"
+
+
+@pytest.mark.parametrize("value", ["2", 2.5, -1, None, True, [2], {"a": 1}])
+def test_required_approvers_of_another_kind_is_outside(tmp_path: Path, value: Any) -> None:
+    step = bundle(tmp_path, "verify_approved")
+    step.decision["required_approvers"] = value
+    assert step.save()["native"]["outcome"] == OUTSIDE
+
+
+@pytest.mark.parametrize("names", [[None], [{}], [""], [["operator-1"]]])
+def test_an_approver_that_is_no_name_is_outside(tmp_path: Path, names: list[Any]) -> None:
+    step = bundle(tmp_path, "verify_approved")
+    step.decision["approvers"] = names
+    assert step.save()["native"]["outcome"] == OUTSIDE
+
+
+def test_one_approver_named_twice_is_one(tmp_path: Path) -> None:
+    step = bundle(tmp_path, "verify_approved")
+    step.decision.update(approvers=["operator-1", "operator-1"], required_approvers=2)
+    assert found(step.save(), INCONSISTENT, "with 1 approvers where it takes 2")
+    step.decision.update(approvers=["operator-1", "operator-2"])
+    assert step.save()["verdict"] == CONSISTENT
+
+
+def test_an_approved_step_that_states_no_number_of_approvers_cannot_be_told(tmp_path: Path) -> None:
+    step = bundle(tmp_path, "verify_approved")
+    del step.decision["required_approvers"]
+    answer = step.save()
+    assert answer["verdict"] == CANNOT_TELL and found(answer, CANNOT_TELL, "how many approvers"), details(answer)
+
+
+def test_a_refused_write_sent_without_its_approvals_disagrees(tmp_path: Path) -> None:
+    step = bundle(tmp_path, "verify_approved")
+    step.refuse(0, "OUT_OF_RANGE")
+    step.outcome("REJECTED")
+    assert step.save()["verdict"] == CONSISTENT
+    step.decision["approvers"] = []
+    assert found(step.save(), INCONSISTENT, "with 0 approvers")
+
+
+def test_a_rejected_step_whose_write_timed_out_cannot_be_told(tmp_path: Path) -> None:
+    step = bundle(tmp_path, "applied")
+    step.refuse(0, "TIMEOUT")
+    step.outcome("REJECTED")
+    answer = step.save()
+    assert answer["verdict"] == CANNOT_TELL and found(answer, CANNOT_TELL, "timed out"), details(answer)
+
+
+def test_a_rejected_step_that_lacks_an_earlier_write_disagrees(tmp_path: Path) -> None:
+    step = bundle(tmp_path, "applied", writes=2)
+    step.refuse(1, "OUT_OF_RANGE")
+    step.keep(lambda k: k == 1)
+    step.outcome("REJECTED")
+    answer = step.save()
+    assert answer["verdict"] == INCONSISTENT and found(answer, INCONSISTENT, "lacks an earlier one"), details(answer)
+
+
+@pytest.mark.parametrize(("accepted", "new", "text"), [(True, 99.0, "is not the value asked for"), (False, 5.0, "carries a value read back")])
+def test_a_workstation_row_that_contradicts_itself_disagrees(tmp_path: Path, accepted: bool, new: float, text: str) -> None:
+    step = bundle(tmp_path, "applied")
+    log = step.rows["change_log.jsonl"]
+    row = {**step.log()[0], "decision_ref": None, "seq": len(log), "accepted": accepted, "requested": 5.0, "new": new}
+    del row["action_binding"], row["write_index"]
+    log.append(row)
+    step.metrics(**{"operator_writes" if accepted else "operator_writes_refused": 1})
+    answer = step.save()
+    assert answer["verdict"] == INCONSISTENT and found(answer, INCONSISTENT, text), details(answer)
+    row["new"] = 5.0 if accepted else None
+    assert step.save()["verdict"] == CONSISTENT

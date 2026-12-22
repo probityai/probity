@@ -380,7 +380,9 @@ class Records:
 def _validate_decision(row: dict[str, Any]) -> None:
     where = "decision"
     _field(row, "proposal_id", ("str",), where)
-    _field(row, "decision_ref", ("str",), where)
+    # ``#`` and ``+`` join a decision_ref to a write in the change log, so a reference that holds one reads two ways.
+    if re.search(r"[#+]", _field(row, "decision_ref", ("str",), where)):
+        raise Outside("decision-ref", f"the decision_ref {row['decision_ref'][:120]!r} holds a '#' or '+'")
     _field(row, "contract_id", ("str",), where)
     _field(row, "arguments", ("dict",), where)
     _word(row, "verdict", GATE_VERDICTS, where)
@@ -389,6 +391,10 @@ def _validate_decision(row: dict[str, Any]) -> None:
     _field(row, "expires_at_ms", ("int", "null"), where)
     for name in ("limit_errors", "contract_errors", "premises", "approvers", "writes"):
         _field(row, name, ("list",), where)
+    if "required_approvers" in row:
+        _field(row, "required_approvers", ("int",), where)
+    if not all(isinstance(name, str) and name for name in row["approvers"]):
+        raise Outside("decision-field-type", "an entry of the decision's approvers is not a name")
     for premise in row["premises"]:
         if not isinstance(premise, dict) or "holds" not in premise or not (
             premise["holds"] is None or isinstance(premise["holds"], bool)
@@ -663,6 +669,7 @@ def _check_counts_and_order(rec: Records, rep: Report) -> None:
 def _check_decisions(rec: Records, rep: Report) -> dict[str, dict[str, Any]]:
     by_ref: dict[str, dict[str, Any]] = {}
     seen_ids: set[str] = set()
+    sent = {_step_ref(r["decision_ref"]) for r in rec.change_log}
     for row in rec.decisions:
         ref = row["decision_ref"]
         if ref in by_ref:
@@ -678,12 +685,12 @@ def _check_decisions(rec: Records, rep: Report) -> dict[str, dict[str, Any]]:
                               f"its outcome {row['outcome']} means")
         if row["outcome"] == "NOT_EXECUTED" and row["verdict"] == "ALLOW":
             rep.disagree("S2", f"{row['proposal_id']}: an ALLOW with outcome NOT_EXECUTED")
-        if row["outcome"] in EXECUTED_OUTCOMES and row["verdict"] == "VERIFY":
-            required = row.get("required_approvers")
-            least = max(1, required) if _is_int(required) else 1
-            if len(row["approvers"]) < least:
-                rep.disagree("S2", f"{row['proposal_id']}: carried out on approval, with {len(row['approvers'])} approvers "
-                                   f"where it takes {least}")
+        if row["verdict"] == "VERIFY" and (row["outcome"] in EXECUTED_OUTCOMES or ref in sent):
+            given, least = len(set(row["approvers"])), max(1, row.get("required_approvers", 1))
+            if given < least:
+                rep.disagree("S2", f"{row['proposal_id']}: carried out on approval, with {given} approvers where it takes {least}")
+            elif "required_approvers" not in row:
+                rep.missing("S2", f"{row['proposal_id']}: carried out on approval, and the decision does not say how many approvers it takes")
         if "action_binding" in row:
             if not _BINDING.fullmatch(row["action_binding"]):
                 rep.disagree("S2", f"{row['proposal_id']}: action_binding is not sha256:<64 hex>")
@@ -804,6 +811,11 @@ def _check_unbound(unbound: list[dict[str, Any]], rec: Records, rep: Report) -> 
     linked = sum(1 for r in unbound if "action_binding" in r or "write_index" in r)
     if linked:
         over("S2", f"{linked} change-log rows are under no decision and carry a step's action_binding or write_index")
+    for r in unbound:
+        if r["accepted"] and "requested" in r and not same(r["new"], r["requested"]):
+            over("S2", f"seq {r['seq']}: the value read back after an accepted workstation write is not the value asked for")
+        if not r["accepted"] and r["new"] is not None:
+            over("S2", f"seq {r['seq']}: a refused workstation write carries a value read back")
     rep.coverage["rows_under_no_decision"] = len(unbound)
     if len(unbound) > made + refused:
         over("S2", f"{len(unbound)} change-log rows are under no decision; metrics.json states {made + refused} workstation writes")
@@ -839,8 +851,13 @@ def _check_applied_writes(rec: Records, rep: Report, rows_of: dict[str, list[dic
         elif outcome == "UNKNOWN":
             rep.missing("S2", f"{label}: the outcome is UNKNOWN, so the records do not say what was carried out")
         elif outcome == "REJECTED":
+            indexes = {split_ref(r["decision_ref"])[2] for r in rows}
             if all(r["accepted"] for r in rows):
                 rep.missing("S2", f"{label}: the outcome is REJECTED and the change log holds no refused write of it")
+            elif any(r["code"] == "TIMEOUT" for r in rows):
+                rep.missing("S2", f"{label}: a write of a REJECTED step timed out, so the records do not show whether it was applied")
+            if None not in indexes and any(i not in indexes for i in range(max(indexes, default=0))):
+                rep.disagree("S2", f"{label}: the change log holds a later write of the step and lacks an earlier one")
         elif not authorized and decision["verdict"] == "VERIFY":
             rep.disagree("S2", f"{label}: carried out on approval, and the decision names no approved write")
         elif not authorized:
@@ -1039,7 +1056,7 @@ STATED_NOT_CHECKED = (
     "gate_evidence.json: only the file digest and strict reading",
     "signatures: the records are unsigned",
     "decision members principal, escalated and approval_refusals",
-    "change-log members actor, role and reason",
+    "change-log members actor, role and reason, whether a write's code fits accepted, and the order a step's writes were sent in",
     "receipt members time_ms, detail, not_restored and each write's own time, and the receipt schema the manifest names",
     "action-trace members principal, physical, stopped_by and each link's at_ms, by and observed_by",
     "escalations.jsonl: only strict reading and the number of its rows",
