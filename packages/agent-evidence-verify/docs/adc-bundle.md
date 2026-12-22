@@ -38,4 +38,4 @@ The undo rows of a step that was rolled back, the 30 s window between the last a
 
 ## Provenance
 
-This is an independent implementation, written from the public description of the evidence model and the bundles it describes. It does not import, vendor or copy the owner's verifier, and the standard library and this package's strict JSON reader are its only dependencies. Its design was written by a lane that had read the owner's verifier; its code was written without reading it.
+This is an independent implementation, written from the public description of the evidence model and the bundles it describes. It does not import, vendor or copy the owner's verifier, and the standard library and this package's strict JSON reader are its only dependencies. Its design was written after reading the owner's verifier; its code was written without reading it.
