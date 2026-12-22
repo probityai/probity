@@ -1569,6 +1569,18 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/egress_policy_refused"
   },
   {
+   "code": "erasure_incomplete",
+   "check": "journal.verify",
+   "meaning": "a signed erase line names a subject whose key the key store still answers present: the line is durable and the key was not destroyed (a crash or a failed destroy after the commit point); verify_journal reports it once per subject as erasure_incomplete:<handle> until Journal.finish_erasures destroys the key",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/erasure_incomplete"
+  },
+  {
+   "code": "erasure_refused",
+   "check": "journal.erase",
+   "meaning": "an erase is refused: Journal.erase raises it before its line is written, with nothing written or destroyed; Journal.finish_erasures reports erase_unverified in its refused list for an erase line whose signature does not verify under the journal's writer key and destroys no key that line names; and verify_journal reports it as line_<n>:erasure_refused:<detail> for an erases member a line carries outside the accepted form; the detail is one of handles_malformed, checked_type, subject_keys_absent, subject_already_erased, subject_key_destroyed, subject_key_unknown, subject_keys_unavailable, erases_malformed or erase_unverified",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/erasure_refused"
+  },
+  {
    "code": "exception_approved_under_another_policy",
    "check": "governance.exception",
    "meaning": "the exception is approved under another policy",
@@ -2391,6 +2403,12 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/jcs_refused"
   },
   {
+   "code": "journal_append_inadmissible",
+   "check": "journal.append",
+   "meaning": "the line this call would write is not JSON the package's reader admits (the detail names the jcs-admit defect: NaN, a lone surrogate, a number no double holds, nesting or size past the limit); nothing was written",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_append_inadmissible"
+  },
+  {
    "code": "journal_expect_head_invalid",
    "check": "journal.append",
    "meaning": "a conditional append's expected head is neither a line digest (64 lower-case hex characters) nor a line count (an integer of 0 or more, never a bool); refused before the journal is opened, and nothing was written",
@@ -2407,6 +2425,12 @@
    "check": "journal.append",
    "meaning": "a conditional append expected a head the journal no longer has: another line was appended first, and nothing of this append was written",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_head_mismatch"
+  },
+  {
+   "code": "journal_line_unreadable",
+   "check": "journal.append",
+   "meaning": "a whole line of the journal after the last line this writer admitted does not parse as a signed statement, its seq is not one more than the line before or its prev not that line's SHA-256, or its erases member is not one the writer admits; Journal.head, Journal.append, Journal.gap, Journal.checkpoint, Journal.erase and Journal.finish_erasures raise it and witness.LagGate returns it, nothing is written (Journal.finish_erasures first destroys the keys the admitted lines erase), and every later call refuses the same way until the bytes are resolved",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/journal_line_unreadable"
   },
   {
    "code": "journal_predicate_reserved_member",
@@ -4959,9 +4983,15 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/screen_held"
   },
   {
+   "code": "sealed_not_opened",
+   "check": "journal.verify",
+   "meaning": "a journal declares sealed values and verify_journal was given no key store and no waiver (Trust.waive_sealed_opening), so no value was opened; listed in notEstablished with the number of values not opened, and the verdict is never PASS",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/sealed_not_opened"
+  },
+  {
    "code": "sealed_value_refused",
-   "check": "journal.append",
-   "meaning": "a sealed value is outside the accepted form or does not open under the keys its handles name (the detail is the rule it breaks, such as handle_malformed, block:<code> or open:<code>); Journal.append raises it and writes nothing",
+   "check": "journal.verify",
+   "meaning": "a sealed value is outside the accepted form or does not open under the keys its handles name (the detail is the rule it breaks, such as handle_malformed, block:<code> or open:<code>); Journal.append raises it and writes nothing, and verify_journal reports it as line_<n>:sealed_value_refused:<reason> for a line signed without the journal's admission",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/sealed_value_refused"
   },
   {
@@ -5307,9 +5337,15 @@
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_destroyed"
   },
   {
+   "code": "subject_key_destroyed_without_erasure",
+   "check": "journal.verify",
+   "meaning": "the key store answers destroyed for the subject key a sealed value's handle names, and no signed erase line names that handle: a key that is merely gone is never read as an erasure; reported once per subject, and its values read unopened",
+   "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_destroyed_without_erasure"
+  },
+  {
    "code": "subject_key_unknown",
    "check": "sealed.keys",
-   "meaning": "a key store never minted the subject key a handle names, or the handle is not an exact string of 32 lower-case hex characters; the store is never asked for such a handle",
+   "meaning": "a key store never minted the subject key a handle names, or the handle is not an exact string of 32 lower-case hex characters; the store is never asked for such a handle; the key store answers it, and verify_journal reports it once per subject as subject_key_unknown:<handle>, that subject's values read unopened",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_key_unknown"
   },
   {
@@ -5321,7 +5357,7 @@
   {
    "code": "subject_keys_unavailable",
    "check": "sealed.keys",
-   "meaning": "a key store could not answer for a handle (missing, unreadable, loose permissions, malformed or failing); never read as a destroyed key",
+   "meaning": "a key store could not answer for a handle (missing, unreadable, loose permissions, malformed or failing); never read as a destroyed key; the key store answers it, and verify_journal reports it once per subject as subject_keys_unavailable:<handle>, that subject's values read unopened",
    "uri": "https://probityai.github.io/agent-evidence-vectors/refusal-code/v1/subject_keys_unavailable"
   },
   {

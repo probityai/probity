@@ -1,7 +1,10 @@
 # Changelog
 
-## Unreleased
+## 0.19.0 (2026-12-21)
 
+Version 0.18.0 was never published; its changes, listed under 0.18.0 below, ship in this release with the changes here.
+
+- **A subject is erased inside the signed journal.** `Journal.erase` appends the caller's signed statement as an erase line whose reserved member `erases` names the handles and the key store's provenance; the line is durable before any key is destroyed, a failed destroy is returned in `Erasure.incomplete` and `Journal.finish_erasures` rolls it forward, destroying keys only for erase lines whose signature verifies under the journal's writer key (others are listed in `Erasure.refused`). A short write of a journal or key-file line now raises instead of returning, and a journal or key file the writer creates has its directory synced. Refusals raise `ErasureRefused` (registered code `erasure_refused`) with nothing written. The writer refuses a line whose `erases` member is malformed or names an erased handle as `journal_line_unreadable` with reason `erases`, and refuses a value under an erased handle (`subject_erased`). `verify_journal` reports the subject statuses `erased`, `erase_declared`, `erase_unverified` and `erasure_incomplete` (registered code `erasure_incomplete`) and the value statuses `erased` and `partly_erased`; a subject reads erased only from a verified erase line and a key the store answers destroyed. See docs/erasure.md.
 - **A signing key held in ssh-agent.** `SshAgentKey(public, socket=None, timeout=10.0, clock=SystemClock())` signs
   through an ssh-agent (RFC 9987) with a plain `ssh-ed25519` key the caller pins, as an `Ed25519PublicKey` or one
   OpenSSH public key line; the signature is the key's RFC 8032 Ed25519 signature, so every verifier accepts it
@@ -9,11 +12,8 @@
   verified under the pin, one deadline from the injected clock bounds each call, and provenance names only the key's
   SHA256 fingerprint. Every refusal is `SshAgentRefused` (a `SigningError`, code `SSH_AGENT_REFUSED`) naming one of
   eight reasons. `vectors/ssh_agent/` holds a sign request vector and a real OpenSSH agent's answers for every record
-  of the shared authority and exception vectors. See the ssh-agent section of `docs/key-custody.md`. This ships in the
-  next minor release.
-
-## 0.19.0 (2026-12-17)
-
+  of the shared authority and exception vectors. See the ssh-agent section of `docs/key-custody.md`.
+- **A journal line is admitted before the cached head moves past it.** The head cache moved its read position past a line before parsing it, so after a line it could not read, a retry read nothing new: `head()` returned the line before it and a conditional `append` against that stale head wrote a line chained past the unreadable one. Now a whole line must parse as a statement with a predicate, carry the exact `seq` one more than the head's and the head's digest as `prev`; the first line that does not is refused by `head`, `append`, `gap` and `checkpoint` with `JournalLineUnreadable` (registered code `journal_line_unreadable`) and by `witness.LagGate` with the code, on every call until the bytes are resolved, and nothing is written or cut. Behaviour change: a journal holding such a line, which used to be appended after, now refuses until the line is moved aside. A file replaced or cut under an instance is read again from its start; `checkpoint`, `gap` and the lag gate read the head under the journal lock (`gap` judges `afterSeq` there); and a statement no reader would admit is refused before the lock is taken with `JournalAppendInadmissible` (registered code `journal_append_inadmissible`), as is a line whose signed envelope passes the reader's byte limit, before it is written. `Journal._tail` is removed.
 - **A journal append can require the head it expects.** `Journal.append(..., expect_head=)` takes a line digest or a
   `seq` and appends only when the journal's head equals it, compared under the journal's file lock after the head is
   refreshed from disk; otherwise it raises `JournalHeadMismatch` (registered code `journal_head_mismatch`), whose
@@ -221,6 +221,7 @@
   False for a proof that is not a list or tuple of 32-byte hashes (`bytes` or `bytearray`; an iterator is refused),
   so a `WitnessedTime` whose `proof` is None, a str or a list of str gives no witnessed bound instead of raising out
   of `verify_anchored`.
+- **The `agent-evidence-vectors` range now admits 0.41.** The pin was `>=0.38.0,<0.41`, which excluded the latest release; the range is `>=0.38.0,<0.42`. Release 0.41.0 adds one case to the `scitt-cose-carriage-conformance` corpus and changes none.
 
 ## 0.18.0 (2026-12-08)
 

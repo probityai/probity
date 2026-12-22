@@ -1,8 +1,10 @@
-"""Sealed values inside the signed journal: what append admits.
+"""Sealed values inside the signed journal: what append admits, what verify_journal reports, and that the two agree.
 
 Every value outside the accepted set is refused at append with its one reason and nothing written. Members are judged
 as given, never after a JSON round trip, so a type the round trip would change is refused by its own reason instead of
-being laundered into an accepted one. Labels come from the mutation each case applies, never from the code under test.
+being laundered into an accepted one. The same value signed into a line by a key holder who skips the journal fails
+verify with that reason (a key state is reported once per subject instead). Labels come from the mutation each case
+applies, never from the code under test.
 """
 
 from __future__ import annotations
@@ -12,21 +14,28 @@ import collections
 import copy
 import enum
 import hashlib
+import json
 import os
+import subprocess
+import tempfile
 from collections.abc import Callable
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
 import pytest
+from hypothesis import HealthCheck, assume, given, settings
+from hypothesis import strategies as st
 from probity_records import (
     FileSubjectKeys,
     Journal,
     SealedValueRefused,
     Signer,
     seal_value,
+    verify_journal,
 )
 from probity_records import sealed as sv
+from probity_records.authority import Trust
 from probity_records.clock import FixedClock, from_datetime
 from probity_records.erasure import KEPT, PAYLOAD, PSEUDONYM, Rule, Schema
 from probity_records.journal import CHECKED_TYPES
@@ -270,6 +279,571 @@ def test_a_subclass_or_bytes_member_is_refused_by_its_reason_and_never_laundered
             seal_value(ONE, RECORD, {"user": handle}, spy)
         assert sealing.value.reason == "handle_malformed"
     assert spy.asked == []  # refused before any key is read
+
+
+# ---- verify: the same values read back -----------------------------------------------------------------------------
+WAIVED = Trust(waive_revocation=True)
+LIST = Schema("example-approvers@1", (Rule("kind", KEPT),
+                                      Rule("principals.approver", PSEUDONYM, "approver", personal=True, members=True)))  # fmt: skip
+TWIN = Path(__file__).resolve().parents[3] / "node" / "probity-records-verify"
+
+
+def _verify(s: _Setup, keys: Any = "store", trust: Trust | None = WAIVED) -> dict[str, Any]:
+    return verify_journal(s.journal.directory, [s.signer.public_pem()], s.journal.checkpoint(), trust=trust,
+                          subject_keys=s.store if keys == "store" else keys)  # fmt: skip
+
+
+def _hand_sign(s: _Setup, predicate: dict[str, Any], predicate_type: str = TYPE) -> int:
+    """A line a key holder writes without the journal's admission: the bytes any signer can produce."""
+    state, _ = s.journal._refresh()
+    _, line = s.journal._line(predicate_type, "note", "0" * 64, predicate, state)
+    with s.journal.path.open("ab") as fh:
+        fh.write(line)
+    return int(state.seq) + 1
+
+
+def _flip(doc: dict[str, Any]) -> None:
+    blob = bytearray(base64.b64decode(_text(doc)[1]))
+    blob[-1] ^= 1
+    _set_text(doc, base64.b64encode(bytes(blob)).decode())
+
+
+#: (label, mutation of a deep copy of a value's JSON, given the store). Each label is the reason its mutation meets.
+MUTATIONS: list[tuple[str, Callable[[dict[str, Any], FileSubjectKeys], None]]] = [
+    ("value_shape", lambda d, s: d.update(extra=1)),
+    *SPELLINGS[:2],
+    ("value_shape", lambda d, s: d["kept"].update(kind=("a", "tuple"))),
+    ("value_shape", lambda d, s: d["kept"].update(kind=1.5)),
+    ("block:not_envelope_v2", lambda d, s: d["erasure"].update(format="probity-record-envelope/v1")),
+    ("block:leaf_id_malformed", lambda d, s: d["erasure"].update(leaf="ZZ")),
+    ("block:ciphertexts_malformed", lambda d, s: d["erasure"]["ciphertexts"][0].update(bytes=True)),
+    ("handles_roles_mismatch", lambda d, s: d["handles"].update(session="0" * 32)),
+    *SPELLINGS[2:3], *WHITESPACE[:3],
+    ("handle_malformed", lambda d, s: _set_handle(d, d["handles"][_first(d)][:31])),
+    ("handle_malformed", lambda d, s: _set_handle(d, d["handles"][_first(d)] + "0")),
+    ("kept_mismatch", lambda d, s: d["kept"].update(extra="x")),
+    ("ciphertexts_mismatch", lambda d, s: d["ciphertexts"].update({"0" * 64: "AAAA"})),
+    *SPELLINGS[3:], *WHITESPACE[3:],
+    ("ciphertext_digest", lambda d, s: _flip(d)),
+    ("ciphertext_length", lambda d, s: d["erasure"]["ciphertexts"][0].update(bytes=d["erasure"]["ciphertexts"][0]["bytes"] + 256)),
+    ("ciphertext_padding", lambda d, s: _reblob(d, os.urandom(28 + 255))),
+    ("ciphertext_padding", lambda d, s: _reblob(d, os.urandom(28 + 257))),
+    ("subject_key_destroyed", lambda d, s: s.destroy(d["handles"][_first(d)])),
+    ("subject_key_unknown", lambda d, s: _set_handle(d, "f" * 32)),
+    ("open:ciphertext_refused", lambda d, s: _set_handle(d, s.create())),
+]  # fmt: skip
+#: A key state at verify is reported once per subject, never as a line failure (spec D7 (i)).
+KEY_STATES = {"subject_key_destroyed": "subject_key_destroyed_without_erasure",
+              "subject_key_unknown": "subject_key_unknown"}  # fmt: skip
+
+
+def _jsonable(doc: Any) -> bool:
+    try:
+        return bool(json.loads(json.dumps(doc, allow_nan=False)) == doc and sv._exact_json(doc))
+    except (TypeError, ValueError):
+        return False
+
+
+def _check_refused(s: _Setup, label: str, doc: dict[str, Any]) -> None:
+    """Append refuses ``doc`` with ``label`` and writes nothing; signed by hand, verify and open_values agree."""
+    _refused_at_append(s, label, _value_of(copy.deepcopy(doc)))
+    if not _jsonable(doc):
+        return
+    n = _hand_sign(s, {"note": doc, "sealedValues": ["/note"]})
+    report = _verify(s)
+    assert report["verdict"] == "FAIL"
+    values = [v for v in report["sealed"]["values"] if v["line"] == n]
+    if label in KEY_STATES:
+        assert f"{KEY_STATES[label]}:{doc['handles'][_first(doc)]}" in report["failures"]
+        assert [v["status"] for v in values] == ["unopened"]
+        assert not [f for f in report["failures"] if f.startswith(f"line_{n}:")]
+    else:
+        assert f"line_{n}:sealed_value_refused:{label}" in report["failures"]
+        assert [v["status"] for v in values] == ["refused"]
+    statement = s.journal.statements()[n - 1]
+    assert [status for _, status, _ in sv.open_values(statement, s.store, {})] == [
+        "unopened" if label in KEY_STATES else "refused"]  # fmt: skip
+
+
+@pytest.mark.parametrize(("label", "mutate"), MUTATIONS, ids=[f"{n}-{m[0]}" for n, m in enumerate(MUTATIONS)])
+def test_append_verify_and_open_values_agree_on_every_value(tmp_path: Path, label: str, mutate: Any) -> None:
+    s = _Setup(tmp_path)
+    value = s.seal(TWO, PAIR, ("agent", "user"), subject_role="user")
+    s.journal.append(TYPE, "note", "0" * 64, {"note": value})
+    report = _verify(s)
+    assert report["verdict"] == "PASS" and [v["status"] for v in report["sealed"]["values"]] == ["opened"]
+    assert report["sealedOpening"] == "checked"
+    [(where, status, opened)] = sv.open_values(s.journal.statements()[0], s.store, {})
+    assert (where, status) == ("/note", "opened") and opened is not None and opened.fields == PAIR
+    doc = value.to_json()
+    mutate(doc, s.store)
+    _check_refused(s, label, doc)
+
+
+def test_a_hand_signed_value_in_a_checked_type_outside_its_pointers_or_misplaced_fails_verify(tmp_path: Path) -> None:
+    s = _Setup(tmp_path)
+    ok = _hand_sign(s, {"note": s.seal().to_json(), "sealedValues": ["/note"]})
+    doc = s.seal().to_json()
+    lines = {
+        "checked_type": _hand_sign(s, {"note": doc, "sealedValues": ["/note"]}, CHECKED_TYPES[0]),
+        "undeclared": _hand_sign(s, {"note": doc, "copy": {"format": FORMAT}, "sealedValues": ["/note"]}),
+        "pointer_malformed": _hand_sign(s, {"b": doc, "a": doc, "sealedValues": ["/b", "/a"]}),
+        "pointer_unresolved": _hand_sign(s, {"note": doc, "sealedValues": ["/gone"]}),
+    }
+    for bad in (["/a", "/a"], [], [""], ["/seq"], ["/a", "/a/kept"], ["/a~2"], "/a"):
+        lines[f"pointer_malformed {bad}"] = _hand_sign(s, {"a": doc, "sealedValues": bad})
+    lines["undeclared look-alike"] = _hand_sign(s, {"copy": [doc]})
+    report = _verify(s)
+    assert report["verdict"] == "FAIL"
+    for label, n in lines.items():
+        assert f"line_{n}:sealed_value_refused:{label.split()[0]}" in report["failures"], label
+    assert f"line_{ok}:" not in " ".join(report["failures"])
+    assert [v["status"] for v in report["sealed"]["values"] if v["line"] == ok] == ["opened"]
+
+
+def test_a_sealed_journal_verified_without_keys_is_not_established_unless_waived(tmp_path: Path) -> None:
+    s = _Setup(tmp_path)
+    s.journal.append(TYPE, "note", "0" * 64, {"note": s.seal()})
+    bare = _verify(s, keys=None)
+    assert bare["verdict"] == "NOT_ESTABLISHED" and bare["sealedOpening"] == "not_supplied"
+    assert bare["notEstablished"] == ["sealed_not_opened:1"]
+    assert [v["status"] for v in bare["sealed"]["values"]] == ["not_opened"]
+    assert [x["status"] for x in bare["sealed"]["subjects"]] == ["not_opened"]
+    waived = _verify(s, keys=None, trust=Trust(waive_revocation=True, waive_sealed_opening=True))
+    assert waived["verdict"] == "PASS" and waived["sealedOpening"] == "waived" and waived["notEstablished"] == []
+    checked = _verify(s)
+    assert checked["sealedOpening"] == "checked" and [x["status"] for x in checked["sealed"]["subjects"]] == ["live"]
+    for loose in (1, "true", None):
+        with pytest.raises(TypeError):
+            Trust(waive_sealed_opening=loose)  # type: ignore[arg-type]
+
+
+def test_a_key_store_that_cannot_answer_at_verify_fails_the_subject_and_never_reads_erased(tmp_path: Path) -> None:
+    s = _Setup(tmp_path)
+    value = s.seal()
+    s.journal.append(TYPE, "note", "0" * 64, {"note": value})
+    s.store.path.chmod(0o640)  # group-readable: the store is unavailable, never a destroyed key
+    report = _verify(s)
+    handle = value.to_json()["handles"]["user"]
+    assert report["verdict"] == "FAIL" and f"subject_keys_unavailable:{handle}" in report["failures"]
+    assert [v["status"] for v in report["sealed"]["values"]] == ["unopened"]
+    assert [x["status"] for x in report["sealed"]["subjects"]] == ["keys_unavailable"]
+
+
+def test_a_value_inside_an_encoded_payload_is_opaque_bytes_to_the_journal(tmp_path: Path) -> None:
+    sealer = _Setup(tmp_path / "sealer")
+    text = base64.b64encode(json.dumps(sealer.seal().to_json()).encode()).decode()
+    s = _Setup(tmp_path / "writer", keys=False)
+    s.journal.append(TYPE, "note", "0" * 64, {"envelope": {"payload": text}, "json": json.dumps({"format": FORMAT})})
+    report = _verify(s, keys=None)
+    assert report["verdict"] == "PASS" and report["sealedOpening"] == "none" and report["sealed"]["values"] == []
+
+
+class _ReadOnly:
+    def __init__(self, inner: FileSubjectKeys) -> None:
+        self.inner = inner
+
+    @property
+    def provenance(self) -> dict[str, str]:
+        return {"backend": "example"}
+
+    def key(self, handle: str) -> bytes:
+        return self.inner.key(handle)
+
+    def create(self) -> str:
+        raise AssertionError("verify created a key")
+
+    def destroy(self, handle: str) -> None:
+        raise AssertionError("verify destroyed a key")
+
+
+def test_verify_reads_keys_and_never_creates_or_destroys_one(tmp_path: Path) -> None:
+    s = _Setup(tmp_path)
+    s.journal.append(TYPE, "note", "0" * 64, {"note": s.seal()})
+    before = sorted((p.name, p.read_bytes()) for p in s.store.path.parent.iterdir())
+    report = _verify(s, keys=_ReadOnly(s.store))
+    assert report["verdict"] == "PASS" and [v["status"] for v in report["sealed"]["values"]] == ["opened"]
+    assert sorted((p.name, p.read_bytes()) for p in s.store.path.parent.iterdir()) == before
+
+
+def _plain(root: Path) -> _Setup:
+    s = _Setup(root, keys=False)
+    s.journal.append(TYPE, "note", "0" * 64, {"text": "nothing sealed", "list": [1, {"format": "another-format/v1"}]})
+    s.journal.append(TYPE, "note", "1" * 64, {"text": "a second line"})
+    return s
+
+
+def test_every_verify_report_carries_sealed_opening_and_sealed_and_a_plain_journal_reads_none(tmp_path: Path) -> None:
+    s = _plain(tmp_path / "plain")
+    bare, keyed = _verify(s, keys=None), _verify(s)  # a reader given for a plain journal changes nothing
+    for report in (bare, keyed):
+        assert report["sealedOpening"] == "none" and report["sealed"] == {"values": [], "subjects": []}
+    assert bare == keyed and bare["verdict"] == "PASS" and bare["notEstablished"] == []
+    sealed = _Setup(tmp_path / "sealed")
+    sealed.journal.append(TYPE, "note", "0" * 64, {"note": sealed.seal()})
+    report = _verify(sealed)
+    assert set(report) == set(bare) and report["sealedOpening"] == "checked"
+    assert [(v["line"], v["pointer"], v["status"]) for v in report["sealed"]["values"]] == [(1, "/note", "opened")]
+
+
+def _ts_verify(directory: Path, pems: list[bytes], checkpoint: dict[str, Any] | None,
+               more: tuple[str, ...] = ()) -> dict[str, Any]:  # fmt: skip
+    """The TypeScript twin's CLI on one journal (``more``: further CLI arguments); a missing node_modules fails the
+    test, never skips it."""
+    assert (TWIN / "node_modules").is_dir(), "run npm ci in node/probity-records-verify: the twin is proved, not skipped"
+    work = Path(tempfile.mkdtemp(dir=directory.parent))
+    argv = ["node", str(TWIN / "src" / "cli.ts"), str(directory / "journal.jsonl")]
+    for n, pem in enumerate(pems):
+        (work / f"k{n}.pem").write_bytes(pem)
+        argv += ["--key", str(work / f"k{n}.pem")]
+    if checkpoint is not None:
+        (work / "cp.json").write_text(json.dumps(checkpoint))
+        argv += ["--checkpoint", str(work / "cp.json")]
+    argv += more
+    run = subprocess.run(argv, capture_output=True, text=True, timeout=120, check=False)
+    assert run.returncode in (0, 1), (run.returncode, run.stdout[-2000:], run.stderr[-2000:])
+    return json.loads(run.stdout)  # type: ignore[no-any-return]
+
+
+def test_the_typescript_twin_and_this_reader_agree_on_every_plain_journal(tmp_path: Path) -> None:
+    cases: dict[str, tuple[Path, list[bytes], dict[str, Any] | None]] = {}
+    # No clean journal here: with no trust this reader holds it NOT_ESTABLISHED (no revocation is pinned) and the twin,
+    # which has no revocation rule, PASS. That gap predates sealed values and is the twin's to close.
+    for name in ("tampered", "dropped", "foreign_key", "no_checkpoint"):
+        s = _plain(tmp_path / name)
+        checkpoint: dict[str, Any] | None = s.journal.checkpoint()
+        lines = s.journal.path.read_bytes().splitlines(keepends=True)
+        pems = [s.signer.public_pem()]
+        if name == "tampered":
+            s.journal.path.write_bytes(lines[0].replace(b'"payload":"', b'"payload":"e', 1) + lines[1])
+        elif name == "dropped":
+            s.journal.path.write_bytes(lines[1])
+        elif name == "foreign_key":
+            pems = [Signer.generate().public_pem()]
+        elif name == "no_checkpoint":
+            checkpoint = None
+        cases[name] = (s.journal.directory, pems, checkpoint)
+    verdicts = set()
+    for name, (directory, pems, checkpoint) in cases.items():
+        py = verify_journal(directory, pems, checkpoint)
+        ts = _ts_verify(directory, pems, checkpoint)
+        assert py["sealedOpening"] == "none" and py["sealed"] == {"values": [], "subjects": []}, name
+        for member in ("verdict", "failures", "checkpoint"):
+            assert ts[member] == py[member], (name, member, ts[member], py[member])
+        assert ts.get("notEstablished", []) == py["notEstablished"], name
+        verdicts.add(py["verdict"])
+    assert "FAIL" in verdicts and len(verdicts) > 1  # the cases reach more than one verdict
+
+
+# ---- generated ------------------------------------------------------------------------------------------------------
+_TEXT = st.text(alphabet="abcdefghij KLMN-_.@\u00e9\u4e2d", min_size=1, max_size=40)
+_SEG = st.one_of(st.text(alphabet="ab~/ x", min_size=1, max_size=4).filter(lambda t: t not in sv.RESERVED),
+                 st.integers(0, 2))  # fmt: skip
+
+
+@st.composite
+def _cases(draw: Any) -> tuple[Schema, dict[str, Any], tuple[str, ...], str, list[str | int]]:
+    kind = draw(st.sampled_from(["one", "two", "list"]))
+    record: dict[str, Any]
+    roles: tuple[str, ...]
+    if kind == "one":
+        schema, record, roles, subject = ONE, {"kind": draw(_TEXT), "name": draw(_TEXT)}, ("user",), "user"
+    elif kind == "two":
+        schema, roles, subject = TWO, ("agent", "user"), "user"
+        record = {"kind": draw(_TEXT), "name": draw(_TEXT), "alias": draw(_TEXT), "note": draw(_TEXT)}
+    else:
+        n = draw(st.integers(1, 3))
+        schema, roles, subject = LIST, tuple(f"approver.{i}" for i in range(n)), "approver.0"
+        record = {"kind": draw(_TEXT), "principals": {"approver": [
+            {"issuer": "https://idp.example", "subject": draw(_TEXT)} for _ in range(n)]}}  # fmt: skip
+    first = draw(st.text(alphabet="ab~/ x", min_size=1, max_size=4).filter(
+        lambda t: t not in ("at", "prev", "seq", *sv.RESERVED)))  # fmt: skip
+    path = [first, *draw(st.lists(_SEG, max_size=2))]
+    return schema, record, roles, subject, path
+
+
+def _nest(path: list[str | int], leaf: Any) -> Any:
+    if not path:
+        return leaf
+    head, rest = path[0], path[1:]
+    if isinstance(head, int):
+        return [{"pad": n} for n in range(head)] + [_nest(rest, leaf)]
+    return {head: _nest(rest, leaf), "other": 1} if head != "other" else {head: _nest(rest, leaf)}
+
+
+_SETTINGS = settings(max_examples=40, deadline=None, suppress_health_check=[HealthCheck.too_slow])
+
+
+def test_generated_members_append_and_open_to_their_records() -> None:
+    @_SETTINGS
+    @given(_cases())
+    def run(case: Any) -> None:
+        schema, record, roles, subject, path = case
+        with tempfile.TemporaryDirectory() as root:
+            s = _Setup(Path(root))
+            s.journal.append(TYPE, "note", "0" * 64, _nest(path, s.seal(schema, record, roles, subject)))
+            statement = s.journal.statements()[0]
+            assert statement["predicate"]["sealedValues"] == [sv.pointer(path)]
+            report = _verify(s)
+            assert report["verdict"] == "PASS" and [v["status"] for v in report["sealed"]["values"]] == ["opened"]
+            [(where, status, opened)] = sv.open_values(statement, s.store, {})
+            assert (where, status) == (sv.pointer(path), "opened") and opened is not None
+            assert opened.fields == record
+
+    run()
+
+
+def test_generated_values_split_into_appended_and_refused_by_construction() -> None:
+    drawn = {"member": 0, "refused": 0}
+
+    @_SETTINGS
+    @given(_cases(), st.one_of(st.just(-1), st.integers(0, len(MUTATIONS) - 1)))
+    def run(case: Any, pick: int) -> None:
+        schema, record, roles, subject, _ = case
+        with tempfile.TemporaryDirectory() as root:
+            s = _Setup(Path(root))
+            value = s.seal(schema, record, roles, subject)
+            if pick < 0:
+                drawn["member"] += 1
+                s.journal.append(TYPE, "note", "0" * 64, {"note": value})
+                assert _verify(s)["verdict"] == "PASS"
+                return
+            label, mutate = MUTATIONS[pick]
+            if label == "handles_roles_mismatch" and "session" in roles:
+                return
+            drawn["refused"] += 1
+            doc = value.to_json()
+            mutate(doc, s.store)
+            _check_refused(s, label, doc)
+
+    run()
+    assert drawn["member"] and drawn["refused"]  # both sides of the split were drawn in this run
+
+
+# ---- verify halves the tests above reach at append only --------------------------------------------------------------
+class _Raising:
+    def __init__(self, answer: Callable[[], Any]) -> None:
+        self.answer = answer
+
+    @property
+    def provenance(self) -> dict[str, str]:
+        return {"backend": "example"}
+
+    def key(self, handle: str) -> bytes:
+        return self.answer()  # type: ignore[no-any-return]
+
+
+def _offline() -> Any:
+    raise RuntimeError("store offline")
+
+
+def _unreadable(s: _Setup, monkeypatch: pytest.MonkeyPatch) -> None:
+    real = os.open  # injected: a PermissionError is what any uid, root included, meets on such a file
+
+    def refuse(path: Any, *args: Any, **kwargs: Any) -> int:
+        if Path(path) == s.store.path:
+            raise PermissionError(13, "Permission denied", str(path))
+        return real(path, *args, **kwargs)
+
+    monkeypatch.setattr(os, "open", refuse)
+
+
+def _short_key_file(s: _Setup) -> None:
+    doc = json.loads(s.store.path.read_bytes())
+    doc["keys"] = {h: k[:62] for h, k in doc["keys"].items()}
+    s.store.path.write_text(json.dumps(doc))
+    s.store.path.chmod(0o600)
+
+
+#: How a key store fails at verify, and the reader verify is given (None: the file store itself).
+STORE_FAILURES: dict[str, Callable[[_Setup, pytest.MonkeyPatch], Any]] = {
+    "missing": lambda s, m: s.store.path.unlink(),
+    "unreadable": _unreadable,
+    "malformed": lambda s, m: s.store.path.write_bytes(b'{"format": "probity-subject-keys/v1", "keys": ') and None,
+    "short_key_file": lambda s, m: _short_key_file(s),
+    "group_readable": lambda s, m: s.store.path.chmod(0o640),
+    "raising_store": lambda s, m: _Raising(_offline),
+    "short_key_store": lambda s, m: _Raising(lambda: b"\x01" * 31),
+}
+
+
+@pytest.mark.parametrize("how", sorted(STORE_FAILURES))
+def test_every_key_store_that_cannot_answer_at_verify_fails_its_subject_and_never_reads_erased(
+        tmp_path: Path, how: str, monkeypatch: pytest.MonkeyPatch) -> None:  # fmt: skip
+    s = _Setup(tmp_path)
+    value = s.seal()
+    s.journal.append(TYPE, "note", "0" * 64, {"note": value})
+    handle = value.to_json()["handles"]["user"]
+    reader = STORE_FAILURES[how](s, monkeypatch)
+    report = _verify(s, keys=reader or s.store)
+    assert report["verdict"] == "FAIL" and f"subject_keys_unavailable:{handle}" in report["failures"], how
+    assert [v["status"] for v in report["sealed"]["values"]] == ["unopened"], how
+    assert [x["status"] for x in report["sealed"]["subjects"]] == ["keys_unavailable"], how
+    assert [x["erasedLine"] for x in report["sealed"]["subjects"]] == [None], how
+    assert not [f for f in report["failures"] if "erase" in f], how
+
+
+def test_a_hand_signed_pointer_with_a_bad_index_or_a_space_the_member_lacks_does_not_resolve(tmp_path: Path) -> None:
+    s = _Setup(tmp_path)
+    doc = s.seal().to_json()
+    ok = _hand_sign(s, {"list": [doc], "sealedValues": ["/list/0"]})  # index "0" resolves
+    bad = {p: _hand_sign(s, {"list": [{"pad": 0}, doc], "note": doc, "sealedValues": [p]})
+           for p in ("/list/01", "/list/-", "/list/+1", "/note ", "/ note")}  # fmt: skip
+    report = _verify(s)
+    assert f"line_{ok}:" not in " ".join(report["failures"])
+    assert [v["status"] for v in report["sealed"]["values"] if v["line"] == ok] == ["opened"]
+    for p, n in bad.items():
+        assert f"line_{n}:sealed_value_refused:pointer_unresolved" in report["failures"], p
+        assert [v["status"] for v in report["sealed"]["values"] if v["line"] == n] == ["refused"], p
+        statement = s.journal.statements()[n - 1]
+        assert [status for _, status, _ in sv.open_values(statement, s.store, {})] == ["refused"], p
+
+
+@pytest.mark.parametrize("checked", CHECKED_TYPES)
+def test_a_hand_signed_value_in_each_checked_type_fails_verify(tmp_path: Path, checked: str) -> None:
+    s = _Setup(tmp_path)
+    n = _hand_sign(s, {"note": s.seal().to_json(), "sealedValues": ["/note"]}, checked)
+    report = _verify(s)
+    assert report["verdict"] == "FAIL" and f"line_{n}:sealed_value_refused:checked_type" in report["failures"]
+    assert [v["status"] for v in report["sealed"]["values"]] == ["refused"]
+
+
+def test_the_checked_types_are_one_list_for_append_verify_and_open_values() -> None:
+    from probity_records.governance import GOVERNANCE_STEP
+    from probity_records.journal import CHECKPOINT_TYPE, GAP_TYPE, TORN_TAIL_TYPE
+    from probity_records.records import TOOL_CALL_RECORD
+
+    assert CHECKED_TYPES is sv.CHECKED_TYPES
+    assert CHECKED_TYPES == (TOOL_CALL_RECORD, GOVERNANCE_STEP, GAP_TYPE, TORN_TAIL_TYPE, CHECKPOINT_TYPE)
+
+
+@pytest.mark.parametrize("host", ["probityai.github.io", "probityai.org"])
+@pytest.mark.parametrize("checked", CHECKED_TYPES)
+def test_open_values_refuses_a_value_in_each_checked_type_as_verify_does(tmp_path: Path, checked: str,
+                                                                         host: str) -> None:  # fmt: skip
+    s = _Setup(tmp_path)
+    spelled = checked.replace("https://probityai.github.io/", f"https://{host}/")
+    assert spelled.startswith(f"https://{host}/")
+    n = _hand_sign(s, {"note": s.seal().to_json(), "sealedValues": ["/note"]}, spelled)
+    plain = _hand_sign(s, {"note": s.seal().to_json(), "sealedValues": ["/note"]})  # the control opens
+    report = _verify(s)
+    assert f"line_{n}:sealed_value_refused:checked_type" in report["failures"]
+    assert [v["status"] for v in report["sealed"]["values"]] == ["refused", "opened"]
+    statements = s.journal.statements()
+    assert sv.open_values(statements[n - 1], s.store, {}) == [("/note", "refused", None)]
+    assert [st for _, st, _ in sv.open_values(statements[plain - 1], s.store, {})] == ["opened"]
+
+
+_NAMES = st.sampled_from(["format", "note", "sealedValues", "erases", "kept"])
+_KEYS = _NAMES | st.builds(_StrSub, _NAMES)
+_TEXTS = st.sampled_from([FORMAT, "x"])
+_PLAIN = st.recursive(st.none() | st.booleans() | st.integers(-3, 3) | _TEXTS | st.builds(_StrSub, _TEXTS),
+                      lambda inner: st.lists(inner, max_size=3) | st.dictionaries(_KEYS, inner, max_size=3),
+                      max_leaves=8)  # fmt: skip
+
+
+@settings(max_examples=80, deadline=None)
+@given(predicate=st.dictionaries(_KEYS, _PLAIN, max_size=3))
+def test_a_predicate_append_admits_is_never_refused_by_verify_for_a_sealed_value(predicate: dict[Any, Any]) -> None:
+    with tempfile.TemporaryDirectory() as root:
+        s = _Setup(Path(root))
+        try:
+            s.journal.append(TYPE, "note", "0" * 64, predicate)
+        except ValueError:
+            assert s.written() == b""  # every refusal writes nothing
+            return
+        report = _verify(s)
+        assert [f for f in report["failures"] if "_refused:" in f] == [], predicate
+        assert not set(sv.RESERVED) & set(s.last_predicate()), predicate
+
+
+def _shared(doc: dict[str, Any], s: FileSubjectKeys) -> None:
+    first = _first(doc)
+    for role in doc["handles"]:
+        doc["handles"][role] = doc["handles"][first]
+
+
+def test_a_shared_handle_or_an_undeclared_look_alike_is_refused_by_append_verify_and_open_values(
+        tmp_path: Path) -> None:  # fmt: skip
+    s = _Setup(tmp_path)
+    doc = s.seal(TWO, PAIR, ("agent", "user"), subject_role="user").to_json()
+    _shared(doc, s.store)
+    _check_refused(s, "handle_shared", doc)
+    n = _hand_sign(s, {"note": s.seal().to_json(), "copy": {"format": FORMAT}, "sealedValues": ["/note"]})
+    report = _verify(s)
+    assert f"line_{n}:sealed_value_refused:undeclared" in report["failures"]
+    assert [v["status"] for v in report["sealed"]["values"] if v["line"] == n] == ["refused"]
+    assert [status for _, status, _ in sv.open_values(s.journal.statements()[n - 1], s.store, {})] == ["refused"]
+
+
+def test_generated_values_with_one_handle_under_two_roles_are_refused_everywhere() -> None:
+    drawn = {"shared": 0}
+
+    @_SETTINGS
+    @given(_cases())
+    def run(case: Any) -> None:
+        schema, record, roles, subject, _ = case
+        assume(len(roles) > 1)
+        with tempfile.TemporaryDirectory() as root:
+            s = _Setup(Path(root))
+            doc = s.seal(schema, record, roles, subject).to_json()
+            _shared(doc, s.store)
+            drawn["shared"] += 1
+            _check_refused(s, "handle_shared", doc)
+
+    run()
+    assert drawn["shared"]
+
+
+# ---- the twin on every committed journal case ----------------------------------------------------------------------
+SHARED = Path(__file__).resolve().parents[1] / "vectors" / "shared"
+_TRUST_MEMBERS = {"grantRootKeyIds", "quorumPolicies", "identityIssuers", "identityProfile", "agentSponsors",
+                  "standingGrants", "waiveRevocation"}  # fmt: skip
+
+
+def _trust_of(doc: dict[str, Any] | None) -> Trust | None:
+    """The Trust a committed case's trust document states (None: the case pins none); a member this reading does not
+    map fails the test."""
+    if doc is None:
+        return None
+    assert set(doc) <= _TRUST_MEMBERS, set(doc) - _TRUST_MEMBERS
+    return Trust(grant_root_key_ids=frozenset(doc.get("grantRootKeyIds", ())),
+                 quorum_policies=dict(doc.get("quorumPolicies", {})),
+                 identity_issuers={k: frozenset(v) for k, v in doc.get("identityIssuers", {}).items()},
+                 identity_profile=doc.get("identityProfile", "basic"),
+                 agent_sponsors={k: frozenset(tuple(p) for p in v) for k, v in doc.get("agentSponsors", {}).items()},
+                 standing_grants=tuple(tuple(g) for g in doc.get("standingGrants", ())),
+                 waive_revocation=doc.get("waiveRevocation", False))  # fmt: skip
+
+
+def _committed_journal_cases() -> list[tuple[str, dict[str, Any]]]:
+    out = []
+    for path in sorted(SHARED.glob("*.json")):
+        rows = json.loads(path.read_text(encoding="utf-8"))
+        if isinstance(rows, list):
+            out += [(f"{path.stem}:{row['id']}", row) for row in rows if isinstance(row, dict) and "journal" in row]
+    return out
+
+
+def test_the_typescript_twin_and_this_reader_agree_on_every_committed_journal_case(tmp_path: Path) -> None:
+    cases = _committed_journal_cases()
+    assert {name.split(":")[0] for name, _ in cases} >= {"loss", "grants", "approvals"} and len(cases) > 100
+    for n, (name, row) in enumerate(cases):
+        directory = tmp_path / str(n) / "journal"
+        directory.mkdir(parents=True)
+        (directory / "journal.jsonl").write_text("".join(line + "\n" for line in row["journal"]), encoding="utf-8")
+        pems = [k.encode() for k in row["keys"]]
+        py = verify_journal(directory, pems, row["checkpoint"], trust=_trust_of(row["trust"]))
+        assert {k: py[k] for k in row["expected"]} == row["expected"], name  # the case is read as committed
+        assert py["sealedOpening"] == "none" and py["sealed"] == {"values": [], "subjects": []}, name
+        more: tuple[str, ...] = ()
+        if row["trust"] is not None:
+            (tmp_path / str(n) / "trust.json").write_text(json.dumps(row["trust"]))
+            more = ("--trust", str(tmp_path / str(n) / "trust.json"))
+        ts = _ts_verify(directory, pems, row["checkpoint"], more)
+        for member in ("verdict", "failures", "checkpoint"):
+            assert ts[member] == py[member], (name, member, ts[member], py[member])
+        assert ts.get("notEstablished", []) == py["notEstablished"], name
 
 
 class _NeverEqual(str):
