@@ -15,7 +15,7 @@ from hypothesis import example, given, settings
 from hypothesis import strategies as st
 from probity_records.authority import Trust, _iat_problem
 from probity_records.clock import FixedClock, from_datetime
-from probity_records.core import admitted_loads
+from probity_records.core import JsonRefused, admitted_loads
 from probity_records.grants import verify_grant_allow
 from probity_records.journal import Journal, verify_journal
 from probity_records.possession import (
@@ -65,7 +65,9 @@ def test_a_record_names_binding_and_freshness_and_a_mismatched_pair_is_refused()
     assert possession_record_problem(without, cnf) == "possession_record_malformed"
     httpsig = {**DPOP, "binding": "httpsig-content-digest", "method": "httpsig"}
     assert possession_record_problem(httpsig, cnf) is None
-    for spelling in ("1.0", "1e3", '"1"', "true", "null", str(2**53)):
+    with pytest.raises(JsonRefused):  # the loader refuses 2**53 itself: outside the I-JSON profile
+        admitted_loads(json.dumps({**DPOP, "checked": 0}).replace('"checked": 0', f'"checked": {2**53}'))
+    for spelling in ("1.0", "1e3", '"1"', "true", "null"):
         read = admitted_loads(json.dumps({**DPOP, "checked": 0}).replace('"checked": 0', f'"checked": {spelling}'))
         assert possession_record_problem(read, cnf) == "possession_record_malformed", spelling
         assert possession_record_problem({**read, "binding": "httpsig-content-digest", "method": "httpsig"}, cnf) == \
@@ -144,9 +146,9 @@ def _possession_records(journal: list[str]) -> dict[str, Any]:
 
 def test_every_record_row_prints_its_label_word_for_word() -> None:
     """A second reader derives the printed label of each record-level row from the record alone (design section 4);
-    a record no reader admits has no label. The record rows are GV31 to GV52 of grants.json, GV43 removed."""
+    a record no reader admits has no label. The record rows are GV31 to GV54 of grants.json, GV43 removed."""
     rows = json.loads(GRANTS.read_text())
-    assert {f"GV{n}" for n in range(31, 53)} - {"GV43"} <= {r["id"] for r in rows}  # GV43 was folded into GV46
+    assert {f"GV{n}" for n in range(31, 55)} - {"GV43"} <= {r["id"] for r in rows}  # GV43 was folded into GV46
     for row in rows:
         records = _possession_records(row["journal"])
         assert sorted(row["possessionLabels"]) == sorted(records), row["id"]
@@ -260,12 +262,12 @@ def _record(method: str, iat: int, checked: int) -> dict[str, Any]:
 
 
 def test_one_instant_in_every_offset_spelling_gives_one_verdict() -> None:
-    """One instant written with Z or any numeric offset is one ``at``: the legacy DPoP rule reads it as one time, and a
-    profile-named record ignores it."""
+    """One instant written with Z or any numeric offset is one ``at``: the legacy DPoP rule reads it as one time (a
+    proof made more than the skew after it is refused), and a profile-named record ignores it."""
     legacy = {"iat": _T0, "jkt": _CNF["jkt"], "jti": "j-1", "method": "dpop"}
     profile = _record("httpsig", _T0, _T0)
     for apart, want in ((120, None), (121, "possession_iat_outside_skew")):
-        moment = datetime.fromtimestamp(_T0 + apart, UTC)
+        moment = datetime.fromtimestamp(_T0 - apart, UTC)
         spellings = [moment.isoformat().replace("+00:00", "Z"), moment.isoformat()]
         spellings += [moment.astimezone(datetime.strptime(o, "%z").tzinfo).isoformat() for o in ("+0530", "-0800")]
         assert {_iat_problem(legacy, s, 120) for s in spellings} == {want}

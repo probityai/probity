@@ -10,16 +10,21 @@
 # .github/retained-evidence.toml names the paths and scripts/retained_alerts.py dismisses
 # their alerts with the reason. Every other manifest is live and is bumped.
 version: 2
+# The merge train allows 72 characters in a squash subject, so every entry sets the prefix "chore" (Dependabot's default "build(deps)" pushes a long subject over it).
 # One pull request for every manifest that must move together (see the keycloak entries).
 multi-ecosystem-groups:
   keycloak:
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore"
 updates:
   - package-ecosystem: uv
     directory: /
     schedule:
       interval: daily
+    commit-message:
+      prefix: "chore"
     open-pull-requests-limit: 5
     # Dependabot moves uv.lock only. The pin-refresh workflow owns the family specifiers, and
     # the observer pyproject is byte-pinned by the framework-consumer contract, so a specifier
@@ -43,6 +48,8 @@ updates:
     directory: /
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore"
     groups:
       actions:
         patterns: ["*"]
@@ -50,6 +57,8 @@ updates:
     directory: /examples/checkout-runner
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore"
     groups:
       python:
         patterns: ["*"]
@@ -57,6 +66,8 @@ updates:
     directory: /packages/agent-evidence-mcp
     schedule:
       interval: weekly
+    commit-message:
+      prefix: "chore"
   # The Keycloak listener. keycloak.version moves all four Keycloak artifacts, and the end-to-end
   # image in e2e/docker-compose.yml must name the same release, so the Maven and Docker Compose
   # entries share one multi-ecosystem group: one pull request moves the pom and the image together.

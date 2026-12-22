@@ -489,19 +489,32 @@ def _rotation(world: World, successor: bytes | None, *, certified: bytes | None,
                                 "not_before": T0, "not_after": T0 + 900_000, "counter": 1, "scope": "default",
                                 **cert_kw}  # fmt: skip
         cert = renewal.certificate(world.root, key=certified, **args)
-    grant = renewal.grant(world.root, instance="i1", counter=1, request_digest=req.digest, lease=LEASE,
-                          certificate_signed=cert, issued_at=T0, epoch=2)
-    return renewal.open_grant(grant, [world.root.public]), req
+    return renewal.grant(world.root, instance="i1", counter=1, request_digest=req.digest, lease=LEASE,
+                         certificate_signed=cert, issued_at=T0, epoch=2), req
 
 
 def test_a_rotation_grant_certifies_the_successor_the_request_names() -> None:
     world = World()
     successor = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
     grant, req = _rotation(world, successor, certified=successor)
-    cert = renewal.granted_successor(grant, req, [world.root.public])
+    body, cert = renewal.granted_successor(grant, req, [world.root.public])
     assert cert is not None and renewal.raw_public(cert.key) == successor and cert.counter == 1
+    assert body == grant["body"]
     plain, plain_req = _rotation(world, None, certified=None)
-    assert renewal.granted_successor(plain, plain_req, [world.root.public]) is None
+    assert renewal.granted_successor(plain, plain_req, [world.root.public]) == (plain["body"], None)
+
+
+def test_a_change_to_the_signed_grant_after_the_call_leaves_the_body_returned_as_signed() -> None:
+    world = World()
+    successor = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
+    made, req = _rotation(world, successor, certified=successor)
+    grant = copy.deepcopy(made)  # shares no object with LEASE, so the edits below stay in this test
+    signed = copy.deepcopy(grant["body"])
+    opened = [renewal.granted_successor(grant, req, [world.root.public])[0],
+              renewal.open_grant(grant, [world.root.public])]  # fmt: skip
+    grant["body"]["lease"]["notAfter"] += 10**9
+    grant["body"]["certificate"]["body"]["counter"] = 7
+    assert opened == [signed, signed]
 
 
 def test_a_rotation_grant_for_another_key_is_refused() -> None:
@@ -537,9 +550,12 @@ def test_a_grant_for_another_request_is_refused() -> None:
     for other in (later, renewal.check_request_body({**req.body, "instance": "i2"})):
         assert code_of(renewal.granted_successor, grant, other, [world.root.public]) == (
             "renewal_grant_successor_mismatch")
-    plain, plain_req = _rotation(world, None, certified=None)
-    for change in ({"requestDigest": BUILD}, {"instance": "i2"}, {"counter": 2}):
-        assert code_of(renewal.granted_successor, {**plain, **change}, plain_req, [world.root.public]) == (
+    _, plain_req = _rotation(world, None, certified=None)
+    args = {"instance": "i1", "counter": 1, "request_digest": plain_req.digest, "lease": LEASE,
+            "certificate_signed": None, "issued_at": T0, "epoch": 2}  # fmt: skip
+    for change in ({"request_digest": BUILD}, {"instance": "i2"}, {"counter": 2}):
+        signed = renewal.grant(world.root, **{**args, **change})
+        assert code_of(renewal.granted_successor, signed, plain_req, [world.root.public]) == (
             "renewal_grant_successor_mismatch")
 
 
@@ -549,8 +565,36 @@ def test_a_successor_certificate_no_pinned_root_signed_is_unverified() -> None:
     grant, req = _rotation(world, asked, certified=asked)
     assert code_of(renewal.granted_successor, grant, req, [Signer.generate().public]) == (
         "renewal_signature_unverified")
-    assert code_of(renewal.granted_successor, {**grant, "epoch": None}, req, [world.root.public]) == (
-        "renewal_integer_invalid")
+    assert code_of(renewal.granted_successor, {**grant, "body": {**grant["body"], "epoch": None}}, req,
+                   [world.root.public]) == "renewal_integer_invalid"
+
+
+def test_a_grant_is_bound_to_its_request_by_the_authority_signature() -> None:
+    """The binding of a grant to its request is the authority's signed word, not the caller's earlier check: a body
+    nobody signed, a body edited after signing to name this request, and a grant an unpinned key signed are refused,
+    whatever certificate they carry."""
+    world = World()
+    plain, req = _rotation(world, None, certified=None)
+    roots = [world.root.public]
+    assert code_of(renewal.granted_successor, plain["body"], req, roots) == "renewal_record_malformed"
+    for change in ({"requestDigest": BUILD}, {"instance": "i2"}, {"counter": 2}):
+        other = renewal.grant(world.root, instance=change.get("instance", "i1"), counter=change.get("counter", 1),
+                              request_digest=change.get("requestDigest", req.digest), lease=LEASE,
+                              certificate_signed=None, issued_at=T0, epoch=2)  # fmt: skip
+        repointed = {**other, "body": {**other["body"], "requestDigest": req.digest, "instance": "i1", "counter": 1}}
+        assert code_of(renewal.granted_successor, repointed, req, roots) == "renewal_signature_unverified"
+    longer = {**plain, "body": {**plain["body"], "lease": {**LEASE, "notAfter": T0 + 10**9}}}
+    assert code_of(renewal.granted_successor, longer, req, roots) == "renewal_signature_unverified"
+    rogue = Signer.generate()  # an unpinned key, carrying none or a genuine root-signed certificate for the key asked
+    asked = renewal.raw_public(Ed25519PrivateKey.generate().public_key())
+    _, rot_req = _rotation(world, asked, certified=None)
+    for cert in (None, renewal.certificate(world.root, instance="i1", agent="a", session="s", build=BUILD,
+                                           model="undeclared", key=asked, not_before=T0, not_after=T0 + 900_000,
+                                           counter=1, scope="default")):  # fmt: skip
+        forged = renewal.grant(rogue, instance="i1", counter=1, request_digest=rot_req.digest if cert else req.digest,
+                               lease=LEASE, certificate_signed=cert, issued_at=T0, epoch=2)  # fmt: skip
+        assert code_of(renewal.granted_successor, forged, rot_req if cert else req, roots) == (
+            "renewal_signature_unverified")
 
 
 #: Codes the renewal tests spell on purpose as codes no authority signs and no reader reports.

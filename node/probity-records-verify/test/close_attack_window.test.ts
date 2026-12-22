@@ -17,10 +17,24 @@ test("an honest profile record keeps its verdict under every journal move, in bo
   }
 });
 
-test("the earlier DPoP form keeps the named residual and nothing more", () => {
+test("an honest earlier DPoP record is held when a move puts at after the check", () => {
   const legacy = { iat: CHECKED, jkt: JKT, jti: "close-0001", method: "dpop" };
+  for (const [move, by] of Object.entries(MOVES)) assert.equal(iatProblem(legacy, iso(CHECKED + by), 120), null, move);
+});
+
+test("an earlier DPoP record made more than the skew after its at is refused under every move", () => {
   for (const [move, by] of Object.entries(MOVES)) {
-    assert.equal(iatProblem(legacy, iso(CHECKED + by), 120), by > 120 ? "possession_iat_outside_skew" : null, move);
+    const at = CHECKED + by;
+    for (const [ahead, want] of [[121, "possession_iat_outside_skew"], [120, null]] as const) {
+      assert.equal(iatProblem({ iat: at + ahead, jkt: JKT, jti: "close-0001", method: "dpop" }, iso(at), 120), want, `${move} ${ahead}`);
+    }
+  }
+});
+
+test("a step back past every at still refuses an honest earlier DPoP record admitted ahead of its check", () => {
+  // The remaining false refusal, fail-closed: at lands 30 s before the check, so a proof 91 s ahead is 121 s past it.
+  for (const [ahead, want] of [[91, "possession_iat_outside_skew"], [90, null]] as const) {
+    assert.equal(iatProblem({ iat: CHECKED + ahead, jkt: JKT, jti: "close-0001", method: "dpop" }, iso(CHECKED - 30), 120), want, `${ahead}`);
   }
 });
 

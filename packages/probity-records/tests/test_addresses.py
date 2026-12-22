@@ -17,7 +17,8 @@ from typing import Any
 import pytest
 from address_literals import host as _host
 from address_literals import literals
-from probity_records import addresses, constraints
+from probity_records import addresses, constraints, verify_journal
+from probity_records.authority import Trust
 
 PACKAGE = Path(__file__).resolve().parents[1]
 GRAMMAR = PACKAGE / "grammar"
@@ -82,7 +83,7 @@ def test_localhost_names_stay_refused() -> None:
 
 def test_a_prefix_length_outside_the_family_is_no_network() -> None:
     assert not addresses.in_network((32, 0), (32, 0, 33)) and not addresses.in_network((32, 0), (32, 0, -1))
-    assert not addresses.in_network((32, 0), (128, 0, 0)) and addresses.in_network((32, 5), (32, 0, 0))
+    assert not addresses.in_network((32, 0), (128, 1 << 127, 1)) and addresses.in_network((32, 5), (32, 0, 0))
 
 
 #: Networks: the grammar file's own, every literal of ``address_literals`` as the shortest /prefix that holds it, and
@@ -139,8 +140,15 @@ def test_both_readers_judge_every_cidr_constraint_alike(tmp_path: Path) -> None:
     [
         ("10.1.0.0/16", "10.0.0.0/8", True), ("10.0.0.0/8", "10.1.0.0/16", False), ("10.0.0.0/8", "10.0.0.0/8", True),
         ("2001:db8::7", "2001:db8::/32", True),  # an IPv6 host with no prefix is a /128, never a /32
-        ("2001:db8::/48", "2001:db8::7", False), ("::ffff:a00:0/104", "10.0.0.0/8", False),  # never across families
+        ("2001:db8::/48", "2001:db8::7", False),
         ("11.0.0.0/8", "10.0.0.0/7", True), ("12.0.0.0/8", "10.0.0.0/7", False), ("0.0.0.0/0", "0.0.0.0/0", True),
+        # an IPv6 network of IPv4 hosts narrows to and from the IPv4 network of the same hosts
+        ("::ffff:a00:0/104", "10.0.0.0/8", True), ("10.1.0.0/16", "::ffff:a00:0/104", True),
+        ("64:ff9b::a01:0/112", "::ffff:a00:0/104", True), ("::a01:0/112", "10.0.0.0/8", True),
+        ("10.0.0.0/8", "::ffff:0:0/96", True), ("10.0.0.0/8", "::/0", True), ("::ffff:a00:0/104", "11.0.0.0/8", False),
+        # a network that holds an IPv6-only host never narrows to an IPv4 network
+        ("::fffe:0:0/95", "0.0.0.0/0", False), ("::/96", "0.0.0.0/0", False), ("::/127", "0.0.0.0/0", False),
+        ("::fffe:a00:0/104", "10.0.0.0/8", False),
     ],
 )  # fmt: skip
 def test_cidr_narrowing_is_containment(child: str, parent: str, narrows: bool) -> None:
@@ -157,7 +165,54 @@ def test_a_zone_index_or_other_spelling_is_outside_every_network() -> None:
     c = {"type": "cidr", "network": "fe80::/10"}
     assert constraints.check(c, "fe80::1") and not constraints.check(c, "fe80::1%eth0")
     assert not constraints.check({"type": "cidr", "network": "10.0.0.0/8"}, "010.1.2.3")
-    assert not constraints.check({"type": "cidr", "network": "10.0.0.0/8"}, "::ffff:10.1.2.3")
+
+
+#: IPv6 addresses that carry 10.1.2.3: mapped (::ffff:0:0/96), compatible (::/96) and the NAT64 well-known prefix
+#: (64:ff9b::/96), in each spelling. A dual-stack or translating consumer connects to each as 10.1.2.3.
+EMBEDDED = ["::ffff:10.1.2.3", "::ffff:a01:203", "0:0:0:0:0:ffff:0a01:0203", "::FFFF:A01:203", "::10.1.2.3",
+            "::a01:203", "64:ff9b::10.1.2.3", "64:ff9b::a01:203"]  # fmt: skip
+
+
+@pytest.mark.parametrize("value", EMBEDDED)
+def test_an_ipv6_address_that_embeds_an_ipv4_address_is_judged_as_that_address(value: str) -> None:
+    for network in ("10.0.0.0/8", "10.1.2.3", "::ffff:a00:0/104", "64:ff9b::a01:200/120"):
+        inside = {"type": "cidr", "network": network}
+        outside = {"type": "not", "of": inside}
+        assert constraints.check(inside, value) is True, (network, value)
+        assert constraints.check(outside, value) is False, (network, value)
+    assert constraints.check({"type": "not", "of": {"type": "cidr", "network": "11.0.0.0/8"}}, value) is True
+
+
+def test_an_ipv4_address_is_inside_the_ipv6_network_of_its_embedded_forms() -> None:
+    for network in ("::ffff:a00:0/104", "64:ff9b::/96", "::a00:0/104", "::/0"):
+        assert constraints.check({"type": "cidr", "network": network}, "10.1.2.3") is True, network
+        assert constraints.check({"type": "not", "of": {"type": "cidr", "network": network}}, "10.1.2.3") is False
+
+
+def test_only_an_embedding_prefix_carries_an_ipv4_address() -> None:
+    """``::`` and ``::1`` are IPv6's own unspecified and loopback addresses, never 0.0.0.0 and 0.0.0.1, and an address
+    outside the three /96 prefixes carries no IPv4 address."""
+    for value in ("::", "::1", "::fffe:a01:203", "64:ff9b:1::a01:203", "2002:a01:203::1"):
+        assert constraints.check({"type": "cidr", "network": "0.0.0.0/0"}, value) is False, value
+    assert constraints.check({"type": "cidr", "network": "0.0.0.0/8"}, "::2") is True
+    assert constraints.check({"type": "cidr", "network": "::1"}, "0.0.0.1") is False
+
+
+def test_cidr_narrowing_never_admits_a_value_its_parent_refuses() -> None:
+    """Narrowing is containment of what each network admits: every value a narrowing child admits, its parent admits,
+    across both families and every embedding."""
+    v4 = ["0.0.0.0/0", "10.0.0.0/8", "10.1.0.0/16", "10.1.2.3", "0.0.0.0/31", "0.0.0.2/31", "11.0.0.0/8"]
+    v6 = ["::/0", "::/96", "::/127", "::a00:0/104", "::fffe:0:0/95", "::ffff:0:0/96", "::ffff:a00:0/104",
+          "::ffff:a01:203", "64:ff9b::/96", "64:ff9b::a01:0/112", "::fffe:a00:0/104", "2001:db8::/32", "::1", "::2"]
+    values = [*EMBEDDED, "10.1.2.3", "11.0.0.1", "0.0.0.0", "0.0.0.1", "0.0.0.2", "0.0.0.3", "::", "::1", "::2",
+              "::3", "::ffff:0:0", "::ffff:0:1", "::fffe:a01:203", "2001:db8::1", "64:ff9b::b00:1", "::ffff:11.0.0.1"]
+    wrong = []
+    for child in v4 + v6:
+        for parent in v4 + v6:
+            c, p = {"type": "cidr", "network": child}, {"type": "cidr", "network": parent}
+            if constraints.narrows(c, p):
+                wrong += [(child, parent, v) for v in values if constraints.check(c, v) and not constraints.check(p, v)]
+    assert not wrong, wrong[:20]
 
 
 #: Values a constraint cannot decide: a URL its grammar does not read, an address literal under denyPrivate, and an
@@ -217,3 +272,16 @@ def test_every_address_literal_is_refused_by_not_url_safe_too() -> None:
 def test_a_nested_constraint_is_validated_before_it_is_judged(c: dict[str, Any]) -> None:
     with pytest.raises(ValueError):
         constraints.check(c, "10.0.0.1")
+
+
+CV_ROWS = json.loads((PACKAGE / "vectors" / "shared" / "constraints.json").read_text())
+
+
+@pytest.mark.parametrize("row", CV_ROWS, ids=[r["id"] for r in CV_ROWS])
+def test_shared_constraint_vector_is_this_packages_verdict(row: dict, tmp_path: Path) -> None:
+    (tmp_path / "journal.jsonl").write_text("".join(line + "\n" for line in row["journal"]))
+    trust = Trust(grant_root_key_ids=frozenset(row["trust"]["grantRootKeyIds"]),
+                  quorum_policies=row["trust"]["quorumPolicies"],
+                  waive_revocation=row["trust"]["waiveRevocation"])
+    report = verify_journal(tmp_path, [k.encode() for k in row["keys"]], row["checkpoint"], trust=trust)
+    assert {k: report[k] for k in row["expected"]} == row["expected"]

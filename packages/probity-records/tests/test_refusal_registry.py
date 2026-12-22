@@ -2,10 +2,12 @@
 
 from __future__ import annotations
 
+import ast
 import copy
 import json
 from importlib import resources
 from pathlib import Path
+from typing import Any
 
 import pytest
 from probity_records import refusal_codes, refusal_lint
@@ -448,7 +450,7 @@ def test_the_dnssec_refusal_codes_of_the_key_authority_check_are_registered() ->
         / "agent_evidence_verify"
         / "key_authority.py"
     )
-    table = next(
+    table: Any = next(
         n.value
         for n in ast.parse(path.read_text(encoding="utf-8")).body
         if isinstance(n, ast.Assign)
@@ -611,6 +613,10 @@ _RUNTIME_GATE_MEANINGS = {
 #: that drops a disjunct or turns an "or" into an "and" keeps every phrase pinned above, so only the whole text
 #: holds it: a change to a published meaning is a change to this table too.
 _RUNTIME_GATE_MEANING_TEXTS = {
+    "jcs_refused": (
+        "the record's bytes are not admitted as canonical JSON (the detail names the defect); verify_journal refuses "
+        "a journal line and check_signed_record refuses one record"
+    ),
     "allowance_malformed": (
         "an allowance does not hold exactly the approve arguments, or its pauser is not an address (the zero address "
         "names none)"
@@ -846,6 +852,14 @@ _RUNTIME_GATE_MEANING_TEXTS = {
     "token_tools_unevaluable": (
         "checking the call against a token's tool bound raised an error, so the call is refused and never admitted"
     ),
+    "journal_line_unreadable": (
+        "a whole line of the journal after the last line this writer admitted does not parse as a signed statement, "
+        "its seq is not one more than the line before or its prev not that line's SHA-256, or its erases member is "
+        "not one the writer admits; Journal.head, Journal.append, Journal.gap, Journal.checkpoint, Journal.erase and "
+        "Journal.finish_erasures raise it and witness.LagGate returns it, nothing is written (Journal.finish_erasures "
+        "first destroys the keys the admitted lines erase), and every later call refuses the same way until the "
+        "bytes are resolved"
+    ),
 }  # fmt: skip
 
 
@@ -905,7 +919,37 @@ _REFUSING_READERS = {
                                                    "mesh write gate")),
     "principals_differ_from_permit": ("journal.verify", ("later record of a permit", "mesh write gate")),
     "authority_chain_violation": ("mesh.route", ("router refuses a delivery", "tool gate refuses a tool call")),
+    "jcs_refused": ("journal.verify", ("verify_journal", "check_signed_record")),
+    "journal_line_unreadable": ("journal.append", ("Journal.head", "Journal.append", "Journal.gap",
+                                                   "Journal.checkpoint", "Journal.erase", "Journal.finish_erasures",
+                                                   "LagGate")),
 }  # fmt: skip
+
+_JOURNAL_APPEND_INADMISSIBLE = (
+    "the line this call would write is not JSON the package's reader admits (the detail names the jcs-admit defect: "
+    "NaN, a lone surrogate, a number no double holds, nesting or size past the limit); nothing was written"
+)
+
+
+def test_journal_line_unreadable_meaning_names_every_raiser() -> None:
+    """The journal's cached head refuses a whole line it cannot admit from every caller that reads it, and the writer
+    refuses a line no reader admits: both codes are the append check's, and each meaning is pinned word for word."""
+    entry = refusal_codes.lookup("journal_line_unreadable")
+    assert entry.check == "journal.append"
+    for raiser in ("Journal.head", "Journal.append", "Journal.gap", "Journal.checkpoint", "witness.LagGate"):
+        assert raiser in entry.meaning, raiser
+    assert entry.meaning == _RUNTIME_GATE_MEANING_TEXTS["journal_line_unreadable"]
+    inadmissible = refusal_codes.lookup("journal_append_inadmissible")
+    assert (inadmissible.check, inadmissible.meaning) == ("journal.append", _JOURNAL_APPEND_INADMISSIBLE)
+
+
+def test_jcs_refused_meaning_names_both_of_its_readers() -> None:
+    """jcs_refused is refused by verify_journal for a journal line and by check_signed_record for one record, so its
+    meaning names both and its check stays journal.verify."""
+    entry = refusal_codes.lookup("jcs_refused")
+    assert entry.check == "journal.verify"
+    for reader in ("verify_journal", "check_signed_record"):
+        assert reader in entry.meaning, reader
 
 
 @pytest.mark.parametrize("code", sorted(_RUNTIME_GATE_MEANING_TEXTS))
@@ -996,3 +1040,111 @@ def test_the_revocation_head_codes_are_registered_under_their_check() -> None:
     query = refusal_codes.lookup("unknown_revocation_kind")
     assert (query.check, query.meaning) == (
         "revocation.query", "a revocation query names a subject kind the list format does not define")
+
+
+#: The eleven codes of the sealed-value and erasure item. Each is registered if and only if a module of this package
+#: raises or reports it: a registered code nothing raises, and a raised code not registered, both fail.
+_SEALED_ITEM_CODES = ("subject_key_destroyed", "subject_key_unknown", "subject_keys_unavailable",
+                      "sealed_value_refused", "journal_predicate_reserved_member", "subject_keys_inside_journal",
+                      "sealed_not_opened", "subject_key_destroyed_without_erasure", "erasure_refused",
+                      "erasure_incomplete", "erasure_proof_marker_too_short")  # fmt: skip
+#: Code and the module that first raises it, one row added by the change that first raises the code, never removed.
+_SEALED_ITEM_RAISED_BY = {
+    "subject_key_destroyed": "sealed",
+    "subject_key_unknown": "sealed",
+    "subject_keys_unavailable": "sealed",
+    "sealed_value_refused": "sealed",
+    "journal_predicate_reserved_member": "journal",
+    "subject_keys_inside_journal": "journal",
+    "sealed_not_opened": "sealed",
+    "subject_key_destroyed_without_erasure": "sealed",
+}
+
+
+def _codes_in(module: Path) -> set[str]:
+    """The codes a module's code spells: a string constant that is the code, or that leads with ``<code>:``. A string
+    that is a statement of its own (a docstring, or text left as a note) raises and reports nothing, so it never
+    counts."""
+    tree = ast.parse(module.read_text(encoding="utf-8"))
+    notes = {id(n.value) for n in ast.walk(tree) if isinstance(n, ast.Expr) and isinstance(n.value, ast.Constant)}
+    found = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Constant) and isinstance(node.value, str) and id(node) not in notes:
+            found |= {c for c in _SEALED_ITEM_CODES if node.value == c or node.value.startswith(c + ":")}
+    return found
+
+
+def test_a_code_named_only_in_a_docstring_or_a_note_is_not_raised(tmp_path: Path) -> None:
+    module = tmp_path / "planted.py"
+    module.write_text('"""erasure_incomplete"""\n'
+                      'UNKNOWN = "subject_key_unknown"\n'
+                      'def f(x):\n'
+                      '    """erasure_proof_marker_too_short: named in a docstring only"""\n'
+                      '    "sealed_not_opened: a note, not a report"\n'
+                      '    raise ValueError(f"erasure_refused: {x}")\n')  # fmt: skip
+    assert _codes_in(module) == {"subject_key_unknown", "erasure_refused"}
+
+
+def test_each_sealed_value_and_erasure_code_is_registered_iff_a_module_raises_it() -> None:
+    src = Path(refusal_lint.__file__).parent
+    registered = {entry["code"] for entry in REGISTRY["codes"]}
+    by_module = {p.stem: _codes_in(p) for p in sorted(src.glob("*.py"))}
+    for code, module in _SEALED_ITEM_RAISED_BY.items():
+        assert code in registered, f"{code} is not registered"
+        assert code in by_module.get(module, set()), f"{code} is not raised by {module}"
+    raised: set[str] = set().union(*by_module.values())
+    for code in _SEALED_ITEM_CODES:
+        assert (code in registered) == (code in raised), f"{code}: registered {code in registered}, raised {code in raised}"
+
+
+#: The check of each sealed-value code raised so far, and every reader its meaning names. The reserved-member code is
+#: the writer's; the three key store answers are the store's, which verify_journal relays once per subject; the codes
+#: only verify_journal reports, sealed_value_refused among them, are its.
+_SEALED_ITEM_CHECKS = {
+    "subject_key_destroyed": ("sealed.keys", ("key store",)),
+    "subject_key_unknown": ("sealed.keys", ("key store", "verify_journal")),
+    "subject_keys_unavailable": ("sealed.keys", ("key store", "verify_journal")),
+    "sealed_value_refused": ("journal.verify", ("Journal.append", "verify_journal")),
+    "journal_predicate_reserved_member": ("journal.append", ()),
+    "subject_keys_inside_journal": ("journal.append", ()),
+    "sealed_not_opened": ("journal.verify", ("verify_journal",)),
+    "subject_key_destroyed_without_erasure": ("journal.verify", ()),
+}  # fmt: skip
+
+
+@pytest.mark.parametrize("code", sorted(_SEALED_ITEM_CHECKS))
+def test_each_sealed_value_code_names_its_check_and_every_reader(code: str) -> None:
+    check, readers = _SEALED_ITEM_CHECKS[code]
+    entry = refusal_codes.lookup(code)
+    assert entry.check == check
+    for reader in readers:
+        assert reader in entry.meaning, (code, reader)
+
+
+#: The erase line's two codes: the module that raises or reports each, its check, every reader its meaning names, and
+#: for erasure_refused every detail it carries.
+_ERASE_LINE_CODES = {
+    "erasure_refused": ("sealed", "journal.erase", ("Journal.erase", "verify_journal", "handles_malformed",
+                                                    "checked_type", "subject_keys_absent", "subject_already_erased",
+                                                    "subject_key_destroyed", "subject_key_unknown",
+                                                    "subject_keys_unavailable", "erases_malformed",
+                                                    "Journal.finish_erasures", "erase_unverified")),
+    "erasure_incomplete": ("sealed", "journal.verify", ("verify_journal", "Journal.finish_erasures")),
+}  # fmt: skip
+
+
+def test_erasure_refused_and_erasure_incomplete_are_registered_iff_raised_and_name_their_readers() -> None:
+    src = Path(refusal_lint.__file__).parent
+    by_module = {p.stem: _codes_in(p) for p in sorted(src.glob("*.py"))}
+    registered = {entry["code"] for entry in REGISTRY["codes"]}
+    raised: set[str] = set().union(*by_module.values())
+    for code, (module, check, named) in _ERASE_LINE_CODES.items():
+        assert code in registered and code in raised, code
+        assert code in by_module[module], f"{code} is not raised by {module}"
+        entry = refusal_codes.lookup(code)
+        assert entry.check == check
+        for text in named:
+            assert text in entry.meaning, (code, text)
+    unreadable = refusal_codes.lookup("journal_line_unreadable").meaning
+    for reader in ("Journal.erase", "Journal.finish_erasures"):
+        assert reader in unreadable, reader

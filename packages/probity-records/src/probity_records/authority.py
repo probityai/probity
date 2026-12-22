@@ -75,12 +75,17 @@ class Trust:
     #: The auditor's explicit statement that no revocation chain is checked. Without a chain and without it, every
     #: revocation check is unestablished (``revocation_not_pinned``), never skipped in silence.
     waive_revocation: bool = False
+    #: The auditor's explicit statement that sealed values are not opened (no key store is given): without a key store
+    #: and without it, a journal holding sealed values is unestablished (``sealed_not_opened``), never PASS.
+    waive_sealed_opening: bool = False
 
     def __post_init__(self) -> None:
         # What the auditor pins is typed, never coerced: a text "false" or a 0 is not a waiver and a True is not a
         # skew, so a pin that is not what it says is refused at construction, never read as its truthiness.
         if type(self.waive_revocation) is not bool:
             raise TypeError("waive_revocation is a bool: the auditor's explicit statement, never a truthy value")
+        if type(self.waive_sealed_opening) is not bool:
+            raise TypeError("waive_sealed_opening is a bool: the auditor's explicit statement, never a truthy value")
         skew_problem(self.possession_skew_seconds)  # 0 to 2**53 - 1, as both readers hold it exactly
         if self.identity_profile not in IDENTITY_PROFILES:
             raise ValueError(f"identity_profile_unknown: {IDENTITY_PROFILES}")
@@ -145,9 +150,15 @@ def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
     record no online check could have written is refused, whatever the journal did. The replay memory
     (``duplicate_proofs``) finds every second spend of one proof by itself; this window audits each record.
 
-    The one named residual is the earlier DPoP form ``{iat, jkt, jti, method}``, which carries no ``checked``: it keeps
-    the base rule ``|iat - at| <= skew`` against the record's own ``at``, so an honest record of that form whose write
-    was held more than ``skew`` seconds past its check is still refused. A later release retires the form.
+    The earlier DPoP form ``{iat, jkt, jti, method}`` carries no ``checked``, so only the record's own ``at`` is left,
+    and it bounds the check from one side: the journal stamps a line at ``max(now, latest at in the file)``, so a held
+    write or a second writer whose clock runs ahead puts ``at`` at or after the check. A check at or before ``at``
+    admits only ``iat <= at + skew``, so that form is refused iff ``iat - at > skew``. How far ``at`` lies past ``iat``
+    is no evidence (an honest write held an hour looks like an hour-old proof), so it refuses nothing; a captured proof
+    spent again is found by ``duplicate_proofs``, which reads no clock. One false refusal remains, and it fails closed:
+    a wall clock stepped back between the check and the write past every ``at`` in the file (or a journal clock that
+    lags the check's) puts ``at`` before the check, and an honest proof whose ``iat`` the check admitted ahead of it is
+    refused once ``iat - at > skew``.
 
     Called only once ``verify_grant_allow`` returned a ``grantDigest``, which it never does for an ``at`` outside the
     timestamp grammar (``grant_use_time_invalid``), and once ``possession_record_problem`` accepted the record, so
@@ -158,8 +169,8 @@ def _iat_problem(record: Mapping[str, Any], at: str, skew: int) -> str | None:
     if "checked" in record:
         lo, hi = admit_window(method, record["iat"], skew)
         return None if lo <= record["checked"] <= hi else "possession_iat_outside_skew"
-    apart = abs(record["iat"] * 1_000_000 - micros(at))
-    return "possession_iat_outside_skew" if apart > skew * 1_000_000 else None
+    ahead = record["iat"] * 1_000_000 - micros(at)
+    return "possession_iat_outside_skew" if ahead > skew * 1_000_000 else None
 
 
 def _check_grant(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust: Trust, at: str,
@@ -235,6 +246,22 @@ def _check_exception(pred: Mapping[str, Any], evidence: Mapping[str, Any], trust
 CHECKS: dict[str, Callable[..., None]] = {GRANT_ALLOW: _check_grant, QUORUM_ALLOW: _check_quorum,
                                           governance.EXCEPTION_ALLOW: _check_exception}
 
+#: The members of a tool-call record that a reader looks up or matches against another record's: each is text, null
+#: or absent. Any other value has no comparison both readers make alike (Python cannot hash a list or an object, and
+#: TypeScript compares one by identity), so the record is refused before any check reads it.
+TEXT_MEMBERS = ("permitId", "reason")
+
+
+def member_problem(statement: Mapping[str, Any]) -> str | None:
+    """Why a tool-call statement is refused before any check reads it: ``record_member_invalid:<member>`` for the
+    first of ``TEXT_MEMBERS`` that is neither text nor null. ``journal`` and ``check_signed_record`` both run this, at
+    the point where each first takes the predicate from the signed JSON, so the two never read such a record apart."""
+    pred = statement.get("predicate", {})
+    if not same_identifier(statement.get("predicateType"), TOOL_CALL_RECORD) or not isinstance(pred, Mapping):
+        return None
+    return next((f"record_member_invalid:{member}" for member in TEXT_MEMBERS
+                 if pred.get(member) is not None and not isinstance(pred[member], str)), None)
+
 
 def check_authority(pred: Mapping[str, Any], trust: Trust | None, problems: list[str], where: str) -> bool:
     """Run the authority check an allow record names. Returns True when the reason was handled."""
@@ -271,6 +298,22 @@ def signer_problems(pred: Mapping[str, Any], signer_id: str, delegation: Delegat
     if delegation is not None and trust.key_revoked(delegation.root_key_id, at):
         problems.append("signer_root_key_revoked")
     return problems
+
+
+def signer_report(signer_id: str, delegation: Delegation | None) -> dict[str, Any]:
+    """The key that signed a record, as ``verify_journal`` and ``check_signed_record`` both report it.
+
+    ``keyId`` is the key whose signature verified: the id ``open_envelope`` returns after trying every accepted key,
+    never the envelope's unsigned ``keyid``. ``rootKeyId`` is the pinned key the signature rests on: ``keyId`` itself
+    when a pinned key signed, the certifying root when a session key did. ``delegation`` is that session key's
+    certificate as the reader accepted it (the root, the scope and the half-open window), None for a pinned key. A
+    signer is reported whether or not the record holds: a revoked key or a session key outside its window still signed,
+    and the record's problems say why it is refused."""
+    if delegation is None:
+        return {"delegation": None, "keyId": signer_id, "rootKeyId": signer_id}
+    certified = {**delegation.scope.members(), "notAfter": delegation.not_after, "notBefore": delegation.not_before,
+                 "rootKeyId": delegation.root_key_id, "sessionKeyId": delegation.session_key_id}
+    return {"delegation": certified, "keyId": signer_id, "rootKeyId": delegation.root_key_id}
 
 
 class SessionKeys:
@@ -326,21 +369,27 @@ def check_signed_record(line: Any, keys: Iterable[bytes], delegations: Iterable[
     certificates (``signing.delegate``) the auditor supplies; each must be signed by a pinned record signer
     and name the ``record`` hierarchy, with no second certificate for the same session key that differs
     (``record_delegation_invalid`` otherwise); the session keys they certify may sign the record. ``trust`` is
-    mandatory. Returns ``{"decision", "reason", "problems", "revocation", "revocationHead"}``: ``problems`` are the deny
-    codes in the order the checks append them (the journal's own order), ``reason`` is the first, or the reason the
-    verdict is not established. Never raises on any record: a check that raises fails the record closed
+    mandatory. Returns ``{"decision", "reason", "problems", "revocation", "revocationHead", "signer"}``: ``problems`` are
+    the deny codes in the order the checks append them (the journal's own order), ``reason`` is the first, or the reason
+    the verdict is not established. ``signer`` is the key whose signature verified (``signer_report``: its key id, the
+    pinned root it rests on and the certificate that chains a session key to that root), None when no accepted key
+    verified the envelope; a caller compares it with the actor the record claims. Once a key verified the envelope it
+    is named on every verdict, as ``verify_journal`` names it for the line: a payload that is not admitted JSON
+    (``jcs_refused:<defect>``), a refused certificate beside the record (``record_delegation_invalid``) and a check that
+    raised all keep it. Never raises on any record: a check that raises fails the record closed
     (``record_check_raised``)."""
     if not isinstance(trust, Trust):
         raise TypeError("check_signed_record needs the Trust the auditor pins")
     roots = [load_public(pem) for pem in keys]
     status, head = trust.revocation_status, trust.revocation_head()
 
-    def verdict(decision: str, reason: str | None, problems: list[str]) -> dict[str, Any]:
+    def verdict(decision: str, reason: str | None, problems: list[str],
+                signer: dict[str, Any] | None = None) -> dict[str, Any]:
         return {"decision": decision, "problems": problems, "reason": reason, "revocation": status,
-                "revocationHead": head}
+                "revocationHead": head, "signer": signer}
 
-    def deny(problems: list[str]) -> dict[str, Any]:
-        return verdict(DENY, problems[0], problems)
+    def deny(problems: list[str], signer: dict[str, Any] | None = None) -> dict[str, Any]:
+        return verdict(DENY, problems[0], problems, signer)
 
     try:
         return _judge_signed(line, roots, delegations, trust, verdict, deny)
@@ -349,28 +398,51 @@ def check_signed_record(line: Any, keys: Iterable[bytes], delegations: Iterable[
 
 
 def _judge_signed(line: Any, roots: list[Any], delegations: Iterable[Any], trust: Trust,
-                  verdict: Callable[[str, str | None, list[str]], dict[str, Any]],
-                  deny: Callable[[list[str]], dict[str, Any]]) -> dict[str, Any]:
+                  verdict: Callable[..., dict[str, Any]], deny: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+    # Every certificate is read before any is judged: whether a session key is ambiguous depends on the whole list, and
+    # a refused certificate adds no key but hides no signer another accepted key verifies (the journal reads keys.jsonl
+    # the same way).
     keys = SessionKeys(roots)
+    refused = False
     for certificate in delegations:
         try:
             keys.add(certificate)
         except (ValueError, TypeError):
-            return deny(["record_delegation_invalid"])
+            refused = True
     certified = keys.found
     try:
         envelope = admitted_loads(line) if isinstance(line, (str, bytes)) else line
         payload, signer_id = open_envelope(envelope, [*roots, *(d.session for d in certified.values())])
-        statement = admitted_loads(payload)
     except (ValueError, KeyError, TypeError):
-        return deny(["record_signature_unverified"])
+        return deny(["record_delegation_invalid" if refused else "record_signature_unverified"])
+    # From here an accepted key verified the envelope, so every verdict names it, whatever the payload holds.
+    signer = signer_report(signer_id, certified.get(signer_id))
+    if refused:
+        return deny(["record_delegation_invalid"], signer)
+    try:
+        return _judge_statement(payload, signer_id, signer, certified, trust, verdict, deny)
+    except Exception as exc:  # noqa: BLE001 - a check that raised refuses the record, and the signer stays named
+        return deny([f"record_check_raised:{type(exc).__name__}"], signer)
+
+
+def _judge_statement(payload: bytes, signer_id: str, signer: dict[str, Any], certified: Mapping[str, Delegation],
+                     trust: Trust, verdict: Callable[..., dict[str, Any]],
+                     deny: Callable[..., dict[str, Any]]) -> dict[str, Any]:
+    """The verdict on a statement whose envelope an accepted key verified: each refusal names that key."""
+    try:
+        statement = admitted_loads(payload)
+    except ValueError as exc:  # JsonRefused: the journal reports the same ``jcs_refused:<defect>`` for the line
+        return deny([str(exc)], signer)
     pred = statement.get("predicate") if isinstance(statement, dict) else None
     if not isinstance(pred, dict):
-        return deny(["record_statement_malformed"])
+        return deny(["record_statement_malformed"], signer)
+    member = member_problem(statement)
+    if member is not None:
+        return deny([member], signer)
     try:
         ts(pred.get("at"))
     except ValueError:
-        return deny(["grant_use_time_invalid"])
+        return deny(["grant_use_time_invalid"], signer)
     problems = signer_problems(pred, signer_id, certified.get(signer_id), trust)
     out_of_scope = _scope_problem(statement, pred)
     if out_of_scope is None:
@@ -378,11 +450,11 @@ def _judge_signed(line: Any, roots: list[Any], delegations: Iterable[Any], trust
         check_authority(pred, trust, located, _WHERE)
         problems.extend(p.split(":", 1)[1] for p in located)
     if problems:
-        return deny(problems)
+        return deny(problems, signer)
     if out_of_scope is not None:
-        return verdict(NOT_ESTABLISHED, out_of_scope, [])
+        return verdict(NOT_ESTABLISHED, out_of_scope, [], signer)
     if trust.revocation_status == "not_pinned":
-        return verdict(NOT_ESTABLISHED, "revocation_not_pinned", [])
+        return verdict(NOT_ESTABLISHED, "revocation_not_pinned", [], signer)
     if trust.revocation_status == "checked" and not trust.revocation_current(pred["at"]):
-        return verdict(NOT_ESTABLISHED, "revocation_not_current", [])
-    return verdict(ALLOW if trust.revocation_status == "checked" else ALLOW_WAIVED, None, [])
+        return verdict(NOT_ESTABLISHED, "revocation_not_current", [], signer)
+    return verdict(ALLOW if trust.revocation_status == "checked" else ALLOW_WAIVED, None, [], signer)

@@ -11,16 +11,25 @@ outputs:
 runs:
   using: composite
   steps:
+    # Every dependency and the build backend are installed as wheels from the hash-pinned files the action ships
+    # (requirements.txt is exported from packages/probity-records/uv.lock), and the package is then built from the
+    # shipped source with no index: nothing the check runs resolves at run time. pip runs --isolated and without an
+    # inherited PYTHONPATH, so the caller's PIP_* variables, user pip config and modules cannot change what is built.
     - name: Install the records package this action ships with
       id: install
       shell: bash
       env:
         PROBITY_SOURCE: ${{ github.action_path }}/../../packages/probity-records
+        PROBITY_REQUIREMENTS: ${{ github.action_path }}/requirements.txt
+        PROBITY_BUILD_REQUIREMENTS: ${{ github.action_path }}/build-requirements.txt
         PROBITY_VENV: ${{ runner.temp }}/records-identity-venv
       run: |
         set -euo pipefail
+        unset PYTHONPATH
         python -m venv "$PROBITY_VENV"
-        "$PROBITY_VENV/bin/python" -m pip install --quiet "$PROBITY_SOURCE"
+        "$PROBITY_VENV/bin/python" -m pip install --isolated --quiet --require-hashes --only-binary=:all: -r "$PROBITY_REQUIREMENTS" -r "$PROBITY_BUILD_REQUIREMENTS"
+        "$PROBITY_VENV/bin/python" -m pip install --isolated --quiet --no-deps --no-build-isolation --no-index "$PROBITY_SOURCE"
+        "$PROBITY_VENV/bin/python" -m pip check --isolated
         printf 'python=%s/bin/python\n' "$PROBITY_VENV" >> "$GITHUB_OUTPUT"
     - name: Recompute the identity vectors
       shell: bash
@@ -29,4 +38,5 @@ runs:
         PROBITY_VECTORS: ${{ inputs.vectors }}
       run: |
         set -euo pipefail
+        unset PYTHONPATH
         "$PROBITY_PYTHON" -m probity_records identity-vectors --check "$PROBITY_VECTORS"

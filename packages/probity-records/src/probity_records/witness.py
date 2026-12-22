@@ -65,6 +65,7 @@ from cryptography.hazmat.primitives.serialization import (
 
 from .clock import NS_PER_S, Clock
 from .core import NoncanonicalBase64, is_utf8_text, unb64
+from .journal import JournalLineUnreadable
 
 SIG_ED25519 = 0x01
 SIG_ECDSA = 0x02
@@ -144,8 +145,12 @@ def inclusion_proof(index: int, leaves: Sequence[bytes]) -> list[bytes]:
 
 
 def verify_inclusion(index: int, size: int, leaf: bytes, proof: Sequence[bytes], root_hash: bytes) -> bool:
-    """RFC 9162 section 2.1.3.2: ``leaf`` (a leaf HASH) is at ``index`` of the tree of ``size`` with ``root_hash``."""
+    """RFC 9162 section 2.1.3.2: ``leaf`` (a leaf HASH) is at ``index`` of the tree of ``size`` with ``root_hash``.
+    False, never an exception, when ``proof`` is not a list or tuple of 32-byte hashes (``bytes`` or ``bytearray``);
+    an iterator is refused too, since it would be used up by the check."""
     if type(index) is not int or type(size) is not int or not 0 <= index < size:
+        return False
+    if not isinstance(proof, (list, tuple)) or not all(isinstance(p, (bytes, bytearray)) and len(p) == 32 for p in proof):
         return False
     fn, sn, r = index, size - 1, leaf
     for p in proof:
@@ -1572,5 +1577,8 @@ class LagGate:
     max_unwitnessed: int
 
     def __call__(self, _request: Any = None) -> str | None:
-        seq, _ = self.feed.journal._tail()
+        try:
+            seq = self.feed.journal.head().seq  # read under the journal's lock
+        except JournalLineUnreadable:
+            return "journal_line_unreadable"  # the head is not known: no permit until the bytes are resolved
         return "witness_lag_exceeded" if seq - self.feed.witnessed_size() > self.max_unwitnessed else None

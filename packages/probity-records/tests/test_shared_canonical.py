@@ -62,11 +62,16 @@ def test_a_duplicate_member_is_refused_before_a_parser_keeps_the_last(
         admitted_loads(raw)
 
 
-def test_an_integer_past_2_53_is_refused_with_its_exact_text() -> None:
+def test_an_integer_past_2_53_is_refused_on_read() -> None:
+    with pytest.raises(ValueError, match="^jcs_refused:UnsafeInteger$"):
+        canonical_of_received(b'{"n":9007199254740993}')
+
+
+def test_an_integer_past_2_53_built_in_code_is_refused_with_its_exact_text() -> None:
     with pytest.raises(
         ValueError, match="^integer_beyond_exact_json_range:9007199254740993$"
     ):
-        canonical_of_received(b'{"n":9007199254740993}')
+        canonical({"n": 9007199254740993})
 
 
 def test_ascii_escaping_does_not_change_canonical_bytes() -> None:

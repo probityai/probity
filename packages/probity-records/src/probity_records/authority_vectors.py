@@ -4,8 +4,9 @@ Each case is ``{"id", "description", "family", "record", "delegations", "trust",
 journal line as the journal holds it (the JSON text of a DSSE envelope, or of a bare statement for the cases that test
 that), ``delegations`` the session key certificates the auditor supplies, ``trust`` the auditor's trust document and
 ``expected`` what ``check_signed_record`` returns: ``{"decision", "reason", "problems", "revocation",
-"revocationHead"}``. A reader that judges one record (the verifier's authority reader, the TypeScript twin) must give
-the same decision, reason and problems in the same order.
+"revocationHead", "signer"}``. A reader that judges one record (the verifier's authority reader, the TypeScript twin)
+must give the same decision, reason and problems in the same order; a reader that reports who signed the record names
+the same ``signer`` (the verifying key id, the pinned root it rests on, and the session key certificate, if any).
 
 The trust document is ``{"recordSigners": [PEM], "grantRootKeyIds": [id], "quorumPolicies": {id: policy},
 "revocations": {"rootKeyIds": [id], "lists": [signed list]} (absent: none pinned), "waiveRevocation": bool,
@@ -303,7 +304,7 @@ def exception_vectors() -> list[dict[str, Any]]:
         ("EX19", "malformed: a text member is a number",
          _with_evidence(valid, lambda e: e["exception"].__setitem__("owner", 7))),
         ("EX20", "the exception is absent", _with_evidence(valid, lambda e: e.pop("exception"))),
-        ("EX21", "malformed: a scope constraint holds an integer canonical JSON cannot print, so no digest exists",
+        ("EX21", "malformed: a scope constraint holds an integer past 2**53, outside I-JSON, so the statement is refused",
          _with_evidence(valid, lambda e: e["exception"]["scope"]["args"]["amount_cents"].__setitem__("max", 2**60))),
     ]
     return [case(vid, "exception", description, line(pred, AT), doc) for vid, description, pred in rows]

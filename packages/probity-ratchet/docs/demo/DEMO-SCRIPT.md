@@ -154,7 +154,7 @@ Command run: `$RESUME_CMD`
 
 | Second | Screen | Presenter claim |
 |---|---|---|
-| 2:50 | An interrupted case resumes from its checkpoint; the ledger shows the refund exactly once | "A run killed after a committed refund resumes without refunding twice." |
+| 2:50 | An interrupted case resumes from its checkpoint; the ledger shows one refund | "A run killed after a committed refund resumes without refunding twice." |
 | 2:56 | Closing frame: the lineage head | "Every adopted version comes with its evidence. Every rejected change stays in the record." |
 
 Fallback: stored output of the same resume.
