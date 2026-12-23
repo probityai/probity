@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 import subprocess
 import sys
 import textwrap
@@ -526,3 +527,124 @@ def test_parsing_and_formatting_given_dates_at_import_reads_no_clock(
     )
     assert proc.returncode == 0, proc.stderr
     assert _reads(proc.stdout) == [] and "RAISED None" in proc.stdout, proc.stdout
+
+
+# The exemption file is found from the project's own pytest configuration (ini key clock_exempt), so a runner that is
+# not CI (a batch job, a developer, a child pytest) runs the same suite. PROBITY_CLOCK_EXEMPT overrides the key.
+
+_READS_AT_IMPORT = """
+import time
+STARTED = time.monotonic()  # a read at collection, the shape of temporalio.runtime's module-level time.time()
+
+def test_reads_in_the_call():
+    time.monotonic()
+"""
+
+
+def _exempt_file(path: Path, reader: str) -> Path:
+    path.write_text(
+        textwrap.dedent(f"""
+        [[exempt]]
+        reader = "{reader}"
+        functions = ["time.monotonic"]
+        reason = "the test module under the tripwire reads the clock on purpose"
+        row = "TEST-ROW"
+    """)
+    )
+    return path
+
+
+def _ini_project(tmp_path: Path, ini_lines: str) -> Path:
+    project = tmp_path / "project"
+    (project / "tests" / "deep").mkdir(parents=True)
+    (project / "pyproject.toml").write_text(
+        "[tool.pytest.ini_options]\n" + textwrap.dedent(ini_lines)
+    )
+    (project / "tests" / "deep" / "test_reads_at_import.py").write_text(
+        textwrap.dedent(_READS_AT_IMPORT)
+    )
+    return project
+
+
+def _pytest_in(
+    project: Path, cwd: Path, *, env_value: str | None = None, plugin_flag: bool = True
+) -> subprocess.CompletedProcess[str]:
+    env = {k: v for k, v in os.environ.items() if k != "PROBITY_CLOCK_EXEMPT"}
+    if env_value is not None:
+        env["PROBITY_CLOCK_EXEMPT"] = env_value
+    flags = ["-p", "probity_records.clock_tripwire"] if plugin_flag else []
+    return subprocess.run(
+        [sys.executable, "-m", "pytest", "-p", "no:cacheprovider", *flags,
+         str(project / "tests" / "deep" / "test_reads_at_import.py")],
+        capture_output=True, text=True, timeout=120, cwd=cwd, env=env, check=False,
+    )  # fmt: skip
+
+
+def test_the_ini_key_names_the_exemption_file_relative_to_the_ini_file(
+    tmp_path: Path,
+) -> None:
+    exempt = _exempt_file(tmp_path / "CLOCK-EXEMPT.toml", "test_reads_at_import")
+    project = _ini_project(tmp_path, 'clock_exempt = "../CLOCK-EXEMPT.toml"\n')
+    # run from an unrelated directory: the file is found from the ini file, never from the working directory
+    elsewhere = tmp_path / "elsewhere"
+    elsewhere.mkdir()
+    done = _pytest_in(project, elsewhere)
+    out = done.stdout + done.stderr
+    assert done.returncode == 0, out
+    assert "1 passed" in out
+    assert f"clock tripwire: 1 exemptions from {exempt.resolve()}" in out
+
+
+def test_the_plugin_named_in_addopts_reads_the_key_before_collection(
+    tmp_path: Path,
+) -> None:
+    exempt = _exempt_file(tmp_path / "CLOCK-EXEMPT.toml", "test_reads_at_import")
+    project = _ini_project(
+        tmp_path,
+        'addopts = ["-p", "probity_records.clock_tripwire"]\nclock_exempt = "../CLOCK-EXEMPT.toml"\n',
+    )
+    done = _pytest_in(project, project, plugin_flag=False)
+    out = done.stdout + done.stderr
+    assert done.returncode == 0, out
+    assert f"clock tripwire: 1 exemptions from {exempt.resolve()}" in out
+
+
+def test_the_environment_variable_overrides_the_ini_key(tmp_path: Path) -> None:
+    _exempt_file(tmp_path / "CLOCK-EXEMPT.toml", "some_other_module")
+    chosen = _exempt_file(tmp_path / "OVERRIDE.toml", "test_reads_at_import")
+    project = _ini_project(tmp_path, 'clock_exempt = "../CLOCK-EXEMPT.toml"\n')
+    done = _pytest_in(project, project, env_value=str(chosen))
+    out = done.stdout + done.stderr
+    assert done.returncode == 0, out
+    assert f"clock tripwire: 1 exemptions from {chosen.resolve()}" in out
+    # the ini file alone exempts another module, so the read at collection fails the run
+    plain = _pytest_in(project, project)
+    assert plain.returncode != 0, plain.stdout + plain.stderr
+    assert "WallClockUse" in plain.stdout + plain.stderr
+
+
+@pytest.mark.parametrize("how", ["ini", "env"])
+def test_a_named_file_that_does_not_exist_is_a_usage_error(
+    how: str, tmp_path: Path
+) -> None:
+    project = _ini_project(
+        tmp_path, 'clock_exempt = "../MISSING.toml"\n' if how == "ini" else ""
+    )
+    missing = (tmp_path / "MISSING.toml").resolve()
+    done = _pytest_in(
+        project, tmp_path, env_value=str(missing) if how == "env" else None
+    )
+    out = done.stdout + done.stderr
+    assert done.returncode == 4, out  # pytest's usage-error exit
+    assert str(missing) in out and "does not exist" in out
+
+
+def test_with_no_key_and_no_variable_nothing_is_exempt_and_the_header_says_so(
+    tmp_path: Path,
+) -> None:
+    project = _ini_project(tmp_path, "")
+    done = _pytest_in(project, project)
+    out = done.stdout + done.stderr
+    assert done.returncode != 0, out
+    assert "clock tripwire: no exemption file" in out
+    assert "WallClockUse" in out and "time.monotonic" in out
