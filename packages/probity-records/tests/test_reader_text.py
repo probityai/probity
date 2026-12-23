@@ -43,7 +43,7 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'clock': {},
     'core': {'int()': 1, 'str()': 2},
     'digests': {'int()': 1, 'str()': 1},
-    'erasure': {'int()': 2, 'lower()': 2},
+    'erasure': {'int()': 1, 'lower()': 2},
     'exports': {'str()': 4},
     'governance': {'str()': 2, 'strip()': 1},
     'grants': {'int()': 1},
@@ -52,11 +52,11 @@ PY_PINNED: dict[str, dict[str, int]] = {
     'iregexp': {'int()': 1},  # a quantifier's digits, matched as ASCII and at most four
     'journal': {'int()': 1, 'platform parser': 2, 'str()': 13, 'strip()': 4},  # _shown: a long seq shown bounded
     'oidc_approval': {'platform parser': 2, 'str()': 4},
-    'otel': {'int()': 10, 'lower()': 2, 'platform parser': 2, 'str()': 24, 'strip()': 1},
+    'otel': {'int()': 8, 'lower()': 2, 'platform parser': 2, 'str()': 24, 'strip()': 1},
     'quorum': {'str()': 1},
     'receipt_map': {},
     'records': {'str()': 1},
-    'registry': {'isdigit()': 1, 'lower()': 1, 'platform parser': 2, 'str()': 2, 'strip()': 1},
+    'registry': {'isdigit()': 1, 'lower()': 1, 'platform parser': 1, 'str()': 2, 'strip()': 1},
     'renewal': {'int()': 1, 'str()': 3},
     'revocation': {'platform parser': 1, 'str()': 4},
     'signing': {'int()': 1, 'str()': 3},

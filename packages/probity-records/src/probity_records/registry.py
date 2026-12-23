@@ -51,6 +51,7 @@ from cryptography.x509.verification import PolicyBuilder, Store, VerificationErr
 
 from . import witness
 from .core import TOKEN_MAX_DEPTH, JsonRefused, admitted_loads, sha256_hex
+from .grants import ts
 from .identity import b64url, has_private_member, jwk_thumbprint, public_jwk
 from .identity import unb64url as identity_unb64url
 
@@ -408,7 +409,7 @@ def _instant(text: Any, what: str) -> datetime:
     if not isinstance(text, str) or not text.endswith("Z"):
         raise RegistryError("domain_document_malformed", f"{what} is an RFC 3339 instant in UTC")
     try:
-        return datetime.fromisoformat(text)
+        return ts(text)
     except ValueError as exc:
         raise RegistryError("domain_document_malformed", what) from exc
 

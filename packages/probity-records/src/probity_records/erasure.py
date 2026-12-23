@@ -329,17 +329,27 @@ def _get(record: Mapping[str, Any], path: str) -> tuple[bool, Any]:
     return True, node
 
 
+def _undotted(name: Any) -> None:
+    if not isinstance(name, str) or "." in name:
+        raise EnvelopeError("field_undeclared", f"{name!r} is one name with a dot in it, or no name")
+
+
 def _paths(record: Mapping[str, Any], schema: Schema) -> list[str]:
-    """Every leaf path of `record` under the schema's split objects; a split object must be an object or null."""
+    """Every leaf path of `record` under the schema's split objects; a split object must be an object or null. A member
+    whose own name holds a dot is refused: it would spell the path of another place, or stand beside a member that
+    already has that path, and one of the two values would be sealed under the other's name."""
     split = schema.split()
     out: list[str] = []
     for key, value in record.items():
+        _undotted(key)
         if key in split:
             if value is None:
                 continue
             if not isinstance(value, Mapping):
                 raise EnvelopeError("split_field_not_an_object", key)
-            out.extend(f"{key}.{child}" for child in value)
+            for child in value:
+                _undotted(child)
+                out.append(f"{key}.{child}")
         else:
             out.append(key)
     return out
@@ -437,9 +447,7 @@ def seal(
         rule = schema.rule(path)
         if rule is None:
             raise EnvelopeError("field_undeclared", path)
-        found, value = _get(record, path)
-        if not found:  # a member whose own name holds a dot spells the path of another place, where nothing is
-            raise EnvelopeError("field_undeclared", f"{path} is one name with a dot in it")
+        _, value = _get(record, path)
         if rule.members and isinstance(value, list):
             # Several people, as the schema declares: each member is its own field and subject; the list's path
             # itself carries no class.
@@ -596,7 +604,7 @@ def _member_lists(roles: Mapping[str, str]) -> dict[str, int]:
             raise EnvelopeError("roles_malformed", f"{path} is not member {match.group(1)} of a list")
         found.setdefault(base, set()).add(n)
     for base, ns in found.items():
-        if ns != {str(n) for n in range(len(ns))}:  # as text: int() refuses a numeral of some thousand digits
+        if ns != {f"{n}" for n in range(len(ns))}:  # as text: int() refuses a numeral of some thousand digits
             raise EnvelopeError("roles_malformed", f"{base} does not list members 0 to {len(ns) - 1}")
     return {base: len(ns) for base, ns in found.items()}
 
