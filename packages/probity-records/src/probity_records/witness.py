@@ -64,7 +64,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from .clock import NS_PER_S, Clock
-from .core import NoncanonicalBase64, is_utf8_text, unb64
+from .core import NoncanonicalBase64, as_itself, is_utf8_text, unb64
 from .journal import JournalLineUnreadable
 
 SIG_ED25519 = 0x01
@@ -1034,6 +1034,9 @@ class WitnessRefused(Exception):
     def __init__(self, status: int, message: str, body: str = "") -> None:
         super().__init__(f"{status}: {message}")
         self.status, self.message, self.body = status, message, body
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return as_itself(self)
 
     @property
     def code(self) -> str:

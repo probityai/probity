@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Final, NamedTuple, Protocol, runtime_checkable
 
 from . import erasure
-from .core import admitted_loads, decimal, unb64, write_all
+from .core import admitted_loads, as_itself, decimal, unb64, write_all
 from .erasure import EnvelopeError, Opened, Schema
 from .identifiers import identifier, same_identifier
 
@@ -283,9 +283,11 @@ class ErasureRefused(ValueError):
 
     def __init__(self, reason: str, detail: str = "") -> None:
         super().__init__(f"erasure_refused: {reason}" + (f" ({detail})" if detail else ""))
-        # pickle and copy restore these two members after rebuilding the exception from its message
         self.reason = reason
         self.detail = detail
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return as_itself(self)
 
 
 def erases_refusal(member: Any, checked: bool, erased: Mapping[str, Any]) -> str | None:
@@ -315,9 +317,11 @@ class SealedValueRefused(ValueError):
 
     def __init__(self, reason: str, detail: str = "") -> None:
         super().__init__(f"sealed_value_refused: {reason}" + (f" ({detail})" if detail else ""))
-        # pickle and copy restore these two members after rebuilding the exception from its message
         self.reason = reason
         self.detail = detail
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return as_itself(self)
 
 
 @dataclass(frozen=True)
