@@ -4,16 +4,26 @@ from __future__ import annotations
 
 import json
 from pathlib import Path
+from typing import Any
 
 import pytest
 from probity_records import issue_grant
 from probity_records.celexpr import syntax_problem
-from probity_records.grant_body_vectors import AGENT, ROOT, TOOLS, base, bodies, calls
+from probity_records.core import JsonRefused
+from probity_records.grant_body_vectors import (
+    AGENT,
+    ROOT,
+    TOOLS,
+    base,
+    bodies,
+    calls,
+    judge_received,
+    received,
+)
 from probity_records.grants import (
     body_problem,
     raw_public,
     validate_body,
-    verify_grant_allow,
 )
 from probity_records.possession import cnf_for_signer
 
@@ -28,7 +38,7 @@ def test_the_vector_files_are_what_the_module_generates() -> None:
 
 
 @pytest.mark.parametrize("v", BODIES, ids=lambda v: v["id"])
-def test_validate_body_names_the_vector_code(v: dict) -> None:
+def test_validate_body_names_the_vector_code(v: dict[str, Any]) -> None:
     assert body_problem(v["body"]) == v["expected"]
     if v["expected"] is None:
         validate_body(v["body"])
@@ -39,11 +49,20 @@ def test_validate_body_names_the_vector_code(v: dict) -> None:
 
 
 @pytest.mark.parametrize("v", CALLS, ids=lambda v: v["id"])
-def test_a_call_is_judged_as_the_vector_says(v: dict) -> None:
-    got = verify_grant_allow(
-        v["chain"], v["tool"], v["args"], v["at"], set(v["roots"]), ctx=v["ctx"]
-    )
-    assert {"decision": got["decision"], "reason": got["reason"]} == v["expected"]
+def test_a_call_is_judged_as_the_vector_says(v: dict[str, Any]) -> None:
+    assert judge_received(v) == v["expected"]
+
+
+def test_received_bytes_reach_grant_admission() -> None:
+    """Raw and escaped spellings of one astral argument are one value; an escaped lone surrogate, in an argument or in
+    a grant's regex text, is refused by jcs-admit before any constraint runs."""
+    by_id = {v["id"]: v for v in CALLS}
+    assert received(by_id["GCR6"])[1] == received(by_id["GCR7"])[1] == {"name": "\U0001d400bc"}
+    assert by_id["GCR6"]["expected"] == by_id["GCR7"]["expected"] == {"decision": "allow", "reason": "ok"}
+    for vid in ("GCR8", "GCR9", "GCR11"):
+        assert by_id[vid]["expected"] == {"refused": "jcs_refused:StringNotScalar"}
+        with pytest.raises(JsonRefused):
+            received(by_id[vid])
 
 
 def test_every_axis_has_a_refusing_vector() -> None:

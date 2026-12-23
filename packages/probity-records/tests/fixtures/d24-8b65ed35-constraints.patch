@@ -64,7 +64,7 @@ Date:   Tue Dec 1 15:33:16 2026 +0000
     Signed-off-by: Sankalp Gilda <23521054+astrogilda@users.noreply.github.com>
 
 diff --git a/packages/probity-records/src/probity_records/constraints.py b/packages/probity-records/src/probity_records/constraints.py
-index 81db273d..a4ea5b3c 100644
+index 0b8eea5..7208e46 100644
 --- a/packages/probity-records/src/probity_records/constraints.py
 +++ b/packages/probity-records/src/probity_records/constraints.py
 @@ -9,14 +9,13 @@ False, so a delegation that might widen authority is refused rather than trusted
@@ -79,11 +79,11 @@ index 81db273d..a4ea5b3c 100644
  from typing import Any
  
 -from . import celexpr
-+from . import addresses, celexpr
++from . import addresses, celexpr, iregexp
  from .core import ascii_lower, decimal, value_key
  
  TYPES = ("wildcard", "exact", "one_of", "not_one_of", "range", "pattern", "regex", "cidr", "url_pattern",
-@@ -90,7 +89,7 @@ URL = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*)://([^/?#]*)([^?#]*)(?:[?#].*)?")
+@@ -95,7 +94,7 @@ URL = re.compile(r"([A-Za-z][A-Za-z0-9+.\-]*)://([^/?#]*)([^?#]*)(?:[?#].*)?")
  AUTHORITY = re.compile(r"(\[[0-9A-Fa-f:.]+\]|[A-Za-z0-9.\-]+)(?::([1-9][0-9]{0,4}))?")
  HOST_LABEL = re.compile(r"[A-Za-z0-9\-]{1,63}")
  NUMERIC_LABEL = re.compile(r"[0-9]+|0[xX][0-9A-Fa-f]*")
@@ -92,7 +92,7 @@ index 81db273d..a4ea5b3c 100644
  PATH = re.compile(r"(?:/(?!\.\.?(?:/|$))[^/]+)*/?")
  #: Percent escapes that decode to a dot, a path separator or another escape: a server that decodes them before it
  #: resolves dot segments reads a different path than the one the constraint checked.
-@@ -121,9 +120,8 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
+@@ -126,9 +125,8 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
              return None
      if host.startswith("["):
          host = host[1:-1]
@@ -104,7 +104,7 @@ index 81db273d..a4ea5b3c 100644
              return None
      else:
          labels = host.split(".")
-@@ -134,18 +132,19 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
+@@ -139,18 +137,19 @@ def url_parts(v: Any) -> tuple[str, str, int | None, str] | None:
      return ascii_lower(url[1]), host, port, path
  
  
@@ -134,7 +134,7 @@ index 81db273d..a4ea5b3c 100644
  
  
  def _check_range(c: dict[str, Any], v: Any) -> bool:
-@@ -154,32 +153,36 @@ def _check_range(c: dict[str, Any], v: Any) -> bool:
+@@ -159,32 +158,36 @@ def _check_range(c: dict[str, Any], v: Any) -> bool:
      return ("min" not in c or v >= c["min"]) and ("max" not in c or v <= c["max"])
  
  
@@ -182,7 +182,7 @@ index 81db273d..a4ea5b3c 100644
      return "hosts" not in c or _host_ok(host, c["hosts"])
  
  
-@@ -209,7 +212,7 @@ def _check_list(c: dict[str, Any], v: Any) -> bool:
+@@ -214,14 +217,14 @@ def _check_list(c: dict[str, Any], v: Any) -> bool:
      return all(_member(item, c["values"]) for item in v)
  
  
@@ -191,7 +191,15 @@ index 81db273d..a4ea5b3c 100644
      "wildcard": lambda c, v: True,
      "exact": lambda c, v: same(v, c["value"]) and type(v) is type(c["value"]),
      "one_of": lambda c, v: any(same(v, x) and type(v) is type(x) for x in c["values"]),
-@@ -224,12 +227,43 @@ _CHECKS: dict[str, Callable[[dict[str, Any], Any], bool]] = {
+     "not_one_of": lambda c, v: _keys([v]) is not None and not _member(v, c["values"]),
+     "range": _check_range,
+     "pattern": lambda c, v: isinstance(v, str) and fnmatch.fnmatchcase(v, c["pattern"]),
+-    "regex": lambda c, v: isinstance(v, str) and re.fullmatch(c["regex"], v) is not None,
++    "regex": lambda c, v: iregexp.matches(c["regex"], v),
+     "cidr": _check_cidr,
+     "url_pattern": _check_url_pattern,
+     "url_safe": _check_url_safe,
+@@ -229,12 +232,43 @@ _CHECKS: dict[str, Callable[[dict[str, Any], Any], bool]] = {
      "shlex": _check_shlex,
      "contains": _check_list,
      "subset": _check_list,
@@ -238,21 +246,28 @@ index 81db273d..a4ea5b3c 100644
  _REQUIRED = {"exact": ("value",), "one_of": ("values",), "not_one_of": ("values",), "pattern": ("pattern",),
               "regex": ("regex",), "cidr": ("network",), "url_pattern": ("schemes", "hosts"), "subpath": ("root",),
               "shlex": ("allow",), "contains": ("values",), "subset": ("values",), "all": ("of",), "any": ("of",),
-@@ -292,11 +326,8 @@ def problem(c: Any, depth: int = 1) -> str | None:
-             re.compile(c["regex"])
-         except Exception:  # noqa: BLE001 - re.error is not a ValueError; any refusal to compile is the one defect
-             return "constraint_regex_invalid"
+@@ -293,15 +327,11 @@ def problem(c: Any, depth: int = 1) -> str | None:
+         if found:
+             return found
+     if kind == "regex":
+-        try:
+-            re.compile(c["regex"])
+-        except Exception:  # noqa: BLE001 - re.error is not a ValueError; any refusal to compile is the one defect
+-            return "constraint_regex_invalid"
 -    if kind == "cidr":
 -        try:
 -            ipaddress.ip_network(c["network"])
 -        except ValueError:
 -            return "constraint_cidr_invalid"
++        found = iregexp.problem(c["regex"])
++        if found:
++            return found
 +    if kind == "cidr" and addresses.parse_network(c["network"]) is None:
 +        return "constraint_cidr_invalid"
      if kind == "cel":
          return celexpr.syntax_problem(c["expr"])
      return None
-@@ -311,9 +342,10 @@ def validate(c: Any) -> dict[str, Any]:
+@@ -316,9 +346,10 @@ def validate(c: Any) -> dict[str, Any]:
  
  
  def check(c: dict[str, Any], value: Any) -> bool:
@@ -265,7 +280,7 @@ index 81db273d..a4ea5b3c 100644
  
  
  def _contained(inner: list[Any], outer: list[Any]) -> bool:
-@@ -333,8 +365,8 @@ def _same_type_narrows(child: dict[str, Any], parent: dict[str, Any]) -> bool:
+@@ -338,8 +369,8 @@ def _same_type_narrows(child: dict[str, Any], parent: dict[str, Any]) -> bool:
          return child["pattern"] == p or (p.endswith("*") and "[" not in p and "?" not in p[:-1]
                                           and "*" not in p[:-1] and child["pattern"].startswith(p[:-1]))
      if kind == "cidr":

@@ -7,7 +7,10 @@ issuer key, the order of the axes), plus every input on which the two verifiers 
 
 ``calls()`` gives ``{"id", "description", "chain", "roots", "tool", "args", "ctx", "at", "expected"}``, ``expected``
 being ``{"decision", "reason"}`` of ``verify_grant_allow``: tool names a JavaScript object inherits, and the order in
-which several failing members are judged.
+which several failing members are judged. A call case may carry its inputs as the bytes a verifier receives instead:
+``argsB64`` (the call's argument bytes, read with ``call_args_of``) in place of ``args``, and ``chainB64`` (each grant
+record's bytes, read with ``admitted_loads``) in place of ``chain``. Both readers run jcs-admit first, so such a case's
+``expected`` is ``{"refused": code}`` when admission refuses the bytes. ``received()`` is the one reading of a case.
 
 The JSON is written with ``json.dumps``, not canonicalised, so ``1.0`` stays a float: read it with a parser that keeps
 that distinction (``parsePy`` in the TypeScript verifier).
@@ -15,13 +18,15 @@ that distinction (``parsePy`` in the TypeScript verifier).
 
 from __future__ import annotations
 
+import base64
 import copy
 import hashlib
+import json
 from typing import Any
 
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey
 
-from .core import Signer, _b64
+from .core import JsonRefused, Signer, _b64, admitted_loads, call_args_of, unb64
 from .grants import issue_grant, raw_public
 from .possession import cnf_for_signer
 
@@ -41,10 +46,11 @@ QUORUM = {"approvers": {"ops": raw_public(OPS)}, "policyId": "pay", "proposerBou
 
 def base() -> dict[str, Any]:
     """A well-formed root grant body with a context, a budget and a condition."""
-    return issue_grant(ROOT, grant_id="g-root", holder_key=raw_public(AGENT), cnf=cnf_for_signer(AGENT),
+    body: dict[str, Any] = issue_grant(ROOT, grant_id="g-root", holder_key=raw_public(AGENT), cnf=cnf_for_signer(AGENT),
                        tools=copy.deepcopy(TOOLS), not_before=NB, expires_at=EXP, max_depth=1,
                        context={"workflowId": {"type": "pattern", "pattern": "refunds-*"}},
                        budget={"uses": 5, "spend": {"arg": "amount_cents", "max": 10000}})["body"]
+    return body
 
 
 def _with(**members: Any) -> dict[str, Any]:
@@ -220,6 +226,16 @@ def bodies() -> list[dict[str, Any]]:
          _arg(nested("not", 33, leaf=5)), ARG + "constraint_member_invalid:not.of"),
         ("GBN6", "a malformed constraint at the deepest admitted depth names its own defect",
          _arg(nested("all", 32, leaf={"type": "range"})), ARG + "constraint_range_unbounded"),
+        ("GBR1", "a regex constraint that names a Unicode property, which the pinned I-Regexp tables read",
+         _arg({"type": "regex", "regex": "\\p{Lu}[\\p{Nd}-]*"}), None),
+        ("GBR2", "a regex constraint with \\d, which a host engine reads and I-Regexp does not",
+         _arg({"type": "regex", "regex": "a\\d"}), ARG + "constraint_regex_invalid"),
+        ("GBR3", "a regex constraint with a property that RFC 9485 does not list (Cs)",
+         _arg({"type": "regex", "regex": "\\p{Cs}"}), ARG + "constraint_regex_invalid"),
+        ("GBR4", "a regex constraint with a named group", _arg({"type": "regex", "regex": "(?P<n>a)"}),
+         ARG + "constraint_regex_invalid"),
+        ("GBR5", "a regex under not with the anchors of a host engine: refused, never read as characters",
+         _arg({"type": "not", "of": {"type": "regex", "regex": "^rm .*$"}}), ARG + "constraint_regex_invalid"),
     ]
     return [{"id": vid, "description": d, "body": body, "expected": expected} for vid, d, body, expected in cases]
 
@@ -244,10 +260,84 @@ def calls() -> list[dict[str, Any]]:
     ]
     from .grants import verify_grant_allow
 
+    letters = issue_grant(ROOT, grant_id="g-call-rx", holder_key=raw_public(AGENT), cnf=cnf_for_signer(AGENT),
+                          tools={"label": {"args": {"name": {"type": "regex", "regex": "\\p{Lu}\\p{Ll}*"}}}},
+                          not_before=NB, expires_at=EXP, context={})
+    rx_chain, rx_roots = [letters], [ROOT.key_id]
+    rx_cases = [
+        ("GCR1", "a regex constraint over an astral capital letter (U+1D400) with lowercase after it", "label",
+         {"name": "\U0001d400bc"}, ("allow", "ok")),
+        ("GCR2", "a regex constraint over a capital letter that only Unicode 18.0.0 names (U+A7DD)", "label",
+         {"name": "\ua7dd"}, ("allow", "ok")),
+        ("GCR3", "a regex constraint over a Cyrillic capital letter that CPython reads as unassigned (U+1C89)", "label",
+         {"name": "\u1c89"}, ("allow", "ok")),
+        ("GCR4", "a regex constraint over text that starts in lowercase", "label", {"name": "abc"},
+         ("deny", "constraint_violation:name")),
+        ("GCR5", "a regex constraint over a value that is not text", "label", {"name": 7},
+         ("deny", "constraint_violation:name")),
+    ]
+    def b64(text: str) -> str:
+        return base64.b64encode(text.encode("utf-8", "surrogatepass")).decode("ascii")
+
+    grant_text = json.dumps(letters, ensure_ascii=True, separators=(",", ":"))  # every non-ASCII code point escaped
+    bad_regex = json.loads(grant_text)
+    bad_regex["body"]["tools"]["label"]["args"]["name"]["regex"] = "\ud800\\p{Ll}*"
+    received_cases = [
+        ("GCR6", "the argument bytes hold U+1D400 as raw UTF-8", None, '{"name":"\U0001d400bc"}'),
+        ("GCR7", "the argument bytes hold U+1D400 as an escaped surrogate pair: the same value as GCR6", None,
+         '{"name":"\\ud835\\udc00bc"}'),
+        ("GCR8", "the argument bytes hold an escaped lone high surrogate: refused at admission", None,
+         '{"name":"\\ud835"}'),
+        ("GCR9", "the argument bytes hold an escaped lone low surrogate after a capital: refused at admission", None,
+         '{"name":"A\\udc00"}'),
+        ("GCR10", "the grant record as received bytes, every non-ASCII code point escaped: admitted", [grant_text],
+         '{"name":"\\ud835\\udc00bc"}'),
+        ("GCR11", "a grant record whose regex text holds an escaped lone surrogate: refused at admission",
+         [json.dumps(bad_regex, ensure_ascii=True, separators=(",", ":"))], '{"name":"Ab"}'),
+    ]
     out = []
+    for vid, description, chain_texts, args_text in received_cases:
+        case: dict[str, Any] = {"id": vid, "description": description, "roots": rx_roots, "tool": "label",
+                                "argsB64": b64(args_text), "ctx": {}, "at": AT}
+        case |= {"chainB64": [b64(t) for t in chain_texts]} if chain_texts else {"chain": rx_chain}
+        case["expected"] = judge_received(case)
+        out.append(case)
+    expected_received = {"GCR6": ALLOW, "GCR7": ALLOW, "GCR8": REFUSED_SCALAR, "GCR9": REFUSED_SCALAR,
+                         "GCR10": ALLOW, "GCR11": REFUSED_SCALAR}
+    assert {c["id"]: c["expected"] for c in out} == expected_received, out
+    for vid, description, tool, args, (decision, reason) in rx_cases:
+        got = verify_grant_allow(rx_chain, tool, args, AT, set(rx_roots), ctx={})
+        assert (got["decision"], got["reason"]) == (decision, reason), (vid, got)
+        out.append({"id": vid, "description": description, "chain": rx_chain, "roots": rx_roots, "tool": tool,
+                    "args": args, "ctx": {}, "at": AT, "expected": {"decision": decision, "reason": reason}})
     for vid, description, tool, args, ctx, (decision, reason) in cases:
         got = verify_grant_allow(chain, tool, args, AT, set(roots), ctx=ctx)
         assert (got["decision"], got["reason"]) == (decision, reason), (vid, got)
         out.append({"id": vid, "description": description, "chain": chain, "roots": roots, "tool": tool, "args": args,
                     "ctx": ctx, "at": AT, "expected": {"decision": decision, "reason": reason}})
     return out
+
+
+ALLOW = {"decision": "allow", "reason": "ok"}
+REFUSED_SCALAR = {"refused": "jcs_refused:StringNotScalar"}
+
+
+def received(case: dict[str, Any]) -> tuple[list[Any], Any]:
+    """A call case's grant chain and arguments, read from the received bytes when the case carries them. Raises
+    ``JsonRefused`` when jcs-admit refuses the bytes. The TypeScript twin's shared test reads a case the same way."""
+    chain = [admitted_loads(unb64(t)) for t in case["chainB64"]] if "chainB64" in case \
+        else case["chain"]
+    args = call_args_of({"argsB64": case["argsB64"]})[1] if "argsB64" in case else case["args"]
+    return chain, args
+
+
+def judge_received(case: dict[str, Any]) -> dict[str, str]:
+    """``{"decision", "reason"}`` of ``verify_grant_allow`` on the case, or ``{"refused": code}`` from admission."""
+    from .grants import verify_grant_allow
+
+    try:
+        chain, args = received(case)
+    except JsonRefused as exc:
+        return {"refused": str(exc)}
+    got = verify_grant_allow(chain, case["tool"], args, case["at"], set(case["roots"]), ctx=case["ctx"])
+    return {"decision": got["decision"], "reason": got["reason"]}
