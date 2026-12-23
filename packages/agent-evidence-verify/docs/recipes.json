@@ -98,8 +98,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/_audit_record_reader.py",
-      "bytes": 123469,
-      "sha256": "a301a7b028ceae9f36f8a3b51a05e2898a16f86df5373f135f01eed9b1f5aaea"
+      "bytes": 123924,
+      "sha256": "0ee38bee55d938e402caabd4294be83a406f55c9fbf1bb0dc2c89ba5e6308c43"
     },
     {
       "path": "src/agent_evidence_verify/adapters/a2a_signed_card.py",

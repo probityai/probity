@@ -2,8 +2,9 @@
 
 A port of probityai/agent-evidence-vectors ``packaging/agent_evidence_vectors/auditrecord.py`` at
 commit 5928a5866 with that repository's pull request 653 applied (RFC 3339 time values only; NaN, a
-lone surrogate, any depth past 128, a 4300-digit integer and the dating bounds judged, never raised),
-the reader of ``corpora/vectors-agent-audit-record``. A refusal both readers make keeps that
+lone surrogate, any depth past 128, a 4300-digit integer and the dating bounds judged, never raised)
+and the rule of its pull request 1048 (``_settled_transaction``), the reader of
+``corpora/vectors-agent-audit-record``. A refusal both readers make keeps that
 reader's code, so a first refusal can be compared with the code a corpus member pins. This reader
 departs from it in these ways:
 
@@ -40,7 +41,7 @@ and the identity of a retry (``consumption_findings``, ``within_limit``,
 ``verify_set``). ``consumption.supersedes`` names the limit document a record's
 ``limitDigest`` replaced, ``consumption.payee`` and each held entry's ``payee``
 the account a payment goes to, and ``consumption.settled`` the terms a paid call
-settled on as read from the chain (CS41 to CS54). A set member (CS7, CS8, CS17,
+settled on as read from the chain (CS41 to CS54, CS57). A set member (CS7, CS8, CS17,
 CS18 to CS22, CS25, CS48, CS49, CS53, CS54) is a file
 of several records judged one by one and then as a set, under one ledger: the
 ``limitDigest`` values that ``supersedes`` links, so a permit held under a
@@ -235,7 +236,7 @@ CONSUMPTION_MEMBERS = (
 #: The members ``consumption`` may carry beside them: the digest of the limit
 #: document this record's ``limitDigest`` replaced (a raise or a cut), the exact
 #: asset, the payee digest of this request's payment, and the terms the call
-#: settled on (CS41 to CS54).
+#: settled on (CS41 to CS54, CS57).
 CONSUMPTION_OPTIONAL = ("supersedes", "asset", "payee", "settled")
 #: The members of ``asset``, the optional exact asset a consumption counts in
 #: when no ISO 4217 code names it (a token on one chain): a CAIP-19 asset id and
@@ -294,6 +295,7 @@ CONSUMPTION_CHECKS = frozenset(
         "settled-source",
         "zero-settled-transaction",
         "empty-transaction-nonzero",
+        "transaction-at-zero",
         "zero-settled-deadline",
     }
 )
@@ -1122,10 +1124,8 @@ def _asset_shape(asset: Any) -> None:
 def _settled_shape(settled: Any) -> None:
     """The optional settled terms: exactly amount, asset, payee, source and
     transaction; the amount a count, the asset an asset, the payee a digest, the
-    source the chain (CS47) and the transaction a string, empty only when the
-    amount is 0 (CS50): an x402 EVM upto permit that settles 0 sends no
-    transaction, so the empty string is a zero settlement and nothing else
-    (CS51)."""
+    source the chain (CS47) and the transaction a string that
+    ``_settled_transaction`` holds to the amount."""
     if not isinstance(settled, dict):
         raise Malformed("consumption-malformed")
     if any(name not in settled for name in SETTLED_MEMBERS):
@@ -1137,15 +1137,23 @@ def _settled_shape(settled: Any) -> None:
         raise Malformed("consumption-value-invalid")
     if "settled-source" in CONSUMPTION_CHECKS and settled["source"] not in SETTLED_SOURCES:
         raise Malformed("consumption-value-invalid")
-    transaction = settled["transaction"]
-    if not isinstance(transaction, str):
+    if not isinstance(settled["transaction"], str):
         raise Malformed("consumption-value-invalid")
-    if transaction:
-        return
-    zero = settled["amount"] == 0
-    if zero and "zero-settled-transaction" not in CONSUMPTION_CHECKS:
-        raise Malformed("consumption-value-invalid")
-    if not zero and "empty-transaction-nonzero" in CONSUMPTION_CHECKS:
+    _settled_transaction(settled["transaction"], zero=settled["amount"] == 0)
+
+
+def _settled_transaction(transaction: str, *, zero: bool) -> None:
+    """``settled.transaction`` is the empty string exactly when the settled amount
+    is 0. An x402 EVM upto permit that settles 0 sends no transaction, so the empty
+    string is accepted there (CS50) and a transaction named there is refused
+    (CS57), and the empty string beside any other amount is refused (CS51)."""
+    if zero and not transaction:
+        refused = "zero-settled-transaction" not in CONSUMPTION_CHECKS
+    elif zero:
+        refused = "transaction-at-zero" in CONSUMPTION_CHECKS
+    else:
+        refused = not transaction and "empty-transaction-nonzero" in CONSUMPTION_CHECKS
+    if refused:
         raise Malformed("consumption-value-invalid")
 
 

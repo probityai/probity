@@ -20,6 +20,13 @@
   `value-not-representable` by the strict JSON reader, in every command. It raised `decimal.InvalidOperation`, so a
   record that held one ended the command with a traceback and exit 1 instead of an answer.
 
+- An agent audit record whose `consumption.settled` names a transaction at an amount of 0 is refused as
+  `consumption-value-invalid`: Section 5.9 of `draft-gilda-audit-agent-audit-record-04` says that the transaction is
+  the empty string when the amount is 0, and the `agent-evidence-vectors` corpus reads any other value there as
+  malformed (member CS57). 0.14.0 accepted it and refused only the opposite case, an empty string beside another
+  amount. A record that passed only because of this can now fail. The gap was found by a question from robertolocatelli81-dev in
+  probityai/agent-evidence-vectors issue 625.
+
 ## 0.14.0 (2026-12-10)
 
 A minor release: every decision gains the member `run_context`, and a hosted A2A server holds `supported` verdicts
