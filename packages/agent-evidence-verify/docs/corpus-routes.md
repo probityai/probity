@@ -86,9 +86,12 @@ A conforming record is `supported` / `record_conforms`, and the decision's `vant
 only when the record's effects were independently observed. Both refusals are `contradicted` with the
 code as the reason. The check keeps the corpus's verdict (`valid`, `invalid` or `malformed`), because
 the corpus scores a verifier that collapses the last two as wrong. It also carries what a consumer may
-read: `derived_tier`, recomputed and never copied, `effects_independently_observed` and
-`absence_established`. The route compares those, the verdict and the codes. The one `indeterminate`
-member agrees when the verdict is among its declared readings.
+read: `derivedTier`, recomputed and never copied, `effectsIndependentlyObserved` and
+`absenceEstablished`, the names the predicate's specification gives them. The same values stay under
+the names earlier releases wrote, `derived_tier`, `effects_independently_observed` and
+`absence_established`. A record refused before its tier was recomputed has an empty tier, and both
+booleans are false for every refused record. The route compares those, the verdict and the codes. The
+one `indeterminate` member agrees when the verdict is among its declared readings.
 
 A pin in `expected_code_digest` or `expected_invocation_binding` is a lowercase SHA-256. Any other value
 is the policy's defect and raises `CaseError`; it never refuses the record.

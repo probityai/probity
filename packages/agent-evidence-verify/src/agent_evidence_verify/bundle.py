@@ -27,6 +27,7 @@ from collections.abc import Callable, Mapping
 from pathlib import Path, PurePosixPath
 from typing import Any
 
+from .adapters import observed_effect
 from .cli import _load
 from .common import MAX_ARTIFACT_BYTES, CaseError, _artifact, digit_value
 from .core import (
@@ -60,6 +61,10 @@ _ID_ONLY_VERIFIER_ID = "https://probityai.github.io/probity/verifiers/agent-evid
 #: exactly the offline context, byte for byte: replay is the relying party's own process on the bundled
 #: policy, so a bundle edited to claim a self-hosted or hosted run differs from its replay.
 _LAST_RELEASE_WITHOUT_RUN_CONTEXT = (0, 13, 0)
+#: Members the ``observed_effect_rules`` check gained after every release whose bundles still replay
+#: under a later one. A release up to ``_LAST_ID_ONLY_RELEASE`` never wrote them, so its bundle is
+#: compared with them removed from the replay; a later release's bundle names its own package digest.
+_LATER_OBSERVED_EFFECT_MEMBERS = {"derivedTier", "effectsIndependentlyObserved", "absenceEstablished"}
 
 
 def _release_tuple(release: str) -> tuple[int, ...]:
@@ -74,6 +79,16 @@ def _names_verifier_by_id_only(producer: str | None) -> bool:
 def _writes_run_context(producer: str | None) -> bool:
     """Whether the release that wrote a bundle wrote ``run_context`` into its decisions."""
     return producer is not None and _release_tuple(producer) > _LAST_RELEASE_WITHOUT_RUN_CONTEXT
+
+
+def _without_later_members(decision: dict) -> dict:
+    """The decision without the check members that releases naming the verifier by id never wrote."""
+    if decision.get("claim_type") != observed_effect.CLAIM_TYPE:
+        return decision
+    return {**decision, "checks": [
+        {key: value for key, value in check.items() if key not in _LATER_OBSERVED_EFFECT_MEMBERS}
+        if check.get("id") == "observed_effect_rules" else check
+        for check in decision["checks"]]}
 
 
 def _without_reference(decision: dict) -> dict:
@@ -327,10 +342,14 @@ def _check_decision(stored: bytes, result: dict, producer: str | None) -> None:
 
     A release up to ``_LAST_RELEASE_WITHOUT_RUN_CONTEXT`` wrote no ``run_context``, so every
     comparison for its bundle uses the replay without that member; a decision of such a bundle
-    that carries one matches no shape and is refused like any other altered decision.
+    that carries one matches no shape and is refused like any other altered decision. The members
+    in ``_LATER_OBSERVED_EFFECT_MEMBERS`` are treated the same way for the releases that name the
+    verifier by id alone.
     """
     if not _writes_run_context(producer):
         result = {key: value for key, value in result.items() if key != "run_context"}
+    if _names_verifier_by_id_only(producer):
+        result = _without_later_members(result)
     if stored == canonical_json(result):
         return
     current = _release()

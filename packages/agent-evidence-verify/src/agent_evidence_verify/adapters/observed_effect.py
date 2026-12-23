@@ -12,8 +12,10 @@ carried bytes, reached before any trust input; ``invalid`` is a coherent stateme
 refuse its claims. ``adjudicate`` reports a clean record as ``supported`` and either refusal as
 ``contradicted`` with the code as its reason. The check keeps the verdict, because the corpus
 scores a verifier that collapses the two as wrong. ``supported`` says the record conforms; what a
-consumer may read from it is in the check (``derived_tier``, ``effects_independently_observed``,
-``absence_established``), and the tier there is recomputed, never copied from the record.
+consumer may read from it is in the check, and the tier there is recomputed, never copied from the
+record. Each result is there twice with one value: as the predicate's specification spells it
+(``derivedTier``, ``effectsIndependentlyObserved``, ``absenceEstablished``) and under the name this
+package used first (``derived_tier``, ``effects_independently_observed``, ``absence_established``).
 """
 
 from __future__ import annotations
@@ -1169,7 +1171,10 @@ def report_check(report: Report) -> dict[str, Any]:
     return {"id": "observed_effect_rules", "status": "pass" if report.verdict == "valid" else "fail",
             "verdict": report.verdict, "codes": report.codes, "derived_tier": report.derived_tier,
             "effects_independently_observed": report.effects_independently_observed,
-            "absence_established": report.absence_established}
+            "absence_established": report.absence_established,
+            "derivedTier": report.derived_tier,
+            "effectsIndependentlyObserved": report.effects_independently_observed,
+            "absenceEstablished": report.absence_established}
 
 
 def _pinned_blobs(artifacts: dict, artifact_root: Path, names: Any) -> dict[str, bytes] | None:

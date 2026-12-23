@@ -195,6 +195,7 @@ RELEASED_BUNDLES = [
     ("operand-lineage-0.2.2.zip", "supported"),
     ("source-coverage-0.2.4.zip", "contradicted"),
     ("operand-lineage-0.2.4.zip", "supported"),
+    ("observed-effect-0.5.1.zip", "supported"),
 ]
 
 
@@ -311,6 +312,33 @@ class TestReleaseSkew(TestBundle):
         decision["run_context"] = {"deployment_mode": "offline", "trust_root_source": "consumer_file"}
         _rewrite_bundle(bundle, {"decision.json": canonical_json(decision)})
         with pytest.raises(CaseError, match="bundled decision differs from replay"):
+            replay_bundle(bundle)
+
+    @pytest.mark.parametrize("name", ["derivedTier", "effectsIndependentlyObserved", "absenceEstablished"])
+    def test_a_published_bundle_given_a_later_observed_effect_member_is_altered(
+        self, tmp_path: Path, name: str
+    ) -> None:
+        bundle = _copy_released(tmp_path, "observed-effect-0.5.1.zip")
+        replayed = next(c for c in replay_bundle(bundle)["checks"] if c["id"] == "observed_effect_rules")
+        decision = _decision_of(bundle)
+        check = next(c for c in decision["checks"] if c["id"] == "observed_effect_rules")
+        assert name not in check
+        # Even the true value: 0.5.1 never wrote the member.
+        check[name] = replayed[name]
+        _rewrite_bundle(bundle, {"decision.json": canonical_json(decision)})
+        with pytest.raises(CaseError, match="written by agent-evidence-verify 0.5.1 and this is "):
+            replay_bundle(bundle)
+
+    @pytest.mark.parametrize("name", ["derived_tier", "absence_established"])
+    def test_a_published_observed_effect_bundle_with_a_changed_result_is_refused(
+        self, tmp_path: Path, name: str
+    ) -> None:
+        bundle = _copy_released(tmp_path, "observed-effect-0.5.1.zip")
+        decision = _decision_of(bundle)
+        check = next(c for c in decision["checks"] if c["id"] == "observed_effect_rules")
+        check[name] = {"derived_tier": "voluntary", "absence_established": False}[name]
+        _rewrite_bundle(bundle, {"decision.json": canonical_json(decision)})
+        with pytest.raises(CaseError, match="written by agent-evidence-verify 0.5.1 and this is "):
             replay_bundle(bundle)
 
     def test_this_source_writes_its_run_context_into_its_bundles(self) -> None:

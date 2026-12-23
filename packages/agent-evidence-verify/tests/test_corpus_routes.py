@@ -309,10 +309,25 @@ def test_observed_effect_member(tmp_path: Path, entry: dict[str, Any]) -> None:
         assert check["derived_tier"] == expected["derivedTier"]
         assert check["effects_independently_observed"] == expected["effectsIndependentlyObserved"]
         assert check["absence_established"] == expected["absenceEstablished"]
+        declared = ("derivedTier", "effectsIndependentlyObserved", "absenceEstablished")
+        assert {name: check[name] for name in declared} == {name: expected[name] for name in declared}
     else:
         assert result["decision"] == "contradicted"
         assert check["codes"] == expected["codes"]
         assert result["reason"] == expected["codes"][0]
+
+
+@pytest.mark.parametrize("entry", OBSERVED["vectors"], ids=lambda e: e["slug"])
+def test_observed_effect_reports_each_result_under_both_spellings(
+        tmp_path: Path, entry: dict[str, Any]) -> None:
+    check = _observed(tmp_path, entry)["checks"][0]
+    for published, earlier in (("derivedTier", "derived_tier"),
+                               ("effectsIndependentlyObserved", "effects_independently_observed"),
+                               ("absenceEstablished", "absence_established")):
+        assert check[published] == check[earlier]
+    if check["verdict"] != "valid":
+        assert check["effectsIndependentlyObserved"] is False
+        assert check["absenceEstablished"] is False
 
 
 def test_observed_effect_refuses_under_another_observer_key(tmp_path: Path) -> None:

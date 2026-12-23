@@ -45,6 +45,10 @@
   malformed (member CS57). 0.14.0 accepted it and refused only the opposite case, an empty string beside another
   amount. A record that passed only because of this can now fail. The gap was found by a question from robertolocatelli81-dev in
   probityai/agent-evidence-vectors issue 625.
+- The `observed_effect_rules` check of an `observed_effect/v1` decision also gives its three results under the names
+  the Observed Effect specification uses: `derivedTier`, `effectsIndependentlyObserved` and `absenceEstablished`.
+  The old names `derived_tier`, `effects_independently_observed` and `absence_established` stay, with the same
+  values. An observed-effect bundle written by 0.5.1 or earlier still replays.
 
 ## 0.14.0 (2026-12-10)
 
