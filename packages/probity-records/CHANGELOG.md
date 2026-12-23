@@ -57,6 +57,12 @@
   a batch job, a child pytest) loads the same file. `PROBITY_CLOCK_EXEMPT` still overrides it. A file named either way
   that does not exist is a usage error rather than an empty set, and the report header names the file and its entry
   count.
+- **The logging record stamp is recognised by its frame chain, not by a name.** The tripwire passes the
+  `time.time_ns` (`time.time` on 3.12) read of `LogRecord.__init__` only when the reading frame and its two callers run
+  the code objects of `LogRecord.__init__`, `Logger.makeRecord` and `Logger._log` with the `logging` module's own
+  globals, all captured at install and compared by identity. A user-built record, a Python record factory, a subclass
+  that adds a frame, a reloaded or patched `logging` and any other clock function from the stamp frame are still
+  reads, so a suite that logs no longer needs an exemption that names `logging`.
 
 ## 0.19.0 (2026-12-21)
 
