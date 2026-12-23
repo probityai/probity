@@ -18,6 +18,9 @@
 - **`seal` no longer writes null for a name with a dot in it.** Under a rule for `a.b`, a record whose member is itself
   named `a.b` was sealed with a null value. It is now `field_undeclared`. A child with an empty name (`a.`) reads back
   as that child, where it took the place of `a`.
+- **A name, id or digest that ends in a newline is refused.** Four patterns in `registry` used `$`, which also matches
+  before a final newline. `domain_name` accepted `acme\n.example`, and `verify_entry` read a leaf whose `canonicalId`,
+  label or `validation.digest` ended in one. Each is now refused with the code the value already had.
 - **Every refusal survives copy and pickle.** `SealedValueRefused`, `ErasureRefused` and `JsonRefused` repeated their
   prefix in a copy's message, and `SshAgentRefused` and `WitnessRefused` could not be rebuilt, so one raised in a
   worker of a process pool broke the pool. Each now crosses as itself, with its attributes and notes, and so do the

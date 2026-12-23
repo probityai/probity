@@ -61,10 +61,10 @@ P256_ORDER: Final = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC
 MAX_TOKEN_BYTES: Final = 64 << 10
 #: Header members that point at a key; a verifier that follows one lets the token choose its own key.
 KEY_REFERENCES: Final = ("jku", "jwk", "x5u", "x5c")
-ID_PATTERN: Final = re.compile(r"^agt_[a-z2-7]{26}$")
-NAME_PATTERN: Final = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
-_LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)$")
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+ID_PATTERN: Final = re.compile(r"^agt_[a-z2-7]{26}\Z")
+NAME_PATTERN: Final = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+_LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)\Z")
+_HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 
 METHODS: Final = ("dns-01", "http-01")
 KEY_DOCUMENT_FORMAT: Final = "probity-domain-key-document/v1"
