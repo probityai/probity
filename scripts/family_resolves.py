@@ -23,6 +23,9 @@ end of the NEXT release series, meaning minor+2 for 0.x and the next major from 
 admits the member's current release and the one after it, and the lint holds the tree to it: the
 pull request that bumps the member must move every dependent's window in the same change, where
 the workspace tests run the dependents against the new version before it ships.
+A member FAMILY does not install (probity-records) is held to the same window: the observer's
+`probity-records<0.18` still stood after probity-records 0.19.0 shipped, and only a release of the
+observer would have shown it, by being refused.
 Requirements on family members that live outside this workspace stay `~=`, because their next
 release is not known here; family-resolves reads PyPI daily and catches those.
 
@@ -105,14 +108,17 @@ def _manifests(root: Path) -> list[tuple[Path, dict]]:
 
 
 def workspace_versions(root: Path = ROOT) -> dict[str, tuple[int, int, int]]:
-    """Name and version of every family distribution whose source is in this tree."""
-    family = {_norm(name) for name in FAMILY}
+    """Name and version of every distribution whose source is in this tree, in FAMILY or not.
+
+    Only packages/<member>/pyproject.toml names a member: a manifest deeper down is an example or a
+    retained copy, and can carry a member's name with an old version.
+    """
     out = {}
-    for _, data in _manifests(root):
+    for path, data in _manifests(root):
         project = data.get("project", {})
         name, version = _norm(project.get("name", "")), project.get("version", "")
         parts = re.fullmatch(r"(\d+)\.(\d+)\.(\d+)", version)
-        if name in family and parts:
+        if path.parent.parent == root / "packages" and parts:
             out[name] = (int(parts[1]), int(parts[2]), int(parts[3]))
     return out
 
@@ -139,8 +145,8 @@ def _window_problem(spec: str, version: tuple[int, int, int]) -> str | None:
 
 def lint(root: Path = ROOT) -> list[str]:
     """Every in-family requirement under packages/ that breaks the policy in the module docstring."""
-    family = {_norm(name) for name in FAMILY}
     members = workspace_versions(root)
+    family = {_norm(name) for name in FAMILY} | set(members)
     problems = []
     for path, data in _manifests(root):
         for req in _requirements(data):

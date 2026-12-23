@@ -99,6 +99,29 @@ def test_a_family_member_outside_the_tree_keeps_the_compatible_release(tmp_path:
     assert fr.lint(members(tmp_path, "0.3.0", '["agent-evidence-vectors~=0.30.0"]')) == []
 
 
+def test_a_member_outside_the_install_set_moves_every_window_too(tmp_path: Path) -> None:
+    """probity-records 0.19.0 shipped while the observer's <0.18 excluded it: no check named it."""
+    assert "probity-records" not in fr.FAMILY
+    for name, version, deps in (("probity-records", "0.19.0", "[]"),
+                                ("agent-evidence-observer", "0.2.0", '["probity-records>=0.9.0,<0.18"]')):
+        d = tmp_path / "packages" / name
+        d.mkdir(parents=True)
+        (d / "pyproject.toml").write_text(
+            f'[project]\nname="{name}"\nversion="{version}"\ndependencies={deps}\n', encoding="utf-8"
+        )
+    problems = fr.lint(tmp_path)
+    assert len(problems) == 1 and "<0.21" in problems[0]
+
+
+def test_a_retained_copy_of_a_manifest_is_not_the_member(tmp_path: Path) -> None:
+    """A manifest kept as evidence under a member's examples names an old version of the package."""
+    tree = members(tmp_path, "0.4.0", '["agent-evidence-verify>=0.3.0,<0.6"]')
+    d = tree / "packages" / "probityai" / "examples" / "retained"
+    d.mkdir(parents=True)
+    (d / "pyproject.toml").write_text('[project]\nname="agent-evidence-verify"\nversion="0.0.1"\n', encoding="utf-8")
+    assert fr.lint(tree) == []
+
+
 def test_the_real_tree_passes() -> None:
     assert fr.lint() == []
 
