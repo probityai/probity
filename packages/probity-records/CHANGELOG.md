@@ -41,6 +41,8 @@
   globals, all captured at install and compared by identity. A user-built record, a Python record factory, a subclass
   that adds a frame, a reloaded or patched `logging` and any other clock function from the stamp frame are still
   reads, so a suite that logs no longer needs an exemption that names `logging`.
+  `scripts/record_logrecord_census.py` records every read `logging` makes while a real suite runs, and the tests hold
+  the rule's verdict on each to its frames' names.
 
 ## 0.19.0 (2026-12-21)
 
