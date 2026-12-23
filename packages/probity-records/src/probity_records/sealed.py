@@ -12,8 +12,9 @@ in its reserved predicate member ``sealedValues``.
 
 A subject key is the 32-byte key record envelope v2 derives one person's field keys from (docs/erasure.md). A handle
 names it: 32 lower-case hex characters a key store minted at random, written in clear wherever the key is used, so a
-reader tells a key a store destroyed from one it never held. Erasing a person is one act: the store replaces the key
-with its tombstone, and nothing signed changes.
+reader tells a key a store destroyed from one it never held. Someone without the key can link the values that carry one
+handle, never read their content. Erasing a person is one act: the store replaces the key with its tombstone, and
+nothing signed changes.
 
 Keys are read through ``SubjectKeyReader`` (``key``) and kept by ``SubjectKeys`` (``create``, ``destroy``).
 ``FileSubjectKeys`` is the file backend. A store answers only for an exact handle: anything else, a ``str`` subclass

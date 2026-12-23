@@ -163,6 +163,9 @@ def test_pointer_lists_and_handle_maps_out_of_order_or_repeated_are_refused(tmp_
     assert s.last_predicate()["sealedValues"] == ["/a", "/b/0", "/z"]  # sorted by code point, each once
     s.journal.append(TYPE, "note", "0" * 64, {"c": value})  # and in a second line
     assert s.last_predicate()["sealedValues"] == ["/c"]
+    report = _verify(s)
+    assert report["verdict"] == "PASS" and [(v["line"], v["pointer"], v["status"]) for v in report["sealed"]["values"]] == [
+        (1, "/a", "opened"), (1, "/b/0", "opened"), (1, "/z", "opened"), (2, "/c", "opened")]  # fmt: skip
     shared = copy.deepcopy(s.seal(TWO, PAIR, ("agent", "user"), subject_role="user").to_json())
     shared["handles"]["agent"] = shared["handles"]["user"]
     _refused_at_append(s, "handle_shared", _value_of(shared))
@@ -315,6 +318,7 @@ MUTATIONS: list[tuple[str, Callable[[dict[str, Any], FileSubjectKeys], None]]] =
     *SPELLINGS[:2],
     ("value_shape", lambda d, s: d["kept"].update(kind=("a", "tuple"))),
     ("value_shape", lambda d, s: d["kept"].update(kind=1.5)),
+    ("value_shape", lambda d, s: d["kept"].update(kind=float("nan"))),
     ("block:not_envelope_v2", lambda d, s: d["erasure"].update(format="probity-record-envelope/v1")),
     ("block:leaf_id_malformed", lambda d, s: d["erasure"].update(leaf="ZZ")),
     ("block:ciphertexts_malformed", lambda d, s: d["erasure"]["ciphertexts"][0].update(bytes=True)),
@@ -768,12 +772,13 @@ def test_a_hand_signed_pointer_with_a_bad_index_or_a_space_the_member_lacks_does
     s = _Setup(tmp_path)
     doc = s.seal().to_json()
     ok = _hand_sign(s, {"list": [doc], "sealedValues": ["/list/0"]})  # index "0" resolves
+    past = _hand_sign(s, {"list": [doc], "sealedValues": ["/list/1"]})  # one past the end does not
     bad = {p: _hand_sign(s, {"list": [{"pad": 0}, doc], "note": doc, "sealedValues": [p]})
            for p in ("/list/01", "/list/-", "/list/+1", "/note ", "/ note")}  # fmt: skip
     report = _verify(s)
     assert f"line_{ok}:" not in " ".join(report["failures"])
     assert [v["status"] for v in report["sealed"]["values"] if v["line"] == ok] == ["opened"]
-    for p, n in bad.items():
+    for p, n in {**bad, "/list/1": past}.items():
         assert f"line_{n}:sealed_value_refused:pointer_unresolved" in report["failures"], p
         assert [v["status"] for v in report["sealed"]["values"] if v["line"] == n] == ["refused"], p
         statement = s.journal.statements()[n - 1]
