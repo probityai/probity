@@ -15,9 +15,17 @@
   `field_inside_field`, `schema_malformed`, `roles_malformed` and `ciphertext_field_missing` (`block:<code>` or
   `open:<code>` for a sealed value), and the journal's other lines keep their report. `open_sealed` also refuses kept
   values that are not the block's kept fields (`kept_mismatch`).
-- **`seal` no longer writes null for a name with a dot in it.** Under a rule for `a.b`, a record whose member is itself
-  named `a.b` was sealed with a null value. It is now `field_undeclared`. A child with an empty name (`a.`) reads back
-  as that child, where it took the place of `a`.
+- **`seal` refuses a member whose own name holds a dot.** Under a rule for `a.b`, a record with a member itself named
+  `a.b` was sealed with a null value, or, beside an object `a` that has a `b`, with the value of `b` in both places, so
+  the other value was lost without a word. It is now `field_undeclared`. A child with an empty name (`a.`) reads back as
+  that child, where it took the place of `a`.
+- **A log record that OTLP/JSON does not write is refused as `record_malformed`.** `otel.verify_stream` read an
+  `intValue` with `int()` and a `boolValue` with `bool()`, so `"1_0"` or `10.4` in place of a signed 10, and `"false"`
+  in place of a signed true, still verified, and a number of thousands of digits or an attribute with no key ended the
+  whole report in an exception. Such a record is now refused by name and the others keep their verdict.
+  `from_otlp_record` raises `ValueError` for it.
+- **A key document's `notAfter` is an RFC 3339 instant only.** `2027-W01-1T00:00:00Z`, the basic format and a space
+  before the time are `domain_document_malformed`.
 - **A name, id or digest that ends in a newline is refused.** Four patterns in `registry` used `$`, which also matches
   before a final newline. `domain_name` accepted `acme\n.example`, and `verify_entry` read a leaf whose `canonicalId`,
   label or `validation.digest` ended in one. Each is now refused with the code the value already had.

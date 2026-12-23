@@ -441,3 +441,15 @@ def test_personal_traces_finds_every_plain_form_and_nothing_in_a_sealed_record()
     )
     assert ev.personal_traces(signed, ["alice", "carol", "transfer 10 to bob", "https://idp",
                                        {"issuer": "https://idp", "subject": "alice"}]) == []  # fmt: skip
+
+
+@pytest.mark.parametrize("record_", [
+    {"a": {"b": 2}, "a.b": "SECRET1"},
+    {"a": {"b": 2, "b.c": "SECRET1"}},
+    {"a": {"b": 2}, "a.": "SECRET1"},
+])
+def test_a_dotted_name_beside_the_member_it_spells_is_refused(record_: dict) -> None:
+    """Both values answered to one path: the block sealed the nested one twice and the other left no trace."""
+    schema = Schema("dot@1", (Rule("a.b", PAYLOAD, "user", personal=True), Rule("a.", KEPT)))
+    with pytest.raises(EnvelopeError, match="field_undeclared"):
+        ev.seal(schema, record_, {"user": b"k" * 32}, "call", "user")

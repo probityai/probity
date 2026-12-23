@@ -299,6 +299,9 @@ def test_a_document_for_another_domain_expired_malformed_or_with_private_keys_is
         pin(document(HOST, [entry], not_after="2027-01-01"))
     with raises("domain_document_malformed"):
         pin(document(HOST, [entry], not_after="not-a-timeE".replace("E", "Z")))
+    for other in ("2027-W01-1T00:00:00Z", "20270101T000000Z", "2027-01-01 00:00:00Z"):
+        with raises("domain_document_malformed"):
+            pin(document(HOST, [entry], not_after=other))
     with raises("domain_document_malformed"):
         pin(json.dumps({"format": "other/v9", "domain": HOST, "keys": [entry], "notAfter": "2027-01-01T00:00:00Z"}
                        ).encode())
