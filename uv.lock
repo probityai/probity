@@ -139,7 +139,7 @@ provides-extras = ["test"]
 
 [[package]]
 name = "agent-evidence-observer"
-version = "0.2.0"
+version = "0.3.0"
 source = { editable = "packages/agent-evidence-observer" }
 dependencies = [
     { name = "cryptography" },

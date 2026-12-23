@@ -103,8 +103,8 @@
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     },
     "README.md": {
-      "git_blob_sha1": "8fe3844ed78f238baaf2e8cbced12bdd2d6ced73",
-      "sha256": "0ef48903b49618961db074d77161da332d1e3d756f54e3bc93dd66ca6383b59b"
+      "git_blob_sha1": "a53c4fe3d37d26f6ddf633264c108b9170a96f30",
+      "sha256": "ecbcfd3aca0bfc445d1ed370517389c700fac8a2c5a4a69a8ef1419e68739e49"
     },
     "interop/framework-consumer-2026-10-02/FRAMEWORK-CONSUMER-REQUIREMENTS-2026-10-02.lock": {
       "git_blob_sha1": "3bc42510d2ed0fa48ae33248eb358f0a18c39c41",
@@ -147,8 +147,8 @@
       "sha256": "83c85727416d0354c64ff8362a3539dbdc452f09cd43e5874ba03ecf727a9c2e"
     },
     "pyproject.toml": {
-      "git_blob_sha1": "2606ede18cbf448087951f057ebbf33cf4bb02a9",
-      "sha256": "42f9c4dbd09112c49ab534819545b9c231c974b231a4e0e620b6909ad4a95849"
+      "git_blob_sha1": "673f40e59990928f9b473f97bbe0d188370acc1d",
+      "sha256": "4604ea7e2e3fc3f893111c5671ed625fb0c60e7d470fca3dba096c484664c7bd"
     },
     "src/probity_observer/__init__.py": {
       "git_blob_sha1": "7d70f6c8e9104b605ac4276e9c69d782d32ec30e",

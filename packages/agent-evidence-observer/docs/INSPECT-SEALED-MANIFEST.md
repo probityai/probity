@@ -8,7 +8,7 @@ hashing the whole `.eval` file, which every one of those edits changes.
 Install the extra and run Inspect as usual:
 
 ```sh
-pip install 'agent-evidence-observer[inspect]==0.2.0'
+pip install 'agent-evidence-observer[inspect]==0.3.0'
 inspect eval task.py --model mockllm/model --log-dir logs
 ls logs
 ```

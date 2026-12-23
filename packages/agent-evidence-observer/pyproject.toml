@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "agent-evidence-observer"
-version = "0.2.0"
+version = "0.3.0"
 description = "Check retained agent-evidence packets, histories and native reports offline"
 readme = "README.md"
 license = "Apache-2.0"
@@ -29,6 +29,7 @@ dependencies = ["cryptography>=46,<51", "probity-records>=0.9.0,<0.21", "rfc8785
 Documentation = "https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/docs/INSTALLATION.md"
 Source = "https://github.com/probityai/probity/tree/main/packages/agent-evidence-observer"
 Issues = "https://github.com/probityai/probity/issues"
+Changelog = "https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/CHANGELOG.md"
 "Agent guide" = "https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/llms.txt"
 
 [project.optional-dependencies]
