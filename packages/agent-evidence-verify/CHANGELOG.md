@@ -25,6 +25,9 @@
   case names an instant. The patterns used `$`, which also matches before a final newline, or `\d`, which takes any
   Unicode digit. The observed effect and authority dispatch patterns are spelled the same way now; both readers
   already refused such values.
+- A digit string of thousands of digits is an answer, never an exception, in three more places: a served record
+  whose `port` is that long is malformed, a token amount or validity time past a uint256 is no amount, and an OCSF
+  record uid that ends in one has no sequence number.
 
 ## 0.14.0 (2026-12-10)
 

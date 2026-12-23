@@ -142,7 +142,11 @@ def _same_address(a: Any, b: Any) -> bool:
 
 
 def _decimal(value: Any) -> int | None:
-    return int(value) if isinstance(value, str) and _DECIMAL.match(value) else None
+    """The uint256 a digit string names: at most 78 digits, so ``int()`` never meets its own limit."""
+    if not isinstance(value, str) or len(value) > 78 or not _DECIMAL.match(value):
+        return None
+    number = int(value)
+    return number if number < 1 << 256 else None
 
 
 def _whole(value: Any) -> int | None:

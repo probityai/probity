@@ -193,8 +193,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/declared_versus_acted.py",
-      "bytes": 20134,
-      "sha256": "fa0fa52efcffc04a349aed4dd988db70550633845604ca4fc78332527e265fae"
+      "bytes": 20378,
+      "sha256": "3b68c9e8432088af118e80c0c95b7a951d53f96af81e0ca861eabf216ca6c8a8"
     },
     {
       "path": "src/agent_evidence_verify/adapters/delegation_chain_binding.py",
@@ -273,8 +273,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/payment_mandate.py",
-      "bytes": 13049,
-      "sha256": "2da781fbe8232cec394edc205770e1a2f4a3865957c1cf1554fdb56e4a7b80cb"
+      "bytes": 13244,
+      "sha256": "ef510ecde5b583fe077cccea7f11095d05d8610f84b6366ef208aa762853bb04"
     },
     {
       "path": "src/agent_evidence_verify/adapters/probe_observed.py",
@@ -438,8 +438,8 @@
     },
     {
       "path": "src/agent_evidence_verify/ocsf_decision.py",
-      "bytes": 50380,
-      "sha256": "14db40a94e9fbb555a8e0b3a179db8e627d4a563586a610b807456099a0792b4"
+      "bytes": 50424,
+      "sha256": "0e57675b39d4ce08b58af2eae85e93ca163f9f8a62ac11ae2751b8305f1480a4"
     },
     {
       "path": "src/agent_evidence_verify/portable_proof.py",

@@ -70,3 +70,32 @@ def test_an_instant_with_a_digit_outside_ascii_is_a_case_error() -> None:
     for other in _in_other_digits(TIME):
         with pytest.raises(common.CaseError):
             common._instant(other, "at")
+
+
+def test_a_type_number_with_a_digit_outside_ascii_is_refused() -> None:
+    rrtype = _module("dnssec").rrtype
+    assert rrtype("TYPE64") == 64
+    for other in ["TYPE6\u0664", "TYPE64\n"]:
+        with pytest.raises(ValueError, match="expected a record type"):
+            rrtype(other)
+
+
+@pytest.mark.parametrize("tail", ["00004\u00b2", "00004\u0662", "000042\n", "9" * 5000])
+def test_a_record_uid_tail_int_cannot_read_has_no_sequence(tail: str) -> None:
+    seq = _module("ocsf_decision")._seq
+    assert seq("chain-000042", "chain") == 42
+    assert seq("chain-" + tail, "chain") is None
+
+
+@pytest.mark.parametrize("value", ["9" * 5000, str(2**256), "010", "1\n"])
+def test_a_token_amount_past_a_uint256_is_no_amount(value: str) -> None:
+    decimal = _module("adapters.payment_mandate")._decimal
+    assert decimal(str(2**256 - 1)) == 2**256 - 1
+    assert decimal(value) is None
+
+
+@pytest.mark.parametrize("port", ["9" * 5000, "65536", ""])
+def test_a_served_port_past_16_bits_is_no_port(port: str) -> None:
+    records = _module("adapters.declared_versus_acted")._records
+    event = {"name": "agent.example.com", "svcb": [f"1 . port={port}", "1 . port=00443"]}
+    assert [record["port"] for record in records(event, "example.com")] == [None, 443]

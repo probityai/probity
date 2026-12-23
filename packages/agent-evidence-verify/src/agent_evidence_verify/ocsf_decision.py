@@ -669,7 +669,7 @@ def split_lines(data: bytes) -> list[tuple[int, str]]:
     return out
 
 
-_SEQ = re.compile(r"-([0-9]{6,})$")
+_SEQ = re.compile(r"[0-9]{6,640}\Z")  # int() reads 640 digits under every limit it can be given
 
 
 def _seq(uid: str, chain_uid: str, att: bool = False) -> int | None:
@@ -677,7 +677,7 @@ def _seq(uid: str, chain_uid: str, att: bool = False) -> int | None:
     if not uid.startswith(prefix):
         return None
     tail = uid[len(prefix):]
-    return int(tail) if tail.isdigit() and len(tail) >= 6 else None
+    return int(tail) if _SEQ.match(tail) else None
 
 
 def record_uniqueness(records: list[Record]) -> tuple[dict, list[Record]]:
