@@ -306,6 +306,12 @@ def _hand_sign(s: _Setup, predicate: dict[str, Any], predicate_type: str = TYPE)
     return int(state.seq) + 1
 
 
+def _keep(doc: dict[str, Any], **fields: Any) -> None:
+    """Add kept fields to a value, their classes made to match."""
+    doc["kept"].update(fields)
+    doc["erasure"]["classes"].update(dict.fromkeys(fields, "kept"))
+
+
 def _flip(doc: dict[str, Any]) -> None:
     blob = bytearray(base64.b64decode(_text(doc)[1]))
     blob[-1] ^= 1
@@ -322,6 +328,11 @@ MUTATIONS: list[tuple[str, Callable[[dict[str, Any], FileSubjectKeys], None]]] =
     ("block:not_envelope_v2", lambda d, s: d["erasure"].update(format="probity-record-envelope/v1")),
     ("block:leaf_id_malformed", lambda d, s: d["erasure"].update(leaf="ZZ")),
     ("block:ciphertexts_malformed", lambda d, s: d["erasure"]["ciphertexts"][0].update(bytes=True)),
+    ("block:field_inside_field", lambda d, s: _keep(d, a=1) or _keep(d, **{"a.b": 2})),
+    ("block:field_inside_field", lambda d, s: _keep(d, a={"b": 1}) or _keep(d, **{"a.b": 2})),
+    ("block:field_inside_field", lambda d, s: _keep(d, a=1) or _keep(d, **{"a.": 2})),
+    ("block:schema_malformed", lambda d, s: d["erasure"].pop("schema")),
+    ("block:schema_malformed", lambda d, s: d["erasure"].update(schema=None)),
     ("handles_roles_mismatch", lambda d, s: d["handles"].update(session="0" * 32)),
     *SPELLINGS[2:3], *WHITESPACE[:3],
     ("handle_malformed", lambda d, s: _set_handle(d, d["handles"][_first(d)][:31])),

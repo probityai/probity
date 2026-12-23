@@ -7,6 +7,17 @@
   `verify_journal` and `sealed.open_values` in 0.19.0 reported such a value as `erased` although no erase line named
   it, and `open_values` returned nothing for it. Both now read it as `opened`, and `open_values` returns its fields.
   Nothing written changes: a value `seal_value` made under 0.19.0 reads `opened` after the upgrade.
+- **A sealed block that cannot be read back whole is refused by name.** `seal` writes none of these blocks; a key holder
+  could sign one by hand. A block with both `a` and `a.b`, with no `schema`, or with an approver index of some thousand
+  digits raised an error that is not `EnvelopeError`, so a single such line left `verify_journal` with no sealed report
+  for the whole journal. Where `a` was an object, `open_sealed` returned one of the two signed values and dropped the
+  other without a word, and a field its own ciphertext left out was dropped the same way. They are now
+  `field_inside_field`, `schema_malformed`, `roles_malformed` and `ciphertext_field_missing` (`block:<code>` or
+  `open:<code>` for a sealed value), and the journal's other lines keep their report. `open_sealed` also refuses kept
+  values that are not the block's kept fields (`kept_mismatch`).
+- **`seal` no longer writes null for a name with a dot in it.** Under a rule for `a.b`, a record whose member is itself
+  named `a.b` was sealed with a null value. It is now `field_undeclared`. A child with an empty name (`a.`) reads back
+  as that child, where it took the place of `a`.
 - **Every refusal survives copy and pickle.** `SealedValueRefused`, `ErasureRefused` and `JsonRefused` repeated their
   prefix in a copy's message, and `SshAgentRefused` and `WitnessRefused` could not be rebuilt, so one raised in a
   worker of a process pool broke the pool. Each now crosses as itself, with its attributes and notes, and so do the
