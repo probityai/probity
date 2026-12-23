@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- **A sealed value with no subject reads `opened`, no longer `erased`.** A value with every field kept in clear (its
+  schema seals none, or the sealed fields are absent, or null with no key given) has no handles. Given a key store,
+  `verify_journal` and `sealed.open_values` in 0.19.0 reported such a value as `erased` although no erase line named
+  it, and `open_values` returned nothing for it. Both now read it as `opened`, and `open_values` returns its fields.
+  Nothing written changes: a value `seal_value` made under 0.19.0 reads `opened` after the upgrade.
 - **Breaking: a `regex` constraint is an I-Regexp (RFC 9485), read by one matcher written in both readers.** It ran on
   Python's `re` in one reader and on JavaScript's `RegExp` in the other, which differ on `.`, `\d`, `$` and characters
   past U+FFFF, and which a crafted pattern could hold for a very long time. `iregexp.py` and its twin `iregexp.ts` match

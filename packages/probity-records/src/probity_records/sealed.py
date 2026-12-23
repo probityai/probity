@@ -641,9 +641,9 @@ def read_value(doc: Mapping[str, Any], line: int, erased_at: Mapping[str, int],
     """Judge one admitted value of line ``line``, given the line of each handle a verified erase line erased
     (``erased_at``), the store's answers (None: no store) and the handles only an unverified erase line names: refused
     ``subject_erased`` when an erase at or before its line names one of its handles, else not_opened with no store,
-    unopened when a handle's subject status is neither live nor erased, erased when every handle is erased,
-    partly_erased when the rest are live and it opens under their keys, opened when it opens under every key, and
-    refused ``open:<code>`` when it does not open."""
+    unopened when a handle's subject status is neither live nor erased, erased when it has handles and every one is
+    erased, partly_erased when the rest are live and it opens under their keys, opened when it opens under every key
+    (a value with no handles needs none), and refused ``open:<code>`` when it does not open."""
     handles: Mapping[str, str] = doc["handles"]
     if any(erased_at.get(h, line + 1) <= line for h in handles.values()):
         return Reading("refused", "subject_erased", None)
@@ -654,7 +654,7 @@ def read_value(doc: Mapping[str, Any], line: int, erased_at: Mapping[str, int],
     if not all(state in ("live", "erased") for state in states.values()):
         return Reading("unopened", None, None)  # fail closed: a key in any other state opens nothing
     keys = {role: answer(handles[role]) for role, state in states.items() if state == "live"}
-    if not keys:
+    if states and not keys:
         return Reading("erased", None, None)
     try:
         opened = open_value(doc, {role: key for role, key in keys.items() if isinstance(key, bytes)})
