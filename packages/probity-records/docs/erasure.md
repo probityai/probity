@@ -78,7 +78,12 @@ SHA-256. Tags and commitments are per leaf, so equal values in two records do no
 The `erasure` block of the signed predicate holds `format`, `leaf`, `schema`, `classes`, `roles`, `commitments`,
 `pseudonyms`, `ciphertexts` (`bytes`, `class`, `sha256`, `subject`) and `subjectRole`. `check_block` refuses a
 block whose ciphertexts do not cover exactly the (role, class) pairs its fields need, and a `bytes` that is not an
-integer of at least 28 (the nonce and the GCM tag).
+integer of at least 28 (the nonce and the GCM tag). It also refuses a block that names no schema
+(`schema_malformed`), and one in which a field's path is another's or continues it, such as `a` beside `a.b`
+(`field_inside_field`): a schema declares neither, and reading both back can lose one of the two signed values.
+
+`open_sealed` refuses kept values that are not the block's kept fields (`kept_mismatch`) and a ciphertext that leaves out
+a field the block puts in it (`ciphertext_field_missing`), so what it returns accounts for every field the block names.
 
 `check_padding(schema, erasure)` lets a reader that holds the schema check, from the signed block alone and without
 any key, that the writer padded: each ciphertext of a fixed class holds exactly the fixed size, every other one a
