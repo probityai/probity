@@ -8,7 +8,7 @@ list of examples:
 - the text is the consumer's alone: every check names the text the consumer chose, and nothing a
   record carries selects another;
 - under the published text the reader reads every input as 0.10.0 did, except the closed list of
-  changes 0.11.0 makes (``_explained_by_a_delta``);
+  changes made since (``_explained_by_a_delta``);
 - the proposed text reads a record as the published text does unless the record carries what a
   pinned proposal page speaks to (``_out_of_reach_of_the_proposal``): an evaluatedAt, an
   identityProvider or pinnedThumbprint, an input exactly maxAge old, a record at a held deadline;
@@ -155,18 +155,40 @@ def _principal_time_read_differs(item: Item) -> bool:
     return old_principal_reading(item.value) != rfc3339
 
 
+def _names_a_transaction_at_zero(item: Item) -> bool:
+    """An input of the varied record settles an amount of 0 and names a transaction (CS57)."""
+    try:
+        entries = item.statements[item.varied]["predicate"]["evaluation"]["inputs"]
+    except (KeyError, TypeError):
+        return False
+    for each in entries if isinstance(entries, list) else []:
+        try:
+            settled = each["consumption"]["settled"]
+            amount, transaction = settled["amount"], settled["transaction"]
+        except (KeyError, TypeError):
+            continue
+        if type(amount) is int and amount == 0 and (
+                isinstance(transaction, str) and transaction != ""):
+            return True
+    return False
+
+
 def _explained_by_a_delta(claim: str, item: Item, old_reason: str,
                           new: tuple[tuple[str, str], dict[str, Any] | None]) -> bool:
-    """The closed list of changes 0.11.0 makes under the published text, on an input whose
+    """The closed list of changes made since 0.10.0 under the published text, on an input whose
     trust document and case are valid. Delta 1, an input 0.10.0 raised on, is excluded before
-    this is asked; delta 4 reads the trust document, which is fixed here."""
-    (decision, _), check = new
+    this is asked; delta 4 reads the trust document, which is fixed here. Deltas 1 to 5 are
+    0.11.0's."""
+    (decision, reason), check = new
     old_decision = {"record_conforms": "supported", "principal_conforms": "supported",
                     "principal_absent": "not_established"}.get(old_reason, "contradicted")
     if old_reason.startswith("unhandled-shape") and decision == old_decision:
         return True  # delta 3: a named code of the same verdict
     if claim == "alone" and _principal_time_read_differs(item):
         return True  # delta 2
+    refusal = "set-record-malformed" if item.shape == "set" else "consumption-value-invalid"
+    if claim == "full" and reason == refusal and _names_a_transaction_at_zero(item):
+        return True  # delta 6: a transaction named at a settled amount of 0 (Section 5.9)
     # Delta 5: a set listing more than MAX_MISSING gaps. 0.10.0 built one entry per gap.
     return check is not None and check.get("set", {}).get("missingCount", 0) > reader.MAX_MISSING
 
