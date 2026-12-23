@@ -6,7 +6,7 @@
     "actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333",
     "actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0",
     "actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9",
-    "astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d",
+    "astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951",
     "pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086",
     "sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab"
   ],
@@ -41,7 +41,7 @@
   "workflows": [
     {
       "path": ".github/workflows/release.yml",
-      "sha256": "de3d6831344c8cc7ece47537760660a5cca523416b83f6f7cbbbf53b71b46a73"
+      "sha256": "35d9e9e6b28081fbf0a2fad5189b1ad9271f1ab19b21a524a03ce7f6a04fe488"
     },
     {
       "path": ".github/workflows/python-build.yml",
