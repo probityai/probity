@@ -1,5 +1,25 @@
 # Changelog
 
+## Unreleased
+
+- `agent-evidence-verify adc-verify` reads one Agentic-Datacenter evidence bundle (schema 1) named by an
+  `adc-verify-request/1` object on standard input and answers `consistent`, `inconsistent` or `cannot_tell`, with
+  what it did not check in `not_checked`. A bundle with a deleted manifest, a word outside the vocabulary the
+  evidence model names, a repeated member, a NaN, a gap in the records or a file the manifest does not list is
+  never `consistent`. The same reader is `agent_evidence_verify.adapters.adc_bundle.check`. See `docs/adc-bundle.md`.
+  Valid JSON of another kind in any member (a list where a word belongs, an empty entry in `approved_writes`, a
+  write index of thousands of digits) is an answer, never an exception. A write is carried out under
+  `<ref>+approved#n` only for a VERIFY step with `approved_writes`, once, and not before its decision; a write whose
+  reference names no decision is a disagreement and never a workstation write; an accepted workstation write is
+  held to `operator_writes`; a receipt's requested value is held to the decision's authorized value; a row of a
+  bound bundle carries `action_binding`, `write_index` and `requested`; action-trace links are type-checked and read
+  in order. A carriage return anywhere in a line, a trailing newline in a name, digest, binding or proposal id, a
+  manifest that says its records are signed, and one that states `records.counts` are outside the accepted set.
+  A step that was undone, a write that timed out and an outcome its own writes do not bear out are `cannot_tell`.
+- A JSON number whose exponent is past what `decimal` holds (`1e-9999999999999999999`) is refused as
+  `value-not-representable` by the strict JSON reader, in every command. It raised `decimal.InvalidOperation`, so a
+  record that held one ended the command with a traceback and exit 1 instead of an answer.
+
 ## 0.14.0 (2026-12-10)
 
 A minor release: every decision gains the member `run_context`, and a hosted A2A server holds `supported` verdicts
