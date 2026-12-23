@@ -38,8 +38,8 @@ The root distribution is version 0.2.0. Every record says `witnessScope: PEER`: 
 host under the same operator, so the records show what this broker saw, not what an independent
 observer saw. The operator's runtime produces the signed records; this package verifies them offline.
 `agent-evidence-witness` runs a separately operated witness: a record it co-signs verifies as `EXTERNAL`
-when the reader pins a different operator for the witness key. It needs the `witness` extra, which is not yet
-in a released wheel.
+when the reader pins a different operator for the witness key. It needs the `witness` extra:
+`pip install 'agent-evidence-observer[witness]'`.
 
 ## Documentation
 

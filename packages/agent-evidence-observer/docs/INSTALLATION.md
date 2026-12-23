@@ -66,7 +66,7 @@ The current source includes RFC8785 canonicalization as a core dependency.
 For maintainers, `scripts/compile-observer-locks.sh` regenerates the affected
 runtime locks from the root metadata and each profile's actual input. It keeps
 the existing versions as constraints. `scripts/check-runtime-locks.py` checks
-21 current-source locks against the core requirements. Each installed consumer
+every current-source lock against the core requirements. Each installed consumer
 also runs its own package dependency check before it reads evidence. Historical
 source-selected builds keep their original dependency and extra contracts.
 

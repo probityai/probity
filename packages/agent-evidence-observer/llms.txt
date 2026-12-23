@@ -2,8 +2,8 @@
 
 > Check retained agent-write records and selected native reports offline.
 
-Source-only root package `agent-evidence-observer` 0.2.0, Python 3.12 or later,
-Apache-2.0. Pin a reviewed commit or retained wheel. The root install supplies
+Root package `agent-evidence-observer` 0.2.0 on [PyPI](https://pypi.org/project/agent-evidence-observer/),
+Python 3.12 or later, Apache-2.0. Pin the version, or a reviewed commit or retained wheel. The root install supplies
 the offline packet verifier and bounded Inspect/A2A and Atomic reader entry points.
 Other native profiles have separate install units or source workflows.
 
