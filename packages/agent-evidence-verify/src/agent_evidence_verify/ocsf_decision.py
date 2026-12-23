@@ -91,9 +91,9 @@ MAX_SAFE_INTEGER = 2**53 - 1
 #: is moved onto the same axis before it is compared with a key's RFC 3339 window.
 UNIX_EPOCH_SECONDS = date(1970, 1, 1).toordinal() * 86400
 _INT_MIN, _INT_MAX = -(2**63), 2**64 - 1
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
-_B64 = re.compile(r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
-_B64URL = re.compile(r"^[A-Za-z0-9_-]+$")
+_HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
+_B64 = re.compile(r"^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?\Z")
+_B64URL = re.compile(r"^[A-Za-z0-9_-]+\Z")
 _P256_ORDER = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC632551
 
 #: The four rulings the format writes (README "What a record carries"): action_id, action,

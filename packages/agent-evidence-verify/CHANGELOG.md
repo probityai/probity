@@ -19,6 +19,12 @@
 - A JSON number whose exponent is past what `decimal` holds (`1e-9999999999999999999`) is refused as
   `value-not-representable` by the strict JSON reader, in every command. It raised `decimal.InvalidOperation`, so a
   record that held one ended the command with a traceback and exit 1 instead of an answer.
+- A digest, address, nonce, signature, amount, time or identifier with a final newline is refused by the payment
+  mandate, proof of control, decision record and OCSF decision readers and the EVM signature helpers, and a time or
+  a record type written with digits outside 0 to 9 is refused by the token grant and DNSSEC readers and wherever a
+  case names an instant. The patterns used `$`, which also matches before a final newline, or `\d`, which takes any
+  Unicode digit. The observed effect and authority dispatch patterns are spelled the same way now; both readers
+  already refused such values.
 
 ## 0.14.0 (2026-12-10)
 

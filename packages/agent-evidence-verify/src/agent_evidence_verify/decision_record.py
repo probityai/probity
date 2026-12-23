@@ -98,11 +98,11 @@ BOUNDS_MEMBERS = ("operation", "target", "policy_version", "input_version_refs",
                   "max_requests", "valid_from", "valid_until")
 SPEC_MEMBERS = ("operation", "target", "policy_version", "input_version_refs", "parameters")
 _TIME = re.compile(r"^([0-9]{4})-([0-9]{2})-([0-9]{2})T([0-9]{2}):([0-9]{2}):([0-9]{2})(\.[0-9]+)?"
-                   r"(Z|[+-][0-9]{2}:[0-9]{2})?$")
-_DIGEST = re.compile(r"^[0-9a-f]{64}$")
-_STAGE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$")
-_DECISION_ID = re.compile(r"^DR-[0-9]{4}-[0-9]{3,}$")
-_SEALED_AT = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$")
+                   r"(Z|[+-][0-9]{2}:[0-9]{2})?\Z")
+_DIGEST = re.compile(r"^[0-9a-f]{64}\Z")
+_STAGE_ID = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,63}\Z")
+_DECISION_ID = re.compile(r"^DR-[0-9]{4}-[0-9]{3,}\Z")
+_SEALED_AT = re.compile(r"^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z\Z")
 
 
 class NotRead(ValueError):

@@ -191,9 +191,9 @@ def parse(text: str):
 # -------------------------------------------------------------------- tokens
 _DIGEST = re.compile(
     r"^(sha-256:[0-9a-f]{64}|sha-384:[0-9a-f]{96}|"
-    r"sha-512:[0-9a-f]{128}|sha3-256:[0-9a-f]{64})$"
+    r"sha-512:[0-9a-f]{128}|sha3-256:[0-9a-f]{64})\Z"
 )
-_HEX = re.compile(r"^[0-9a-f]+$")
+_HEX = re.compile(r"^[0-9a-f]+\Z")
 _PROFILE = "https://advancedaisociety.org/poc/v0.1"
 _HOOKS = {
     "TASK_INITIALIZATION",

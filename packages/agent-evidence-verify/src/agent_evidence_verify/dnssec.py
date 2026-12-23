@@ -67,7 +67,7 @@ DIGESTS = {2: hashlib.sha256, 4: hashlib.sha384}
 MAX_CHAIN_RECORDS = 4096
 MAX_DEPTH = 32
 _ZONE_KEY, _REVOKE = 0x0100, 0x0080
-_DS_TEXT = re.compile(r"\s*(\d{1,5})\s+(\d{1,3})\s+(\d{1,3})\s+([0-9A-Fa-f]+)\s*")
+_DS_TEXT = re.compile(r"\s*([0-9]{1,5})\s+([0-9]{1,3})\s+([0-9]{1,3})\s+([0-9A-Fa-f]+)\s*")
 
 
 class ChainError(ValueError):
@@ -449,7 +449,7 @@ def rrtype(value: Any, label: str = "type") -> int:
     """A type by mnemonic (``SVCB``) or ``TYPE<n>``; ValueError otherwise."""
     if isinstance(value, str) and value.upper() in TYPES:
         return TYPES[value.upper()]
-    match = re.fullmatch(r"TYPE(\d{1,5})", value) if isinstance(value, str) else None
+    match = re.fullmatch(r"TYPE([0-9]{1,5})", value) if isinstance(value, str) else None
     if match and int(match.group(1)) <= 0xFFFF:
         return int(match.group(1))
     raise ValueError(f"{label}: expected a record type such as SVCB or TYPE64")

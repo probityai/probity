@@ -37,12 +37,12 @@ SUITE = "agent-payment-mandate/v1"
 ACCEPTED, REJECTED = "accepted", "rejected"
 ACCEPT_REASON = "mandate_chain_holds"
 MAX_RECORD_BYTES = 1 << 20
-HEX64 = re.compile(r"^[0-9a-f]{64}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 X402_SCHEME = "x402-exact-evm-eip3009"
-_ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
-_NONCE = re.compile(r"^0x[0-9a-fA-F]{64}$")
-_SIGNATURE = re.compile(r"^0x[0-9a-fA-F]{130}$")
-_DECIMAL = re.compile(r"^(0|[1-9][0-9]*)$")
+_ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}\Z")
+_NONCE = re.compile(r"^0x[0-9a-fA-F]{64}\Z")
+_SIGNATURE = re.compile(r"^0x[0-9a-fA-F]{130}\Z")
+_DECIMAL = re.compile(r"^(0|[1-9][0-9]*)\Z")
 
 
 def _sha(data: bytes) -> str:
