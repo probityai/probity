@@ -46,7 +46,7 @@ from cryptography.hazmat.primitives.serialization import (
 )
 
 from .clock import NS_PER_S, Clock, SystemClock
-from .core import _b64, admitted_loads, canonical, key_id, load_public, unb64
+from .core import _b64, admitted_loads, as_itself, canonical, key_id, load_public, unb64
 from .grants import ts as _instant
 
 DELEGATION_DOMAIN = b"probity-key-delegation-v2\x00"
@@ -307,7 +307,11 @@ class SshAgentRefused(SigningError):
         if reason not in SSH_AGENT_REASONS:
             raise ValueError(f"no ssh-agent refusal reason {reason!r}")
         self.reason = reason
+        self.detail = detail
         super().__init__(f"ssh_agent_refused: {reason}: {detail}")
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return as_itself(self)
 
 
 def _sstr(data: bytes) -> bytes:

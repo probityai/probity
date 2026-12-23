@@ -37,7 +37,7 @@ from pathlib import Path
 from typing import Any, Final, NamedTuple, Protocol, runtime_checkable
 
 from . import erasure
-from .core import admitted_loads, decimal, unb64, write_all
+from .core import admitted_loads, as_itself, decimal, unb64, write_all
 from .erasure import EnvelopeError, Opened, Schema
 from .identifiers import identifier, same_identifier
 
@@ -283,9 +283,11 @@ class ErasureRefused(ValueError):
 
     def __init__(self, reason: str, detail: str = "") -> None:
         super().__init__(f"erasure_refused: {reason}" + (f" ({detail})" if detail else ""))
-        # pickle and copy restore these two members after rebuilding the exception from its message
         self.reason = reason
         self.detail = detail
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return as_itself(self)
 
 
 def erases_refusal(member: Any, checked: bool, erased: Mapping[str, Any]) -> str | None:
@@ -315,9 +317,11 @@ class SealedValueRefused(ValueError):
 
     def __init__(self, reason: str, detail: str = "") -> None:
         super().__init__(f"sealed_value_refused: {reason}" + (f" ({detail})" if detail else ""))
-        # pickle and copy restore these two members after rebuilding the exception from its message
         self.reason = reason
         self.detail = detail
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return as_itself(self)
 
 
 @dataclass(frozen=True)
@@ -641,9 +645,9 @@ def read_value(doc: Mapping[str, Any], line: int, erased_at: Mapping[str, int],
     """Judge one admitted value of line ``line``, given the line of each handle a verified erase line erased
     (``erased_at``), the store's answers (None: no store) and the handles only an unverified erase line names: refused
     ``subject_erased`` when an erase at or before its line names one of its handles, else not_opened with no store,
-    unopened when a handle's subject status is neither live nor erased, erased when every handle is erased,
-    partly_erased when the rest are live and it opens under their keys, opened when it opens under every key, and
-    refused ``open:<code>`` when it does not open."""
+    unopened when a handle's subject status is neither live nor erased, erased when it has handles and every one is
+    erased, partly_erased when the rest are live and it opens under their keys, opened when it opens under every key
+    (a value with no handles needs none), and refused ``open:<code>`` when it does not open."""
     handles: Mapping[str, str] = doc["handles"]
     if any(erased_at.get(h, line + 1) <= line for h in handles.values()):
         return Reading("refused", "subject_erased", None)
@@ -654,7 +658,7 @@ def read_value(doc: Mapping[str, Any], line: int, erased_at: Mapping[str, int],
     if not all(state in ("live", "erased") for state in states.values()):
         return Reading("unopened", None, None)  # fail closed: a key in any other state opens nothing
     keys = {role: answer(handles[role]) for role, state in states.items() if state == "live"}
-    if not keys:
+    if states and not keys:
         return Reading("erased", None, None)
     try:
         opened = open_value(doc, {role: key for role, key in keys.items() if isinstance(key, bytes)})

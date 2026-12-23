@@ -36,6 +36,7 @@ from .clock import Clock, from_datetime, to_datetime
 from .core import (
     _jcs,
     admitted_loads,
+    as_itself,
     call_args_of,
     exact_int,
     fsync_directory,
@@ -172,12 +173,7 @@ class JournalHeadMismatch(Exception):
         self.head = head
 
     def __reduce__(self) -> tuple[Any, ...]:
-        # pickle and copy rebuild an exception as cls(*self.args), and args holds the one message: rebuild from the
-        # constructor's own arguments instead, so the refusal crosses a process pool as itself. The one thing the
-        # constructor does not rebuild is the notes a caller added; the state names them without reading the
-        # instance namespace, which the passport mutation harness refuses in any scanned module.
-        notes = getattr(self, "__notes__", None)
-        return type(self), (self.expected, self.head), None if notes is None else {"__notes__": notes}
+        return as_itself(self)
 
 
 class Erasure(NamedTuple):
@@ -212,9 +208,7 @@ class JournalLineUnreadable(Exception):
         self.erasure = erasure
 
     def __reduce__(self) -> tuple[Any, ...]:
-        notes = getattr(self, "__notes__", None)  # the one thing the constructor does not rebuild (see JournalHeadMismatch)
-        return (type(self), (self.offset, self.line, self.reason, self.size, self.sha256, self.erasure),
-                None if notes is None else {"__notes__": notes})
+        return as_itself(self)
 
 
 class JournalAppendInadmissible(ValueError):
@@ -226,8 +220,7 @@ class JournalAppendInadmissible(ValueError):
         self.detail = detail
 
     def __reduce__(self) -> tuple[Any, ...]:
-        notes = getattr(self, "__notes__", None)  # the one thing the constructor does not rebuild (see JournalHeadMismatch)
-        return type(self), (self.detail,), None if notes is None else {"__notes__": notes}
+        return as_itself(self)
 
 
 class _Cache(NamedTuple):

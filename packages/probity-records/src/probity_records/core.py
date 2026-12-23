@@ -14,7 +14,7 @@ import json
 import os
 import re
 from dataclasses import dataclass
-from typing import Any, Final
+from typing import Any, Final, cast
 
 import jcs_admit
 from cryptography.exceptions import InvalidSignature
@@ -64,6 +64,15 @@ def _refuse_inexact_ints(value: Any, depth: int = 0) -> None:
 TOKEN_MAX_DEPTH: Final = 32
 
 
+def as_itself(exc: BaseException) -> tuple[Any, ...]:
+    """``exc.__reduce__()`` for an exception whose constructor is not ``cls(*args)``. ``args`` holds the finished message,
+    so the default, which calls the class on ``args``, repeats the message's prefix or cannot call it at all. This
+    rebuilds without calling the constructor: the message, the attributes and the notes are what they were, in a
+    subclass with another constructor too."""
+    default = cast("tuple[Any, ...]", BaseException.__reduce__(exc))
+    return type(exc).__new__, (type(exc), *exc.args), *default[2:]
+
+
 class JsonRefused(ValueError):
     """jcs-admit refused the bytes: ``str`` is ``jcs_refused:<native variant>``, the code the TypeScript twin reports
     for the same input, and ``variant`` is the variant alone (``TooDeep``, ``StringNotScalar``, ``DuplicateMember``,
@@ -72,6 +81,9 @@ class JsonRefused(ValueError):
     def __init__(self, variant: str) -> None:
         super().__init__(f"jcs_refused:{variant}")
         self.variant = variant
+
+    def __reduce__(self) -> tuple[Any, ...]:
+        return as_itself(self)
 
 
 def _jcs(raw: bytes, *, max_depth: int = jcs_admit.DEFAULT_MAX_DEPTH,

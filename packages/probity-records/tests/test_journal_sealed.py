@@ -14,6 +14,7 @@ import collections
 import copy
 import enum
 import hashlib
+import itertools
 import json
 import os
 import subprocess
@@ -464,6 +465,86 @@ def test_verify_reads_keys_and_never_creates_or_destroys_one(tmp_path: Path) -> 
     report = _verify(s, keys=_ReadOnly(s.store))
     assert report["verdict"] == "PASS" and [v["status"] for v in report["sealed"]["values"]] == ["opened"]
     assert sorted((p.name, p.read_bytes()) for p in s.store.path.parent.iterdir()) == before
+
+
+#: Values no subject has: nothing sealed names a person, so nobody can be erased and no erase line can name them.
+NO_SUBJECT: dict[str, tuple[Schema, dict[str, Any]]] = {
+    "no_personal_field": (Schema("example-clear@1", (Rule("kind", KEPT), Rule("count", KEPT))), {"kind": "note", "count": 2}),
+    "nested_field": (Schema("example-nested@1", (Rule("call.kind", KEPT), Rule("call.count", KEPT))),
+                     {"call": {"kind": "note", "count": 2}}),
+    "personal_field_absent": (ONE, {"kind": "note"}),
+    "personal_field_null": (ONE, {"kind": "note", "name": None}),
+}
+
+
+@pytest.mark.parametrize("case", sorted(NO_SUBJECT))
+def test_a_value_with_no_subject_reads_opened_and_never_erased(tmp_path: Path, case: str) -> None:
+    schema, record = NO_SUBJECT[case]
+    s = _Setup(tmp_path)
+    value = s.seal(schema, record, ())
+    assert value.to_json()["handles"] == {}
+    s.journal.append(TYPE, "note", "0" * 64, {"note": value})
+    report = _verify(s)
+    assert report["verdict"] == "PASS"
+    assert report["sealed"] == {"values": [{"line": 1, "pointer": "/note", "status": "opened"}], "subjects": []}
+    statement = s.journal.statements()[0]
+    [(where, status, opened)] = sv.open_values(statement, s.store, {})
+    assert (where, status) == ("/note", "opened") and opened is not None and opened.fields == record
+    assert [status for _, status, _ in sv.open_values(statement, None, {})] == ["not_opened"]
+
+
+#: Every state one handle can be in when a value on line 5 is read: the store's answer, and where an erase names it.
+ANSWERS = ("key", "another_key", sv.DESTROYED, sv.UNKNOWN, sv.UNAVAILABLE)
+ERASES = (None, "at_or_before", "after", "unverified")
+
+
+def _expected_status(states: tuple[tuple[str, str | None], ...], store: bool) -> str:
+    """The status docs/erasure.md gives a value whose handles are in ``states``: a value is ``erased`` only on the
+    evidence of an erase line and a destroyed key for each of its subjects, and it has at least one."""
+    if any(erase == "at_or_before" for _, erase in states):
+        return "refused"
+    if not store:
+        return "not_opened"
+    live = sum(answer in ("key", "another_key") and erase is None for answer, erase in states)
+    erased = sum(state == (sv.DESTROYED, "after") for state in states)
+    if live + erased < len(states):
+        return "unopened"
+    if ("another_key", None) in states:
+        return "refused"
+    if erased == 0:
+        return "opened"
+    return "erased" if live == 0 else "partly_erased"
+
+
+def test_every_combination_of_handle_states_reads_the_status_the_docs_give_it(tmp_path: Path) -> None:
+    """Exhaustive, not sampled: no handle, one, two and three, each in all 20 states, with a store and without."""
+    s = _Setup(tmp_path)
+    roles = ("agent", "approver", "user")
+    seen: collections.Counter[str] = collections.Counter()
+    for count in range(len(roles) + 1):
+        rules = (Rule("kind", KEPT), *(Rule(role, PAYLOAD, role, personal=True) for role in roles[:count]))
+        record = {"kind": "note"} | {role: f"Example {role}" for role in roles[:count]}
+        value = s.seal(Schema("example-states@1", rules), record, roles[:count], roles[0] if count else None)
+        doc = value.to_json()
+        handles = [doc["handles"][role] for role in roles[:count]]
+        held = {h: s.store.key(h) for h in handles}
+        for states in itertools.product(itertools.product(ANSWERS, ERASES), repeat=count):
+            by_handle = dict(zip(handles, states, strict=True))
+            answers = {h: {"key": held[h], "another_key": bytes(32)}.get(answer, answer)
+                       for h, (answer, _) in by_handle.items()}  # fmt: skip
+            erased_at = {h: 5 if erase == "at_or_before" else 6 for h, (_, erase) in by_handle.items()
+                         if erase in ("at_or_before", "after")}  # fmt: skip
+            unverified = {h for h, (_, erase) in by_handle.items() if erase == "unverified"}
+            for answer in (answers.__getitem__, None):
+                got = sv.read_value(doc, 5, erased_at, answer, unverified)
+                want = _expected_status(states, answer is not None)
+                assert got.status == want, (states, answer is not None)
+                readable = {"kind"} | {r for r, state in zip(roles, states, strict=False) if state == ("key", None)}
+                fields = {k: v for k, v in record.items() if k in readable}
+                assert (got.opened and got.opened.fields) == (fields if want in ("opened", "partly_erased") else None)
+                seen[want] += 1
+    assert sum(seen.values()) == 2 * (1 + 20 + 20**2 + 20**3)
+    assert set(seen) == {"refused", "not_opened", "unopened", "opened", "partly_erased", "erased"}
 
 
 def _plain(root: Path) -> _Setup:
