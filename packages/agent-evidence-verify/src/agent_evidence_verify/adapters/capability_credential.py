@@ -102,12 +102,11 @@ def _pairs(pairs: list[tuple[str, Any]]) -> dict:
 
 
 def _integer(text: str) -> int:
-    value = int(text)
-    if str(value) != text:
+    if text == "-0":
         raise Refused("noncanonical_number", f"the number {text!r} is not its canonical spelling")
-    if abs(value) > MAX_SAFE_INTEGER:
+    if len(text) > 17 or abs(int(text)) > MAX_SAFE_INTEGER:
         raise Refused("noncanonical_number", f"the number {text!r} is outside the I-JSON range")
-    return value
+    return int(text)
 
 
 def _no_float(text: str) -> Any:

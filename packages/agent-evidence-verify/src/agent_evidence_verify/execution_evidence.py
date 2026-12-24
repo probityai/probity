@@ -45,6 +45,7 @@ from cryptography.exceptions import InvalidSignature
 from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PublicKey
 
+from .common import digit_value
 from .verdict_codes import verdict_for_report
 
 STATEMENT_TYPE = "https://in-toto.io/Statement/v1"
@@ -292,6 +293,12 @@ def _member_name(data: bytes, i: int) -> tuple[str, int]:
 # Strict I-JSON pass and canonical form.
 # ---------------------------------------------------------------------------
 
+def _exponent(text: str) -> int:
+    """The exponent a literal states, at any length: ``int()`` of a string stops at 4,300 digits."""
+    value = digit_value(text.lstrip("+-"))
+    return -value if text.startswith("-") else value
+
+
 def _number_value(text: str) -> int:
     """The integer a number literal denotes, refusing a fraction or an unsafe magnitude."""
     match = re.fullmatch(r"(-?)([0-9]+)(?:\.([0-9]+))?(?:[eE]([+-]?[0-9]+))?", text)
@@ -302,7 +309,7 @@ def _number_value(text: str) -> int:
     digits = (whole + fraction).lstrip("0")
     if not digits:
         return 0
-    shift = (int(exponent) if exponent else 0) - len(fraction)
+    shift = _exponent(exponent or "0") - len(fraction)
     stripped = digits.rstrip("0")
     shift += len(digits) - len(stripped)
     if shift < 0:

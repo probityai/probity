@@ -83,7 +83,7 @@ SIGNED_OUTCOMES = {"ALLOW": ALLOW, "DENY": DENY}
 MAX_RECORD_BYTES = 1 << 20
 MAX_PAYLOAD_BYTES = 16 << 20
 MAX_SUITE_FILE_BYTES = 16 << 20
-_TIME = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?(Z|[+-]\d{2}:\d{2})")
+_TIME = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(\.[0-9]{1,6})?(Z|[+-][0-9]{2}:[0-9]{2})")
 _EPOCH = datetime(1970, 1, 1, tzinfo=UTC)
 
 

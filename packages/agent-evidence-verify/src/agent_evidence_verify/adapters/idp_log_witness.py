@@ -115,6 +115,7 @@ from ..ijson import (
     parse_ijson,
     parse_lines,
 )
+from ..key_authority import parse_instant
 from . import _audit_record_reader as reader
 from . import audit_principal
 from .bound_records import assessment_for, bound, decision
@@ -206,6 +207,7 @@ class _Event:
 
 def _instant(value: Any, label: str) -> datetime.datetime:
     text = _string(value, label)
+    parse_instant(text, label)  # fromisoformat alone also reads ISO 8601 week dates and other forms
     try:
         moment = datetime.datetime.fromisoformat(text)
     except ValueError as error:

@@ -177,6 +177,14 @@ def parse_svcb(text: Any) -> tuple[int, str, dict[str, str]]:
     return int(tokens[0]), tokens[1], params
 
 
+def _port(text: str | None) -> int | None:
+    """The port a digit string names; one longer than five digits, leading zeros aside, names none."""
+    if text is None or not re.fullmatch("0*[0-9]{1,5}", text):
+        return None
+    port = int(text.lstrip("0") or "0")
+    return port if port <= 65535 else None
+
+
 def _records(event: dict, zone: str) -> list[dict]:
     """The served records of one resolution, in the shape ``dns_aid_sig`` judges."""
     out = []
@@ -191,7 +199,7 @@ def _records(event: dict, zone: str) -> list[dict]:
         port = params.get("port")
         record: dict[str, Any] = {
             "fqdn": event["name"], "target": event["name"] if target == "." else target,
-            "port": int(port) if port is not None and port.isdigit() and int(port) <= 65535 else None,
+            "port": _port(port),
             "alpn": params.get("alpn", ""), "zone": zone,
             "params": {k: params[k] for k in dns_aid_sig.COVERED_PARAMS if k in params},
             "sig": params.get("sig", event.get("sig")), "_sig_in_record": "sig" in params}

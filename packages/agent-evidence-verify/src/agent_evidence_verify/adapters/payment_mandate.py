@@ -31,18 +31,20 @@ from pathlib import Path
 from typing import Any
 
 from .. import evmsig
+from ..common import CaseError
 from ..json_input import parse_json
+from ..key_authority import Instant, parse_instant
 
 SUITE = "agent-payment-mandate/v1"
 ACCEPTED, REJECTED = "accepted", "rejected"
 ACCEPT_REASON = "mandate_chain_holds"
 MAX_RECORD_BYTES = 1 << 20
-HEX64 = re.compile(r"^[0-9a-f]{64}$")
+HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 X402_SCHEME = "x402-exact-evm-eip3009"
-_ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}$")
-_NONCE = re.compile(r"^0x[0-9a-fA-F]{64}$")
-_SIGNATURE = re.compile(r"^0x[0-9a-fA-F]{130}$")
-_DECIMAL = re.compile(r"^(0|[1-9][0-9]*)$")
+_ADDRESS = re.compile(r"^0x[0-9a-fA-F]{40}\Z")
+_NONCE = re.compile(r"^0x[0-9a-fA-F]{64}\Z")
+_SIGNATURE = re.compile(r"^0x[0-9a-fA-F]{130}\Z")
+_DECIMAL = re.compile(r"^(0|[1-9][0-9]*)\Z")
 
 
 def _sha(data: bytes) -> str:
@@ -67,6 +69,35 @@ def _get(record: dict[str, Any], path: str) -> Any:
     return node
 
 
+def _whole(value: Any) -> int | None:
+    return value if isinstance(value, int) and not isinstance(value, bool) else None
+
+
+def _name(value: Any) -> str | None:
+    """A non-empty string, or None: a member two sides both lack is not one they agree on."""
+    return value if isinstance(value, str) and value else None
+
+
+def _differ(a: Any, b: Any) -> bool:
+    return _name(a) is None or a != b
+
+
+def _when(value: Any) -> Instant | None:
+    try:
+        return parse_instant(value)
+    except CaseError:
+        return None
+
+
+def _used_before(value: Any) -> list[str] | None:
+    """The tokens a record lists as spent: none when the member is absent, None when it is no list of names."""
+    if value is None:
+        return []
+    if not isinstance(value, list) or any(_name(item) is None for item in value):
+        return None
+    return value
+
+
 def _unsigned(r: dict[str, Any]) -> bool:
     sig = _get(r, "mandate.signature")
     return not (
@@ -85,29 +116,30 @@ def _not_bound(r: dict[str, Any]) -> bool:
 
 
 def _expired(r: dict[str, Any]) -> bool:
-    return str(_get(r, "execution.executed_at")) > str(_get(r, "mandate.terms.expires_at"))
+    executed, expiry = _when(_get(r, "execution.executed_at")), _when(_get(r, "mandate.terms.expires_at"))
+    return executed is None or expiry is None or executed > expiry
 
 
 def _over_limit(r: dict[str, Any]) -> bool:
-    return int(_get(r, "execution.amount_minor")) > int(_get(r, "mandate.terms.max_amount_minor"))
+    amount, ceiling = _whole(_get(r, "execution.amount_minor")), _whole(_get(r, "mandate.terms.max_amount_minor"))
+    return amount is None or ceiling is None or not 0 < amount <= ceiling
 
 
 def _currency(r: dict[str, Any]) -> bool:
-    return bool(_get(r, "execution.currency") != _get(r, "mandate.terms.currency"))
+    return _differ(_get(r, "execution.currency"), _get(r, "mandate.terms.currency"))
 
 
 def _merchant(r: dict[str, Any]) -> bool:
-    return bool(_get(r, "execution.merchant") != _get(r, "mandate.terms.merchant"))
+    return _differ(_get(r, "execution.merchant"), _get(r, "mandate.terms.merchant"))
 
 
 def _token_mismatch(r: dict[str, Any]) -> bool:
-    return bool(_get(r, "execution.token_id") != _get(r, "credential.token_id"))
+    return _differ(_get(r, "execution.token_id"), _get(r, "credential.token_id"))
 
 
 def _replayed(r: dict[str, Any]) -> bool:
-    return bool(_get(r, "credential.single_use")) and (
-        _get(r, "execution.token_id") in (_get(r, "credential.consumed_token_ids") or [])
-    )
+    used = _used_before(_get(r, "credential.consumed_token_ids"))
+    return bool(_get(r, "credential.single_use")) and (used is None or _get(r, "execution.token_id") in used)
 
 
 def _receipt_unbound(r: dict[str, Any]) -> bool:
@@ -142,11 +174,15 @@ def _same_address(a: Any, b: Any) -> bool:
 
 
 def _decimal(value: Any) -> int | None:
-    return int(value) if isinstance(value, str) and _DECIMAL.match(value) else None
+    """The uint256 a digit string names: at most 78 digits, so ``int()`` never meets its own limit."""
+    if not isinstance(value, str) or len(value) > 78 or not _DECIMAL.match(value):
+        return None
+    number = int(value)
+    return number if number < 1 << 256 else None
 
 
-def _whole(value: Any) -> int | None:
-    return value if isinstance(value, int) and not isinstance(value, bool) else None
+def _same_amount(a: Any, b: Any) -> bool:
+    return _decimal(a) is not None and _decimal(a) == _decimal(b)
 
 
 def _unix(stamp: Any) -> int | None:
@@ -280,20 +316,20 @@ def _x_transfer_differs(r: dict[str, Any]) -> bool:
 
 def _x_replayed(r: dict[str, Any]) -> bool:
     nonce = str(_x(r, "paymentPayload.payload.authorization.nonce")).lower()
-    return nonce in {str(n).lower() for n in (_get(r, "execution.nonces_used_before") or [])}
+    used = _used_before(_get(r, "execution.nonces_used_before"))
+    return used is None or nonce in {n.lower() for n in used}
 
 
 def _x_receipt_unbound(r: dict[str, Any]) -> bool:
     response = _get(r, "receipt.settlement_response")
     if _receipt_unbound(r) or not isinstance(response, dict):
         return True
-    amount = response.get("amount")
     return not (
         response.get("success") is True
-        and response.get("transaction") == _get(r, "execution.transaction")
-        and response.get("network") == _get(r, "execution.network")
+        and not _differ(response.get("transaction"), _get(r, "execution.transaction"))
+        and not _differ(response.get("network"), _get(r, "execution.network"))
         and _same_address(response.get("payer"), _x(r, "paymentPayload.payload.authorization.from"))
-        and (amount is None or _decimal(amount) == _decimal(_get(r, "execution.transfer.value")))
+        and ("amount" not in response or _same_amount(response["amount"], _get(r, "execution.transfer.value")))
     )
 
 

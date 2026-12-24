@@ -19,6 +19,25 @@
 - A JSON number whose exponent is past what `decimal` holds (`1e-9999999999999999999`) is refused as
   `value-not-representable` by the strict JSON reader, in every command. It raised `decimal.InvalidOperation`, so a
   record that held one ended the command with a traceback and exit 1 instead of an answer.
+- A digest, address, nonce, signature, amount, time or identifier with a final newline is refused by the payment
+  mandate, proof of control, decision record and OCSF decision readers and the EVM signature helpers, and a time or
+  a record type written with digits outside 0 to 9 is refused by the token grant and DNSSEC readers and wherever a
+  case names an instant. The patterns used `$`, which also matches before a final newline, or `\d`, which takes any
+  Unicode digit. The observed effect and authority dispatch patterns are spelled the same way now; both readers
+  already refused such values.
+- A digit string of thousands of digits is an answer, never an exception, in three more places: a served record
+  whose `port` is that long is malformed, a token amount or validity time past a uint256 is no amount, and an OCSF
+  record uid that ends in one has no sequence number.
+- The payment mandate reader reads each member by its type. An amount or a limit that is not a JSON whole number, a
+  time that names no instant, a currency, merchant, token, network or settlement transaction that both sides lack, a
+  list of spent tokens or nonces that is not a list of names, and a settlement `amount` that is present but
+  unreadable each refuse the record. An amount of `1.9` or `"1_0"` was read as a number before, times were compared
+  as text, so an offset could hide an expiry, and two absent members counted as equal.
+- A fraction of a second, an exponent or a release number of thousands of digits is read to its last digit by the
+  decision record, execution evidence and bundle readers instead of ending the read in an error. A capability
+  credential number that long is refused as `noncanonical_number`, as any other number out of range is.
+- The identity provider log reader takes RFC 3339 times only. It also took ISO 8601 week dates, the basic format, a
+  space before the time and a comma before the fraction.
 
 - An agent audit record whose `consumption.settled` names a transaction at an amount of 0 is refused as
   `consumption-value-invalid`: Section 5.9 of `draft-gilda-audit-agent-audit-record-04` says that the transaction is

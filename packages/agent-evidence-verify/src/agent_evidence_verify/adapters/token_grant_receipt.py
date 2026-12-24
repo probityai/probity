@@ -64,7 +64,7 @@ PREDICATE_MEMBERS = frozenset({
 EXPECTED_REQUIRED = frozenset({"issuer", "grant_type", "actor_client_id", "access_token_id_sha256"})
 EXPECTED_OPTIONAL = frozenset({"subject_user_id", "subject_token_sha256", "audience", "scope_allowed"})
 MAX_LOG_LINES = 100_000
-_INSTANT = re.compile(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z")
+_INSTANT = re.compile(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
 _HEX64 = re.compile(r"[0-9a-f]{64}")
 _B64 = re.compile(r"[A-Za-z0-9+/]*={0,2}")
 

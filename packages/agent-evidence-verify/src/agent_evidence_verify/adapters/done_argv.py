@@ -31,7 +31,7 @@ import re
 import shlex
 from dataclasses import dataclass
 
-INTERPRETER = re.compile(r"(python|pypy)[0-9.]*$")
+INTERPRETER = re.compile(r"(python|pypy)[0-9.]*\Z")
 # Interpreter options that take a value in the next word.
 _INTERPRETER_VALUES = {"-W", "-X", "--check-hash-based-pycs"}
 # pytest options that change only what is printed, or stop a failing run early.
