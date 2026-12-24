@@ -59,7 +59,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from .core import admitted_loads, canonical, same_text
+from .core import MAX_EXACT_INT, admitted_loads, canonical, same_text
 
 FORMAT: Final = "probity-record-envelope/v2"
 KEPT: Final = "kept"
@@ -82,6 +82,7 @@ _DIGEST_NAME = re.compile(r"(sha256|digest|hash|thumbprint)", re.IGNORECASE)
 LIST_ROLE: Final = "approver"
 #: The subject of member n of an approver list, and the path segment of its field: ``approver.<n>``, ``<path>.<n>``.
 _MEMBER = re.compile(r"approver\.(0|[1-9][0-9]*)\Z")
+_SURROGATE = re.compile("[\ud800-\udfff]")  # half of a pair: no UTF-8 bytes, so nothing to bind it by
 
 
 def member_subject(n: int) -> str:
@@ -624,11 +625,11 @@ def _no_field_inside_another(classes: Mapping[str, str], roles: Mapping[str, str
 def check_block(erasure: Mapping[str, Any]) -> None:
     """The erasure block is well formed and payload-blind: hex tags and digests only, a schema named, every class
     known, no field inside another."""
-    if erasure.get("format") != FORMAT:
+    if not isinstance(erasure, Mapping) or erasure.get("format") != FORMAT:
         raise EnvelopeError("not_envelope_v2")
     if not isinstance(erasure.get("leaf"), str) or not _HEX32.fullmatch(erasure["leaf"]):
         raise EnvelopeError("leaf_id_malformed")
-    if not isinstance(erasure.get("schema"), str):
+    if not isinstance(erasure.get("schema"), str) or _SURROGATE.search(erasure["schema"]):
         raise EnvelopeError("schema_malformed", "the block names no schema")
     classes = erasure.get("classes")
     if not isinstance(classes, Mapping) or not all(isinstance(p, str) for p in classes) or any(c not in CLASSES for c in classes.values()):
@@ -655,7 +656,7 @@ def check_block(erasure: Mapping[str, Any]) -> None:
         if (not isinstance(e, Mapping) or e.get("class") not in (PSEUDONYM, PAYLOAD) or not _subject_ok(e.get("subject"))
                 or not isinstance(e.get("sha256"), str) or not _HEX64.fullmatch(e["sha256"])
                 or isinstance(e.get("bytes"), bool) or not isinstance(e.get("bytes"), int)
-                or e["bytes"] < NONCE_BYTES + TAG_BYTES):
+                or not NONCE_BYTES + TAG_BYTES <= e["bytes"] <= MAX_EXACT_INT):
             raise EnvelopeError("ciphertexts_malformed")
         if (e["subject"], e["class"]) in seen:
             raise EnvelopeError("ciphertexts_duplicate")

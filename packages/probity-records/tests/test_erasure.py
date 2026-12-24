@@ -224,6 +224,16 @@ def test_a_block_that_names_no_schema_or_a_field_that_is_not_text_is_refused() -
         ev.check_block({k: v for k, v in block.items() if k != "schema"})
 
 
+def test_a_block_no_signed_record_can_hold_is_refused_and_not_raised_as_another_error() -> None:
+    sealed = ev.seal(SCHEMA, record(), keys(), "call", "user")
+    long = [{**sealed.erasure["ciphertexts"][0], "bytes": 10**5000}, *sealed.erasure["ciphertexts"][1:]]
+    for block, code in ((None, "not_envelope_v2"), ({**sealed.erasure, "schema": "\ud800"}, "schema_malformed"),
+                        ({**sealed.erasure, "ciphertexts": long}, "ciphertexts_malformed")):  # fmt: skip
+        with pytest.raises(EnvelopeError) as refused:
+            ev.open_sealed(sealed.kept, block, sealed.blobs, {})  # type: ignore[arg-type]
+        assert refused.value.code == code
+
+
 def test_an_approver_index_of_any_length_is_refused_and_not_raised_as_a_number_error() -> None:
     n = "1" * 5000
     block = ev.seal(SCHEMA, record(), keys(), "call", "user").erasure
