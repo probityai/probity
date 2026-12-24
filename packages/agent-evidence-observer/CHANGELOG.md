@@ -21,7 +21,7 @@ Releases before 0.3.0 are described on the [releases page](https://github.com/pr
   exact request is now a `probity-records` capability grant, passed as a chain and presented with a permit, and its
   window includes both ends; the old grant's end was excluded. `verify_dispatch_bundle`, `verify_ticket_result`,
   `verify_aae_ticket_result`, `replay_checks` and `replay_consumption` read the new form by default.
-- **`probity-records` is a dependency** (`>=0.9.0,<0.21`), so the base install brings it and its own dependencies.
+- **`probity-records` is a dependency** (`>=0.9.0,<0.22`), so the base install brings it and its own dependencies.
 - A refund handoff record whose profile is written under `https://probityai.org/` reads as the same contract as one
   under `https://probityai.github.io/`.
 

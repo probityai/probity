@@ -147,8 +147,8 @@
       "sha256": "83c85727416d0354c64ff8362a3539dbdc452f09cd43e5874ba03ecf727a9c2e"
     },
     "pyproject.toml": {
-      "git_blob_sha1": "673f40e59990928f9b473f97bbe0d188370acc1d",
-      "sha256": "4604ea7e2e3fc3f893111c5671ed625fb0c60e7d470fca3dba096c484664c7bd"
+      "git_blob_sha1": "7b2931cd92936d67c38b1d8a486554b58358616c",
+      "sha256": "ca49334ed9d30809049674f3b47c9ed5c9e57783ec2cf277506b7a84cc6cb762"
     },
     "src/probity_observer/__init__.py": {
       "git_blob_sha1": "7d70f6c8e9104b605ac4276e9c69d782d32ec30e",

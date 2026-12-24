@@ -175,7 +175,7 @@ requires-dist = [
     { name = "inspect-ai", marker = "extra == 'inspect-historical'", specifier = "==0.3.281" },
     { name = "jcs-admit", marker = "extra == 'witness'", specifier = "~=0.1.0" },
     { name = "jsonschema", marker = "extra == 'test'", specifier = ">=4,<5" },
-    { name = "probity-records", specifier = ">=0.9.0,<0.21" },
+    { name = "probity-records", specifier = ">=0.9.0,<0.22" },
     { name = "pytest", marker = "extra == 'test'", specifier = ">=8,<10" },
     { name = "rfc8785", specifier = "==0.1.4" },
 ]
