@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.20.0 (2026-12-24)
 
 - **A sealed value with no subject reads `opened`, no longer `erased`.** A value with every field kept in clear (its
   schema seals none, or the sealed fields are absent, or null with no key given) has no handles. Given a key store,
