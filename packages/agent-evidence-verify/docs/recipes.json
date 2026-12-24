@@ -163,8 +163,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/capability_credential.py",
-      "bytes": 18144,
-      "sha256": "37a04492ce057aae92599b7f5f5561a7872d42d8264d15ed7bbd06887d976b7d"
+      "bytes": 18142,
+      "sha256": "d2c28d4f3be646839158b494ad30570e431ccadbc09912b941c42bfbafb0c0c8"
     },
     {
       "path": "src/agent_evidence_verify/adapters/catalog_trust_manifest.py",
@@ -213,8 +213,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/done_argv.py",
-      "bytes": 7461,
-      "sha256": "a0696bd433d3310c259424c39f0e3c37baaf1ceba6706a27d147f8191ade93c5"
+      "bytes": 7462,
+      "sha256": "f0ec64ec6d7ebefe3d897b34ef294a4277a74dba4b73c13669b9376d6b7df067"
     },
     {
       "path": "src/agent_evidence_verify/adapters/done_receipt.py",
@@ -248,8 +248,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/idp_log_witness.py",
-      "bytes": 33862,
-      "sha256": "aeb079b217477bb45c2421109de2501e85085e519295ba71a0c026e0177e898b"
+      "bytes": 34005,
+      "sha256": "3e2a4a281e84425b6d801af88637ab2d6d1442c6ded9305b27c54d5a8a0190dd"
     },
     {
       "path": "src/agent_evidence_verify/adapters/jcs_canonical.py",
@@ -273,8 +273,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/payment_mandate.py",
-      "bytes": 13244,
-      "sha256": "ef510ecde5b583fe077cccea7f11095d05d8610f84b6366ef208aa762853bb04"
+      "bytes": 14394,
+      "sha256": "0bdb04de14e50c51c4cdb3bb9b49fc6c5f90b4d79ab2c7a5ad5d3dae4cfcdb2c"
     },
     {
       "path": "src/agent_evidence_verify/adapters/probe_observed.py",
@@ -353,8 +353,8 @@
     },
     {
       "path": "src/agent_evidence_verify/bundle.py",
-      "bytes": 19977,
-      "sha256": "a989d484e7b8d31a99001f790997481d46af194371c36884216bfef4d4498b14"
+      "bytes": 19998,
+      "sha256": "a89f4ef19be04f84ddb872228615bfea790d6c93d3d834b3a3f68bbf9f01d1bc"
     },
     {
       "path": "src/agent_evidence_verify/cli.py",
@@ -363,8 +363,8 @@
     },
     {
       "path": "src/agent_evidence_verify/common.py",
-      "bytes": 9241,
-      "sha256": "e6b8318c8641c7ee9fa9b6c7338dde729bb7db644ec3bafbabbb527d610ef05c"
+      "bytes": 9738,
+      "sha256": "9823e6da6f8b01b068015a339b07130a6d2bc89069fca39b44c13d503afcebd4"
     },
     {
       "path": "src/agent_evidence_verify/core.py",
@@ -378,8 +378,8 @@
     },
     {
       "path": "src/agent_evidence_verify/decision_record.py",
-      "bytes": 101789,
-      "sha256": "b33b895b81d70788631cce488f7d8712579b473b782638fb5663e0882e59ecb7"
+      "bytes": 101861,
+      "sha256": "bd6c3c21883e89a47068d824906c745f7df5a08181148b0184964fa63f7c3b09"
     },
     {
       "path": "src/agent_evidence_verify/dnssec.py",
@@ -398,8 +398,8 @@
     },
     {
       "path": "src/agent_evidence_verify/execution_evidence.py",
-      "bytes": 71824,
-      "sha256": "5c2955e10ef61525d157c73851b45ae4ef3e979e17c98dadaaa0f714a31421fd"
+      "bytes": 72080,
+      "sha256": "0d63c4612686dab3d3ad3afc623153c515665d2b30fd0309ce426cd44f8c0851"
     },
     {
       "path": "src/agent_evidence_verify/identifiers.py",
@@ -433,8 +433,8 @@
     },
     {
       "path": "src/agent_evidence_verify/key_authority.py",
-      "bytes": 33927,
-      "sha256": "a982041a8a551848807d43aee244675c61803362ba765fe8a7fe81ad4f99941b"
+      "bytes": 33459,
+      "sha256": "5a6b2e4a10e12fcfbd94275380e4a86fb4b3a42be76a915427bdb65232d9687b"
     },
     {
       "path": "src/agent_evidence_verify/ocsf_decision.py",

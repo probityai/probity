@@ -21,6 +21,17 @@ HEX64 = re.compile(r"^[0-9a-f]{64}$")
 EVIDENCE_TIERS = ("scored", "declared", "verified", "credentialed")
 
 
+def digit_value(digits: str) -> int:
+    """The integer an ASCII digit string names, at any length. ``int()`` of a string stops at 4300
+    digits (CPython's conversion limit), and neither RFC 3339 nor JSON bounds a fraction or an exponent,
+    so a long one would end the read with a ValueError instead of an answer."""
+    value = 0
+    for start in range(0, len(digits), 4000):
+        chunk = digits[start:start + 4000]
+        value = value * 10 ** len(chunk) + int(chunk)
+    return value
+
+
 def tier_rank(tier: str) -> int:
     """The place of ``tier`` in :data:`EVIDENCE_TIERS`; a ValueError for any other name."""
     return EVIDENCE_TIERS.index(tier)

@@ -28,6 +28,16 @@
 - A digit string of thousands of digits is an answer, never an exception, in three more places: a served record
   whose `port` is that long is malformed, a token amount or validity time past a uint256 is no amount, and an OCSF
   record uid that ends in one has no sequence number.
+- The payment mandate reader reads each member by its type. An amount or a limit that is not a JSON whole number, a
+  time that names no instant, a currency, merchant, token, network or settlement transaction that both sides lack, a
+  list of spent tokens or nonces that is not a list of names, and a settlement `amount` that is present but
+  unreadable each refuse the record. An amount of `1.9` or `"1_0"` was read as a number before, times were compared
+  as text, so an offset could hide an expiry, and two absent members counted as equal.
+- A fraction of a second, an exponent or a release number of thousands of digits is read to its last digit by the
+  decision record, execution evidence and bundle readers instead of ending the read in an error. A capability
+  credential number that long is refused as `noncanonical_number`, as any other number out of range is.
+- The identity provider log reader takes RFC 3339 times only. It also took ISO 8601 week dates, the basic format, a
+  space before the time and a comma before the fraction.
 
 ## 0.14.0 (2026-12-10)
 

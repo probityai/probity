@@ -99,3 +99,53 @@ def test_a_served_port_past_16_bits_is_no_port(port: str) -> None:
     records = _module("adapters.declared_versus_acted")._records
     event = {"name": "agent.example.com", "svcb": [f"1 . port={port}", "1 . port=00443"]}
     assert [record["port"] for record in records(event, "example.com")] == [None, 443]
+
+
+def test_a_long_fraction_of_a_second_is_read_to_its_last_digit() -> None:
+    instant = _module("decision_record").instant
+    whole, digits = TIME[:-1], "0" * 5000 + "1"
+    assert instant(f"{whole}.{digits}Z").seconds > instant(f"{whole}.0Z").seconds
+    assert instant(f"{whole}.{'0' * 5000}Z").seconds == instant(TIME).seconds
+
+
+@pytest.mark.parametrize(("literal", "kind"), [
+    ("1e" + "9" * 5000, "UNSAFE_INTEGER"),
+    ("1e-" + "9" * 5000, "NON_INTEGER"),
+    ("9" * 5000, "UNSAFE_INTEGER"),
+])
+def test_a_number_of_thousands_of_digits_is_a_strict_profile_fault(literal: str, kind: str) -> None:
+    reader = _module("execution_evidence")
+    with pytest.raises(reader.JSONError) as caught:
+        reader.parse_strict(b'{"a":' + literal.encode() + b"}")
+    assert caught.value.kind == getattr(reader, kind)
+    assert reader.parse_strict(b'{"a":1e' + b"0" * 5000 + b"2}") is not None
+
+
+def test_a_release_number_of_thousands_of_digits_is_a_later_release() -> None:
+    bundle = _module("bundle")
+    assert bundle._writes_run_context("1.2." + "9" * 5000)
+    assert not bundle._names_verifier_by_id_only("1.2." + "9" * 5000)
+
+
+@pytest.mark.parametrize("literal", ["-0", "9" * 5000, "9007199254740992", "-" + "9" * 17])
+def test_a_credential_number_outside_the_exact_range_has_one_refusal(literal: str) -> None:
+    reader = _module("adapters.capability_credential")
+    with pytest.raises(reader.Refused) as caught:
+        reader._integer(literal)
+    assert caught.value.code == "noncanonical_number"
+    assert reader._integer("-9007199254740991") == -(2**53 - 1)
+
+
+def test_an_interpreter_name_ends_where_the_argument_does() -> None:
+    interpreter = _module("adapters.done_argv").INTERPRETER
+    assert interpreter.match("python3.12")
+    assert not interpreter.match("python3.12\n")
+
+
+@pytest.mark.parametrize("value", ["2026-W45-1T00:00:00Z", "20261102T000000Z", "2026-11-02 00:00:00Z",
+                                   "2026-11-02T00:00:00,5Z", "2026-11-02T00:00:00+05:99"])
+def test_an_export_time_outside_rfc_3339_is_a_case_error(value: str) -> None:
+    read = _module("adapters.idp_log_witness")._instant
+    assert read(TIME, "at").year == 2026
+    with pytest.raises(_module("common").CaseError):
+        read(value, "at")

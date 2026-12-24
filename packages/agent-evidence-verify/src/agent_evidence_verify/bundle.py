@@ -28,7 +28,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any
 
 from .cli import _load
-from .common import MAX_ARTIFACT_BYTES, CaseError, _artifact
+from .common import MAX_ARTIFACT_BYTES, CaseError, _artifact, digit_value
 from .core import (
     PREDECESSOR_VERIFIER_ID,
     REFERENCE_VERIFIER_ID,
@@ -63,7 +63,7 @@ _LAST_RELEASE_WITHOUT_RUN_CONTEXT = (0, 13, 0)
 
 
 def _release_tuple(release: str) -> tuple[int, ...]:
-    return tuple(int(part) for part in release.split("."))
+    return tuple(digit_value(part) for part in release.split("."))
 
 
 def _names_verifier_by_id_only(producer: str | None) -> bool:

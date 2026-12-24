@@ -41,6 +41,7 @@ from fractions import Fraction
 from typing import Any
 
 from . import strictb64
+from .common import digit_value
 from .ijson import IJSONError, parse_ijson
 
 PROFILE = "dps-action-binding"
@@ -150,7 +151,8 @@ def instant(text: Any, *, offset_required: bool = True) -> Instant:
         offset = sign * (oh * 3600 + om * 60)
     total = Fraction(ordinal * 86400 + hour * 3600 + minute * 60 + second - offset)
     if fraction:
-        total += Fraction(fraction[1:]) / 10 ** (len(fraction) - 1)
+        digits = fraction[1:].rstrip("0")
+        total += Fraction(digit_value(digits), 10 ** len(digits))
     return Instant(text, total)
 
 
