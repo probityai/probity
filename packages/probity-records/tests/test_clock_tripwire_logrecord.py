@@ -378,19 +378,26 @@ import _thread, datetime
 
 @case
 def init_with_no_python_caller():
-    _thread.start_new_thread(logging.LogRecord, ("n", 20, "p", 1, "m", (), None))
-    spin_until_read()
+    raise_on_a_raw_thread(logging.LogRecord, ("n", 20, "p", 1, "m", (), None))
 
 @case
 def chain_cut_one_frame_short():
-    _thread.start_new_thread(_logger().makeRecord, ("n", 20, "p", 1, "m", (), None))
-    spin_until_read()
+    raise_on_a_raw_thread(_logger().makeRecord, ("n", 20, "p", 1, "m", (), None))
 
-def spin_until_read():
-    # time.sleep and every timed wait read the clock, so spin until the thread's read is recorded
-    for _ in range(50_000_000):
-        if WIRE.reads:
-            return
+def raise_on_a_raw_thread(target, args):
+    # A raw thread cannot be joined, and an interpreter that finalizes while the thread prints its traceback aborts.
+    # Take the exception from the unraisable hook, so nothing is printed, and wait for it there. time.sleep and every
+    # timed wait read the clock, so spin.
+    escaped, previous = [], sys.unraisablehook
+    sys.unraisablehook = lambda unraisable: escaped.append(unraisable.exc_type.__name__)
+    try:
+        _thread.start_new_thread(target, args)
+        for _ in range(50_000_000):
+            if escaped:
+                break
+        assert escaped == ["WallClockUse"], escaped
+    finally:
+        sys.unraisablehook = previous
 
 @case
 def standard_at_the_recursion_limit():
@@ -405,7 +412,7 @@ def standard_at_the_recursion_limit():
     deep(limit - here - 120)
 
 def _swap(**functions):
-    logging.time = types.SimpleNamespace(**functions)
+    logging.time = types.SimpleNamespace(strftime=time.strftime, **functions)  # the formatter needs strftime
 
 def _restore():
     logging.time = time
@@ -449,8 +456,8 @@ def the_real_stamp_functions_from_the_stamp_frame():
 def test_a_short_or_rootless_chain_and_any_other_clock_function_trip(tmp_path: Path) -> None:
     results = _scenario(tmp_path, _LIMITS)
     # a stamp frame with no caller, or one frame short of Logger._log, is no standard chain (recorded, from a thread)
-    assert _tripped(results["init_with_no_python_caller"]), results
-    assert _tripped(results["chain_cut_one_frame_short"]), results
+    for name in ("init_with_no_python_caller", "chain_cut_one_frame_short"):
+        assert results[name][0] == "OK" and _tripped(results[name]), results
     assert _passed(results["standard_at_the_recursion_limit"]), results
     assert _tripped(results["monotonic_from_the_stamp_frame"], "time.monotonic"), results
     assert _tripped(results["perf_counter_ns_from_the_stamp_frame"], "time.perf_counter_ns"), results
@@ -560,7 +567,7 @@ def setup():
     REAL["time_ns"], REAL["time"] = time.time_ns, time.time  # the builtins, saved before the wrappers exist
 
 def _with_builtins(fn):
-    logging.time = types.SimpleNamespace(time_ns=REAL["time_ns"], time=REAL["time"])
+    logging.time = types.SimpleNamespace(time_ns=REAL["time_ns"], time=REAL["time"], strftime=time.strftime)
     try:
         fn()
     finally:
