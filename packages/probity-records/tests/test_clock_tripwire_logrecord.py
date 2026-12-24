@@ -93,6 +93,9 @@ def _scenario(tmp_path: Path, body: str, *, exempt: str | None = None) -> dict[s
     proc = subprocess.run([sys.executable, str(driver)], capture_output=True, text=True, timeout=120, env=env,
                           check=False)
     assert proc.returncode == 0 and "DONE" in proc.stdout, proc.stdout + proc.stderr
+    # A raw thread still writing its traceback when the interpreter finalizes aborts it, and a logging call that
+    # fails inside a case is swallowed: neither may happen in any scenario.
+    assert "Exception ignored" not in proc.stderr and "--- Logging error ---" not in proc.stderr, proc.stderr
     out: dict[str, tuple[str, str]] = {}
     for line in proc.stdout.splitlines():
         if line.startswith("CASE "):
