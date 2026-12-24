@@ -263,8 +263,8 @@
     },
     {
       "path": "src/agent_evidence_verify/adapters/observed_effect.py",
-      "bytes": 54326,
-      "sha256": "7c669f75bf1dc35b18439769ebd78a4df4b28abc9428dd752e3aa93a1453dc99"
+      "bytes": 54725,
+      "sha256": "ed94d3b156871a82ac0a4a901f5426d90aaf0f170a3c8941488a59aebbbfba9c"
     },
     {
       "path": "src/agent_evidence_verify/adapters/operand_lineage.py",
@@ -353,8 +353,8 @@
     },
     {
       "path": "src/agent_evidence_verify/bundle.py",
-      "bytes": 19998,
-      "sha256": "a89f4ef19be04f84ddb872228615bfea790d6c93d3d834b3a3f68bbf9f01d1bc"
+      "bytes": 21156,
+      "sha256": "60eedf6010faeb7ecdb545c3f8c6a440bd6da191dc3e444aed545ef50cb516df"
     },
     {
       "path": "src/agent_evidence_verify/cli.py",
