@@ -25,6 +25,7 @@ import datetime as _dt
 import hashlib
 import json
 import os
+import re
 import urllib.request
 import uuid
 from collections.abc import Callable, Iterable, Mapping
@@ -112,6 +113,9 @@ def integrity_hash(record: Mapping[str, Any]) -> str:
 
 # OTLP/JSON wire form.
 
+_INT64 = re.compile("0|-?[1-9][0-9]{0,19}")
+
+
 def _otlp_value(value: Any) -> dict[str, Any]:
     if isinstance(value, bool):
         return {"boolValue": value}
@@ -130,15 +134,30 @@ def _otlp_value(value: Any) -> dict[str, Any]:
     raise TypeError(f"no OTLP value for {type(value).__name__}")
 
 
+def _integer(value: Any, low: int, high: int) -> int:
+    """A 64-bit integer as OTLP/JSON writes one: a decimal string (the form we emit) or a JSON integer, in range."""
+    if isinstance(value, str) and _INT64.fullmatch(value):
+        value = int(value)
+    if isinstance(value, bool) or not isinstance(value, int) or not low <= value <= high:
+        raise ValueError("not a 64-bit integer")
+    return value
+
+
+def _typed(value: Any, kind: type | tuple[type, ...]) -> Any:
+    if not isinstance(value, kind) or (isinstance(value, bool) and kind is not bool):
+        raise ValueError("an OTLP value of the wrong type")
+    return value
+
+
 def _from_otlp(value: Mapping[str, Any]) -> Any:
     if "stringValue" in value:
-        return value["stringValue"]
+        return _typed(value["stringValue"], str)
     if "boolValue" in value:
-        return bool(value["boolValue"])
+        return _typed(value["boolValue"], bool)
     if "intValue" in value:
-        return int(value["intValue"])
+        return _integer(value["intValue"], -(2**63), 2**63 - 1)
     if "doubleValue" in value:
-        return float(value["doubleValue"])
+        return float(_typed(value["doubleValue"], (int, float)))
     if "bytesValue" in value:
         return unb64(value["bytesValue"])
     if "arrayValue" in value:
@@ -169,7 +188,15 @@ def to_otlp_record(record: Mapping[str, Any]) -> dict[str, Any]:
 
 
 def from_otlp_record(item: Mapping[str, Any]) -> dict[str, Any]:
-    """Our internal record form from one OTLP/JSON log record (what a sink stored)."""
+    """Our internal record form from one OTLP/JSON log record (what a sink stored); ``ValueError`` for a record whose
+    attributes or times do not have the types OTLP/JSON gives them."""
+    try:
+        return _read_record(item)
+    except (AttributeError, KeyError, OverflowError, TypeError) as exc:
+        raise ValueError("not an OTLP/JSON log record") from exc
+
+
+def _read_record(item: Mapping[str, Any]) -> dict[str, Any]:
     record: dict[str, Any] = {"attributes": {a["key"]: _from_otlp(a.get("value", {}))
                                              for a in item.get("attributes", [])}}
     if item.get("eventName"):
@@ -177,9 +204,9 @@ def from_otlp_record(item: Mapping[str, Any]) -> dict[str, Any]:
     if item.get("body"):
         record["body"] = _from_otlp(item["body"])
     if item.get("timeUnixNano"):
-        record["timestamp"] = int(item["timeUnixNano"])
+        record["timestamp"] = _integer(item["timeUnixNano"], 0, 2**64 - 1)
     if item.get("observedTimeUnixNano"):
-        record["observed_timestamp"] = int(item["observedTimeUnixNano"])
+        record["observed_timestamp"] = _integer(item["observedTimeUnixNano"], 0, 2**64 - 1)
     for wire, name in (("traceId", "trace_id"), ("spanId", "span_id")):
         if item.get(wire):
             record[name] = item[wire]
@@ -430,12 +457,18 @@ class StreamReport:
         self.refused.append({"record": where, "reason": reason})
 
 
-def _records_of(request: Mapping[str, Any]) -> Iterable[tuple[dict[str, Any], dict[str, Any]]]:
+def _records_of(request: Mapping[str, Any]) -> Iterable[tuple[dict[str, Any], dict[str, Any] | None]]:
+    """Every record of one request with its resource; None in place of a record that cannot be read."""
     for rl in request.get("resourceLogs", []):
         resource = {a["key"]: _from_otlp(a.get("value", {})) for a in rl.get("resource", {}).get("attributes", [])}
         for sl in rl.get("scopeLogs", []):
             for item in sl.get("logRecords", []):
-                yield resource, from_otlp_record(item)
+                try:
+                    record = from_otlp_record(item)
+                except ValueError:
+                    yield resource, None
+                    continue
+                yield resource, record
 
 
 def verify_stream(requests: Iterable[Mapping[str, Any]], certificates: Iterable[bytes], *,
@@ -457,6 +490,9 @@ def verify_stream(requests: Iterable[Mapping[str, Any]], certificates: Iterable[
     seen_digests: set[str] = set()
     for index, (resource, record) in enumerate(_records_of_all(requests)):
         report.records += 1
+        if record is None:
+            report.refuse(f"#{index}", "record_malformed")
+            continue
         attrs = record["attributes"]
         where = str(attrs.get("audit.record.id", f"#{index}"))
         key = certs.get(str(resource.get("audit.integrity.certificate", "")))
@@ -490,7 +526,7 @@ def verify_stream(requests: Iterable[Mapping[str, Any]], certificates: Iterable[
     return report
 
 
-def _records_of_all(requests: Iterable[Mapping[str, Any]]) -> Iterable[tuple[dict[str, Any], dict[str, Any]]]:
+def _records_of_all(requests: Iterable[Mapping[str, Any]]) -> Iterable[tuple[dict[str, Any], dict[str, Any] | None]]:
     for request in requests:
         yield from _records_of(request)
 

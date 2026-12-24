@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import time
 from pathlib import Path
 
 import pytest
@@ -180,6 +181,91 @@ def test_a_malformed_block_is_refused() -> None:
                    {"classes": {**sealed.erasure["classes"], "verdict": "secret"}}, {"ciphertexts": []}):  # fmt: skip
         with pytest.raises(EnvelopeError):
             ev.check_block({**sealed.erasure, **change})
+
+
+def test_a_field_inside_another_is_refused_and_neighbouring_names_are_not() -> None:
+    rules = (Rule("p.approver", PAYLOAD, "approver", personal=True, members=True), Rule("p.kind", KEPT), Rule("p2", KEPT))
+    record_ = {"p": {"approver": ["one", "two"], "kind": "k"}, "p2": 1}
+    pair = {f"approver.{n}": os.urandom(32) for n in range(2)}
+    block = ev.seal(Schema("list@1", rules), record_, pair, "call", "approver.0").erasure
+    ev.check_block(block)  # a list's members, a sibling and a longer name are not inside one another
+    for extra, at in (({"p": KEPT}, "p.approver"), ({"p.approver": KEPT}, "p.approver"), ({"p2.x": KEPT}, "p2.x"),
+                      ({"p.approver.name": KEPT}, "p.approver.name"), ({"p.kind.x": KEPT}, "p.kind.x")):  # fmt: skip
+        with pytest.raises(EnvelopeError) as refused:
+            ev.check_block({**block, "classes": {**block["classes"], **extra}})
+        assert (refused.value.code, at in str(refused.value)) == ("field_inside_field", True), extra
+
+
+def test_a_child_with_an_empty_name_is_read_back_in_its_own_place() -> None:
+    schema = Schema("empty@1", (Rule("a.", KEPT), Rule("a.b", PAYLOAD, "user", personal=True), Rule(".", KEPT)))
+    for a, dot in ((1, 2), ({"b": 1}, {"": 0})):
+        record_ = {"a": {"": a, "b": "x"}, "": {"": dot}}
+        k = keys()
+        sealed = ev.seal(schema, record_, k, "call", "user")
+        assert ev.open_sealed(sealed.kept, sealed.erasure, sealed.blobs, k).fields == record_
+
+
+def test_a_name_with_a_dot_in_it_is_refused_when_it_is_sealed() -> None:
+    schema = Schema("dot@1", (Rule("a.b", KEPT), Rule("a.c", PAYLOAD, "user", personal=True)))
+    for record_ in ({"a.b": 5}, {"a.c": "x"}, {"a": {"c": "x"}, "a.b": 5}):
+        with pytest.raises(EnvelopeError, match="field_undeclared"):
+            ev.seal(schema, record_, keys(), "call", "user")
+
+
+def test_a_block_that_names_no_schema_or_a_field_that_is_not_text_is_refused() -> None:
+    sealed = ev.seal(SCHEMA, record(), keys(), "call", "user")
+    block = sealed.erasure
+    for change, code in (({"schema": None}, "schema_malformed"), ({"schema": 1}, "schema_malformed"),
+                         ({"classes": {**block["classes"], 1: KEPT}}, "classes_malformed")):  # fmt: skip
+        with pytest.raises(EnvelopeError) as refused:
+            ev.check_block({**block, **change})
+        assert refused.value.code == code
+    with pytest.raises(EnvelopeError, match="schema_malformed"):
+        ev.check_block({k: v for k, v in block.items() if k != "schema"})
+
+
+def test_a_block_no_signed_record_can_hold_is_refused_and_not_raised_as_another_error() -> None:
+    sealed = ev.seal(SCHEMA, record(), keys(), "call", "user")
+    long = [{**sealed.erasure["ciphertexts"][0], "bytes": 10**5000}, *sealed.erasure["ciphertexts"][1:]]
+    for block, code in ((None, "not_envelope_v2"), ({**sealed.erasure, "schema": "\ud800"}, "schema_malformed"),
+                        ({**sealed.erasure, "ciphertexts": long}, "ciphertexts_malformed")):  # fmt: skip
+        with pytest.raises(EnvelopeError) as refused:
+            ev.open_sealed(sealed.kept, block, sealed.blobs, {})  # type: ignore[arg-type]
+        assert refused.value.code == code
+
+
+def test_an_approver_index_of_any_length_is_refused_and_not_raised_as_a_number_error() -> None:
+    n = "1" * 5000
+    block = ev.seal(SCHEMA, record(), keys(), "call", "user").erasure
+    path = f"p.approver.{n}"
+    with pytest.raises(EnvelopeError, match="roles_malformed"):
+        ev.check_block({**block, "classes": {**block["classes"], path: PAYLOAD},
+                        "roles": {**block["roles"], path: f"approver.{n}"}})  # fmt: skip
+
+
+def test_a_path_of_many_parts_is_judged_in_time_linear_in_its_length() -> None:
+    block = ev.seal(SCHEMA, record(), keys(), "call", "user").erasure
+    long = "x" + ".y" * 60_000
+    started = time.perf_counter()
+    ev.check_block({**block, "classes": {**block["classes"], long: KEPT}})
+    assert time.perf_counter() - started < 2
+
+
+def test_a_signed_field_its_ciphertext_leaves_out_is_refused() -> None:
+    k = keys()
+    sealed = ev.seal(SCHEMA, record(), k, "call", "user")
+    block = sealed.erasure
+    extra = {**block, "classes": {**block["classes"], "hidden": PAYLOAD}, "roles": {**block["roles"], "hidden": "user"}}
+    with pytest.raises(EnvelopeError) as refused:
+        ev.open_sealed(sealed.kept, extra, sealed.blobs, k)
+    assert (refused.value.code, "hidden" in str(refused.value)) == ("ciphertext_field_missing", True)
+
+
+def test_kept_values_other_than_the_blocks_own_are_refused() -> None:
+    sealed = ev.seal(SCHEMA, record(), keys(), "call", "user")
+    for kept in ({**sealed.kept, "principals": 1}, {k: v for k, v in sealed.kept.items() if k != "verdict"}):
+        with pytest.raises(EnvelopeError, match="kept_mismatch"):
+            ev.open_sealed(kept, sealed.erasure, sealed.blobs, keys())
 
 
 def test_the_shared_vectors_are_current_and_cover_every_operation() -> None:
@@ -365,3 +451,15 @@ def test_personal_traces_finds_every_plain_form_and_nothing_in_a_sealed_record()
     )
     assert ev.personal_traces(signed, ["alice", "carol", "transfer 10 to bob", "https://idp",
                                        {"issuer": "https://idp", "subject": "alice"}]) == []  # fmt: skip
+
+
+@pytest.mark.parametrize("record_", [
+    {"a": {"b": 2}, "a.b": "SECRET1"},
+    {"a": {"b": 2, "b.c": "SECRET1"}},
+    {"a": {"b": 2}, "a.": "SECRET1"},
+])
+def test_a_dotted_name_beside_the_member_it_spells_is_refused(record_: dict) -> None:
+    """Both values answered to one path: the block sealed the nested one twice and the other left no trace."""
+    schema = Schema("dot@1", (Rule("a.b", PAYLOAD, "user", personal=True), Rule("a.", KEPT)))
+    with pytest.raises(EnvelopeError, match="field_undeclared"):
+        ev.seal(schema, record_, {"user": b"k" * 32}, "call", "user")

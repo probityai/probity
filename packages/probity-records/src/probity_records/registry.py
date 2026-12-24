@@ -51,6 +51,7 @@ from cryptography.x509.verification import PolicyBuilder, Store, VerificationErr
 
 from . import witness
 from .core import TOKEN_MAX_DEPTH, JsonRefused, admitted_loads, sha256_hex
+from .grants import ts
 from .identity import b64url, has_private_member, jwk_thumbprint, public_jwk
 from .identity import unb64url as identity_unb64url
 
@@ -61,10 +62,10 @@ P256_ORDER: Final = 0xFFFFFFFF00000000FFFFFFFFFFFFFFFFBCE6FAADA7179E84F3B9CAC2FC
 MAX_TOKEN_BYTES: Final = 64 << 10
 #: Header members that point at a key; a verifier that follows one lets the token choose its own key.
 KEY_REFERENCES: Final = ("jku", "jwk", "x5u", "x5c")
-ID_PATTERN: Final = re.compile(r"^agt_[a-z2-7]{26}$")
-NAME_PATTERN: Final = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
-_LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)$")
-_HEX64 = re.compile(r"^[0-9a-f]{64}$")
+ID_PATTERN: Final = re.compile(r"^agt_[a-z2-7]{26}\Z")
+NAME_PATTERN: Final = re.compile(r"^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\Z")
+_LABEL = re.compile(r"^(?!-)[a-z0-9-]{1,63}(?<!-)\Z")
+_HEX64 = re.compile(r"^[0-9a-f]{64}\Z")
 
 METHODS: Final = ("dns-01", "http-01")
 KEY_DOCUMENT_FORMAT: Final = "probity-domain-key-document/v1"
@@ -408,7 +409,7 @@ def _instant(text: Any, what: str) -> datetime:
     if not isinstance(text, str) or not text.endswith("Z"):
         raise RegistryError("domain_document_malformed", f"{what} is an RFC 3339 instant in UTC")
     try:
-        return datetime.fromisoformat(text)
+        return ts(text)
     except ValueError as exc:
         raise RegistryError("domain_document_malformed", what) from exc
 

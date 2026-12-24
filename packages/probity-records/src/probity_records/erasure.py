@@ -51,6 +51,7 @@ import os
 import re
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
+from itertools import chain, pairwise
 from typing import Any, Final
 
 from cryptography.exceptions import InvalidTag
@@ -58,7 +59,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
-from .core import admitted_loads, canonical, same_text
+from .core import MAX_EXACT_INT, admitted_loads, canonical, same_text
 
 FORMAT: Final = "probity-record-envelope/v2"
 KEPT: Final = "kept"
@@ -81,6 +82,7 @@ _DIGEST_NAME = re.compile(r"(sha256|digest|hash|thumbprint)", re.IGNORECASE)
 LIST_ROLE: Final = "approver"
 #: The subject of member n of an approver list, and the path segment of its field: ``approver.<n>``, ``<path>.<n>``.
 _MEMBER = re.compile(r"approver\.(0|[1-9][0-9]*)\Z")
+_SURROGATE = re.compile("[\ud800-\udfff]")  # half of a pair: no UTF-8 bytes, so nothing to bind it by
 
 
 def member_subject(n: int) -> str:
@@ -328,17 +330,27 @@ def _get(record: Mapping[str, Any], path: str) -> tuple[bool, Any]:
     return True, node
 
 
+def _undotted(name: Any) -> None:
+    if not isinstance(name, str) or "." in name:
+        raise EnvelopeError("field_undeclared", f"{name!r} is one name with a dot in it, or no name")
+
+
 def _paths(record: Mapping[str, Any], schema: Schema) -> list[str]:
-    """Every leaf path of `record` under the schema's split objects; a split object must be an object or null."""
+    """Every leaf path of `record` under the schema's split objects; a split object must be an object or null. A member
+    whose own name holds a dot is refused: it would spell the path of another place, or stand beside a member that
+    already has that path, and one of the two values would be sealed under the other's name."""
     split = schema.split()
     out: list[str] = []
     for key, value in record.items():
+        _undotted(key)
         if key in split:
             if value is None:
                 continue
             if not isinstance(value, Mapping):
                 raise EnvelopeError("split_field_not_an_object", key)
-            out.extend(f"{key}.{child}" for child in value)
+            for child in value:
+                _undotted(child)
+                out.append(f"{key}.{child}")
         else:
             out.append(key)
     return out
@@ -494,8 +506,9 @@ def seal(
 
 
 def _set(out: dict[str, Any], path: str, value: Any) -> None:
-    head, _, rest = path.partition(".")
-    if rest:
+    """Put a field back where `_paths` found it. A child may have the empty name, so ``a.`` is a child of ``a``."""
+    head, dot, rest = path.partition(".")
+    if dot:
         out.setdefault(head, {})[rest] = value
     else:
         out[head] = value
@@ -520,6 +533,8 @@ def open_sealed(
     """Decrypt what `keys` can open, checking every ciphertext digest, the AEAD binding and every keyed tag; an
     EnvelopeError at the first mismatch (a swapped blob, a blob of another leaf, a tampered tag)."""
     check_block(erasure)
+    if set(kept) != {p for p, c in erasure["classes"].items() if c == KEPT}:
+        raise EnvelopeError("kept_mismatch", "the values given are not the block's kept fields")
     leaf = bytes.fromhex(erasure["leaf"])
     out: dict[str, Any] = {}
     for path, value in kept.items():
@@ -554,6 +569,9 @@ def open_sealed(
             raise EnvelopeError("ciphertext_refused", f"{role}/{cls}") from exc
         if not isinstance(fields, dict):
             raise EnvelopeError("ciphertext_refused", f"{role}/{cls}")
+        absent = sorted(set(paths) - set(fields))
+        if absent:  # a signed field its own ciphertext leaves out would read as if the block never named it
+            raise EnvelopeError("ciphertext_field_missing", ", ".join(absent))
         for path, value in fields.items():
             if classes.get(path) != cls or erasure["roles"].get(path) != role:
                 raise EnvelopeError("ciphertext_field_undeclared", path)
@@ -577,7 +595,7 @@ def open_sealed(
 def _member_lists(roles: Mapping[str, str]) -> dict[str, int]:
     """Each approver list a block seals per member, with its size; EnvelopeError ``roles_malformed`` unless member
     ``n`` of a list is the field ``<path>.<n>`` under subject ``approver.<n>`` and the members are 0 to N-1."""
-    found: dict[str, set[int]] = {}
+    found: dict[str, set[str]] = {}
     for path, role in roles.items():
         match = _MEMBER.fullmatch(role)
         if match is None:
@@ -585,27 +603,42 @@ def _member_lists(roles: Mapping[str, str]) -> dict[str, int]:
         base, _, n = path.rpartition(".")
         if not base or n != match.group(1):
             raise EnvelopeError("roles_malformed", f"{path} is not member {match.group(1)} of a list")
-        found.setdefault(base, set()).add(int(n))
+        found.setdefault(base, set()).add(n)
     for base, ns in found.items():
-        if ns != set(range(len(ns))):
+        if ns != {f"{n}" for n in range(len(ns))}:  # as text: int() refuses a numeral of some thousand digits
             raise EnvelopeError("roles_malformed", f"{base} does not list members 0 to {len(ns) - 1}")
     return {base: len(ns) for base, ns in found.items()}
 
 
+def _no_field_inside_another(classes: Mapping[str, str], roles: Mapping[str, str]) -> None:
+    """EnvelopeError ``field_inside_field`` when one field's path is another's or continues it: ``a`` beside ``a.b``,
+    or an approver list beside a field of its own path. `seal` writes neither (`lint_schema` refuses the schema), and a
+    reader that put both back could lose one of the two signed values."""
+    lists = _member_lists(roles)
+    whole = (p for p in classes if not _MEMBER.fullmatch(roles.get(p, "")))
+    places = sorted(path.split(".") for path in chain(whole, lists))
+    for outer, inner in pairwise(places):  # sorted by component, a path stands right before the first one inside it
+        if inner[:len(outer)] == outer:
+            raise EnvelopeError("field_inside_field", ".".join(inner))
+
+
 def check_block(erasure: Mapping[str, Any]) -> None:
-    """The erasure block is well formed and payload-blind: hex tags and digests only, every class known."""
-    if erasure.get("format") != FORMAT:
+    """The erasure block is well formed and payload-blind: hex tags and digests only, a schema named, every class
+    known, no field inside another."""
+    if not isinstance(erasure, Mapping) or erasure.get("format") != FORMAT:
         raise EnvelopeError("not_envelope_v2")
     if not isinstance(erasure.get("leaf"), str) or not _HEX32.fullmatch(erasure["leaf"]):
         raise EnvelopeError("leaf_id_malformed")
+    if not isinstance(erasure.get("schema"), str) or _SURROGATE.search(erasure["schema"]):
+        raise EnvelopeError("schema_malformed", "the block names no schema")
     classes = erasure.get("classes")
-    if not isinstance(classes, Mapping) or any(c not in CLASSES for c in classes.values()):
+    if not isinstance(classes, Mapping) or not all(isinstance(p, str) for p in classes) or any(c not in CLASSES for c in classes.values()):
         raise EnvelopeError("classes_malformed")
     roles = erasure.get("roles")
     if (not isinstance(roles, Mapping) or set(roles) != {p for p, c in classes.items() if c != KEPT}
             or not all(_subject_ok(r) for r in roles.values())):
         raise EnvelopeError("roles_malformed")
-    _member_lists(roles)
+    _no_field_inside_another(classes, roles)
     for name in ("commitments", "pseudonyms"):
         block = erasure.get(name)
         if not isinstance(block, Mapping) or not all(isinstance(v, str) and _HEX64.fullmatch(v) for v in block.values()):
@@ -623,7 +656,7 @@ def check_block(erasure: Mapping[str, Any]) -> None:
         if (not isinstance(e, Mapping) or e.get("class") not in (PSEUDONYM, PAYLOAD) or not _subject_ok(e.get("subject"))
                 or not isinstance(e.get("sha256"), str) or not _HEX64.fullmatch(e["sha256"])
                 or isinstance(e.get("bytes"), bool) or not isinstance(e.get("bytes"), int)
-                or e["bytes"] < NONCE_BYTES + TAG_BYTES):
+                or not NONCE_BYTES + TAG_BYTES <= e["bytes"] <= MAX_EXACT_INT):
             raise EnvelopeError("ciphertexts_malformed")
         if (e["subject"], e["class"]) in seen:
             raise EnvelopeError("ciphertexts_duplicate")

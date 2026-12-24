@@ -98,6 +98,41 @@ def test_a_dropped_record_is_refused_by_the_chain() -> None:
     assert [r["reason"] for r in report.refused] == ["sequence_gap"]
 
 
+def _resigned(change) -> object:
+    """One exported stream whose second record is changed on the wire."""
+    stream = _stream()
+    for _ in range(2):
+        stream.emit("probity.tool_call.effect", {**_attrs(), "probity.record.seq": 10})
+    request = stream.export_request()
+    change(request["resourceLogs"][0]["scopeLogs"][0]["logRecords"][1])
+    return verify_stream([request], [stream.certificate])
+
+
+def _seq(record: dict) -> dict:
+    return next(a for a in record["attributes"] if a["key"] == "probity.record.seq")["value"]
+
+
+@pytest.mark.parametrize("value", ["1_0", " 10", "+10", "010", "\u0661\u0660", 10.4, True, None, "9" * 5000, str(2**63)])
+def test_an_integer_the_wire_form_does_not_write_is_an_unreadable_record(value: object) -> None:
+    """``int()`` read each of the first seven as the ten that was signed, so a changed record verified."""
+    assert _resigned(lambda record: None).ok
+    assert _resigned(lambda record: _seq(record).update(intValue=10)).ok  # ProtoJSON also allows a bare number
+    report = _resigned(lambda record: _seq(record).update(intValue=value))
+    assert (report.verified, [r["reason"] for r in report.refused]) == (1, ["record_malformed"])
+
+
+@pytest.mark.parametrize("change", [
+    {"timeUnixNano": "1_0"}, {"timeUnixNano": "9" * 5000}, {"observedTimeUnixNano": -1}, {"attributes": 5},
+    {"attributes": [{"value": {"stringValue": "x"}}]}, {"attributes": [{"key": "k", "value": {"boolValue": "false"}}]},
+    {"attributes": [{"key": "k", "value": {"stringValue": 5}}]}, {"attributes": [{"key": "k", "value": 5}]},
+    {"attributes": [{"key": "k", "value": {"doubleValue": 10**400}}]},
+    {"attributes": [{"key": "k", "value": {"bytesValue": 5}}]},
+])
+def test_a_record_that_cannot_be_read_is_refused_and_the_others_keep_their_verdict(change: dict) -> None:
+    report = _resigned(lambda record: record.update(change))
+    assert (report.verified, [r["reason"] for r in report.refused]) == (1, ["record_malformed"])
+
+
 def test_an_edited_or_reordered_record_is_refused() -> None:
     stream = _stream()
     for _ in range(2):

@@ -191,7 +191,7 @@ def test_a_validation_has_a_method_a_jti_and_a_reuse_window() -> None:
 
 
 @pytest.mark.parametrize("bad", ["localhost", "acme..example", "-acme.example", "acme.example.", "acme.123",
-                                 " acme.example", "über.example"])
+                                 " acme.example", "über.example", "acme\n.example"])
 def test_a_domain_is_one_comparable_name(bad: str) -> None:
     with raises("domain_invalid"):
         registry.domain_name(bad)
@@ -299,6 +299,9 @@ def test_a_document_for_another_domain_expired_malformed_or_with_private_keys_is
         pin(document(HOST, [entry], not_after="2027-01-01"))
     with raises("domain_document_malformed"):
         pin(document(HOST, [entry], not_after="not-a-timeE".replace("E", "Z")))
+    for other in ("2027-W01-1T00:00:00Z", "20270101T000000Z", "2027-01-01 00:00:00Z"):
+        with raises("domain_document_malformed"):
+            pin(document(HOST, [entry], not_after=other))
     with raises("domain_document_malformed"):
         pin(json.dumps({"format": "other/v9", "domain": HOST, "keys": [entry], "notAfter": "2027-01-01T00:00:00Z"}
                        ).encode())
@@ -437,11 +440,14 @@ def test_a_checkpoint_under_another_key_or_origin_or_garbled_is_refused() -> Non
     lambda e: {**e, "name": "Pay.acme.example"},
     lambda e: {**e, "name": AGENT + ".acme.example"},
     lambda e: {**e, "canonicalId": "agt_short"},
+    lambda e: {**e, "canonicalId": AGENT + "\n"},
+    lambda e: {**e, "name": "pay\n.acme.example"},
     lambda e: {**e, "tenant": 7},
     lambda e: {**e, "admittedAtMs": True},
     lambda e: {**e, "validation": {**e["validation"], "method": "x"}},
     lambda e: {**e, "validation": {**e["validation"], "extra": 1}},
     lambda e: {**e, "validation": {**e["validation"], "digest": "zz"}},
+    lambda e: {**e, "validation": {**e["validation"], "digest": e["validation"]["digest"] + "\n"}},
     lambda e: {**e, "keys": "none"},
 ])
 def test_a_leaf_that_is_not_exactly_the_naming_entry_is_refused(edit) -> None:  # type: ignore[no-untyped-def]

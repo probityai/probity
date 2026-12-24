@@ -7,6 +7,28 @@
   `verify_journal` and `sealed.open_values` in 0.19.0 reported such a value as `erased` although no erase line named
   it, and `open_values` returned nothing for it. Both now read it as `opened`, and `open_values` returns its fields.
   Nothing written changes: a value `seal_value` made under 0.19.0 reads `opened` after the upgrade.
+- **A sealed block that cannot be read back whole is refused by name.** `seal` writes none of these blocks; a key holder
+  could sign one by hand. A block with both `a` and `a.b`, with no `schema`, or with an approver index of some thousand
+  digits raised an error that is not `EnvelopeError`, so a single such line left `verify_journal` with no sealed report
+  for the whole journal. Where `a` was an object, `open_sealed` returned one of the two signed values and dropped the
+  other without a word, and a field its own ciphertext left out was dropped the same way. They are now
+  `field_inside_field`, `schema_malformed`, `roles_malformed` and `ciphertext_field_missing` (`block:<code>` or
+  `open:<code>` for a sealed value), and the journal's other lines keep their report. `open_sealed` also refuses kept
+  values that are not the block's kept fields (`kept_mismatch`).
+- **`seal` refuses a member whose own name holds a dot.** Under a rule for `a.b`, a record with a member itself named
+  `a.b` was sealed with a null value, or, beside an object `a` that has a `b`, with the value of `b` in both places, so
+  the other value was lost without a word. It is now `field_undeclared`. A child with an empty name (`a.`) reads back as
+  that child, where it took the place of `a`.
+- **A log record that OTLP/JSON does not write is refused as `record_malformed`.** `otel.verify_stream` read an
+  `intValue` with `int()` and a `boolValue` with `bool()`, so `"1_0"` or `10.4` in place of a signed 10, and `"false"`
+  in place of a signed true, still verified, and a number of thousands of digits or an attribute with no key ended the
+  whole report in an exception. Such a record is now refused by name and the others keep their verdict.
+  `from_otlp_record` raises `ValueError` for it.
+- **A key document's `notAfter` is an RFC 3339 instant only.** `2027-W01-1T00:00:00Z`, the basic format and a space
+  before the time are `domain_document_malformed`.
+- **A name, id or digest that ends in a newline is refused.** Four patterns in `registry` used `$`, which also matches
+  before a final newline. `domain_name` accepted `acme\n.example`, and `verify_entry` read a leaf whose `canonicalId`,
+  label or `validation.digest` ended in one. Each is now refused with the code the value already had.
 - **Every refusal survives copy and pickle.** `SealedValueRefused`, `ErasureRefused` and `JsonRefused` repeated their
   prefix in a copy's message, and `SshAgentRefused` and `WitnessRefused` could not be rebuilt, so one raised in a
   worker of a process pool broke the pool. Each now crosses as itself, with its attributes and notes, and so do the
