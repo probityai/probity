@@ -52,6 +52,19 @@
   two, and `\p{L}` is a property and not the text `p{L}`; the Python reader already read the first two so. Shared
   vectors: `regex.json` is new, as are `GBR1` to `GBR5` in `grant_bodies.json` and the `GCR` cases in
   `grant_calls.json`; a second reader must learn all three.
+- **The clock tripwire finds its exemption file from the project's pytest configuration.** The plugin registers an ini
+  key, `clock_exempt`, naming the exemption file relative to the ini file, so every runner of a suite (CI, a developer,
+  a batch job, a child pytest) loads the same file. `PROBITY_CLOCK_EXEMPT` still overrides it. A file named either way
+  that does not exist is a usage error rather than an empty set, and the report header names the file and its entry
+  count.
+- **The logging record stamp is recognised by its frame chain, not by a name.** The tripwire passes the
+  `time.time_ns` (`time.time` on 3.12) read of `LogRecord.__init__` only when the reading frame and its two callers run
+  the code objects of `LogRecord.__init__`, `Logger.makeRecord` and `Logger._log` with the `logging` module's own
+  globals, all captured at install and compared by identity. A user-built record, a Python record factory, a subclass
+  that adds a frame, a reloaded or patched `logging` and any other clock function from the stamp frame are still
+  reads, so a suite that logs no longer needs an exemption that names `logging`.
+  `scripts/record_logrecord_census.py` records every read `logging` makes while a real suite runs, and the tests hold
+  the rule's verdict on each to its frames' names.
 
 ## 0.19.0 (2026-12-21)
 
