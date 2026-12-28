@@ -32,9 +32,8 @@ THE ROLL PLAN. ``plan NAME HEAD CLONE`` decides what the canary does with the si
 where CLONE is a checkout of the sibling that holds both commits: ``none`` when the pin is HEAD;
 ``wait`` when the pin is held by an open pull request of the sibling and not yet by its main or a
 merged pull request (the other half of a pair has not landed, and moving to HEAD would put the pin
-back behind it); ``skip`` when the only path that differs between the pin and HEAD is the sibling's
-own sibling-pins.toml (that change is the other canary's roll, and following it would start the two
-canaries chasing each other); ``test`` otherwise. Nothing here edits a listing or a test.
+back behind it); ``skip`` only for a change confined to the Probity commit in the vectors pin file.
+Following that roll would start the two canaries chasing each other. Test every other change.
 
 Exit 0 on a pass, 1 on a finding or a refused pin, 2 when something could not be read (a file, the
 GitHub API, git): an unread answer is never a pass.
@@ -256,12 +255,17 @@ def gh_api(path: str) -> Any:
 
 def run_git(args: list[str]) -> str:
     try:
-        done = subprocess.run(["git", *args], capture_output=True, text=True, timeout=120, check=False)
+        done = subprocess.run(["git", *args], capture_output=True, timeout=120, check=False)
     except (OSError, subprocess.TimeoutExpired) as exc:
         raise Unreadable(f"git {' '.join(args)}: {exc}") from exc
     if done.returncode != 0:
-        raise Unreadable(f"git {' '.join(args)}: exit {done.returncode}: {done.stderr.strip()[:300]}")
-    return done.stdout
+        detail = done.stderr.decode("utf-8", "replace").strip()[:300]
+        raise Unreadable(f"git {' '.join(args)}: exit {done.returncode}: {detail}")
+    # Preserve line endings. Text mode would hide a CRLF rewrite alongside a pin change.
+    try:
+        return done.stdout.decode("utf-8")
+    except UnicodeDecodeError as exc:
+        raise Unreadable(f"git returned invalid UTF-8: {exc}") from exc
 
 
 @dataclass(frozen=True)
@@ -301,6 +305,26 @@ def reach(pin: Pin, api: Api = gh_api) -> Reach:
     return Reach("refused", f"{sha} is not on {repo} {default} and no pull request of {repo} holds it{where}")
 
 
+def probity_roll(before: str, after: str) -> bool:
+    """Only the literal SHA of the reciprocal pin may change. The gate scans comments too."""
+    def value(text: str) -> str:
+        doc = tomllib.loads(text)
+        entry = doc["sibling"]["probity"]
+        if doc["repository"] != "probityai/agent-evidence-vectors" or entry["repository"] != "probityai/probity":
+            return ""
+        sha = entry["commit"]
+        return sha if isinstance(sha, str) and COMMIT.fullmatch(sha) else ""
+
+    try:
+        old, new = value(before), value(after)
+    except (tomllib.TOMLDecodeError, KeyError, TypeError):
+        return False
+    if not old or not new or old == new:
+        return False
+    token = f'commit = "{old}"'
+    return before.count(token) == 1 and before.replace(token, f'commit = "{new}"') == after
+
+
 def plan(pin: Pin, head: str, clone: Path, api: Api = gh_api, git: Git = run_git) -> tuple[str, str]:
     """(action, reason) for the canary: none, wait, skip or test."""
     if not COMMIT.match(head):
@@ -313,12 +337,17 @@ def plan(pin: Pin, head: str, clone: Path, api: Api = gh_api, git: Git = run_git
                         f"and moving the pin to {head} would put it back behind that half")
     if where.state == "refused":
         return "test", f"the pin is refused ({where.why}); the head {head} replaces it"
-    changed = [line for line in git(["-C", str(clone), "diff", "--name-only", pin.commit, head]).splitlines()
-               if line.strip()]
-    if changed == [PINS]:
-        return "skip", (f"{pin.repository} {head} differs from the pin only in its own {PINS}: "
-                        "that is its canary's roll of this repository, which the gate does not read")
-    return "test", f"{len(changed)} path(s) differ between the pin {pin.commit} and {head}; {where.why}"
+    cmd = ["-C", str(clone)]
+    diff = git([*cmd, "diff", "--raw", "--no-abbrev", "--no-renames", "-z", pin.commit, head, "--"])
+    # One modified regular file, same mode, no other paths. Read the actual blobs of both commits.
+    pair = re.fullmatch(r":100644 100644 ([0-9a-f]{40}) ([0-9a-f]{40}) M\x00" + re.escape(PINS) + r"\x00", diff)
+    if pair and pin.repository == "probityai/agent-evidence-vectors":
+        before, after = (git([*cmd, "cat-file", "blob", oid]) for oid in pair.groups())
+        if (probity_roll(before, after)
+                and not git([*cmd, "diff", "--name-only", head, "--", PINS])
+                and not git(["-C", str(ROOT), "diff", "--name-only", "HEAD", "--", PINS])):
+            return "skip", f"{pin.repository} {head} changes only sibling.probity.commit in {PINS}"
+    return "test", f"no pure Probity pin roll from {pin.commit} to {head}; {where.why}"
 
 
 def main(argv: list[str]) -> int:
