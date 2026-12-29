@@ -76,6 +76,9 @@ class TestRegistryStores:
             ]
             assert modules.count(peer) == modules.count(owner) == 1
 
+        @pytest.mark.regression_guard(
+            "The original walk counted global declarations only for module-level names."
+        )
         def test_globals_do_not_rebind_methods(
             self, registry: ModuleType, tmp_path: Path
         ) -> None:
@@ -88,6 +91,9 @@ class TestRegistryStores:
             assert error is None and digest is not None
 
     class TestFailingCases:
+        @pytest.mark.regression_guard(
+            "The original walk included later modules once and kept each scan independent."
+        )
         @pytest.mark.parametrize(
             "source", ["box.tag = 2", "del box.tag", "global tag, tag"]
         )
