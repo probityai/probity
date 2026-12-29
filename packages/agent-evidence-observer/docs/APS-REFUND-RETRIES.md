@@ -35,7 +35,7 @@ the actual database row. It receives public records and keys, rather than the
 producer's signing keys. It also needs a policy that the consumer has chosen to
 trust; computing a hash of an unfamiliar policy does not make it trusted.
 
-Use the [reader commands and expected results](reference/APS-REFUND-RETRIES.md#read-the-retained-result-from-another-installation)
+Use the [expected reader results](reference/APS-REFUND-RETRIES.md#read-the-retained-result)
 to inspect each case. An accepted incomplete record still means completion is
 not established.
 
