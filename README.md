@@ -1,4 +1,4 @@
-# Probity
+# probityai
 
 <p>
 <a href="https://github.com/probityai/probity/actions/workflows/ci.yml"><img height="16" alt="CI" src="https://github.com/probityai/probity/actions/workflows/ci.yml/badge.svg"></a>
@@ -8,13 +8,26 @@
 <a href="https://github.com/probityai/probity/stargazers"><img height="16" alt="Stars" src="https://raw.githubusercontent.com/probityai/probity/main/assets/badges/stars.svg"></a>
 </p>
 
-Probity records what an AI agent did and checks claims about the run against evidence you select.
+Open source tools to test AI agents, approve what they do, and check what they did. Each one is a small package that runs on your own machine.
 
-It's for auditors, incident reviewers and relying parties who need a decision they can replay, and for tool authors who want their records checked the same way.
+They're for teams that let agents touch money, accounts or tickets, and for the auditors who check the work afterwards.
+
+| You want to | Use | What it can't do |
+| --- | --- | --- |
+| Test an agent before it touches real accounts | [`probity-ratchet-cases`](https://github.com/probityai/probity/blob/main/packages/probity-ratchet-cases/README.md): 52 tasks in a simulated company, graded on what the agent changed | It tests in that company, not in your own systems |
+| Approve one exact action, and be able to withdraw the permission | [`probity-records`](https://github.com/probityai/probity/blob/main/packages/probity-records/README.md): signed approvals, permissions that can only narrow when handed on, and withdrawals, all checkable offline | It records and checks. It doesn't stop a call by itself |
+| Avoid a second email or payment when a reply is lost | [`probity-effects`](https://github.com/probityai/probity/blob/main/packages/probity-effects/README.md): asks the receiving service before anything is sent again | You write the lookup, and that service must be able to answer it. Copies on different machines also need it to refuse a repeated reference |
+| Check what an agent says it did | [`agent-evidence-verify`](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/README.md): compares the claim with files you hold, and answers supported, contradicted or not established | It can't tell you about something nobody recorded, and checking your own files takes setup |
+| Keep a failure from coming back | [`probity-ratchet`](https://github.com/probityai/probity/blob/main/packages/probity-ratchet/README.md): turns the failure into a rule, kept only if ordinary work still passes | It changes the rules around a model, not the model |
+| Give an assistant a checker | [`agent-evidence-mcp`](https://github.com/probityai/probity/blob/main/packages/agent-evidence-mcp/README.md): comes with a sample to try | Checking your own files still takes expert setup |
+| Check the signature on an A2A agent card | [`agent-evidence-a2a`](https://github.com/probityai/probity/blob/main/packages/agent-evidence-a2a/README.md) | A valid signature doesn't make the agent trustworthy |
+| Test your own record checker | [`agent-evidence-vectors`](https://github.com/probityai/agent-evidence-vectors): 288 records with known answers | It doesn't judge an agent. It's for people who write checkers |
+
+Install any of them with `pip install` and its name.
 
 ## Quick start
 
-Use Python 3.12 or later in a virtual environment. The verifier ships with a source document, reports and sample policies.
+Check a sample claim, with Python 3.12 or later in a virtual environment.
 
 ```sh
 pip install agent-evidence-verify
@@ -22,7 +35,7 @@ samples="$(python -c 'from importlib.resources import files; print(files("agent_
 agent-evidence-verify "$samples/case.json" --policy "$samples/policy-june.json"
 ```
 
-The decision begins with
+It begins:
 
 ```text
 Probity decision packet v1
@@ -32,19 +45,15 @@ Decision: contradicted
 Reason: selected_span_missing_from_record
 ```
 
-A selected passage is in the source capture but missing from the stored report. Swap in `policy-april.json` for `not_established`, or `case-complete.json` with `policy-complete.json` for `supported`.
+The report leaves out a passage its source has. Swap in `policy-april.json` for `not_established`, or `case-complete.json` with `policy-complete.json` for `supported`.
 
-A valid decision exits 0 even when the evidence contradicts the claim. For automation, pass `--json` and read `decision`.
+[![The June capture contradicts the truncated report and supports the complete one.](media/source-coverage.svg)](media/source-coverage.gif)
 
-[![The June capture contradicts the truncated report and supports the complete one. It falls outside the April policy window.](media/source-coverage.svg)](media/source-coverage.gif)
-
-[Play the three outcomes once](media/source-coverage.gif) · [Inspect the sample files](https://github.com/probityai/probity/tree/agent-evidence-verify-v0.14.0/packages/agent-evidence-verify/examples/source-coverage)
-
-Use `uv add agent-evidence-verify` to add the verifier to a project. For the `probityai verify` command, install `probityai` with `uv add probityai` or `pip install probityai`.
+[Inspect the sample files](https://github.com/probityai/probity/tree/agent-evidence-verify-v0.14.0/packages/agent-evidence-verify/examples/source-coverage)
 
 ## Status
 
-The `agent-evidence-*` packages provide shared formats and checks. The `probity*` tools build on them. Each package keeps its own version and release tag, `<name>-v<version>`.
+`agent-evidence-*` holds shared formats and checks, and the `probity*` tools build on it. Each package has its own release tag, `<name>-v<version>`.
 
 **Evidence layer**
 
@@ -56,13 +65,10 @@ The `agent-evidence-*` packages provide shared formats and checks. The `probity*
 | [agent&#8209;evidence&#8209;a2a](https://github.com/probityai/probity/blob/main/packages/agent-evidence-a2a/README.md) | PyPI | <img alt="agent-evidence-a2a PyPI version" src="https://img.shields.io/pypi/v/agent-evidence-a2a?label="> | - |
 | [agent&#8209;evidence&#8209;replay](https://github.com/probityai/probity/blob/main/packages/agent-evidence-replay/README.md) | PyPI | <img alt="agent-evidence-replay PyPI version" src="https://img.shields.io/pypi/v/agent-evidence-replay?label="> | - |
 
-- `agent-evidence-mcp` runs a read-only MCP server that checks claims and replays conformance vectors offline.
-- `agent-evidence-observer` checks retained write records and selected native reports offline.
-- `agent-evidence-verify` reports whether the evidence supports, contradicts or fails to establish a claim.
-- `agent-evidence-a2a` checks A2A card signatures against the served bytes and tests verifiers, canonicalizers and webhook filters.
-- `agent-evidence-replay` flags changed or missing steps in a lab’s action record.
+- `agent-evidence-observer` checks a saved record of an agent run, offline.
+- `agent-evidence-replay` finds a changed or missing step in an agent's action log.
 
-**Product**
+**Tools**
 
 | package | registry | version | downloads |
 | --- | --- | :---: | :---: |
@@ -73,20 +79,10 @@ The `agent-evidence-*` packages provide shared formats and checks. The `probity*
 | [probity&#8209;effects](https://github.com/probityai/probity/blob/main/packages/probity-effects/README.md) | PyPI | <img alt="probity-effects PyPI version" src="https://img.shields.io/pypi/v/probity-effects?label="> | - |
 | [probity&#8209;records](https://github.com/probityai/probity/blob/main/packages/probity-records/README.md) | PyPI | <img alt="probity-records PyPI version" src="https://img.shields.io/pypi/v/probity-records?label="> | - |
 
-- `probityai` provides the `probityai verify` command.
-- `probity-verify` installs `agent-evidence-verify` and keeps old imports working.
-- `probity-ratchet` tests a proposed guard against past failures and fresh cases, then signs the decision.
-- `probity-ratchet-cases` grades an agent’s work on final system state across a simulated company.
-- `probity-records` signs a journal of tool calls so a reviewer can check approvals and outcomes offline.
-- `probity-effects` tracks tool calls through lost replies and tests recovery scenarios.
+- `probityai` is the command line, `probityai verify` today.
+- `probity-verify` is the former name of `agent-evidence-verify`, and installs it.
 
-For new projects, choose `agent-evidence-verify` over the compatibility package `probity-verify`. Record resolved versions in your lock file.
-
-For Rust, [ssf-evidence](https://github.com/probityai/probity/blob/main/crates/ssf-evidence/README.md) checks the signed evidence behind identity events. The [Keycloak listener](https://github.com/probityai/probity/blob/main/integrations/keycloak-evidence-hook/README.md) records grants. The [conformance repository](https://github.com/probityai/agent-evidence-vectors) holds the shared test cases, vocabulary and admission rules.
-
-[Node journal verifier](node/probity-records-verify/README.md) · [Observer Action](actions/observer/README.md) · [Identity vectors Action](actions/records-identity/README.md)
-
-The Claude Code and Cursor plugins ship from [harnesses/agent-evidence-plugins](https://github.com/probityai/probity/blob/main/harnesses/agent-evidence-plugins/README.md).
+Also here: [ssf-evidence](https://github.com/probityai/probity/blob/main/crates/ssf-evidence/README.md) for Rust, a [Keycloak listener](https://github.com/probityai/probity/blob/main/integrations/keycloak-evidence-hook/README.md), a [Node journal verifier](node/probity-records-verify/README.md), [Observer](actions/observer/README.md) and [identity vectors](actions/records-identity/README.md) Actions, and [Claude Code and Cursor plugins](https://github.com/probityai/probity/blob/main/harnesses/agent-evidence-plugins/README.md).
 
 ## Work on the repository
 
@@ -99,11 +95,11 @@ uv run python -m pytest packages/probityai
 
 | page | read it for |
 | --- | --- |
-| [Verifier installation guide](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/install.md) | install a specific version or run the sample from source |
+| [Verifier installation guide](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/install.md) | other versions, and running from source |
 | [Repository layout](https://github.com/probityai/probity/blob/main/docs/architecture/MONOREPO.md) | the workspace, the `probityai` command seam, CI and releases |
 | [Agent instructions](https://github.com/probityai/probity/blob/main/AGENTS.md) | commands to run before a change |
 | [Contributing](https://github.com/probityai/probity/blob/main/CONTRIBUTING.md) | reporting a problem and opening a pull request |
 
 ## License
 
-Apache-2.0, per directory. Each member carries its own `LICENSE`.
+Apache-2.0. Each directory carries its own `LICENSE`.
