@@ -25,6 +25,22 @@ fn on_push(config: &ReceiverConfig, resolver: &MapResolver, ledger: &MemoryJtiLe
 }
 ```
 
+## Retry a risk signal
+
+From the repository root, run the transmitter and receiver in memory.
+
+```sh
+cargo run --locked -p ssf-evidence --example evidence_retry --no-default-features
+```
+
+```text
+Hold for evidence (evidence.unresolved)
+Review the agent's HIGH risk signal once
+Take no further action (set.jti_replayed)
+```
+
+The receiver retries the same token after the evidence arrives. Only acceptance consumes the token ID. Asking for review is this receiver's policy. A risk signal alone does not revoke a session.
+
 ## What it does
 
 - **Evidence in the event.** A `risk-level-change` or `session-revoked` event carries the claim `https://w3id.org/agent-evidence/secevent/v1/evidence-ref`: the SHA-256 digest and URI of a DSSE envelope holding an in-toto Statement about the same subject. The receiver refuses the event when the URI serves nothing, the bytes hash to another digest, the envelope does not verify under a trusted key, or the statement is about someone else. The claim is defined in [docs/evidence-ref-claim.md](https://github.com/probityai/probity/blob/main/crates/ssf-evidence/docs/evidence-ref-claim.md).
