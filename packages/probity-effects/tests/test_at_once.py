@@ -10,6 +10,7 @@ import signal
 import sys
 import threading
 import time
+import warnings
 from pathlib import Path
 
 import pytest
@@ -497,11 +498,37 @@ def test_a_call_interrupted_anywhere_never_keeps_its_place(tmp_path, on_disk, ac
 
 
 @pytest.mark.parametrize("on_disk", [False, True])
-def test_an_interrupted_call_never_keeps_its_place(tmp_path, on_disk):
+def test_an_interrupted_call_never_keeps_its_place(tmp_path, on_disk, monkeypatch):
+    # A deliberate signal can land inside a destructor. Only the injected exception is expected.
+    previous = sys.unraisablehook
+
+    def check_unraisable(event):
+        if event.exc_type is not Stop:
+            previous(event)
+
+    journal = Journal(tmp_path / "journal.jsonl" if on_disk else None)
+    with monkeypatch.context() as patch, warnings.catch_warnings(record=True) as cleanup:
+        patch.setattr(sys, "unraisablehook", check_unraisable)
+        warnings.simplefilter("always", ResourceWarning)
+        _interrupt_claims(journal)
+
+    # If the signal cut short explicit cleanup, FileIO must still have released that file.
+    for notice in cleanup:
+        assert notice.category is ResourceWarning
+        assert notice.source.closed
+        assert Path(notice.source.name).parent == tmp_path
+
+    def take():
+        with journal.claim("key"):
+            return True
+
+    assert in_threads(take) == [True]
+
+
+def _interrupt_claims(journal):
     def stop(number, frame):
         raise Stop()
 
-    journal = Journal(tmp_path / "journal.jsonl" if on_disk else None)
     before = signal.signal(signal.SIGALRM, stop)
     try:
         for turn in range(400):
@@ -518,12 +545,6 @@ def test_an_interrupted_call_never_keeps_its_place(tmp_path, on_disk):
         pass
     finally:
         signal.signal(signal.SIGALRM, before)
-
-    def take():
-        with journal.claim("key"):
-            return True
-
-    assert in_threads(take) == [True]
 
 
 def test_reading_a_journal_shows_what_another_wrote(tmp_path):
