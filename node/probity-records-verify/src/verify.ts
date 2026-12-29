@@ -1165,7 +1165,7 @@ export function strictShortfall(block: J, approvers: Set<string> | null, counted
 /** The signed revocation lists an auditor pinned and the root keys that may sign them (Trust.revocations,
  *  RevocationState.from_lists). */
 export interface RevocationsDoc { rootKeyIds: string[]; listId: string; lists: J[] }
-export interface TrustDoc { revocations?: RevocationsDoc; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
+export interface TrustDoc { revocations?: RevocationsDoc; waiveRevocation?: boolean; grantRootKeyIds?: string[]; quorumPolicies?: Record<string, J>; identityIssuers?: Record<string, string[]>; identityProfile?: string; possessionSkewSeconds?: number; agentSponsors?: Record<string, [string, string][]>; standingGrants?: J[][] }
 
 // The proof an allow rested on (possession.possession_record): it must name the key the leaf grant's cnf confirms. A
 // DPoP or pop record names `checked`, the whole second of the verifier's clock its online check read.
@@ -1761,6 +1761,17 @@ function verifyOidcApproval(embedded: J, pinned: J, pins: Record<string, string[
   return null;
 }
 
+/** Mirror Trust.waive_revocation. Only the auditor's own boolean can waive the check. */
+function revocationWaived(trust: TrustDoc | null): boolean {
+  if (trust == null || !Object.hasOwn(trust, "waiveRevocation")) return false;
+  const waiver = trust.waiveRevocation;
+  if (typeof waiver !== "boolean")
+    throw new TypeError("waive_revocation is a bool: the auditor's explicit statement, never a truthy value");
+  if (waiver && trust.revocations !== undefined)
+    throw new TypeError("revocation_waived_and_pinned: a trust either pins a revocation chain or waives it");
+  return waiver;
+}
+
 const revocationStates = new WeakMap<RevocationsDoc, RevocationState>();
 /** The listId the trust document pins for its revocation chain: required whenever it carries revocations. */
 export function revocationPin(trust: TrustDoc | null): string | null {
@@ -2148,6 +2159,7 @@ export function verifyJournal(lines: string[], publicPems: string[], checkpointE
   const keys = publicPems.map((p) => createPublicKey(p));
   if (!keys.length) throw new Error("verify_journal needs at least one trusted public key");
   const skew = possessionSkew(trust);  // refused before any line is judged, as Python's Trust refuses it
+  const waived = revocationWaived(trust);
   revocationPin(trust);  // likewise: no default chain, so a document that names none is refused before any line
   let prev = GENESIS, verified = 0;
   const failures: string[] = [], bodies: [number, J][] = [];
@@ -2189,7 +2201,8 @@ export function verifyJournal(lines: string[], publicPems: string[], checkpointE
       }
     } catch (e) { failures.push(`checkpoint_invalid:${(e as Error).message}`); checkpoint = "invalid"; }
   }
-  const verdict = failures.length ? "FAIL" : checkpoint !== "matches" || stale ? "NOT_ESTABLISHED" : "PASS";
+  const established = checkpoint === "matches" && (waived || (pinned && !stale));
+  const verdict = failures.length ? "FAIL" : established ? "PASS" : "NOT_ESTABLISHED";
   return { verdict, records: lines.length, verified, failures, checkpoint };
 }
 
