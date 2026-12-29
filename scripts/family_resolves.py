@@ -67,7 +67,7 @@ FAMILY = {
     "agent-evidence-vocabulary": ("agent-evidence-vocabulary", "agent_evidence_vocabulary"),
     "agent-evidence-admission": ("agent-evidence-admission", "agent_evidence_admission"),
     "agent-evidence-vectors": ("agent-evidence-vectors", "agent_evidence_vectors"),
-    "agent-evidence-observer": ("agent-evidence-observer[done,witness]", "probity_observer"),
+    "agent-evidence-observer": ("agent-evidence-observer[witness]", "probity_observer"),
     "agent-evidence-mcp": ("agent-evidence-mcp", "agent_evidence_mcp"),
     "agent-evidence-verify": ("agent-evidence-verify", "agent_evidence_verify"),
     "agent-evidence-a2a": ("agent-evidence-a2a", "agent_evidence_a2a"),

@@ -3,6 +3,7 @@
 import importlib.util
 import io
 import re
+import tomllib
 import urllib.error
 import zipfile
 from pathlib import Path
@@ -45,7 +46,7 @@ def test_resolve_pins_every_member_to_its_latest_release() -> None:
     specs = fr.pinned_specs(latest)
     assert len(specs) == len(fr.FAMILY)
     assert all(spec.endswith(f"=={latest[name]}") for spec, name in zip(specs, fr.FAMILY, strict=True))
-    assert "agent-evidence-observer[done,witness]==9.3.0" in specs
+    assert "agent-evidence-observer[witness]==9.3.0" in specs
 
 
 def members(tmp_path: Path, verify: str, deps: str) -> Path:
@@ -276,14 +277,14 @@ def test_candidate_installs_the_wheel_beside_the_latest_of_every_other_member(tm
     (specs,) = installs.calls
     assert specs[0].startswith("agent-evidence-mcp @ file://") and specs[0].endswith(".whl")
     assert "agent-evidence-verify==0.10.0" in specs and not any(s.startswith("agent-evidence-mcp==") for s in specs)
-    assert "agent-evidence-observer[done,witness]==0.2.0" in specs
+    assert "agent-evidence-observer[witness]==0.2.0" in specs
 
 
 def test_candidate_keeps_the_extras_of_a_family_member(tmp_path: Path) -> None:
     dist = wheel(tmp_path, "agent-evidence-observer", "0.3.0", 'jcs-admit~=0.1.0; extra == "witness"')
     installs = Installs(None)
     assert fr.candidate(dist, fetch=registry_fetch(REGISTRY_1125), install=installs) == 0
-    assert installs.calls[0][0].startswith("agent-evidence-observer[done,witness] @ file://")
+    assert installs.calls[0][0].startswith("agent-evidence-observer[witness] @ file://")
 
 
 def test_candidate_refuses_a_set_that_breaks_only_with_the_new_release(tmp_path: Path, capsys) -> None:
@@ -378,3 +379,31 @@ class TestRecordsWindow:
                 "ceiling must be <0.22, the end of the series after 0.20.0"
             )
             assert TestRecordsWindow._problems(tmp_path, ceiling) == [expected]
+
+
+class TestObserverExtras:
+    """Check the Observer extra on the daily install and both sides of the release comparison."""
+
+    class TestPassingCases:
+        def test_selected_extras_exist_in_the_observer_manifest(self) -> None:
+            """Catch stale extra names even if the installer only emits a warning."""
+            manifest = fr.ROOT / "packages" / "agent-evidence-observer" / "pyproject.toml"
+            project = tomllib.loads(manifest.read_text(encoding="utf-8"))["project"]
+            spec, _ = fr.FAMILY[project["name"]]
+            selected = spec.removeprefix(f"{project['name']}[").removesuffix("]").split(",")
+            assert "witness" in selected
+            assert set(selected) <= project["optional-dependencies"].keys()
+
+    class TestFailingCases:
+        @pytest.mark.parametrize("failure", ["install", "check", "import"])
+        def test_refused_candidate_rechecks_the_published_witness_extra(
+            self, tmp_path: Path, capsys: pytest.CaptureFixture[str], failure: str
+        ) -> None:
+            """Compare like for like if an Observer wheel fails and the published set passes."""
+            dist = wheel(tmp_path, "agent-evidence-observer", "0.3.0", 'jcs-admit~=0.1.0; extra == "witness"')
+            installs = Installs(failure, None)
+            assert fr.candidate(dist, fetch=registry_fetch(REGISTRY_1125), install=installs) == 1
+            candidate, baseline = installs.calls
+            assert candidate[0].startswith("agent-evidence-observer[witness] @ file://")
+            assert "agent-evidence-observer[witness]==0.2.0" in baseline
+            assert "the latest releases alone pass" in capsys.readouterr().err
