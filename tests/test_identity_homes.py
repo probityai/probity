@@ -65,7 +65,9 @@ def test_the_page_lists_every_module_the_readme_names() -> None:
 
 
 def test_the_readme_links_the_page() -> None:
-    assert "(docs/identity-homes.md)" in README.read_text(encoding="utf-8")
+    """Require a working link even when the README is rendered on PyPI."""
+    target = f"https://github.com/probityai/probity/blob/main/{PAGE.relative_to(ROOT).as_posix()}"
+    assert f"[The table]({target})" in README.read_text(encoding="utf-8")
     assert PAGE.is_file()
 
 
