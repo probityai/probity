@@ -95,10 +95,11 @@ uv run python -m pytest packages/probityai
 
 | page | read it for |
 | --- | --- |
-| [Verifier installation guide](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/install.md) | other versions, and running from source |
-| [Repository layout](https://github.com/probityai/probity/blob/main/docs/architecture/MONOREPO.md) | the workspace, the `probityai` command seam, CI and releases |
+| [Tool directory](https://probityai.org/tools/) | browse by task and language |
+| [Verifier installation guide](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/install.md) | other versions, or from source |
+| [Repository layout](https://github.com/probityai/probity/blob/main/docs/architecture/MONOREPO.md) | the workspace, CI and releases |
 | [Agent instructions](https://github.com/probityai/probity/blob/main/AGENTS.md) | commands to run before a change |
-| [Contributing](https://github.com/probityai/probity/blob/main/CONTRIBUTING.md) | reporting a problem and opening a pull request |
+| [Contributing](https://github.com/probityai/probity/blob/main/CONTRIBUTING.md) | problems and pull requests |
 
 ## License
 

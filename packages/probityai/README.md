@@ -42,3 +42,5 @@ Alpha, Apache-2.0. See [PyPI](https://pypi.org/project/probityai/) for release h
 | `probityai --help` | Lists commands in this environment | [How packages register a command](https://github.com/probityai/probity/blob/main/docs/architecture/MONOREPO.md#the-probityai-command) |
 
 Packages add commands through the `probityai.cli_subcommands` entry point group. The [Agent Evidence repository](https://github.com/probityai/agent-evidence-vectors) publishes the shared conformance tests.
+
+[Browse tools by task and language](https://probityai.org/tools/).

@@ -281,10 +281,19 @@ def test_reach_pulls_not_a_list():
 # ---- plan ------------------------------------------------------------------------------------
 
 
-def fake_git(changed: str):
+ROLL = f":100644 100644 {A} {B} M\0{sp.PINS}\0"
+OLD = f'repository = "{VECTORS}"\n[sibling.probity]\nrepository = "probityai/probity"\ncommit = "{A}"\n'
+NEW = OLD.replace(A, B)
+
+
+def fake_git(diff=ROLL, before=OLD, after=NEW, dirty=None):
     def git(args):
-        assert args[2:] == ["diff", "--name-only", A, B]
-        return changed
+        if args[2:] == ["diff", "--raw", "--no-abbrev", "--no-renames", "-z", A, B, "--"]:
+            return diff
+        if args[2:4] == ["cat-file", "blob"]:
+            return {A: before, B: after}[args[4]]
+        assert args[2:] in (["diff", "--name-only", ref, "--", sp.PINS] for ref in (B, "HEAD"))
+        return sp.PINS if args[4] == dirty else ""
     return git
 
 
@@ -298,10 +307,41 @@ def test_plan_waits_for_the_other_half_of_a_pair(tmp_path):
 
 
 def test_plan_skips_the_other_canarys_roll(tmp_path):
-    assert sp.plan(PIN, B, tmp_path, fake_api("behind"), fake_git("sibling-pins.toml\n"))[0] == "skip"
+    assert sp.plan(PIN, B, tmp_path, fake_api("behind"), fake_git())[0] == "skip"
 
 
-@pytest.mark.parametrize("changed", ["sibling-pins.toml\nspec/identifiers-unresolved.txt\n", "registry.toml\n", ""])
+@pytest.mark.parametrize("before,after", [
+    (OLD, NEW + "# https://" + "probityai.github.io/agent-evidence-vectors/predicate/v1/missing\n"),
+    (OLD, NEW.replace("commit =", "commit  =")),
+    (OLD, NEW.replace("\n", "\r\n")),
+    (OLD, NEW.rstrip()),
+    (OLD, NEW.replace(B, B.upper())),
+    (OLD, NEW.replace(B, B[:-1])),
+    (OLD, NEW.replace(B, B + "b")),
+    (OLD, NEW.replace(B, "main")),
+    (OLD, NEW + 'commit = "extra"\n'),
+    (OLD, NEW + f'[sibling.other]\ncommit = "{B}"\n'),
+    (OLD, OLD + f'# commit = "{B}"\n'),
+    (OLD, OLD),
+    (OLD.replace("sibling.probity", "sibling.other"), NEW.replace("sibling.probity", "sibling.other")),
+    (OLD.replace("probityai/probity", "other/repo"), NEW.replace("probityai/probity", "other/repo")),
+    (OLD.replace("commit", "file"), NEW.replace("commit", "file")),
+])
+def test_plan_tests_more_than_the_reciprocal_sha(tmp_path, before, after):
+    assert sp.plan(PIN, B, tmp_path, fake_api("behind"), fake_git(ROLL, before, after))[0] == "test"
+
+
+@pytest.mark.parametrize("dirty", ["HEAD", B])
+def test_plan_tests_a_local_pin_edit_in_either_checkout(tmp_path, dirty):
+    assert sp.plan(PIN, B, tmp_path, fake_api("behind"), fake_git(dirty=dirty))[0] == "test"
+
+
+@pytest.mark.parametrize("changed", [
+    ROLL + ROLL.replace(sp.PINS, "other.txt"), ROLL.replace(sp.PINS, "registry.toml"),
+    ROLL + ROLL.replace(sp.PINS, " "),
+    ROLL.replace("100644", "100755", 1), ROLL.replace("100644", "120000"),
+    ROLL.replace(" M", " A"), ROLL.replace(" M", " D"), "",
+])
 def test_plan_tests_any_other_change(tmp_path, changed):
     api = fake_api(pulls=[pull(847, VECTORS, "closed", merged=True)])
     assert sp.plan(PIN, B, tmp_path, api, fake_git(changed))[0] == "test"
@@ -346,6 +386,16 @@ def test_run_git(tmp_path):
     assert sp.run_git(["-C", str(tmp_path), "rev-parse", "--is-inside-work-tree"]).strip() == "true"
     with pytest.raises(sp.Unreadable, match="exit"):
         sp.run_git(["-C", str(tmp_path), "rev-parse", "nope"])
+
+
+def test_run_git_keeps_crlf_and_refuses_invalid_utf8(monkeypatch):
+    for data in (b"line\r\n", b"\xff"):
+        monkeypatch.setattr(sp.subprocess, "run", lambda *a, data=data, **k: completed(0, data))
+        if data.startswith(b"line"):
+            assert sp.run_git(["show"]) == "line\r\n"
+        else:
+            with pytest.raises(sp.Unreadable):
+                sp.run_git(["show"])
 
 
 def test_run_git_without_git(monkeypatch):
@@ -399,7 +449,7 @@ def test_cli_reach_and_plan(cli, capsys, monkeypatch, tmp_path):
     assert sp.main(["x", "reach", "vectors"]) == 0
     out = tmp_path / "gh-out"
     monkeypatch.setenv("GITHUB_OUTPUT", str(out))
-    monkeypatch.setattr(sp.plan, "__defaults__", (fake_api("behind"), fake_git("sibling-pins.toml\n")))
+    monkeypatch.setattr(sp.plan, "__defaults__", (fake_api("behind"), fake_git()))
     assert sp.main(["x", "plan", "vectors", B, str(tmp_path)]) == 0
     assert out.read_text() == "action=skip\n"
     assert capsys.readouterr().out.splitlines()[-1].startswith("skip: ")
