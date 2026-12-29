@@ -99,6 +99,7 @@ uv run python -m pytest
 
 | page | read it for |
 | --- | --- |
+| [Tool directory](https://probityai.org/tools/) | browse by task and language |
 | [Verifier installation guide](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/install.md) | install a specific version or run the sample from source |
 | [Repository layout](https://github.com/probityai/probity/blob/main/docs/architecture/MONOREPO.md) | the workspace, the `probityai` command seam, CI and releases |
 | [Agent instructions](https://github.com/probityai/probity/blob/main/AGENTS.md) | commands to run before a change |

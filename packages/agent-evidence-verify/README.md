@@ -60,6 +60,7 @@ The package holds no signing code. [A static scan](https://github.com/probityai/
 
 | page | read it for |
 | --- | --- |
+| [Tool directory](https://probityai.org/tools/) | browse by task and language |
 | [Start a project](https://github.com/new?template_name=evidence-starter&template_owner=probityai) | a template that checks an observer-recorded write with this verifier, pinned and in CI |
 | [Install a pinned version](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/install.md) | install outside the source checkout and replay three sample decisions |
 | [Choose a claim check](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/docs/recipes.md) | select a task from checked recipes and retrieve exact commands and input digests |

@@ -15,9 +15,9 @@ name: sibling-canary
 #         landed here; moving to main now would put the pin back behind it. The run ends green with a
 #         notice, and the gating check (sibling-pins.py reach) turns red if that pull request is closed
 #         without merging.
-#   skip  the head differs from the pin only in the vectors sibling-pins.toml: that is the vectors
-#         canary's roll of this repository, and following it would start the two canaries rolling each
-#         other in turn. The run ends green with a notice; the next vectors change is tested as usual.
+#   skip  only sibling.probity.commit changes in the vectors sibling-pins.toml. All other bytes and
+#         the file mode stay unchanged. Both checkouts must have clean pin files. A comment or any
+#         other edit must run the test.
 #   test  the gate runs on the head. A red gate leaves the pin where it is, main green and this run red
 #         with the gate's own findings; the fix lands in whichever repository the failure belongs to,
 #         never as an edit to a listing made to pass, and the next run moves the pin. A green gate
