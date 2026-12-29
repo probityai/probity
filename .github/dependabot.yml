@@ -1,7 +1,6 @@
-# One configuration for the whole workspace. The uv workspace has one lock at the
-# root, so one uv entry covers every Python member. Rust crates
-# share the root Cargo.lock. Each Python member groups its updates into one pull request per
-# week, so a release wave of small bumps arrives as a handful of reviews, not thirteen.
+# One uv entry follows the root workspace lock. Effects and Records resolve
+# their dependencies separately, each with a lock in its own directory.
+# Rust crates share the root Cargo.lock.
 # Retained evidence is not listed below on purpose. The interop experiments under
 # packages/agent-evidence-observer/interop/ keep their manifests and locks byte for byte
 # against recorded digests, so no entry here proposes a bump for them. Dependabot still
@@ -41,6 +40,26 @@ updates:
           - "agent-evidence-*"
           - "agent-evidence-verify"
           - "jcs-admit"
+      python:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /packages/probity-effects
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"
+    versioning-strategy: lockfile-only
+    groups:
+      python:
+        patterns: ["*"]
+  - package-ecosystem: uv
+    directory: /packages/probity-records
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"
+    versioning-strategy: lockfile-only
+    groups:
       python:
         patterns: ["*"]
   - package-ecosystem: cargo
