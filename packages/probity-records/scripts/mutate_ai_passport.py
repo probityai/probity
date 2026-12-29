@@ -54,6 +54,7 @@ import sys
 import tempfile
 import threading
 import tomllib
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -1178,38 +1179,53 @@ def _simple(statement: ast.stmt, name: str) -> bool:
             and statement.value is not None)
 
 
-def _stores(trees: list[ast.Module], name: str, *, module_level: bool) -> int:
-    """How many times ``trees`` rebind ``name`` from outside its own namespace: an attribute store or delete of that name
-    (``m.name = ...``, from any module), a setattr or delattr of it, and, for a module-level name, a ``global`` of it."""
-    count = 0
-    for tree in trees:
+def _written_attribute(node: ast.AST) -> str | None:
+    """The attribute a store, delete or explicit attribute call writes, if statically named."""
+    if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
+        return node.attr
+    if not isinstance(node, ast.Call) or not isinstance(node.func, (ast.Name, ast.Attribute)) or len(node.args) < 2:
+        return None
+    func = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
+    if func not in ("setattr", "delattr", "__setattr__", "__delattr__"):
+        return None
+    key = node.args[1]
+    return key.value if isinstance(key, ast.Constant) and isinstance(key.value, str) else None
+
+
+@dataclass
+class _Stores:
+    """Count rebindings once per parsed tree. Each scan owns its counts, including trees read later."""
+
+    attributes: Counter[str] = field(default_factory=Counter)
+    globals: Counter[str] = field(default_factory=Counter)
+
+    def add(self, tree: ast.Module) -> None:
+        """Count a global name once per declaration, even if it appears twice in that statement."""
         for node in ast.walk(tree):
-            if isinstance(node, ast.Attribute) and not isinstance(node.ctx, ast.Load):
-                count += node.attr == name
-            elif isinstance(node, ast.Call) and isinstance(node.func, (ast.Name, ast.Attribute)):
-                func = node.func.id if isinstance(node.func, ast.Name) else node.func.attr
-                count += (func in ("setattr", "delattr", "__setattr__", "__delattr__") and len(node.args) >= 2
-                          and isinstance(node.args[1], ast.Constant) and node.args[1].value == name)
-            elif module_level and isinstance(node, ast.Global):
-                count += name in node.names
-    return count
+            if isinstance(node, ast.Global):
+                self.globals.update(set(node.names))
+            elif (name := _written_attribute(node)) is not None:
+                self.attributes[name] += 1
+
+    def count(self, name: str, *, module_level: bool) -> int:
+        """Attribute writes apply at any depth. A global declaration refers only to the module."""
+        return self.attributes[name] + (self.globals[name] if module_level else 0)
 
 
-def _statement(tree: ast.Module, scope: str, others: list[ast.Module] | None = None) -> tuple[ast.AST | None, str | None]:
+def _statement(tree: ast.Module, scope: str, stores: _Stores) -> tuple[ast.AST | None, str | None]:
     """The one statement ``scope`` names (dotted for a method or a nested def) and None, or None and why there is no one.
 
     Python runs the last binding of a name, so a digest of the first one says nothing once there is another: each part of
     the scope must be bound exactly once in its namespace, by an unconditional def, class or single-name assignment, and by
-    nothing else anywhere the scan reads (``others``: the modules that could store into it). A name bound twice, in a
+    nothing else anywhere the scan reads (``stores`` counts writes across those modules). A name bound twice, in a
     branch, by an import, through ``global`` or from outside is not statically digestible."""
     body: list[ast.stmt] = tree.body
     node: ast.AST | None = None
-    trees = [tree, *(others or [])]
     for depth, part in enumerate(scope.split(".")):
         simple = [s for s in body if _simple(s, part)]
         if not simple:
             return None, f"{scope}: {part} is not a def, class or assignment of its namespace"
-        count = _bound(body, part) + _stores(trees, part, module_level=depth == 0)
+        count = _bound(body, part) + stores.count(part, module_level=depth == 0)
         if count != 1 or len(simple) != 1:
             return None, f"{scope}: {part} is bound {count} times, not once by one unconditional statement"
         node = simple[0]
@@ -1225,16 +1241,20 @@ class _Scan:
         self.root = root
         self.problems: list[str] = []
         self._trees: dict[str, ast.Module | None] = {}
+        self._stores = _Stores()
 
     def tree(self, rel: str) -> ast.Module | None:
         if rel not in self._trees:
             self._trees[rel] = None
             try:
-                self._trees[rel] = ast.parse((self.root / rel).read_text(encoding="utf-8"), filename=rel)
+                tree = ast.parse((self.root / rel).read_text(encoding="utf-8"), filename=rel)
             except FileNotFoundError:
                 pass
             except (OSError, ValueError, SyntaxError, RecursionError, MemoryError) as err:
                 self.problems.append(f"{rel}: {type(err).__name__}: {' '.join(str(err).split())[:200]}")
+            else:
+                self._stores.add(tree)
+                self._trees[rel] = tree
         return self._trees[rel]
 
     def sources(self) -> dict[str, ast.Module]:
@@ -1253,8 +1273,7 @@ class _Scan:
         tree = self.tree(path)
         if tree is None:
             return None, f"{path} cannot be read"
-        others = [t for rel, t in self._trees.items() if t is not None and rel != path]
-        node, why = _statement(tree, scope, others)
+        node, why = _statement(tree, scope, self._stores)
         return (None, why) if node is None else (_digest(node), None)
 
     def sites(self) -> list[str]:
