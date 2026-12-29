@@ -120,7 +120,7 @@ class FileClaim(Claim):
 
     def take(self) -> bool:
         while True:
-            self._file = open_file(self.place, os.O_RDONLY | os.O_CREAT)
+            self._file = _open_claim(self.place)
             try:
                 fcntl.flock(self._file, fcntl.LOCK_EX | fcntl.LOCK_NB)
             except BlockingIOError:
@@ -163,10 +163,21 @@ def locks_available() -> bool:
     return fcntl is not None
 
 
-def open_file(path: str | os.PathLike[str], flags: int) -> FileIO:
-    """A file that closes itself, and so lets its lock go, when nothing refers to it any more."""
-    mode = "r+" if flags & os.O_RDWR else "r"
-    return FileIO(path, mode, opener=lambda name, _: os.open(name, flags, 0o644))
+def open_file(path: str | os.PathLike[str], mode: str) -> FileIO:
+    """Open a journal or claim without returning its raw descriptor to a Python frame.
+
+    A signal can interrupt a Python opener after os.open succeeds but before FileIO owns the
+    result. A native partial preserves the creation permissions without that handoff.
+    """
+    return FileIO(path, mode, opener=partial(os.open, mode=0o644))
+
+
+def _open_claim(path: str) -> FileIO:
+    """Create a missing claim file without truncating an existing one or requiring write access to it."""
+    try:
+        return open_file(path, "a")
+    except PermissionError:
+        return open_file(path, "r")
 
 
 def lock_file(file: FileIO, *, shared: bool = False) -> None:

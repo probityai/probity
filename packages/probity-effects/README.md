@@ -8,7 +8,7 @@ receiving service before anything is sent again, and keeps a record of what it d
 It's for teams whose LangGraph, OpenAI Agents SDK or AG2 agents create orders, move money or open
 tickets, and who cannot afford a retry policy, a resumed thread or a model calling again to repeat the write.
 
-Install the released package: `pip install probity-effects`.
+Install with `pip install "probity-effects>=0.3.0"`.
 
 ## Quick start
 
@@ -46,6 +46,8 @@ journal and send nothing.
 
 ## Several workers
 
+Upgrade every worker that shares a journal before restarting any of them. Earlier versions can still send twice.
+
 Give every process on one machine the same file, `Journal.open("effects.jsonl")`. When two ask for the same
 operation at once, one sends and the other waits, then goes by what the first one settled. When a worker is
 killed, the next one takes its place and asks the service first. Give your request a timeout, because a send that
@@ -58,7 +60,8 @@ What it can't do:
 - The guard is only as good as your lookup. If a request can still land after the lookup says "not there", return
   `Lookup(present=False, final=False)`. The guard then holds the operation and reports `unknown`.
 
-Keep the file on a local disk of a Linux or macOS machine, and don't delete or rotate it while in use.
+Use a local disk on Linux or macOS. Share the whole folder so workers see the same lock files.
+Avoid hard links. Don't delete or rotate the journal while in use.
 
 ## In a LangGraph agent
 
@@ -131,7 +134,7 @@ def test_survives_lost_replies(lost_reply_scenario, variant):
     assert verdict.passed, verdict.problems
 ```
 
-`pip install "probity-effects[testing]"` adds the scenarios from agent-evidence-vectors. `make_tools(owner, journal)`
+`pip install "probity-effects[testing]>=0.3.0"` adds the scenarios from agent-evidence-vectors. `make_tools(owner, journal)`
 builds your tools; each scenario runs on four LangGraph paths and is judged by the owner's counts,
 the reference reader's verdict on the record, and the journal's agreement with the owner. For the
 Agents SDK use `OPENAI_AGENTS_VARIANTS` and `run_openai_agents_scenario`, and for AG2 `AG2_VARIANTS` and
@@ -139,8 +142,7 @@ Agents SDK use `OPENAI_AGENTS_VARIANTS` and `run_openai_agents_scenario`, and fo
 
 ## Status
 
-Alpha, with adapters for LangGraph, the OpenAI Agents SDK and AG2. Upgrade from 0.2.2 or earlier: there, two
-processes or two guards working at once can each send. [What changed](https://github.com/probityai/probity/blob/main/packages/probity-effects/CHANGELOG.md).
+Alpha, with adapters for LangGraph, the OpenAI Agents SDK and AG2. [What changed](https://github.com/probityai/probity/blob/main/packages/probity-effects/CHANGELOG.md).
 
 ## Documentation
 

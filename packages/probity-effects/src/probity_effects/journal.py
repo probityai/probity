@@ -192,7 +192,7 @@ class Journal:
             return
         with one_thread_at_a_time(self._turn):
             try:
-                file = open_file(self._file, os.O_RDONLY)
+                file = open_file(self._file, "r")
             except FileNotFoundError:
                 if self._identity is not None:
                     raise self._changed() from None
@@ -241,7 +241,7 @@ class Journal:
                 entry = {**event, "at": stamp(self.clock.now())}
                 self._events.append(entry)
                 return entry
-            file = open_file(self._file, os.O_RDWR | os.O_APPEND | os.O_CREAT)
+            file = open_file(self._file, "a+")
             fd = file.fileno()
             try:
                 # Held while the tail is read and the line written: another process's half-written line must
