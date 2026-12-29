@@ -1,7 +1,6 @@
 # One configuration for the whole workspace. The uv workspace has one lock at the
-# root, so one uv entry covers every Python member. Add a cargo entry for "/" in
-# the same change that imports the first crate (an empty Cargo workspace has no
-# lock to update). Each Python member groups its updates into one pull request per
+# root, so one uv entry covers every Python member. Rust crates
+# share the root Cargo.lock. Each Python member groups its updates into one pull request per
 # week, so a release wave of small bumps arrives as a handful of reviews, not thirteen.
 # Retained evidence is not listed below on purpose. The interop experiments under
 # packages/agent-evidence-observer/interop/ keep their manifests and locks byte for byte
@@ -43,6 +42,15 @@ updates:
           - "agent-evidence-verify"
           - "jcs-admit"
       python:
+        patterns: ["*"]
+  - package-ecosystem: cargo
+    directory: /
+    schedule:
+      interval: weekly
+    commit-message:
+      prefix: "chore"
+    groups:
+      rust:
         patterns: ["*"]
   - package-ecosystem: github-actions
     directory: /
