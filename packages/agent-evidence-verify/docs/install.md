@@ -35,9 +35,28 @@ The release files and their SHA-256 digests are recorded in [release.json](relea
 | `agent_evidence_verify-0.14.0-py3-none-any.whl` | `60e381134c3748d6c6445efd80900a73f46d071760485feec839e03087b88423` |
 | `agent_evidence_verify-0.14.0.tar.gz` | `73e76251a687b989cce959f0c7a629d498fa10abe131e965e20737468f986036` |
 
-To require these digests at install time, put the line
-`agent-evidence-verify==0.14.0 --hash=sha256:60e381134c3748d6c6445efd80900a73f46d071760485feec839e03087b88423`
-in a requirements file and install it with `uv pip install --require-hashes -r`.
+### Require hashes for the wheel and its dependencies
+
+For a checked install, start in a new directory and use this sequence in place of
+the first two commands above. Keep the wheel's published hash in `verify.txt`.
+The resolver writes the dependencies and their hashes to a separate file.
+
+```sh
+uv venv --python 3.12 verify-env
+echo 'agent-evidence-verify==0.14.0 --hash=sha256:60e381134c3748d6c6445efd80900a73f46d071760485feec839e03087b88423' > verify.txt
+uv pip compile --python verify-env/bin/python --generate-hashes \
+  --no-emit-package agent-evidence-verify verify.txt --output-file deps.lock
+```
+
+Review the dependency versions and hashes before installing. Keep both files to
+repeat this install on the same platform. Every dependency needs a hash.
+
+```sh
+uv pip install --python verify-env/bin/python --require-hashes -r verify.txt -r deps.lock
+uv pip check --python verify-env/bin/python
+```
+
+Run the `samples=` and `verify-env/bin/agent-evidence-verify` commands above.
 
 The packet includes:
 
