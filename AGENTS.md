@@ -1,6 +1,6 @@
 # Agent instructions
 
-- Set up with `uv sync --all-packages --all-extras`. Run `uv run python -m pytest` from the root before every commit; it runs every member's tests and `tests/`.
+- Set up with `uv sync --all-packages --all-extras --no-extra inspect-historical`. Run `uv run python -m pytest` from the root before every commit; it runs every member's tests and `tests/`.
 - Run `uv run --only-group dev ruff check .` before every commit.
 - Run `python3 scripts/readme-lint.py <README>` after editing any README. Keep each under 600 prose words; detail goes in `docs/`.
 - Never edit `scripts/readme-lint.py` or `scripts/readme-lint-test.py`; they are shared byte-for-byte with sibling repositories.

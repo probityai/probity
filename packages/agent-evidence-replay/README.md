@@ -49,7 +49,7 @@ Version 0.1.0 on [PyPI](https://pypi.org/project/agent-evidence-replay/). The di
 | [Specification](https://github.com/probityai/probity/blob/main/packages/agent-evidence-replay/SPEC.md) | the record format, every check and finding code, the pin, and what a replay does not establish |
 | [Fixtures](https://github.com/probityai/probity/blob/main/packages/agent-evidence-replay/tests/fixtures/README.md) | where the test records come from |
 
-## Next
+## Planned, not built yet
 
 - ZIP bundles that also pin the artifacts a step names (SPEC section 8, layer 1): `agent-evidence-replay verify bundle.zip`.
 - Signed pins and witness heads (layer 2).

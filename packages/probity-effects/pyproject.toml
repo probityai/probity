@@ -4,15 +4,15 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "probity-effects"
-version = "0.2.2"
-description = "Keep one effect per agent tool call when its reply is lost: reconcile before resend, record the trail, test it in CI"
+version = "0.3.0"
+description = "Stop an AI agent from repeating an email, payment or order when a reply is lost: it asks the receiving service before sending again"
 readme = "README.md"
 requires-python = ">=3.11"
 license = "Apache-2.0"
 license-files = ["LICENSE"]
 authors = [{name = "Sankalp Gilda"}]
 dependencies = ["jcs-admit~=0.1.1"]
-keywords = ["ai-agents", "langgraph", "openai-agents", "ag2", "tool-calls", "idempotency", "retries", "exactly-once"]
+keywords = ["ai-agents", "langgraph", "openai-agents", "ag2", "tool-calls", "idempotency", "retries", "retry", "duplicate", "duplicate-email", "side-effects", "crash-recovery"]
 classifiers = [
     "Development Status :: 3 - Alpha",
     "Framework :: Pytest",
