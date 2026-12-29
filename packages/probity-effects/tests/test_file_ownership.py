@@ -8,7 +8,6 @@ from pathlib import Path
 from types import FrameType
 
 import pytest
-
 from probity_effects import Journal
 
 
