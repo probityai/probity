@@ -103,8 +103,8 @@
       "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
     },
     "README.md": {
-      "git_blob_sha1": "01313b19d24e1befce0f9f7e2edd8037f3eb58ea",
-      "sha256": "a903f668887fb13a37ea8c998bb9d4179fa24be398c43d5cb42fb6099b015d83"
+      "git_blob_sha1": "8885b3ea70d67314a92449b35d8fa0a0b75b9976",
+      "sha256": "74cba4c9ba46de63c7765a736e011fb75a72a6bb142347b4f8686ce88fb221f1"
     },
     "interop/framework-consumer-2026-10-02/FRAMEWORK-CONSUMER-REQUIREMENTS-2026-10-02.lock": {
       "git_blob_sha1": "3bc42510d2ed0fa48ae33248eb358f0a18c39c41",
