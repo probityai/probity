@@ -11,6 +11,48 @@ from check_description_links import check, relative_links
 
 
 class TestDescriptionLinks(unittest.TestCase):
+    def test_web_link_with_a_scheme_but_no_host(self) -> None:
+        """A browser resolves https:docs/a on the package page against that page."""
+        self.assertEqual(relative_links("[Guide](https:docs/a)"), ["https:docs/a"])
+
+    def test_published_footnotes(self) -> None:
+        """A note can be prose or contain a link, and unused notes are invisible."""
+        for note in ("Note", "[Guide](https://example.org/guide)"):
+            with self.subTest(note=note):
+                self.assertEqual(relative_links(f"See[^a]\n\n[^a]: {note}"), [])
+        self.assertEqual(relative_links("See[^a]\n\n[^a]: [Guide](docs/guide)"), ["docs/guide"])
+        self.assertEqual(relative_links("Hello\n\n[^a]: Read [Guide](docs/guide)"), [])
+
+    def test_rendered_html_uses_first_destination(self) -> None:
+        """Duplicate attributes must resolve the same way as in the rendered page."""
+        for tag, key in (("a", "href"), ("img", "src")):
+            with self.subTest(tag=tag):
+                url = "https://example.org/docs"
+                first_local = f'<{tag} {key}="docs/a" {key}="{url}">'
+                first_remote = f'<{tag} {key}="{url}" {key}="docs/a">'
+                self.assertEqual(relative_links(first_local), ["docs/a"])
+                self.assertEqual(relative_links(first_remote), [])
+
+    def test_wheel_respects_the_declared_markdown_variant(self) -> None:
+        """A caret reference is a footnote in GFM and a normal link in CommonMark."""
+        metadata = (
+            "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
+            'Description-Content-Type: text/markdown; variant="{variant}"\n\n'
+            "See[^help]\n\n[^help]: README.md"
+        )
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "example-1-py3-none-any.whl"
+            for variant, status in (("GFM", 0), ("CommonMark", 1)):
+                with self.subTest(variant=variant):
+                    with ZipFile(path, "w") as fixture:
+                        header = metadata.format(variant=variant)
+                        fixture.writestr("example-1.dist-info/METADATA", header)
+                    messages = io.StringIO()
+                    with redirect_stderr(messages):
+                        self.assertEqual(check([path]), status)
+                    refusal = f"{path.name}: use an absolute URL in the PyPI description for 'README.md'\n"
+                    self.assertEqual(messages.getvalue(), refusal if status else "")
+
     def test_missing_and_non_markdown_descriptions(self) -> None:
         header = "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
         with tempfile.TemporaryDirectory() as directory:
