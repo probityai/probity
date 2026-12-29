@@ -3,3 +3,4 @@ setuptools==84.2.1
 wheel==0.48.0
 twine==7.0.0
 hatchling==1.33.0
+readme-renderer[md]==46.0
