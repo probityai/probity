@@ -2,9 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/probity-effects.svg)](https://pypi.org/project/probity-effects/)
 
-Keep one effect per agent tool call when its reply is lost: the guard asks the service that owns
-the effect before anything is sent again, records each operation as an `uncertain-effect/v1`
-record, and tests your tools against the lost-reply scenarios agent-evidence-vectors ships, in CI.
+Recover a lost reply by asking the service that owns the effect before retrying the call. The guard records each operation as an `uncertain-effect/v1` record.
 
 It's for teams whose LangGraph, OpenAI Agents SDK or AG2 agents create orders, move money or open
 tickets, and who cannot afford a retry policy, a resumed thread or a model calling again to repeat the write.
@@ -43,7 +41,7 @@ committed 0
 ```
 
 The first call loses its reply, asks the owner, and finds the order. The next two read the
-journal and send nothing.
+journal and send nothing. This example calls the guard sequentially. Concurrent callers still need the receiving service to deduplicate writes by key.
 
 ## In a LangGraph agent
 
