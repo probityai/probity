@@ -2,9 +2,18 @@
 
 `agent-evidence-verify adc-verify` reads one evidence bundle of Agentic-Datacenter (schema 1) and says whether its records hold together. It is the command that the verification track of that project calls `ADC_VERIFIER`: it reads an `adc-verify-request/1` object on standard input and prints one answer.
 
+The [source version](../CHANGELOG.md#unreleased) includes this command. The
+0.14.0 wheel on PyPI asks for a policy instead. Follow the
+[source install instructions](install.md#use-this-checkouts-recipe-index) and
+run the command from the repository root. Replace `/path/to/bundle` with your
+bundle directory.
+
 ```sh
-echo '{"schema": "adc-verify-request/1", "case": "case-1", "bundle": "/path/to/bundle"}' | agent-evidence-verify adc-verify
+echo '{"schema": "adc-verify-request/1", "case": "case-1", "bundle": "/path/to/bundle"}' | ../verify-source-env/bin/agent-evidence-verify adc-verify
 ```
+
+An unreadable path gives `cannot_tell`. A bundle whose records agree can return
+the following result.
 
 ```json
 {"verdict": "consistent", "detail": "...", "native": {"outcome": "RECORDS_AGREE", "findings": [], "gate_findings": {}, "coverage": {}}, "not_checked": ["..."]}
