@@ -11,13 +11,22 @@ Install the root package: `pip install agent-evidence-observer`.
 
 ## Quick start
 
-Check a retained signed packet with the released package. You need Python 3.12 or later and [`uv`](https://docs.astral.sh/uv/).
+Check a signed write with Python 3.12 or later in a fresh virtual environment. Use a POSIX shell and `curl` to download the three sample files. Verification runs offline.
 
 ```sh
-git clone https://github.com/probityai/probity && cd probity/packages/agent-evidence-observer
-uvx --from agent-evidence-observer agent-evidence-observer verify scripts/fixtures/broker-packet \
+pip install agent-evidence-observer
+(
+set -e
+packet="$(mktemp -d)"
+mkdir "$packet/workspace"
+base=https://raw.githubusercontent.com/probityai/probity/ef4f722604e36776c6b351d4206ba3cae398664b/packages/agent-evidence-observer/scripts/fixtures/broker-packet
+for file in packet.json history.jsonl workspace/result.txt; do
+  curl -fsSL "$base/$file" -o "$packet/$file"
+done
+agent-evidence-observer verify "$packet" \
   --observer-key a592976c199b8a4f3a80ca4412df916de591aa4a10f95e0b8030e1321bd2d9de \
   --witness-key 143f322c613549cf4da40ae09b0634f82b68d2d5a1017639bdde2e1eb15353f6
+)
 ```
 
 The command prints:
@@ -34,12 +43,13 @@ See [Installation and profile selection](https://github.com/probityai/probity/bl
 
 ## Status
 
-The root distribution is version 0.2.0. Every record says `witnessScope: PEER`: the witness key runs on the same
+The root distribution is version 0.2.0. This packet says `witnessScope: PEER`: the witness key runs on the same
 host under the same operator, so the records show what this broker saw, not what an independent
 observer saw. The operator's runtime produces the signed records; this package verifies them offline.
 `agent-evidence-witness` runs a separately operated witness: a record it co-signs verifies as `EXTERNAL`
-when the reader pins a different operator for the witness key. It needs the `witness` extra, which is not yet
-in a released wheel.
+when the reader pins a different operator for the witness key. Install it with `pip install 'agent-evidence-observer[witness]'`.
+
+The wheel includes `agent-evidence-read-native`. The optional `inspect` extra installs Inspect for the log hook. See the [consumer guide](https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/docs/NATIVE-CONSUMER-CI.md) for the additional checkout and manifest required to read a native packet.
 
 ## Documentation
 

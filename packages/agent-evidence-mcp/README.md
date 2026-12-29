@@ -44,7 +44,7 @@ It prints:
 contradicted selected_span_missing_from_record
 ```
 
-A passage the report quotes is missing from the source capture, so the claim is contradicted. Use `supported` or `not_established` as the scenario for the other two decisions.
+The source capture includes a passage the report omits, so the claim is contradicted. Use `supported` or `not_established` as the scenario for the other two decisions.
 
 ## Tools
 

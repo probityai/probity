@@ -9,22 +9,26 @@ pip install agent-evidence-a2a
 ```
 
 ```python
-from agent_evidence_a2a import TrustStore, check_canonicaliser, verify_served_card
+from agent_evidence_a2a import check_canonicaliser
+from agent_evidence_a2a.corpus import default_verifier, load_cards
 from agent_evidence_a2a.vectors import reference_canonicalize
 
 report = check_canonicaliser(reference_canonicalize)
 print(report.passed, "of", report.total)
 
-verdict = verify_served_card(open("card.json", "rb").read(), TrustStore.from_file("trust.json"))
-print(verdict.accepted)
+cards = {case.id: case.served for case in load_cards()}
+accepts = default_verifier()
+print(accepts(cards["kc61f6412"]), accepts(cards["kb9aceecd"]))
 ```
 
-The first print shows `57 of 57`. The same check runs from the shell, and exits 1 when your canonicaliser fails a vector:
+Expect `57 of 57`, then `True False`. The bundled verifier uses the sample trust store and clock. The original card passes. The second card's description changed after signing. Choose your own trusted keys for real cards.
+
+Run the three checks separately. Each exits 1 for a failed score.
 
 ```sh
-agent-evidence-a2a canonicaliser --impl yourpkg.jcs:canonicalize
-agent-evidence-a2a corpus --verifier yourpkg.cards:accepts
-agent-evidence-a2a ssrf --judge yourpkg.webhooks:refuses
+agent-evidence-a2a canonicaliser
+agent-evidence-a2a corpus
+agent-evidence-a2a ssrf
 ```
 
 ## Status

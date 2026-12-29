@@ -4,20 +4,19 @@
 
 The `probityai` command checks a claim about an AI agent against evidence bytes you pinned, offline, and prints a decision you can replay.
 
-It's for platform and security engineers, auditors and incident reviewers who receive a claim about an agent run and need a decision, not a report to trust.
-
-Install the released package: `pip install probityai`.
+For platform engineers, auditors and incident reviewers, it shows which part of the evidence supports or contradicts a claim.
 
 ## Quick start
 
-You need Python 3.12 or newer and [uv](https://docs.astral.sh/uv/). Nothing to clone: the sample case and policies ship inside the wheel.
+Use Python 3.12 or later in a virtual environment. The verifier includes a sample report, its source document and the policy to apply.
 
 ```sh
-samples="$(uvx --from probityai python -c 'import importlib.resources as r; print(r.files("agent_evidence_verify") / "samples")')"
-uvx --from probityai probityai verify "$samples/case.json" --policy "$samples/policy-june.json"
+pip install probityai
+samples="$(python -c 'from importlib.resources import files; print(files("agent_evidence_verify.samples"))')"
+probityai verify "$samples/case.json" --policy "$samples/policy-june.json"
 ```
 
-It prints a decision packet that opens:
+The decision begins with
 
 ```text
 Probity decision packet v1
@@ -27,17 +26,19 @@ Decision: contradicted
 Reason: selected_span_missing_from_record
 ```
 
-Every valid decision exits 0, including `contradicted` and `not_established`; exit 2 is invalid input. Add `--json` to read `decision` in a CI step.
+The source contains a passage that the report omits. For a complete report, use `case-complete.json` and `policy-complete.json`.
 
-## Commands
-
-| Command | From | What it does |
-|---|---|---|
-| `probityai verify` | [agent-evidence-verify](https://github.com/probityai/probity/tree/main/packages/agent-evidence-verify) | decide a claim against pinned evidence, or a DSSE envelope |
-| `probityai done` | [agent-evidence-observer](https://github.com/probityai/probity/tree/main/packages/agent-evidence-observer) `[done]` | seal a definition of done and check an agent's claim from outside |
-
-`probityai --help` lists exactly the commands installed. A package adds one with an entry point in the `probityai.cli_subcommands` group; the contract is in [docs/architecture/MONOREPO.md](https://github.com/probityai/probity/blob/main/docs/architecture/MONOREPO.md#the-probityai-command).
+Every valid decision exits 0, including `contradicted` and `not_established`. Invalid input exits 2. In CI, add `--json` and read the `decision` field.
 
 ## Status
 
-Version 0.1.0, alpha, Apache-2.0. Agent Evidence is the open standard; Probity checks and grades against it: [probityai/agent-evidence-vectors](https://github.com/probityai/agent-evidence-vectors).
+Alpha, Apache-2.0. See [PyPI](https://pypi.org/project/probityai/) for release history and run `probityai --version` to check your installed version.
+
+## Commands
+
+| Command | What it does | Documentation |
+| --- | --- | --- |
+| `probityai verify` | Checks a claim against pinned evidence or a DSSE envelope | [Verifier](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/README.md) |
+| `probityai --help` | Lists commands in this environment | [How packages register a command](https://github.com/probityai/probity/blob/main/docs/architecture/MONOREPO.md#the-probityai-command) |
+
+Packages add commands through the `probityai.cli_subcommands` entry point group. The [Agent Evidence repository](https://github.com/probityai/agent-evidence-vectors) publishes the shared conformance tests.
