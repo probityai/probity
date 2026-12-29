@@ -341,3 +341,40 @@ def test_every_publish_job_needs_the_gate() -> None:
     assert all("family-candidate" in needs.split(", ") for _, needs in jobs), jobs
     gate = re.search(r"^  family-candidate:\n(.*?)(?=^  \S)", workflow, re.MULTILINE | re.DOTALL)
     assert gate and "scripts/family_resolves.py candidate release-artifacts/dist" in gate.group(1)
+
+
+class TestRecordsWindow:
+    """Keep the Observer dependency in step with Records, which has its own lock."""
+
+    @staticmethod
+    def _problems(tmp_path: Path, ceiling: str) -> list[str]:
+        """Create two minimal project manifests and return the family lint findings."""
+        projects = {
+            "probity-records": ("0.20.0", "[]"),
+            "agent-evidence-observer": ("0.2.0", f'["probity-records>=0.9.0,<{ceiling}"]'),
+        }
+        for name, (version, deps) in projects.items():
+            path = tmp_path / "packages" / name / "pyproject.toml"
+            path.parent.mkdir(parents=True)
+            path.write_text(
+                f'[project]\nname = "{name}"\nversion = "{version}"\ndependencies = {deps}\n',
+                encoding="utf-8",
+            )
+        return fr.lint(tmp_path)
+
+    class TestPassingCases:
+        def test_window_includes_next_series(self, tmp_path: Path) -> None:
+            assert TestRecordsWindow._problems(tmp_path, "0.22") == []
+
+        def test_daily_resolution_pins_records(self) -> None:
+            assert fr.FAMILY["probity-records"] == ("probity-records", "probity_records")
+
+    class TestFailingCases:
+        @pytest.mark.parametrize("ceiling", ["0.18", "0.20", "0.21", "0.23"])
+        def test_window_drift_is_detected(self, tmp_path: Path, ceiling: str) -> None:
+            expected = (
+                "packages/agent-evidence-observer/pyproject.toml: "
+                f"in-family requirement 'probity-records>=0.9.0,<{ceiling}' "
+                "ceiling must be <0.22, the end of the series after 0.20.0"
+            )
+            assert TestRecordsWindow._problems(tmp_path, ceiling) == [expected]
