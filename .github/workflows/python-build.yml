@@ -82,6 +82,8 @@ jobs:
           freeze=()
           [ "$RELEASE_BUILD" = "true" ] && freeze=(--freeze scripts/release-freeze.toml)
           python scripts/check-dist-clean.py --allowlist scripts/dist-allowlist.toml "${freeze[@]}" --distribution "$DISTRIBUTION" dist/*
+          python scripts/test_description_links.py
+          python scripts/check_description_links.py dist/*.whl dist/*.tar.gz
           if [ -f "$target/scripts/check-artifacts.py" ]; then
             python "$target/scripts/check-artifacts.py" dist/*.whl dist/*.tar.gz
           fi
