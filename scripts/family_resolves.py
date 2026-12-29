@@ -74,6 +74,7 @@ FAMILY = {
     "probity-ratchet": ("probity-ratchet", "ratchet"),
     "probity-ratchet-cases": ("probity-ratchet-cases", "ratchet_cases"),
     "jcs-admit": ("jcs-admit", "jcs_admit"),
+    "probity-records": ("probity-records", "probity_records"),
 }
 _WINDOW = re.compile(r"\s*>=\s*(\d+)\.(\d+)\.(\d+)\s*,\s*<\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?\s*")
 _NAME = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)")
