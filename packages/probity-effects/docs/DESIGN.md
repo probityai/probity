@@ -45,7 +45,8 @@ idempotency key, is:
 
 ## The policy
 
-For one operation, identified by its idempotency key:
+For one operation, identified by its idempotency key, held by one caller at a time (see "Several callers at
+once"):
 
 1. A key already used with other arguments is refused without sending.
 2. An operation the journal already holds as confirmed, or found present, returns committed
@@ -65,6 +66,44 @@ For one operation, identified by its idempotency key:
 The outcome is reported as the owner's answers settle it, so the exported record passes the
 reader's checks for the run the guard actually performed.
 
+## Several callers at once
+
+Asking the owner first is not enough when two callers ask together: both read a journal that shows nothing, or both
+hear "not there", and both send. So the guard claims the key before it reads the journal and keeps the claim until
+it reports. The next caller then reads what the first one wrote, and sends only when that shows nothing happened.
+
+| Journal | A claim holds against |
+| --- | --- |
+| In memory | every guard, thread and event loop that shares the `Journal` object |
+| A file | also every process on the machine that opens the file, by any path or symbolic link |
+
+For a file, a claim is an advisory lock (`flock`) on a small file beside the journal, named after the key and removed
+when the claim ends. The system drops the lock when its holder stops for any reason, so a killed process never keeps a
+key, and a slow one never loses its claim to a clock. Other keys are not held up. A process forked by the holder drops
+its copy of the lock at once.
+
+Each write to the journal also takes a short lock on the journal itself, reads what others wrote since, and then adds
+its line. A line another process is still writing is therefore never taken for a torn one and cut.
+
+What it leaves to the reader:
+
+- Processes on different machines do not see each other's claims. The owner has to deduplicate by key.
+- Every process must run 0.3.0 or later. Earlier versions take no claim.
+- Containers that share a journal must mount its folder, not the file alone, so that they see the same lock files.
+  A hard link to the journal has the same fault: it is a second name in a second place.
+- A request that is still under way when its sender is killed or cancelled can land after the next caller has looked.
+  A lookup that can miss such a request must say `final=False`; the outcome is then unknown and nothing is sent.
+- A send that never returns keeps its key held. Give each request a timeout.
+- Two operations performed inside each other's sends, in opposite order, wait for each other forever. An operation
+  performed inside its own send is refused with an error.
+- A journal deleted, replaced or cut short while in use stops the next call with an error, before it sends: it can no
+  longer show what was sent.
+- A killed process can leave its `.lock` file. It holds nothing and the next call for that key removes it. Do not
+  remove one by hand: a held one would stop protecting its key.
+- The process must be able to create files in the journal's folder. Each call under way keeps one file open.
+- `Lookup(present=None)` raises. "Don't know" is `None` in place of a `Lookup`, an exception, or
+  `Lookup(present=False, final=False)`; read as "not there" it would permit a second send.
+
 ## Decisions
 
 | Topic | Decision | Reason |
@@ -77,6 +116,7 @@ reader's checks for the run the guard actually performed.
 | No thread and no key | Refused with `UnnamedOperation`; nothing is sent. | A key made from the tool and its arguments alone is the same for everyone, so the second person to ask for an identical write would be told it was committed when it was never sent. |
 | AG2 conversation | The `thread_id` variable, or else the stream's id. | AG2 always has a stream, so an AG2 call is never unnamed. An in-memory stream does not outlive its process, so resuming needs a `thread_id`. |
 | Unknown | Reported to the model as a tool result that says not to call again; `on_unknown="raise"` stops the run instead. | An exception would hand the decision back to the retry machinery that caused the duplicate. |
+| Claim | A file lock, not a lease with an expiry. | A lease that expires while its holder is only slow lets a second caller send. The system knows when a process has gone; a clock does not. |
 | Owner count | `Journal.record(key, owner_effects=n)` takes the owner's own count; `Journal.trail(key)` exports the runtime's half alone. | Only the owner's ledger knows how many effects it holds; the journal does not invent it. |
 
 ## What a pass establishes

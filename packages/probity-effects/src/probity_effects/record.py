@@ -6,13 +6,13 @@ import dataclasses
 import enum
 import hashlib
 import json
-import threading
 from collections.abc import Mapping
 from datetime import UTC, date, datetime
 from typing import Any
 
 import jcs_admit
 
+from probity_effects.claims import Owners, one_thread_at_a_time
 from probity_effects.identifiers import identifier
 
 #: The contract a record names, and the predicate type a producer writes when it signs one.
@@ -70,15 +70,15 @@ class Clock:
 
     def __init__(self) -> None:
         self._last: datetime | None = None
-        self._lock = threading.Lock()
+        self._turn: Owners = {}
 
     def advance_to(self, moment: datetime) -> None:
-        with self._lock:
+        with one_thread_at_a_time(self._turn):
             if self._last is None or moment > self._last:
                 self._last = moment
 
     def now(self) -> datetime:
-        with self._lock:
+        with one_thread_at_a_time(self._turn):
             current = datetime.now(UTC)
             if self._last is not None and current < self._last:
                 current = self._last

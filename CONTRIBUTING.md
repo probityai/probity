@@ -9,7 +9,7 @@ Report a security problem privately, as [SECURITY.md](SECURITY.md) describes, ra
 Set up the workspace and run the checks from the repository root:
 
 ```bash
-uv sync --all-packages --all-extras
+uv sync --all-packages --all-extras --no-extra inspect-historical
 uv run --only-group dev ruff check .
 uv run python -m pytest
 python3 scripts/readme-lint.py README.md

@@ -91,8 +91,8 @@ The Claude Code and Cursor plugins ship from [harnesses/agent-evidence-plugins](
 ## Work on the repository
 
 ```sh
-uv sync --all-packages --all-extras
-uv run python -m pytest
+uv sync --all-packages --all-extras --no-extra inspect-historical
+uv run python -m pytest packages/probityai
 ```
 
 ## Documentation
