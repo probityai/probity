@@ -6,20 +6,27 @@ Report a security problem privately, as [SECURITY.md](SECURITY.md) describes, ra
 
 ## Before you open a pull request
 
-Set up the workspace and run the checks from the repository root:
+From the repository root, use [uv](https://docs.astral.sh/uv/) to run the same lint and repository tests as CI:
 
-```bash
-uv sync --all-packages --all-extras --no-extra inspect-historical
-uv run --only-group dev ruff check .
-uv run python -m pytest
+```sh
+uv run --frozen --only-group dev ruff check .
+uv run --frozen --only-group dev python -m pytest tests
 python3 scripts/readme-lint.py README.md
 ```
 
-`pytest` from the root runs every package's tests and `tests/`. Each package documents its own extra checks in its README and `AGENTS.md`.
+The first two commands use the locked development tools. Keep the `tests` argument. Without it, pytest also collects independent package suites, some of which share test module names or require separate environments.
+
+Run the tests for each package you change. For example, to test the launcher from the repository root:
+
+```sh
+(cd packages/probityai && uv run --frozen --extra test pytest)
+```
+
+For other packages, check their agent instructions where present and follow the corresponding [CI job](.github/workflows/ci.yml) for the working directory, extras and services. Effects and Records each have a separate lock. Observer's current and historical Inspect profiles pin different versions, so install them in separate environments.
 
 A change that alters behaviour comes with a test that fails without it. A fix for a reported bug adds that report's bytes as a test case.
 
-CI runs the checks of every package your change touches. The one required check is `ci-ok`. Every check is a job of `.github/workflows/ci.yml`; `scripts/ci_jobs.toml` says which paths select which job, and the merge queue runs the full set once per batch.
+The merge queue runs checks once per batch. The required `ci-ok` check reports the outcome of the selected jobs. A skipped pull request workflow does not verify the change.
 
 ## Licence
 

@@ -84,11 +84,12 @@ The report leaves out a passage its source has. Swap in `policy-april.json` for 
 
 Also here: [ssf-evidence](https://github.com/probityai/probity/blob/main/crates/ssf-evidence/README.md) for Rust, a [Keycloak listener](https://github.com/probityai/probity/blob/main/integrations/keycloak-evidence-hook/README.md), a [Node journal verifier](node/probity-records-verify/README.md), [Observer](actions/observer/README.md) and [identity vectors](actions/records-identity/README.md) Actions, and [Claude Code and Cursor plugins](https://github.com/probityai/probity/blob/main/harnesses/agent-evidence-plugins/README.md).
 
-## Work on the repository
+## Check repository tools and launcher
 
 ```sh
-uv sync --all-packages --all-extras --no-extra inspect-historical
-uv run python -m pytest packages/probityai
+uv run --frozen --only-group dev ruff check .
+uv run --frozen --only-group dev python -m pytest tests
+(cd packages/probityai && uv run --frozen --extra test pytest)
 ```
 
 ## Documentation

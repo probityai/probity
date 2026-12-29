@@ -1,14 +1,9 @@
-# Workspace root. It is not a package: each member under packages/ declares its
-# own distribution, version, licence and release tag. uv resolves every member
-# together into the one uv.lock beside this file.
-#
-# Every member publishes the same Python floor, 3.12, which is the lock's floor, so the lock is an exact
-# proof for every wheel we publish. harnesses/ holds no distribution and is not a member.
+# The root holds the development tools. Packages outside the uv workspace
+# use their own lockfiles and can support a different Python floor.
 
 [tool.uv.workspace]
 members = ["packages/*"]
-# packages/probity-effects is not a member of the one lock: its tests install the agent frameworks its adapters
-# drive (LangGraph first), and their dependency trees would bind every member's resolution. It keeps its own lock.
+# Both projects keep their own uv.lock beside their pyproject.toml.
 exclude = ["packages/probity-effects", "packages/probity-records"]
 
 [tool.uv.sources]
@@ -32,9 +27,8 @@ uv-sync = ["--frozen", "--all-packages", "--all-groups"]
 dev = ["pytest>=9.2.0,<10", "hypothesis>=6.170.14,<7", "pyyaml>=6.0.2,<7", "ruff==0.17.3"]
 
 [tool.pytest.ini_options]
-# `uv run python -m pytest` from the root runs every member's tests. Test file
-# basenames are unique across the workspace; pytest refuses a duplicate at
-# collection, so a clash fails loudly instead of hiding a module.
+# CI passes tests explicitly for the repository tools. Unrestricted discovery
+# crosses independent package suites with different dependencies and fixtures.
 testpaths = ["tests", "packages"]
 addopts = ["--strict-markers"]
 
