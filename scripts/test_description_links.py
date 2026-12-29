@@ -1,0 +1,90 @@
+"""Local controls for the link check in the pinned Python build environment."""
+
+import io
+import tempfile
+import unittest
+from contextlib import redirect_stderr
+from pathlib import Path
+from zipfile import ZipFile
+
+from check_description_links import check, relative_links
+
+
+class TestDescriptionLinks(unittest.TestCase):
+    def test_missing_and_non_markdown_descriptions(self) -> None:
+        header = "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
+        with tempfile.TemporaryDirectory() as directory:
+            path = Path(directory) / "example-1-py3-none-any.whl"
+            for content in (
+                "Description-Content-Type: text/markdown\n\n",
+                "Description-Content-Type: text/plain\n\n[Example](docs/example)",
+                "\n[Example](docs/example)",
+            ):
+                with self.subTest(content=content):
+                    with ZipFile(path, "w") as fixture:
+                        fixture.writestr(
+                            "example-1.dist-info/METADATA", header + content
+                        )
+                    self.assertEqual(check([path]), 0)
+
+    def test_reads_the_wheel_description(self) -> None:
+        metadata = (
+            "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
+            "Description-Content-Type: text/markdown; charset=UTF-8\n\n"
+        )
+        messages = io.StringIO()
+        with tempfile.TemporaryDirectory() as directory, redirect_stderr(messages):
+            path = Path(directory) / "example-1-py3-none-any.whl"
+            for target, status in [
+                ("https://example.org/docs", 0),
+                ("docs/guide.md", 1),
+            ]:
+                with ZipFile(path, "w") as fixture:
+                    fixture.writestr(
+                        "example-1.dist-info/METADATA", metadata + f"[Guide]({target})"
+                    )
+                self.assertEqual(check([path]), status)
+        self.assertEqual(
+            messages.getvalue(),
+            f"{path.name}: use an absolute URL in the PyPI description for 'docs/guide.md'\n",
+        )
+
+    def test_repository_paths_and_used_references(self) -> None:
+        description = """[Scan](docs/key-free.md) and [guide][docs].
+
+[docs]: ../USAGE.md#install
+[unused]: examples/unused.md
+
+[![Badge](assets/status.svg)](./results)
+<a href="/overview">Overview</a> <img src='chart.png'>
+"""
+        self.assertEqual(
+            relative_links(description),
+            [
+                "docs/key-free.md",
+                "../USAGE.md#install",
+                "./results",
+                "assets/status.svg",
+                "/overview",
+                "chart.png",
+            ],
+        )
+
+    def test_table_links_preserve_each_occurrence(self) -> None:
+        description = "| Guide |\n| --- |\n| [A](docs/a) |\n| [B](docs/a) |"
+        self.assertEqual(relative_links(description), ["docs/a", "docs/a"])
+
+    def test_absolute_urls_fragments_and_examples(self) -> None:
+        description = """[Web](https://example.org/docs) [Mail](mailto:support@example.org)
+[Local](#install) ![Status](https://example.org/status.svg)
+`[Example](docs/example.md)`
+
+~~~md
+<img src="sample.png">
+~~~
+"""
+        self.assertEqual(relative_links(description), [])
+
+
+if __name__ == "__main__":
+    unittest.main()
