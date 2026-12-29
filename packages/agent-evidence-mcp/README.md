@@ -16,15 +16,17 @@ Install the released package: `pip install agent-evidence-mcp`. It takes the pac
 Add it to Claude Code, then ask the assistant to run the sample claim:
 
 ```sh
-claude mcp add agent-evidence -- uvx agent-evidence-mcp
+claude mcp add agent-evidence -- uvx agent-evidence-mcp@0.2.10
 ```
+
+For offline use, [prepare the uv cache](https://github.com/probityai/probity/blob/main/packages/agent-evidence-mcp/docs/install.md#start-without-network-access) while connected. Check that `claude mcp get agent-evidence` shows `Connected`.
 
 Or install the Claude Code plugin: `/plugin install agent-evidence --marketplace probityai/probity`.
 
 Or call a tool from Python, with no client installed beyond the package:
 
 ```sh
-uvx --from agent-evidence-mcp python - <<'PY'
+uvx --from agent-evidence-mcp==0.2.10 python - <<'PY'
 import asyncio
 from mcp.client import Client
 from mcp.client.stdio import StdioServerParameters
