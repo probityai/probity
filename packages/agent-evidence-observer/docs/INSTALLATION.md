@@ -17,6 +17,21 @@ or an immutable source revision when your installation policy requires byte pins
 For a source-pinned joint installation of Observer and Verify, use the
 [joint-install controls](JOINT-INSTALL.md).
 
+## Select a Records version for this checkout
+
+The published Observer 0.2.0 wheel has no Records dependency. This source tree still identifies as 0.2.0 and uses `probity-records` for exact grants and permits. Check the source revision as well as the version before comparing installations.
+
+For a new installation from the repository root, test the source with the current published readers in a clean environment.
+
+```sh
+uv venv observer-current --python python3.12
+uv pip install --python observer-current/bin/python './packages/agent-evidence-observer[test,witness]' 'probity-records==0.19.0' 'agent-evidence-vectors==0.41.0' 'agent-evidence-verify==0.14.0'
+uv pip check --python observer-current/bin/python
+observer-current/bin/python -I -m pytest -q packages/agent-evidence-observer/tests/test_one_grant_model.py
+```
+
+The root lock selects those versions. Records 0.17.0 requires Vectors below 0.41. Keep existing profile locks separate for historical replays. Before switching to Records 0.20.0, review the [migration notes](https://github.com/probityai/probity/blob/main/packages/probity-records/CHANGELOG.md). Recheck issued grants with regular expressions, including negated expressions. Keep original signed journals intact when comparing how the two readers report a sealed value with no subject.
+
 ## Try the source-pinned reader
 
 The reader recipe below retains one historical source
