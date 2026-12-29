@@ -45,7 +45,7 @@
     },
     {
       "path": ".github/workflows/python-build.yml",
-      "sha256": "6c7745be0c9d76dbfb285242d24cfd7d095e177b5a1652f094ced4e0e3281421"
+      "sha256": "6b259ad98773cd7fa273fe73580086e325998403e3a1217272071bdfcdd23ae0"
     }
   ]
 }
