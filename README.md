@@ -16,14 +16,14 @@ They're for teams that let agents touch money, accounts or tickets, and for the 
 | --- | --- | --- |
 | Test an agent before it touches real accounts | [`probity-ratchet-cases`](https://github.com/probityai/probity/blob/main/packages/probity-ratchet-cases/README.md): 52 tasks in a simulated company, graded on what the agent changed | It tests in that company, not in your own systems |
 | Approve one exact action, and be able to withdraw the permission | [`probity-records`](https://github.com/probityai/probity/blob/main/packages/probity-records/README.md): signed approvals, permissions that can only narrow when handed on, and withdrawals, all checkable offline | It records and checks. It doesn't stop a call by itself |
-| Avoid a second email or payment when a reply is lost | [`probity-effects`](https://github.com/probityai/probity/blob/main/packages/probity-effects/README.md): asks the receiving service before anything is sent again | You write the lookup, and that service must be able to answer it. Copies on different machines also need it to refuse a repeated reference |
+| Avoid a second email or payment when a reply is lost | [`probity-effects`](https://github.com/probityai/probity/blob/main/packages/probity-effects/README.md): asks the receiving service before anything is sent again | Supply the lookup. Multiple workers need `pip install "probity-effects>=0.3.0"` and one shared local journal. Across machines, the service must reject duplicate keys |
 | Check what an agent says it did | [`agent-evidence-verify`](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/README.md): compares the claim with files you hold, and answers supported, contradicted or not established | It can't tell you about something nobody recorded, and checking your own files takes setup |
 | Keep a failure from coming back | [`probity-ratchet`](https://github.com/probityai/probity/blob/main/packages/probity-ratchet/README.md): turns the failure into a rule, kept only if ordinary work still passes | It changes the rules around a model, not the model |
 | Give an assistant a checker | [`agent-evidence-mcp`](https://github.com/probityai/probity/blob/main/packages/agent-evidence-mcp/README.md): comes with a sample to try | Checking your own files still takes expert setup |
 | Check the signature on an A2A agent card | [`agent-evidence-a2a`](https://github.com/probityai/probity/blob/main/packages/agent-evidence-a2a/README.md) | A valid signature doesn't make the agent trustworthy |
 | Test your own record checker | [`agent-evidence-vectors`](https://github.com/probityai/agent-evidence-vectors): 288 records with known answers | It doesn't judge an agent. It's for people who write checkers |
 
-Install any of them with `pip install` and its name.
+Install other tools by name with `pip install`.
 
 ## Quick start
 
@@ -84,11 +84,12 @@ The report leaves out a passage its source has. Swap in `policy-april.json` for 
 
 Also here: [ssf-evidence](https://github.com/probityai/probity/blob/main/crates/ssf-evidence/README.md) for Rust, a [Keycloak listener](https://github.com/probityai/probity/blob/main/integrations/keycloak-evidence-hook/README.md), a [Node journal verifier](node/probity-records-verify/README.md), [Observer](actions/observer/README.md) and [identity vectors](actions/records-identity/README.md) Actions, and [Claude Code and Cursor plugins](https://github.com/probityai/probity/blob/main/harnesses/agent-evidence-plugins/README.md).
 
-## Work on the repository
+## Check repository tools and launcher
 
 ```sh
-uv sync --all-packages --all-extras --no-extra inspect-historical
-uv run python -m pytest packages/probityai
+uv run --frozen --only-group dev ruff check .
+uv run --frozen --only-group dev python -m pytest tests
+(cd packages/probityai && uv run --frozen --extra test pytest)
 ```
 
 ## Documentation
