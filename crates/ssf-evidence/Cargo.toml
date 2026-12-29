@@ -9,7 +9,13 @@ description = "Security Event Tokens for the OpenID Shared Signals Framework who
 keywords = ["ssf", "caep", "secevent", "dsse", "in-toto"]
 categories = ["authentication", "cryptography"]
 readme = "README.md"
-include = ["src/**", "tests/**", "vectors/**", "docs/**", "README.md", "LICENSE", "Cargo.toml"]
+include = ["src/**", "tests/**", "examples/evidence_retry.rs", "vectors/**", "docs/**", "README.md", "LICENSE", "Cargo.toml"]
+
+# Run the same assertions in CI and with cargo run.
+[[example]]
+name = "evidence_retry"
+test = true
+harness = false
 
 [features]
 default = ["http"]
