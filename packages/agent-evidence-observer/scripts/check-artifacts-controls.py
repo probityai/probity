@@ -34,6 +34,11 @@ def run(wheel, sdist, source_root):
         "bad-record": {record: entries[record][1] + b"unowned,sha256=bad,1\n"},
         "extra-dist-info": {info + "/unowned.txt": b"not a declared artifact member"},
         "changed-license": {license_file: b"different grant"},
+        "wrong-generator": {
+            info + "/WHEEL": entries[info + "/WHEEL"][1].replace(
+                b"Generator: setuptools (", b"Generator: setuptools (0.", 1
+            )
+        },
         "wrong-wheel-tag": {info + "/WHEEL": entries[info + "/WHEEL"][1].replace(b"py3-none-any", b"cp312-none-any")},
         "undeclared-dependency": {metadata: entries[metadata][1].replace(b"\n\n", b"\nRequires-Dist: unowned-package==1\n\n", 1)},
         "undeclared-metadata": {metadata: entries[metadata][1].replace(b"\n\n", b"\nUnowned-Field: value\n\n", 1)},
@@ -80,6 +85,11 @@ def run(wheel, sdist, source_root):
                     argv += ["--source-root", str(source_root)]
                 result = subprocess.run(argv, capture_output=True, check=False)
                 expected = 0 if accepted else 1
+                if (
+                    label == "wrong-generator"
+                    and b"ValueError: WHEEL metadata: Generator" not in result.stderr.splitlines()
+                ):
+                    raise ValueError("wrong-generator: missing generator refusal")
                 if result.returncode != expected:
                     raise ValueError(f"{label}: expected {expected}, got {result.returncode}\n" + result.stdout.decode() + result.stderr.decode())
                 print(f"{label}: {'accepted' if accepted else 'refused'}; optimized={optimized}")
