@@ -50,6 +50,7 @@ one extra or one platform still counts.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -67,13 +68,14 @@ FAMILY = {
     "agent-evidence-vocabulary": ("agent-evidence-vocabulary", "agent_evidence_vocabulary"),
     "agent-evidence-admission": ("agent-evidence-admission", "agent_evidence_admission"),
     "agent-evidence-vectors": ("agent-evidence-vectors", "agent_evidence_vectors"),
-    "agent-evidence-observer": ("agent-evidence-observer[done,witness]", "probity_observer"),
+    "agent-evidence-observer": ("agent-evidence-observer[witness]", "probity_observer"),
     "agent-evidence-mcp": ("agent-evidence-mcp", "agent_evidence_mcp"),
     "agent-evidence-verify": ("agent-evidence-verify", "agent_evidence_verify"),
     "agent-evidence-a2a": ("agent-evidence-a2a", "agent_evidence_a2a"),
     "probity-ratchet": ("probity-ratchet", "ratchet"),
     "probity-ratchet-cases": ("probity-ratchet-cases", "ratchet_cases"),
     "jcs-admit": ("jcs-admit", "jcs_admit"),
+    "probity-records": ("probity-records", "probity_records"),
 }
 _WINDOW = re.compile(r"\s*>=\s*(\d+)\.(\d+)\.(\d+)\s*,\s*<\s*(\d+)(?:\.(\d+))?(?:\.(\d+))?\s*")
 _NAME = re.compile(r"\s*([A-Za-z0-9][A-Za-z0-9._-]*)\s*(?:\[[^\]]*\])?\s*(.*)")
@@ -386,8 +388,19 @@ def candidate(dist: Path, root: Path = ROOT, fetch=pypi_project, install=install
     if baseline is None:
         print(f"FAIL: with {name} {version}, {_FAILED[failed]}; the latest releases alone pass", file=sys.stderr)
         return 1
-    print(f"WARNING: the latest releases already fail without {name} {version} ({_FAILED[baseline]}); "
-          f"checks 1 and 2 found no conflict this release adds, so it is not held back", file=sys.stderr)
+    # Keep package metadata out of workflow commands. These stage names come
+    # from install_set, never from the wheel, the registry or a subprocess log.
+    report = (
+        f"The candidate failed at {failed}. The published family failed at {baseline}. "
+        "Only the dependency ranges passed."
+    )
+    print(
+        f"WARNING: the latest releases already fail without {name} {version} ({_FAILED[baseline]}). "
+        f"{report} The release can proceed.",
+        file=sys.stderr,
+    )
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning::Package compatibility is unverified. {report}")
     return 0
 
 
