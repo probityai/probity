@@ -407,3 +407,70 @@ class TestObserverExtras:
             assert candidate[0].startswith("agent-evidence-observer[witness] @ file://")
             assert "agent-evidence-observer[witness]==0.2.0" in baseline
             assert "the latest releases alone pass" in capsys.readouterr().err
+
+
+class TestCandidateCompatibilityReport:
+    """Keep an inconclusive install visible without changing the release decision."""
+
+    class TestPassingCases:
+        def test_success_does_not_run_a_baseline(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+        ) -> None:
+            monkeypatch.setenv("GITHUB_ACTIONS", "true")
+            dist = wheel(tmp_path, "agent-evidence-mcp", "0.2.8")
+            installs = Installs(None)
+            assert fr.candidate(dist, fetch=registry_fetch(REGISTRY_1125), install=installs) == 0
+            captured = capsys.readouterr()
+            assert "OK: agent-evidence-mcp 0.2.8 installs" in captured.out
+            assert captured.err == ""
+            assert "::warning" not in captured.out
+            assert len(installs.calls) == 1
+
+        @pytest.mark.parametrize("candidate", ["install", "check", "import"])
+        @pytest.mark.parametrize("baseline", ["install", "check", "import"])
+        def test_both_failures_reach_the_run_summary(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+            candidate: str, baseline: str,
+        ) -> None:
+            monkeypatch.setenv("GITHUB_ACTIONS", "true")
+            dist = wheel(tmp_path, "agent-evidence-mcp", "0.2.8")
+            installs = Installs(candidate, baseline)
+            assert fr.candidate(dist, fetch=registry_fetch(REGISTRY_1125), install=installs) == 0
+            captured = capsys.readouterr()
+            assert len(installs.calls) == 2
+            assert "OK:" not in captured.out
+            assert captured.out.splitlines()[-1] == (
+                "::warning::Package compatibility is unverified. "
+                f"The candidate failed at {candidate}. The published family failed at {baseline}. "
+                "Only the dependency ranges passed."
+            )
+            assert "WARNING: the latest releases already fail without" in captured.err
+            assert f"The candidate failed at {candidate}." in captured.err
+
+        def test_local_output_explains_both_stages(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+        ) -> None:
+            monkeypatch.delenv("GITHUB_ACTIONS", raising=False)
+            dist = wheel(tmp_path, "agent-evidence-mcp", "0.2.8")
+            installs = Installs("import", "check")
+            assert fr.candidate(dist, fetch=registry_fetch(REGISTRY_1125), install=installs) == 0
+            captured = capsys.readouterr()
+            assert "The candidate failed at import." in captured.err
+            assert "uv pip check found a broken requirement" in captured.err
+            assert "::warning" not in captured.out + captured.err
+
+    class TestFailingCases:
+        @pytest.mark.parametrize("failure", ["install", "check", "import"])
+        def test_candidate_failure_still_blocks_when_the_published_family_passes(
+            self, tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str],
+            failure: str,
+        ) -> None:
+            monkeypatch.setenv("GITHUB_ACTIONS", "true")
+            dist = wheel(tmp_path, "agent-evidence-mcp", "0.2.8")
+            installs = Installs(failure, None)
+            assert fr.candidate(dist, fetch=registry_fetch(REGISTRY_1125), install=installs) == 1
+            captured = capsys.readouterr()
+            assert captured.err == (
+                f"FAIL: with agent-evidence-mcp 0.2.8, {fr._FAILED[failure]}; the latest releases alone pass\n"
+            )
+            assert "::warning" not in captured.out
