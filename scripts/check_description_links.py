@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import argparse
 import sys
-from email.message import Message
+from email.message import EmailMessage
 from html.parser import HTMLParser
 from pathlib import Path
 from urllib.parse import urlsplit
@@ -33,16 +33,13 @@ class DescriptionLinks(HTMLParser):
             self.relative.append(target)
 
 
-def relative_links(description: str, variant: str = "GFM") -> list[str]:
-    """Collect visible destinations in the declared Markdown variant.
+def relative_links(description: str) -> list[str]:
+    """Collect visible destinations using the PyPI Markdown renderer.
 
     Parameters
     ----------
     description : str
         Body of the package description. An empty body has no links.
-    variant : str, optional
-        The Markdown dialect declared by the archive. Defaults to GitHub
-        Flavored Markdown, where a footnote is distinct from a reference link.
 
     Returns
     -------
@@ -53,25 +50,30 @@ def relative_links(description: str, variant: str = "GFM") -> list[str]:
     Raises
     ------
     ValueError
-        If the requested renderer is unavailable. An absent Markdown extra
+        If the default renderer is unavailable. An absent Markdown extra
         would otherwise look like a clean description.
     """
-    if variant not in markdown.variants:
-        raise ValueError(f"Markdown renderer unavailable for {variant!r}")
+    if "GFM" not in markdown.variants:
+        raise ValueError("Markdown renderer unavailable for 'GFM'")
     parser = DescriptionLinks()
-    parser.feed(markdown.render(description, variant=variant) or "")
+    parser.feed(markdown.render(description) or "")
     parser.close()
     return parser.relative
 
 
-def description(path: Path) -> tuple[str, str]:
-    """Read the body and dialect that :func:`relative_links` should inspect."""
+def description(path: Path) -> str:
+    """Return the Markdown body of a wheel or source archive.
+
+    Warehouse dispatches on the media type alone and calls the renderer
+    with its defaults. Forwarding a variant parameter can turn visible
+    footnote text into a link that never appears on the project page.
+    """
     metadata = PackageFile.from_filename(str(path), comment=None).metadata
-    header = Message()
+    header = EmailMessage()
     header["Content-Type"] = metadata.get("description_content_type", "")
     if header.get_content_type() != "text/markdown":
-        return "", "GFM"
-    return metadata.get("description", ""), header.get_param("variant", "GFM")
+        return ""
+    return metadata.get("description", "")
 
 
 def check(paths: list[Path]) -> int:
@@ -91,7 +93,7 @@ def check(paths: list[Path]) -> int:
     failed = False
     for path in paths:
         try:
-            targets = relative_links(*description(path))
+            targets = relative_links(description(path))
         except ValueError as error:
             print(f"{path.name}: {error}", file=sys.stderr)
             failed = True

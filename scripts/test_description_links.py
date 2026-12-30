@@ -1,13 +1,35 @@
 """Local controls for the link check in the pinned Python build environment."""
 
 import io
+import tarfile
 import tempfile
 import unittest
 from contextlib import redirect_stderr
+from itertools import product
 from pathlib import Path
+from unittest.mock import patch
 from zipfile import ZipFile
 
 from check_description_links import check, relative_links
+from readme_renderer import markdown
+
+
+def example_archives(directory: Path, declaration: str, body: str) -> tuple[Path, Path]:
+    """Write equivalent metadata to a tiny wheel and source distribution."""
+    metadata = (
+        "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
+        f"Description-Content-Type: {declaration}\n\n{body}"
+    ).encode("utf-8")
+    wheel = directory / "example-1-py3-none-any.whl"
+    with ZipFile(wheel, "w") as archive:
+        archive.writestr("example-1.dist-info/METADATA", metadata)
+    source = directory / "example-1.tar.gz"
+    with tarfile.open(source, "w:gz") as archive:
+        for name, content in (("PKG-INFO", metadata), ("README.md", body.encode())):
+            member = tarfile.TarInfo(f"example-1/{name}")
+            member.size = len(content)
+            archive.addfile(member, io.BytesIO(content))
+    return wheel, source
 
 
 class TestDescriptionLinks(unittest.TestCase):
@@ -33,25 +55,52 @@ class TestDescriptionLinks(unittest.TestCase):
                 self.assertEqual(relative_links(first_local), ["docs/a"])
                 self.assertEqual(relative_links(first_remote), [])
 
-    def test_wheel_respects_the_declared_markdown_variant(self) -> None:
-        """A caret reference is a footnote in GFM and a normal link in CommonMark."""
-        metadata = (
-            "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
-            'Description-Content-Type: text/markdown; variant="{variant}"\n\n'
-            "See[^help]\n\n[^help]: README.md"
+    def test_markdown_uses_the_package_page_defaults(self) -> None:
+        """Both archive formats follow Warehouse's media-type dispatch."""
+        declarations = (
+            "text/markdown",
+            'text/markdown; variant="GFM"',
+            'text/markdown; variant="CommonMark"',
+        )
+        bodies = (
+            ("See[^help]\n\n[^help]: README.md", None),
+            ("See[^help]\n\n[^help]: [Guide](docs/a.md)", "docs/a.md"),
+            ("[Guide](docs/b.md)", "docs/b.md"),
+            ("[Guide](https://example.org/docs)", None),
         )
         with tempfile.TemporaryDirectory() as directory:
-            path = Path(directory) / "example-1-py3-none-any.whl"
-            for variant, status in (("GFM", 0), ("CommonMark", 1)):
-                with self.subTest(variant=variant):
-                    with ZipFile(path, "w") as fixture:
-                        header = metadata.format(variant=variant)
-                        fixture.writestr("example-1.dist-info/METADATA", header)
-                    messages = io.StringIO()
-                    with redirect_stderr(messages):
-                        self.assertEqual(check([path]), status)
-                    refusal = f"{path.name}: use an absolute URL in the PyPI description for 'README.md'\n"
-                    self.assertEqual(messages.getvalue(), refusal if status else "")
+            for declaration, (body, target) in product(declarations, bodies):
+                for path in example_archives(Path(directory), declaration, body):
+                    with self.subTest(archive=path.name, header=declaration, body=body):
+                        self.assert_archive_result(path, target)
+
+    def assert_archive_result(self, path: Path, target: str | None) -> None:
+        """Check the exit status, archive name and full diagnostic."""
+        messages = io.StringIO()
+        with redirect_stderr(messages):
+            self.assertEqual(check([path]), int(target is not None))
+        expected = ""
+        if target is not None:
+            expected = (
+                f"{path.name}: use an absolute URL in the PyPI description "
+                f"for {target!r}\n"
+            )
+        self.assertEqual(messages.getvalue(), expected)
+
+    def test_missing_markdown_renderer(self) -> None:
+        """A missing Markdown extra must fail the build even on harmless input."""
+        with tempfile.TemporaryDirectory() as directory, patch.dict(
+            markdown.variants, clear=True
+        ):
+            paths = example_archives(Path(directory), "text/markdown", "Hello")
+            messages = io.StringIO()
+            with redirect_stderr(messages):
+                self.assertEqual(check(list(paths)), 1)
+            expected = "".join(
+                f"{path.name}: Markdown renderer unavailable for 'GFM'\n"
+                for path in paths
+            )
+            self.assertEqual(messages.getvalue(), expected)
 
     def test_missing_and_non_markdown_descriptions(self) -> None:
         header = "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
