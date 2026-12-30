@@ -4,9 +4,9 @@ agent-evidence-vectors==0.41.0 \
     --hash=sha256:87401778441ce40c6d6393d362c7443606258594b78bf3236a84d4b1ab04e93b \
     --hash=sha256:d1d666fffdaae97d8cb2dc80034160d407c9dedf539e822d64eaae11150375a5
     # via probity-records
-agent-evidence-verify==0.9.0 \
-    --hash=sha256:1fcfe5b7efc7bc75f66973e861fea428aa80795b46a3169cbab7c66c4257c18f \
-    --hash=sha256:9e1b2cf581e6f26160ac89ae0911380f726218480d0e1ade9871c67b3e7ba0a7
+agent-evidence-verify==0.14.0 \
+    --hash=sha256:60e381134c3748d6c6445efd80900a73f46d071760485feec839e03087b88423 \
+    --hash=sha256:73e76251a687b989cce959f0c7a629d498fa10abe131e965e20737468f986036
     # via probity-records
 agent-evidence-vocabulary==0.9.0 \
     --hash=sha256:9958330e3f67a25d9625395078c8335af61b716ca897090386e597d1134a9c9f \

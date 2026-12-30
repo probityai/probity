@@ -1,6 +1,6 @@
 # Install
 
-Every command pins the released version.
+The `uvx` and pip commands pin the server version. The plugin and extension installers fetch their own manifests.
 
 | client | command |
 | --- | --- |
@@ -13,6 +13,21 @@ Every command pins the released version.
 | Docker | `docker build -t agent-evidence-mcp .` then `docker run -i --rm agent-evidence-mcp` |
 
 The server speaks MCP over stdio, makes no network calls and needs no credentials.
+
+## Start without network access
+
+The server checks evidence offline. With an empty cache, `uvx` first needs to download the server and its dependencies. A client can save the command even when the server fails to start.
+
+On macOS or Linux, run the first command while connected. Run the second with the same user, Python version and uv cache that your client uses. Closing standard input lets the server exit after startup.
+
+```sh
+uvx agent-evidence-mcp@0.2.10 </dev/null
+UV_OFFLINE=1 uvx agent-evidence-mcp@0.2.10 </dev/null
+```
+
+Both commands should exit successfully. If the second reports a missing package, check which cache your client uses or install the pinned package with pip and set the client command to the installed `agent-evidence-mcp` executable with no arguments.
+
+Check the connection with `claude mcp get agent-evidence` or `gemini mcp list`. Look for `Connected` next to the server. To check the tools, run `verify_sample` with `{"scenario": "supported"}` and look for `all_selected_spans_present`.
 
 ## Agent frameworks
 

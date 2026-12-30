@@ -1,14 +1,22 @@
-# Probity
+# probityai
 
-> Open tools that check claims about AI agents against consumer-pinned evidence bytes, in one uv and Cargo workspace.
+> Open source tools to test AI agents, approve what they do, and check what they did. Each one is a small Python package that runs on your own machine.
 
-## Members
+## Tools by job
 
-- [agent-evidence-verify](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/llms.txt): offline verifier that decides supported, contradicted or not_established
-- [agent-evidence-observer 0.1.0](https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/llms.txt): records agent runs as pinned evidence
-- [probity-ratchet 0.2.0](https://github.com/probityai/probity/blob/main/packages/probity-ratchet/README.md): signed receipts for improving an agent against held-out cases
-- [agent-evidence-a2a 0.1.0](https://github.com/probityai/probity/blob/main/packages/agent-evidence-a2a/README.md): verifies A2A agent card signatures over the served bytes and scores card verifiers, canonicalisers and webhook SSRF judges
-- [probityai](https://github.com/probityai/probity/blob/main/packages/probityai/README.md): the `probity` command and its subcommand seam
+- [probity-ratchet-cases](https://github.com/probityai/probity/blob/main/packages/probity-ratchet-cases/README.md): test an agent before it touches real accounts. 52 tasks in a simulated company, graded on what the agent changed. It does not test in your own systems.
+- [probity-records](https://github.com/probityai/probity/blob/main/packages/probity-records/README.md): approve one exact action, and be able to withdraw the permission. Signed records anyone can check offline. It does not stop a call by itself.
+- [probity-effects](https://github.com/probityai/probity/blob/main/packages/probity-effects/README.md): avoid a second email, payment or order when a reply is lost. It asks the receiving service before anything is sent again. You write the lookup it uses. Copies on different machines also need that service to refuse a repeated reference.
+- [agent-evidence-verify](https://github.com/probityai/probity/blob/main/packages/agent-evidence-verify/llms.txt): check what an agent says it did against files you hold: supported, contradicted or not_established. It cannot tell you about something nobody recorded, and checking your own files takes setup.
+- [probity-ratchet](https://github.com/probityai/probity/blob/main/packages/probity-ratchet/README.md): turn a failure into a rule, kept only if ordinary work still passes. It changes the rules around a model, not the model.
+- [agent-evidence-mcp](https://github.com/probityai/probity/blob/main/packages/agent-evidence-mcp/README.md): an MCP server that gives an assistant the checker, with a sample to try. Checking your own files still takes expert setup.
+- [agent-evidence-a2a](https://github.com/probityai/probity/blob/main/packages/agent-evidence-a2a/README.md): check the signature on an A2A agent card over the bytes the server sent. A valid signature does not make the agent trustworthy.
+- [agent-evidence-replay](https://github.com/probityai/probity/blob/main/packages/agent-evidence-replay/README.md): find a changed or missing step in an agent's action log.
+- [agent-evidence-observer](https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/llms.txt): check a saved record of an agent run, offline.
+- [agent-evidence-vectors](https://github.com/probityai/agent-evidence-vectors): 288 records with known answers, to test a record checker. It does not judge an agent.
+- [probityai](https://github.com/probityai/probity/blob/main/packages/probityai/README.md): the command line, `probityai verify`.
+
+Install any of them with `pip install` and its name.
 
 ## Repository
 

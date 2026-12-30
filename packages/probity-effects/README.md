@@ -2,12 +2,13 @@
 
 [![PyPI](https://img.shields.io/pypi/v/probity-effects.svg)](https://pypi.org/project/probity-effects/)
 
-Recover a lost reply by asking the service that owns the effect before retrying the call. The guard records each operation as an `uncertain-effect/v1` record.
+Stop an AI agent from repeating an email, a payment or an order when a reply is lost. The guard asks the
+receiving service before anything is sent again, and keeps a record of what it did.
 
 It's for teams whose LangGraph, OpenAI Agents SDK or AG2 agents create orders, move money or open
 tickets, and who cannot afford a retry policy, a resumed thread or a model calling again to repeat the write.
 
-Install the released package: `pip install probity-effects`.
+Install with `pip install "probity-effects>=0.3.0"`.
 
 ## Quick start
 
@@ -41,15 +42,35 @@ committed 0
 ```
 
 The first call loses its reply, asks the owner, and finds the order. The next two read the
-journal and send nothing. This example calls the guard sequentially. Concurrent callers still need the receiving service to deduplicate writes by key.
+journal and send nothing.
+
+## Several workers
+
+Upgrade every worker that shares a journal before restarting any of them. Earlier versions can still send twice.
+
+Give every process on one machine the same file, `Journal.open("effects.jsonl")`. When two ask for the same
+operation at once, one sends and the other waits, then goes by what the first one settled. When a worker is
+killed, the next one takes its place and asks the service first. Give your request a timeout, because a send that
+hangs keeps the others waiting.
+
+What it can't do:
+
+- Workers on different machines, each with its own file, can both send. There the service itself has to refuse a
+  repeated idempotency key.
+- The guard is only as good as your lookup. If a request can still land after the lookup says "not there", return
+  `Lookup(present=False, final=False)`. The guard then holds the operation and reports `unknown`.
+
+Use a local disk on Linux or macOS. Share the whole folder so workers see the same lock files.
+Avoid hard links. Don't delete or rotate the journal while in use.
 
 ## In a LangGraph agent
 
 ```python
+import httpx
 from probity_effects import EffectCall, EffectOwner, Journal
 from probity_effects.langgraph import effect_tool
 
-orders = EffectOwner("orders", lookup=find_order_by_key)   # your lookup, by idempotency key
+orders = EffectOwner("orders", lookup=find_order_by_key)   # yours: takes a key, returns a Lookup
 
 @effect_tool(orders, journal=Journal.open("effects.jsonl"))
 def create_order(sku: str, quantity: int, effect: EffectCall) -> dict:
@@ -60,10 +81,10 @@ def create_order(sku: str, quantity: int, effect: EffectCall) -> dict:
     return reply.json()
 ```
 
-Pass `create_order` to `ToolNode` or `create_react_agent` as usual, and give the graph a `thread_id`.
+Pass `create_order` to `ToolNode` or your agent as usual, and give the graph a `thread_id`.
 A lost reply never reaches LangGraph's retry machinery as an exception; an outcome the owner cannot
 confirm comes back to the model as `outcome unknown`, and calling again sends nothing until the
-owner answers. A call with no `thread_id` and no `key_from` is refused and sends nothing.
+owner answers. An owner declared with `deduplicates_by_key=True` is sent the same key again instead. A call with no `thread_id` and no `key_from` is refused and sends nothing.
 
 ## In an OpenAI Agents SDK agent
 
@@ -85,6 +106,7 @@ Use the same `thread_id` for every run of one conversation.
 ## In an AG2 agent
 
 ```python
+from ag2 import Agent
 from probity_effects.ag2 import effect_tool
 
 @effect_tool(orders, journal=Journal.open("effects.jsonl"))
@@ -103,6 +125,7 @@ not stop an AG2 run.
 ## In CI
 
 ```python
+import pytest
 from probity_effects.testing import LANGGRAPH_VARIANTS, run_langgraph_scenario
 
 @pytest.mark.parametrize("variant", LANGGRAPH_VARIANTS)
@@ -111,7 +134,7 @@ def test_survives_lost_replies(lost_reply_scenario, variant):
     assert verdict.passed, verdict.problems
 ```
 
-`pip install probity-effects[testing]` adds the scenarios from agent-evidence-vectors. `make_tools(owner, journal)`
+`pip install "probity-effects[testing]>=0.3.0"` adds the scenarios from agent-evidence-vectors. `make_tools(owner, journal)`
 builds your tools; each scenario runs on four LangGraph paths and is judged by the owner's counts,
 the reference reader's verdict on the record, and the journal's agreement with the owner. For the
 Agents SDK use `OPENAI_AGENTS_VARIANTS` and `run_openai_agents_scenario`, and for AG2 `AG2_VARIANTS` and
@@ -119,11 +142,7 @@ Agents SDK use `OPENAI_AGENTS_VARIANTS` and `run_openai_agents_scenario`, and fo
 
 ## Status
 
-Version 0.2.2, alpha, with adapters for LangGraph, the OpenAI Agents SDK and AG2. Version 0.1.0 told a
-second caller with the same arguments that a write was committed when it was never sent, if the
-tool had no thread and no `key_from`; 0.2.0 refuses such a call, so upgrade. Before 0.2.1, an event appended after a
-stop mid-write was glued onto the torn line and could be lost or leave the file journal unreadable; 0.2.1 cuts the
-torn line first. Version 0.2.2 widens the `agent-evidence-vectors` requirement of the `testing` extra from `~=0.32.1` to `>=0.32.1,<1`, so the extra installs beside the current vectors release. It also asks a deduplicating owner before sending a key again: an owner that has forgotten the key and cannot say finally whether it holds the effect is no longer sent it twice, and the outcome is unknown.
+Alpha, with adapters for LangGraph, the OpenAI Agents SDK and AG2. [What changed](https://github.com/probityai/probity/blob/main/packages/probity-effects/CHANGELOG.md).
 
 ## Documentation
 

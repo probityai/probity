@@ -35,9 +35,28 @@ The release files and their SHA-256 digests are recorded in [release.json](relea
 | `agent_evidence_verify-0.14.0-py3-none-any.whl` | `60e381134c3748d6c6445efd80900a73f46d071760485feec839e03087b88423` |
 | `agent_evidence_verify-0.14.0.tar.gz` | `73e76251a687b989cce959f0c7a629d498fa10abe131e965e20737468f986036` |
 
-To require these digests at install time, put the line
-`agent-evidence-verify==0.14.0 --hash=sha256:60e381134c3748d6c6445efd80900a73f46d071760485feec839e03087b88423`
-in a requirements file and install it with `uv pip install --require-hashes -r`.
+### Require hashes for the wheel and its dependencies
+
+For a checked install, start in a new directory and use this sequence in place of
+the first two commands above. Keep the wheel's published hash in `verify.txt`.
+The resolver writes the dependencies and their hashes to a separate file.
+
+```sh
+uv venv --python 3.12 verify-env
+echo 'agent-evidence-verify==0.14.0 --hash=sha256:60e381134c3748d6c6445efd80900a73f46d071760485feec839e03087b88423' > verify.txt
+uv pip compile --python verify-env/bin/python --generate-hashes \
+  --no-emit-package agent-evidence-verify verify.txt --output-file deps.lock
+```
+
+Review the dependency versions and hashes before installing. Keep both files to
+repeat this install on the same platform. Every dependency needs a hash.
+
+```sh
+uv pip install --python verify-env/bin/python --require-hashes -r verify.txt -r deps.lock
+uv pip check --python verify-env/bin/python
+```
+
+Run the `samples=` and `verify-env/bin/agent-evidence-verify` commands above.
 
 The packet includes:
 
@@ -70,21 +89,23 @@ so a CI consumer must inspect the `decision` field if it needs a policy gate.
 ## Use this checkout's recipe index
 
 The [recipe index](recipes.json) binds the case files, policies, artifacts,
-implementation and install-relevant package metadata in its own source snapshot. From the root
-of that checkout, install its source into a separate environment:
+implementation and install-relevant package metadata in its own source snapshot.
+From the root of the probityai/probity checkout, install the verifier package into
+a separate environment.
 
 ```sh
 git rev-parse HEAD > ../verify-source-commit.txt
 uv venv --python 3.12 ../verify-source-env
-uv pip install --python ../verify-source-env/bin/python .
-../verify-source-env/bin/agent-evidence-verify examples/source-coverage/case.json \
-  --policy examples/source-coverage/policy-june.json --json
+uv pip install --python ../verify-source-env/bin/python ./packages/agent-evidence-verify
+../verify-source-env/bin/agent-evidence-verify packages/agent-evidence-verify/examples/source-coverage/case.json \
+  --policy packages/agent-evidence-verify/examples/source-coverage/policy-june.json --json
 ```
 
 Start from the exact reviewed source commit that contains the index, and retain
-that commit with the installed artifact. Use the index's argument arrays from
-the checkout root, replacing `agent-evidence-verify` with the installed executable's
-path. These instructions build a wheel from the selected source. A source
+that commit with the installed artifact. The index's argument arrays use paths
+relative to the package. Run them from `packages/agent-evidence-verify`, replacing
+`agent-evidence-verify` with `../../../verify-source-env/bin/agent-evidence-verify`.
+These instructions build a wheel from the selected source. A source
 candidate can have newer package metadata than the latest registry release.
 The index's `distribution.status` records that the package name has a public
 release; `fixture_scope` separately records that its recipes use checkout files.

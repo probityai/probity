@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import asyncio
 import inspect
-import threading
 import time
 from collections.abc import Callable, Generator, Mapping
 from dataclasses import dataclass
@@ -12,7 +11,13 @@ from datetime import UTC, datetime
 from typing import Any
 
 from probity_effects.journal import Attempt, Journal
-from probity_effects.owner import EffectCall, EffectOwner, Lookup, Reply
+from probity_effects.owner import (
+    EffectCall,
+    EffectOwner,
+    Lookup,
+    Reply,
+    UnsettledLookup,
+)
 from probity_effects.record import args_digest, derive_key, jsonable, parse
 
 
@@ -58,9 +63,6 @@ class EffectGuard:
     def __init__(self, owner: EffectOwner, journal: Journal | None = None) -> None:
         self.owner = owner
         self.journal = journal if journal is not None else Journal()
-        self._locks: dict[str, threading.Lock] = {}
-        self._async_locks: dict[str, asyncio.Lock] = {}
-        self._registry = threading.Lock()
 
     def key_for(self, action: str, args: Mapping[str, Any], scope: str = "") -> str:
         return derive_key(action, jsonable(dict(args)), scope)
@@ -69,7 +71,7 @@ class EffectGuard:
                 key: str | None = None, scope: str = "", fencing_token: int | None = None) -> Outcome:
         plain, digest, key = self._identify(action, args, key, scope)
         sender = self._sender(send)
-        with self._lock(key):
+        with self.journal.claim(key):
             plan = self._plan(action, key, plain, digest, fencing_token)
             try:
                 request = next(plan)
@@ -82,7 +84,7 @@ class EffectGuard:
                        key: str | None = None, scope: str = "", fencing_token: int | None = None) -> Outcome:
         plain, digest, key = self._identify(action, args, key, scope)
         sender = self._sender(send)
-        async with self._async_lock(key):
+        async with self.journal.aclaim(key):
             plan = self._plan(action, key, plain, digest, fencing_token)
             try:
                 request = next(plan)
@@ -103,14 +105,6 @@ class EffectGuard:
         if sender is None:
             raise TypeError("nothing performs the effect: pass send=, or give the owner a send")
         return sender
-
-    def _lock(self, key: str) -> threading.Lock:
-        with self._registry:
-            return self._locks.setdefault(key, threading.Lock())
-
-    def _async_lock(self, key: str) -> asyncio.Lock:
-        with self._registry:
-            return self._async_locks.setdefault(key, asyncio.Lock())
 
     def _serve(self, request: Request, sender: Callable[[EffectCall], Any]) -> Any:
         kind, payload = request
@@ -138,12 +132,16 @@ class EffectGuard:
         try:
             result = self._call_owner(kind, payload)
             return await result if inspect.isawaitable(result) else result
+        except UnsettledLookup:
+            raise
         except Exception:  # noqa: BLE001 - an owner that cannot answer is no answer
             return None
 
     def _ask(self, kind: str, payload: Any, finish: Callable[[Any], Any]) -> Any:
         try:
             result = self._call_owner(kind, payload)
+        except UnsettledLookup:
+            raise
         except Exception:  # noqa: BLE001 - an owner that cannot answer is no answer
             return None
         if inspect.isawaitable(result):

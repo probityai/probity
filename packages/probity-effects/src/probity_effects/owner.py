@@ -27,6 +27,10 @@ class NoEffect(Exception):
     """Raise from a send when the owner answered that the effect did not happen."""
 
 
+class UnsettledLookup(TypeError):
+    """A lookup answered ``present=None``. "Don't know" must not be read as "not there" and sent again."""
+
+
 @dataclass(frozen=True)
 class Lookup:
     """The owner's answer about one idempotency key.
@@ -37,6 +41,11 @@ class Lookup:
 
     present: bool
     final: bool = True
+
+    def __post_init__(self) -> None:
+        if self.present is None:
+            raise UnsettledLookup("present is True or False. When the owner cannot say, return None in place of "
+                                  "a Lookup; when it does not hold the key, pass present=False")
 
 
 @dataclass(frozen=True)

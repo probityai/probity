@@ -4,9 +4,9 @@
     python3 scripts/workspace.py release-target <tag>    # JSON {distribution, directory, version}
     python3 scripts/workspace.py requires <distribution> # member directories it needs, itself last
 
-Members are the directories under packages/ that hold a pyproject.toml; every one of
-them is a member of the one root uv workspace and its one lock. A member that declares
-its own [tool.uv.workspace] is refused, as uv refuses it. A member
+The release and change map includes every directory under packages/ with a
+pyproject.toml, including packages excluded from the root uv lock. A member
+cannot declare a nested [tool.uv.workspace]. A member
 is changed when a file under its directory changed, when a workspace member it
 depends on changed, or when a shared file changed (anything outside packages/
 and harnesses/, except documentation). Directories under harnesses/ are not

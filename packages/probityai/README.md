@@ -2,7 +2,7 @@
 
 [![PyPI](https://img.shields.io/pypi/v/probityai.svg)](https://pypi.org/project/probityai/)
 
-The `probityai` command checks a claim about an AI agent against evidence bytes you pinned, offline, and prints a decision you can replay.
+The `probityai` command checks a claim about an AI agent against files you hold, offline, and prints a decision you can replay.
 
 For platform engineers, auditors and incident reviewers, it shows which part of the evidence supports or contradicts a claim.
 
