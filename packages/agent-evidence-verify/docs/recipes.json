@@ -37,8 +37,8 @@
         "agent-evidence-verify-poc": "agent_evidence_verify.adapters.proof_of_control:main",
         "probity-bundle": "agent_evidence_verify.bundle:main",
         "probity-index": "agent_evidence_verify.index:main",
-        "probity-a2a": "agent_evidence_verify.a2a_server:main",
-        "probity-a2a-client": "agent_evidence_verify.a2a_client:main"
+        "probity-a2a": "agent_evidence_verify.a2a_cli:server",
+        "probity-a2a-client": "agent_evidence_verify.a2a_cli:client"
       },
       "tool.setuptools": {
         "include-package-data": false,
@@ -63,7 +63,7 @@
         }
       }
     },
-    "sha256": "d19456a44b2c412c1d1d8e7ac689b6a1bbc878952d01e91e01472133d14b9756"
+    "sha256": "5abc715ea9e8b076ba294ce9712ccf1563ede985252b80778e0ed27b9affb7e3"
   },
   "implementation": [
     {
@@ -75,6 +75,11 @@
       "path": "src/agent_evidence_verify/__main__.py",
       "bytes": 132,
       "sha256": "c82ea8fb417b62f29b9b002fa7d421257e4255fddb9ad7f1a45d754ac22774a2"
+    },
+    {
+      "path": "src/agent_evidence_verify/a2a_cli.py",
+      "bytes": 2454,
+      "sha256": "51291fa8c214bf63fd35b866ec0fa28a765c58cb940ee3a54bb969757e05d4f8"
     },
     {
       "path": "src/agent_evidence_verify/a2a_client.py",

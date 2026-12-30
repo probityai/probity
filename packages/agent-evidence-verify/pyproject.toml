@@ -61,8 +61,8 @@ agent-evidence-verify = "agent_evidence_verify.cli:main"
 agent-evidence-verify-poc = "agent_evidence_verify.adapters.proof_of_control:main"
 probity-bundle = "agent_evidence_verify.bundle:main"
 probity-index = "agent_evidence_verify.index:main"
-probity-a2a = "agent_evidence_verify.a2a_server:main"
-probity-a2a-client = "agent_evidence_verify.a2a_client:main"
+probity-a2a = "agent_evidence_verify.a2a_cli:server"
+probity-a2a-client = "agent_evidence_verify.a2a_cli:client"
 
 [project.entry-points."probityai.cli_subcommands"]
 verify = "agent_evidence_verify.cli:register"

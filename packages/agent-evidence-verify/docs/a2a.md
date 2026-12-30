@@ -1,6 +1,18 @@
 # A2A server and client
 
-The optional A2A interface uses the official Python SDK 1.2.1 and protocol 1.0 JSON-RPC. It calls the same adjudicator as `agent-evidence-verify` and returns its exact JSON decision bytes plus a readable packet.
+The optional A2A interface uses the official Python SDK and protocol 1.0 JSON-RPC. It calls the same adjudicator as `agent-evidence-verify` and returns its exact JSON decision bytes plus a readable packet.
+
+## Install the optional commands
+
+In the Python environment that runs the verifier, install the A2A extra and check both commands.
+
+```sh
+python -m pip install 'agent-evidence-verify[a2a]'
+probity-a2a --help
+probity-a2a-client --help
+```
+
+A base installation includes the command names. The server and client need the extra to run. Installing it also resolves the SDK version supported by your verifier release.
 
 ## Run a case
 
