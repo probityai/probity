@@ -50,6 +50,7 @@ one extra or one platform still counts.
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -387,8 +388,19 @@ def candidate(dist: Path, root: Path = ROOT, fetch=pypi_project, install=install
     if baseline is None:
         print(f"FAIL: with {name} {version}, {_FAILED[failed]}; the latest releases alone pass", file=sys.stderr)
         return 1
-    print(f"WARNING: the latest releases already fail without {name} {version} ({_FAILED[baseline]}); "
-          f"checks 1 and 2 found no conflict this release adds, so it is not held back", file=sys.stderr)
+    # Keep package metadata out of workflow commands. These stage names come
+    # from install_set, never from the wheel, the registry or a subprocess log.
+    report = (
+        f"The candidate failed at {failed}. The published family failed at {baseline}. "
+        "Only the dependency ranges passed."
+    )
+    print(
+        f"WARNING: the latest releases already fail without {name} {version} ({_FAILED[baseline]}). "
+        f"{report} The release can proceed.",
+        file=sys.stderr,
+    )
+    if os.environ.get("GITHUB_ACTIONS") == "true":
+        print(f"::warning::Package compatibility is unverified. {report}")
     return 0
 
 
