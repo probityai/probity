@@ -38,7 +38,25 @@ uv pip install --python .venv/bin/python --no-deps ../.. .
 
 `verify_retained.py` runs the installed public reader on every retained capture, with its own
 `host-policy.json` hash as the consumer selection, and requires the exit status, stdout and stderr
-to equal the bytes retained with the capture. The important files are:
+to equal the bytes retained with the capture.
+
+### When the approval check refuses a capture
+
+If the reader reports `native APS approval verification refused`, check the SDK import
+from the profile directory.
+
+```sh
+node --version
+node --input-type=module --eval 'import "agent-passport-system"'
+```
+
+The reader rejects any verifier output on standard error. In a proxy environment, Node
+22.23.3 can print an `UNDICI-EHPA` warning during the import alone. If you see that warning,
+try the same import with Node 20.20.2 on `PATH`. Once the import runs quietly, rerun
+`.venv/bin/python -I -B verify_retained.py`. Leave standard error visible and keep the
+selected policy and the captures unchanged.
+
+### Files in the profile
 
 | File | What you can inspect |
 | --- | --- |
