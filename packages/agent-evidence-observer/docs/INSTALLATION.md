@@ -17,6 +17,27 @@ or an immutable source revision when your installation policy requires byte pins
 For a source-pinned joint installation of Observer and Verify, use the
 [joint-install controls](JOINT-INSTALL.md).
 
+## Move a reader from 0.1.3 to 0.2.0
+
+Use the fresh environment above to check a retained packet before changing an existing workflow.
+Keep the environment that produces your records separate. The 0.2.0 release reads signed records
+offline. It no longer installs `agent-evidence-admit`, `probity-done`, the `done` extra or the
+`probityai done` plugin. The Observer CLI also dropped `demo`, `launch-agent`, `boundary-probe`
+and `run-workload`. See the [0.2.0 release notes](https://github.com/probityai/probity/releases/tag/agent-evidence-observer-v0.2.0).
+
+For a packet from 0.1.3, run `agent-evidence-observer verify` with both `--observer-key` and
+`--witness-key`. Supply keys you trust independently of the packet. The
+[quick start](https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/README.md#quick-start)
+uses keys for the sample only. Python readers can still import `verify_packet` and
+`verify_incomplete` from `probity_observer`. Code that imports `AdmissionPolicy`,
+`AdmissionStore`, `Broker` or `recover_interrupted` from that package needs its producer environment.
+
+For automation, check the exit status first. Only exit 0 means verification succeeded.
+With the PyPI 0.2.0 wheel a wrong observer key exits 1 with diagnostics on stderr and empty
+stdout. The current source checkout also identifies as 0.2.0. It returns JSON on stdout for
+a refusal (exit 1) and a verifier error (exit 3). Both readers exit 2 for missing required
+arguments. Keep stderr for diagnosis and handle empty output before decoding JSON.
+
 ## Select a Records version for this checkout
 
 The published Observer 0.2.0 wheel has no Records dependency. This source tree still identifies as 0.2.0 and uses `probity-records` for exact grants and permits. Check the source revision as well as the version before comparing installations.

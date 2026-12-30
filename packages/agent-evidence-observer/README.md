@@ -14,7 +14,7 @@ Install the root package: `pip install agent-evidence-observer`.
 Check a signed write with Python 3.12 or later in a fresh virtual environment. Use a POSIX shell and `curl` to download the three sample files. Verification runs offline.
 
 ```sh
-pip install agent-evidence-observer
+pip install agent-evidence-observer==0.2.0
 (
 set -e
 packet="$(mktemp -d)"
@@ -37,9 +37,12 @@ The command prints:
 
 `scripts/fixtures/broker-packet/` holds a signed packet, its history and the file tree. The
 operator's runtime wrote the packet, and this package checks it offline against the two keys pinned on the
-command line. The packet carries no keys of its own, and `verify` refuses to run without both. It exits 0 when the packet verifies, 1 when it is refused (with a JSON reason) and 3 when the verifier itself fails. `noDetectedGap` means the broker's
+command line. The packet carries no keys of its own, and `verify` refuses to run without both. A verified packet exits 0.
+On PyPI 0.2.0 a wrong observer key exits 1 and can leave stdout empty. Check the exit code
+before parsing the result. The [installation guide](https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/docs/INSTALLATION.md) covers upgrades and the source checkout's JSON errors.
+
+`noDetectedGap` means the broker's
 file-tree snapshots found no change it did not make. It does not mean every agent effect was seen.
-See [Installation and profile selection](https://github.com/probityai/probity/blob/main/packages/agent-evidence-observer/docs/INSTALLATION.md) for the source-pinned recipes.
 
 ## Status
 
