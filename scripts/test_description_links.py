@@ -19,7 +19,7 @@ def example_archives(directory: Path, declaration: str, body: str) -> tuple[Path
     metadata = (
         "Metadata-Version: 2.3\nName: example\nVersion: 1\n"
         f"Description-Content-Type: {declaration}\n\n{body}"
-    ).encode("utf-8")
+    ).encode()
     wheel = directory / "example-1-py3-none-any.whl"
     with ZipFile(wheel, "w") as archive:
         archive.writestr("example-1.dist-info/METADATA", metadata)
