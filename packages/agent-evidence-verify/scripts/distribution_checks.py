@@ -1,5 +1,7 @@
 """Static checks for declared wheel metadata and setuptools source archives."""
 
+import logging
+import re
 import tarfile
 from collections import Counter
 from configparser import ConfigParser
@@ -15,6 +17,44 @@ from packaging.version import Version
 def require(condition: bool, message: str) -> None:
     if not condition:
         raise ValueError(message)
+
+
+def wheel_generator(root: Path) -> str:
+    """Return the expected WHEEL Generator for the selected source snapshot.
+
+    Parameters
+    ----------
+    root : Path
+        Package source directory passed to :func:`check_wheel_metadata`. A member
+        under packages/ uses its workspace lock even if a local lock survives.
+        A standalone source tree carries its own lock.
+
+    Returns
+    -------
+    str
+        The exact generator string for the hash-locked setuptools build.
+
+    Raises
+    ------
+    ValueError
+        If the release lock is unreadable or lacks a single exact pin.
+    """
+    workspace = root.parent.parent if root.parent.name == "packages" else root
+    lock = workspace / "requirements-release.lock"
+    message = "Expected one exact setuptools pin in requirements-release.lock"
+    try:
+        lines = lock.read_text(encoding="utf-8").splitlines()
+    except (OSError, UnicodeError) as exc:
+        logging.getLogger(__name__).error(message)
+        raise ValueError(message) from exc
+
+    headers = [line.strip() for line in lines if re.match(r"(?i)^\s*setuptools(?![\w.-])", line)]
+    header = headers[0] if len(headers) == 1 else ""
+    pin = re.fullmatch(r"(?i)setuptools==([0-9]+(?:\.[0-9]+)+)[ \t]+\\", header)
+    if pin is None:
+        logging.getLogger(__name__).error(message)
+        raise ValueError(message)
+    return f"setuptools ({pin[1]})"
 
 
 def requirements(project: dict) -> Counter:
@@ -96,7 +136,7 @@ def check_wheel_metadata(archive, info: str, root: Path, project: dict, package:
     require(archive.read(info + "/top_level.txt") == (package + "\n").encode(), "wheel top-level packages")
     wheel = BytesParser().parsebytes(archive.read(info + "/WHEEL"))
     require(not wheel.defects, "WHEEL metadata syntax")
-    expected_wheel = {"Wheel-Version": "1.0", "Generator": "setuptools (84.0.0)",
+    expected_wheel = {"Wheel-Version": "1.0", "Generator": wheel_generator(root),
                       "Root-Is-Purelib": "true", "Tag": "py3-none-any"}
     require(set(wheel.keys()) == set(expected_wheel), "WHEEL field population")
     for key, value in expected_wheel.items():

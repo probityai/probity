@@ -59,8 +59,9 @@ member's `scripts/check-artifacts.py`, `scripts/check-artifacts-controls.py`,
 retains input hashes, the source commit, install reports and consumer results. These are build
 checks, not outside adoption.
 
-The release-tool lock selects setuptools 84.0.0. The source backend requires
-setuptools 77.0.3 or later for its SPDX license metadata, so compatible existing
+The wheel check reads the exact setuptools version from the workspace
+`requirements-release.lock` in the selected source snapshot. The source backend
+requires setuptools 77.0.3 or later for its SPDX license metadata, so existing
 build environments do not have to use the release toolchain's exact version.
 
 The recipe index binds the implementation and fixture bytes, and the

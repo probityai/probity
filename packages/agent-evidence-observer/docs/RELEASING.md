@@ -14,9 +14,10 @@ distribution. Existing distribution checks compare package metadata, commands,
 dependencies, license, module bytes, every RECORD hash and declared profile
 routes. Their refusal controls remain part of the check.
 
-The release-tool lock selects setuptools 84.0.0 for these release checks. The
-project's compatible backend minimum remains `setuptools>=77.0.3`, so the
-separate profiles can keep their tested, hash-pinned build environments.
+The wheel check reads the exact setuptools version from the workspace
+`requirements-release.lock` in the selected source snapshot. The project
+requires `setuptools>=77.0.3`. Separate profiles can keep their tested,
+hash-pinned build environments.
 
 The workflow installs the wheel in a separate environment and runs
 `scripts/check-installed.py` from an outside directory. The installed
