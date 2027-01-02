@@ -14,20 +14,6 @@ contains `restart.json`, `after-intent.json` and `approval-reissue.json`, with t
 actual exit statuses and control outputs. The restart report checks the retained
 completion across a retry.
 
-<details>
-<summary>Run through the installed shared pool</summary>
-
-The pool enforces its unchanged 15 GiB free-disk floor.
-
-```sh
-set -eu
-BOX_RUN_NO_BURST=1 ~/.claude/scripts/box_run.sh pic-aps-readonly --no-sync -- \
-  bash interop/pic-aps-refund-reader-2026-10-09/verify_install.sh \
-  /home/gate/work/pic-aps-readonly-results
-```
-
-</details>
-
 Use a fresh result path for each run. The recipe installs hash-locked dependencies,
 builds normal wheels, checks each installed source file, runs the controls, and
 retains the actual output and exit status. A failed step stops it.

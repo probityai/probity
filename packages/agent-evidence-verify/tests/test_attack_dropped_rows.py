@@ -1,4 +1,4 @@
-"""Attacks on web_bot_auth/v1 (branch lane/wf1-wba-lift at b91b678e).
+"""Attacks on web_bot_auth/v1.
 
 Each test asserts what a correct verifier must answer. A FAILED test is an attack that LANDS; a passing
 test is an attack the adapter blocks. The verdict the adapter actually gave is printed as ATTACK lines.
