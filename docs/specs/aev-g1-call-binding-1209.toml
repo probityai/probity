@@ -206,30 +206,18 @@
 # Faked honest runs (G3): three honest-mode cases built on the 27568570 sequence and on a claim of completion after
 #   a failed call, each flagged by the audit; one clean honest control.
 #
-# ==== 4. DELIVERY UNDER THE DELETION TEST ==========================================================================
-# Only what survives the removal of every credit line counts: their CI runs our package, our package is a pinned
-# dependency, or their records carry an identifier only we define.
-# - Rung 5, the Action: the agent-evidence-vectors root Action gains producer-mode `record-class: call-binding-run`.
+# ==== 4. DELIVERY ==================================================================================================
+# Once the stage is built, a project can take it in three forms.
+# - The Action: the agent-evidence-vectors root Action gains producer-mode `record-class: call-binding-run`.
 #   It reads a run's claims, dispatch, observation and capability records with the pinned agent-evidence-verify
 #   (action-reference-requirements.txt pins it by version and wheel SHA-256) and exits 0 only when every call is
 #   matched, 1 when any call is contradicted, and 2 (no-verdict) when any call is unobserved. Unobserved is never 0.
-# - Rung 6, the pinned package: `agent-evidence-vectors==X` (corpus vectors-call-binding and the reader) and
-#   `agent-evidence-verify==Y` (the stage) as exact pins in their manifest, each with its Dependabot or Renovate
-#   entry in the same pull request, so each release reaches their CI as a bump pull request.
-# - Rung 7, the identifier: every decision and producer receipt carries `reference.verifier.id`
+# - The pinned package: `agent-evidence-vectors==X` (corpus vectors-call-binding and the reader) and
+#   `agent-evidence-verify==Y` (the stage) as exact pins in the consumer's manifest, each with its Dependabot or
+#   Renovate entry, so each release reaches the consumer's CI as a bump pull request.
+# - The identifier: every decision and producer receipt carries `reference.verifier.id`
 #   (core.py :70, written at :260) and the claim type `call_binding/v1`; a published safety number or receipt that
 #   cites the per-call verdicts carries the identifier inside the bytes it publishes.
-# First two external projects:
-#   1. UKGovernmentBEIS/control-arena (289 stars, v20.1.1 of 22 Oct 2026). It hosts the BashArena setting and the
-#      monitor protocols whose missing score reads `default_suspicion_score=0.0` (issue #872 describes the 0.0
-#      reading); Demmel's kernel monitor is a fork of it; our open pull request #896 already gates native evidence
-#      publication with a pinned external reader. The ask: an optional extra pinning agent-evidence-verify and a CI
-#      job that runs the Action on its BashArena example runs, with unobserved reported in its own column.
-#   2. redwoodresearch/basharena_public (18 stars, no release; it backs the Control Leaderboard, whose maintainers
-#      run every monitor on the board themselves). Its honest set is where Demmel found the 23 faked runs and its
-#      scorer checks inside the agent's container. The ask: the honest-set audit (D6) as a pinned check before a
-#      leaderboard threshold is set, and the vectors corpus in its CI.
-#   Neither is asked for a link or a vendored copy; each packet states its delivery form as rung 5 plus rung 6.
 #
 # ==== 5. ORDER OF THE BUILD ========================================================================================
 #   0. Importers (D8) and the census capture (row real-corpus-census): replays from the dataset's v2 test split,
